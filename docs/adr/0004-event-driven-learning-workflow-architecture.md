@@ -1,0 +1,3 @@
+# Event-driven learning workflow architecture
+
+Broadly Learning will use an event-driven learning workflow architecture as its durable backbone: learner actions, resource analysis, AI pass results, evidence submissions, assessments, progress proposals, and accepted updates are recorded as learning events that update durable learning objects. This fits long-lived learner journeys, makes AI outputs traceable and evaluable, and supports multi-resource learning later, but the UI must use optimistic state and clear pending states so learner interactions feel immediate while workflows finalize in the background.

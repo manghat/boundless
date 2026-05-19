@@ -1,0 +1,3 @@
+# OpenTelemetry-first AI observability
+
+Broadly Learning will instrument AI tasks and workflow steps with OpenTelemetry and initially export AI task traces and eval telemetry to Arize Phoenix. Postgres remains the source of truth for learning events, projections, AI task runs, evidence, and learner signals; Phoenix or any later observability backend receives derived telemetry only. Instrumentation should avoid raw learner evidence by default and prefer IDs, hashes, task versions, prompt and schema versions, redacted snippets, costs, latency, rationales, confidence signals, and eval metadata so observability remains useful without becoming the learning record.

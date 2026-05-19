@@ -1,0 +1,3 @@
+# Clean monorepo module boundaries
+
+Broadly Learning will use a clean, workspace-driven monorepo where domain concepts live in a dependency-free core package and apps are delivery mechanisms at the edge. Next.js and Bun worker apps may depend on shared packages, but domain types, commands, events, progress states, and relationship types must not depend on app, database, AI, or observability infrastructure; workflows decide when AI tasks run, AI task packages execute prompt/schema contracts, database packages own migrations and typed persistence, and observability/eval packages remain independently testable.

@@ -1,0 +1,3 @@
+# Git, Postgres, and Phoenix for AI task architecture
+
+Broadly Learning will treat Git as the contract for AI behavior, Postgres as the durable ledger for AI task decisions, and Phoenix over OpenTelemetry as the execution x-ray for debugging and evals. Prompt and schema versions live in the repository for review, CI, rollback, and reproducibility; AI task inputs, output JSON, validation status, costs, latency, and trace IDs are stored in Postgres alongside learning events; Phoenix receives portable OpenTelemetry traces so engineers can inspect how each workflow step executed without making observability the source of truth.
