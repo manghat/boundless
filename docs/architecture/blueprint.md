@@ -299,7 +299,7 @@ These decisions should be made through implementation ADRs when the relevant iss
 - concrete auth provider
 - concrete ORM/query builder
 - concrete deployment target
-- production dependency choices
+- production dependency choices (excluding AI task runner SDK — see ADR 0026)
 - whether and when to add SSE
 - whether and when to add a separate broker
 - whether and when to add a graph database or vector store
@@ -331,3 +331,4 @@ These decisions should be made through implementation ADRs when the relevant iss
 - [ADR 0023: Auth context boundary before provider choice](../adr/0023-auth-context-boundary-before-provider-choice.md)
 - [ADR 0024: Typed Postgres access with reviewed migrations](../adr/0024-typed-postgres-access-with-reviewed-migrations.md)
 - [ADR 0025: Clean monorepo module boundaries](../adr/0025-clean-monorepo-module-boundaries.md)
+- [ADR 0026: Vercel AI SDK for AI task runner implementation](../adr/0026-vercel-ai-sdk-for-task-runner.md)
