@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import type { IngestResult, IngestedResource } from "@/lib/ingest/index.js";
-import { isValidYouTubeUrl } from "@/lib/youtube.js";
+import type { IngestResult, IngestedResource } from "@/lib/ingest";
+import { isValidYouTubeUrl } from "@/lib/youtube";
 
 function formatDuration(seconds: number | null): string {
   if (seconds === null) return "Unknown duration";

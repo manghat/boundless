@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ingestYouTubeResource } from "@/lib/ingest/index.js";
+import { ingestYouTubeResource } from "@/lib/ingest";
 
 export async function POST(req: NextRequest) {
   let body: unknown;
