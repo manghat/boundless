@@ -33,19 +33,32 @@ export class TaskRunError extends Error {
   }
 }
 
+export interface TaskRunOptions {
+  maxRetries?: number;
+  timeoutMs?: number;
+}
+
 export async function runTask<TOutput>(
   task: TaskDefinition<TOutput>,
   input: Record<string, unknown>,
   model: LanguageModel,
+  options: TaskRunOptions = {},
 ): Promise<TaskRunResult<TOutput>> {
+  const { maxRetries = 2, timeoutMs = 30_000 } = options;
   const start = Date.now();
+
+  const abortController = new AbortController();
+  const timeoutHandle = setTimeout(() => abortController.abort(), timeoutMs);
 
   try {
     const { output, usage } = await generateText({
       model,
       output: Output.object({ schema: task.schema }),
       prompt: task.promptTemplate(input),
+      maxRetries,
+      abortSignal: abortController.signal,
     });
+    clearTimeout(timeoutHandle);
 
     return {
       taskName: task.name,
@@ -58,6 +71,7 @@ export async function runTask<TOutput>(
       latencyMs: Date.now() - start,
     };
   } catch (err) {
+    clearTimeout(timeoutHandle);
     if (err instanceof TaskRunError) throw err;
     throw new TaskRunError(task.name, err);
   }
