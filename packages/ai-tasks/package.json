@@ -7,6 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.78",
+    "@ai-sdk/google": "^3.0.78",
+    "@ai-sdk/openai": "^3.0.64",
     "@broadly/domain": "workspace:*",
     "@broadly/observability": "workspace:*",
     "ai": "^6.0.188",

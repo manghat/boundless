@@ -1,6 +1,9 @@
 import { generateText, Output } from "ai";
 import type { LanguageModel } from "ai";
-import type { ZodType, z } from "zod";
+import { anthropic } from "@ai-sdk/anthropic";
+import { openai } from "@ai-sdk/openai";
+import { google } from "@ai-sdk/google";
+import type { ZodType } from "zod";
 
 export interface TaskDefinition<TOutput> {
   name: string;
@@ -77,10 +80,12 @@ export async function runTask<TOutput>(
   }
 }
 
+// Pre-configured model instances — each reads its API key from the environment:
+//   ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY
 export const MODELS = {
-  anthropic: "anthropic/claude-sonnet-4.6",
-  openai: "openai/gpt-5.5",
-  google: "google/gemini-3.5-flash",
+  anthropic: anthropic("claude-sonnet-4-5-20250929"),
+  openai: openai("gpt-4o"),
+  google: google("gemini-2.5-flash"),
 } as const;
 
 export type SupportedProvider = keyof typeof MODELS;
