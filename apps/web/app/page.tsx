@@ -6,48 +6,81 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { isValidYouTubeUrl } from "@/lib/youtube";
-import { buildMockLearningResource, formatDuration, type MockLearningResource } from "@/lib/mock-resource";
+import type { IngestResult, IngestedResource } from "@/lib/ingest/index.js";
+import { isValidYouTubeUrl } from "@/lib/youtube.js";
 
-const BLOOM_LABEL: Record<string, string> = {
-  remember: "Remember",
-  understand: "Understand",
-  apply: "Apply",
-  analyze: "Analyze",
-  evaluate: "Evaluate",
-  create: "Create",
-};
+function formatDuration(seconds: number | null): string {
+  if (seconds === null) return "Unknown duration";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  const s = seconds % 60;
+  return s === 0 ? `${m}m` : `${m}m ${s}s`;
+}
+
+function formatDate(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+}
+
+type PageState =
+  | { stage: "idle" }
+  | { stage: "submitting" }
+  | { stage: "done"; resource: IngestedResource }
+  | { stage: "error"; kind: string; message: string };
 
 export default function Home() {
   const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
-  const [resource, setResource] = useState<MockLearningResource | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState("");
+  const [state, setState] = useState<PageState>({ stage: "idle" });
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
+    setValidationError("");
 
-    if (!isValidYouTubeUrl(url)) {
-      setError("Please paste a valid YouTube URL to import this Learning Resource.");
+    const trimmed = url.trim();
+    if (!isValidYouTubeUrl(trimmed)) {
+      setValidationError("Please paste a valid YouTube URL to import this Learning Resource.");
       return;
     }
 
-    setLoading(true);
-    setTimeout(() => {
-      setResource(buildMockLearningResource(url));
-      setLoading(false);
-    }, 800);
+    setState({ stage: "submitting" });
+
+    try {
+      const res = await fetch("/api/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: trimmed }),
+      });
+
+      const data = (await res.json()) as IngestResult;
+
+      if (data.ok) {
+        setState({ stage: "done", resource: data.resource });
+      } else {
+        setState({ stage: "error", kind: data.kind, message: data.message });
+      }
+    } catch {
+      setState({
+        stage: "error",
+        kind: "network",
+        message: "Something went wrong connecting to the import service. Please try again.",
+      });
+    }
   }
 
   function handleReset() {
-    setResource(null);
+    setState({ stage: "idle" });
     setUrl("");
-    setError("");
+    setValidationError("");
   }
 
-  if (resource) {
-    return <ResourceSummary resource={resource} onReset={handleReset} />;
+  if (state.stage === "done") {
+    return <ResourceView resource={state.resource} onReset={handleReset} />;
+  }
+
+  if (state.stage === "error") {
+    return <ErrorView kind={state.kind} message={state.message} onReset={handleReset} />;
   }
 
   return (
@@ -68,34 +101,31 @@ export default function Home() {
               value={url}
               onChange={(e) => {
                 setUrl(e.target.value);
-                setError("");
+                setValidationError("");
               }}
               aria-label="YouTube URL"
-              aria-invalid={!!error}
+              aria-invalid={!!validationError}
               className="flex-1"
+              disabled={state.stage === "submitting"}
             />
-            <Button type="submit" disabled={loading || !url.trim()}>
-              {loading ? "Analyzing…" : "Import"}
+            <Button type="submit" disabled={state.stage === "submitting" || !url.trim()}>
+              {state.stage === "submitting" ? "Importing…" : "Import"}
             </Button>
           </div>
-          {error && <p className="text-destructive text-sm">{error}</p>}
+          {validationError && <p className="text-destructive text-sm">{validationError}</p>}
         </form>
 
         <p className="text-muted-foreground text-center text-xs">
-          Supports youtube.com and youtu.be links
+          Supports youtube.com and youtu.be links · A transcript is required to build a Learning Map
         </p>
       </div>
     </main>
   );
 }
 
-function ResourceSummary({
-  resource,
-  onReset,
-}: {
-  resource: MockLearningResource;
-  onReset: () => void;
-}) {
+function ResourceView({ resource, onReset }: { resource: IngestedResource; onReset: () => void }) {
+  const { metadata, transcript, transcriptAvailable, provenance, freshness } = resource;
+
   return (
     <main className="flex min-h-screen flex-col items-center px-4 py-16">
       <div className="w-full max-w-2xl space-y-6">
@@ -106,72 +136,110 @@ function ResourceSummary({
           >
             ← Import another
           </button>
-          <Badge variant="secondary">Analyzed</Badge>
+          <div className="flex items-center gap-2">
+            {freshness.isStale && (
+              <Badge variant="outline" className="text-xs">
+                Stale
+              </Badge>
+            )}
+            <Badge variant="secondary">Imported</Badge>
+          </div>
         </div>
 
         <Card>
           <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <CardTitle className="text-xl">{resource.title}</CardTitle>
-                <CardDescription>
-                  {resource.channelName} · {formatDuration(resource.durationSeconds)}
-                </CardDescription>
-              </div>
+            <div className="space-y-1">
+              <CardTitle className="text-xl">{metadata.title}</CardTitle>
+              <CardDescription>
+                {metadata.channelName}
+                {metadata.durationSeconds !== null && ` · ${formatDuration(metadata.durationSeconds)}`}
+                {metadata.publishedAt && ` · ${formatDate(metadata.publishedAt)}`}
+              </CardDescription>
             </div>
           </CardHeader>
+
           <CardContent className="space-y-6">
-            <p className="text-muted-foreground text-sm leading-relaxed">{resource.summary}</p>
-
-            <Separator />
-
-            <div className="space-y-3">
-              <h2 className="text-sm font-medium">Outcome Candidates</h2>
-              <p className="text-muted-foreground text-xs">
-                Select or refine these into your Learning Outcomes to drive the Learning Map.
-              </p>
-              <ul className="space-y-2">
-                {resource.outcomeCandidates.map((candidate) => (
-                  <li
-                    key={candidate.id}
-                    className="bg-muted/50 flex items-start gap-3 rounded-lg px-4 py-3"
-                  >
-                    <Badge variant="outline" className="mt-0.5 shrink-0 text-xs">
-                      {BLOOM_LABEL[candidate.bloomLevel]}
-                    </Badge>
-                    <span className="text-sm">{candidate.label}</span>
-                  </li>
-                ))}
-              </ul>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span>
+                Transcript:{" "}
+                <span className={transcriptAvailable ? "text-foreground" : "text-destructive"}>
+                  {transcriptAvailable ? `${transcript?.length ?? 0} segments` : "Not available"}
+                </span>
+              </span>
+              <span>·</span>
+              <span>Fetched {new Date(provenance.fetchedAt).toLocaleTimeString()}</span>
+              <span>·</span>
+              <span>via {provenance.metadataSource === "youtube-data-api" ? "YouTube API" : "oEmbed"}</span>
             </div>
 
-            <Separator />
-
-            <div className="space-y-3">
-              <h2 className="text-sm font-medium">Resource Segments</h2>
-              <p className="text-muted-foreground text-xs">
-                High-fit segments identified for your Learning Queue.
-              </p>
-              <ul className="space-y-2">
-                {resource.segments.map((segment) => (
-                  <li key={segment.id} className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground font-mono text-xs">
-                        {formatDuration(segment.startSeconds)}–{formatDuration(segment.endSeconds)}
-                      </span>
-                      <span className="text-sm font-medium">{segment.label}</span>
-                    </div>
-                    <p className="text-muted-foreground text-xs">{segment.fitReason}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {transcript && transcript.length > 0 && (
+              <>
+                <Separator />
+                <div className="space-y-3">
+                  <h2 className="text-sm font-medium">Transcript Preview</h2>
+                  <p className="text-muted-foreground text-xs">
+                    First 5 segments — full transcript cached for Learning Map analysis.
+                  </p>
+                  <ul className="space-y-2">
+                    {transcript.slice(0, 5).map((seg, i) => (
+                      <li key={i} className="flex gap-3 text-sm">
+                        <span className="text-muted-foreground font-mono text-xs w-12 shrink-0 pt-0.5">
+                          {formatDuration(Math.floor(seg.startSeconds))}
+                        </span>
+                        <span>{seg.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
 
         <p className="text-muted-foreground text-center text-xs">
-          This is a mocked analysis. Live analysis runs in the Learning Queue.
+          Resource cached locally · Outcome Candidates and Learning Map analysis coming next
         </p>
+      </div>
+    </main>
+  );
+}
+
+function ErrorView({
+  kind,
+  message,
+  onReset,
+}: {
+  kind: string;
+  message: string;
+  onReset: () => void;
+}) {
+  const icon: Record<string, string> = {
+    "no-transcript": "No transcript",
+    private: "Private or restricted",
+    unsupported: "Not supported",
+    network: "Connection error",
+  };
+
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center px-4 py-24">
+      <div className="w-full max-w-lg space-y-6">
+        <Card>
+          <CardHeader>
+            <Badge variant="outline" className="w-fit">
+              {icon[kind] ?? "Error"}
+            </Badge>
+            <CardTitle className="text-lg">This resource can&apos;t be imported</CardTitle>
+            <CardDescription>{message}</CardDescription>
+          </CardHeader>
+        </Card>
+        <div className="text-center">
+          <button
+            onClick={onReset}
+            className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+          >
+            ← Try a different URL
+          </button>
+        </div>
       </div>
     </main>
   );
