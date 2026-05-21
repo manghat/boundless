@@ -1,6 +1,6 @@
 ## Package manager
 
-Use **bun** for all installs, scripts, and workspace commands. Never use npm or yarn.
+Use **bun** for all installs, scripts, and workspace commands. Never use npm, yarn, or npx. Use `bunx` instead of `npx` for one-off package execution (e.g. `bunx shadcn@latest`, `bunx create-next-app`).
 
 ## Agent skills
 
