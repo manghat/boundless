@@ -1,3 +1,7 @@
+## Package manager
+
+Use **bun** for all installs, scripts, and workspace commands. Never use npm or yarn.
+
 ## Agent skills
 
 ### Issue tracker

@@ -1,0 +1,14 @@
+{
+  "name": "@broadly/web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prototype": "bun prototype-learning-loop/server.ts"
+  },
+  "dependencies": {
+    "@broadly/domain": "workspace:*",
+    "@broadly/db": "workspace:*",
+    "@broadly/ui": "workspace:*"
+  }
+}

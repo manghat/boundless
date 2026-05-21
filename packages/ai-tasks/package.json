@@ -1,0 +1,15 @@
+{
+  "name": "@broadly/ai-tasks",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@broadly/domain": "workspace:*",
+    "@broadly/observability": "workspace:*",
+    "ai": "^6.0.188",
+    "zod": "^4.4.3"
+  }
+}

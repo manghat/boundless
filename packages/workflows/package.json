@@ -1,0 +1,15 @@
+{
+  "name": "@broadly/workflows",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@broadly/domain": "workspace:*",
+    "@broadly/db": "workspace:*",
+    "@broadly/ai-tasks": "workspace:*",
+    "@broadly/observability": "workspace:*"
+  }
+}

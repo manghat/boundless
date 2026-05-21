@@ -1,0 +1,13 @@
+{
+  "name": "@broadly/worker",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@broadly/domain": "workspace:*",
+    "@broadly/db": "workspace:*",
+    "@broadly/workflows": "workspace:*",
+    "@broadly/ai-tasks": "workspace:*",
+    "@broadly/observability": "workspace:*"
+  }
+}
