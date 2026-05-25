@@ -1,8 +1,5 @@
 import { generateText, Output } from "ai";
 import type { LanguageModel } from "ai";
-import { anthropic } from "@ai-sdk/anthropic";
-import { openai } from "@ai-sdk/openai";
-import { google } from "@ai-sdk/google";
 import type { ZodType } from "zod";
 
 export interface TaskDefinition<TOutput> {
@@ -41,7 +38,26 @@ export interface TaskRunOptions {
   timeoutMs?: number;
 }
 
+export const DEFAULT_MODEL_ID = "google/gemini-3-flash";
+
+// Plain model ids are routed through Vercel AI Gateway by the AI SDK.
+export const MODELS = {
+  production: DEFAULT_MODEL_ID,
+} as const;
+
+export type SupportedProvider = keyof typeof MODELS;
+
+export const DEFAULT_MODEL: LanguageModel = MODELS.production;
+
 export async function runTask<TOutput>(
+  task: TaskDefinition<TOutput>,
+  input: Record<string, unknown>,
+  options: TaskRunOptions = {},
+): Promise<TaskRunResult<TOutput>> {
+  return runTaskWithModel(task, input, DEFAULT_MODEL, options);
+}
+
+export async function runTaskWithModel<TOutput>(
   task: TaskDefinition<TOutput>,
   input: Record<string, unknown>,
   model: LanguageModel,
@@ -79,15 +95,3 @@ export async function runTask<TOutput>(
     throw new TaskRunError(task.name, err);
   }
 }
-
-// Pre-configured model instances — each reads its API key from the environment:
-//   ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_GENERATIVE_AI_API_KEY
-export const MODELS = {
-  anthropic: anthropic("claude-sonnet-4-5-20250929"),
-  openai: openai("gpt-4o"),
-  google: google("gemini-2.5-flash"),
-} as const;
-
-export type SupportedProvider = keyof typeof MODELS;
-
-export const DEFAULT_MODEL = MODELS.anthropic;

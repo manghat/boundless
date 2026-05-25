@@ -1,8 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { generateText, Output } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { z } from "zod";
-import { runTask, type TaskDefinition } from "../runner/index.js";
+import {
+  DEFAULT_MODEL,
+  DEFAULT_MODEL_ID,
+  MODELS,
+  runTaskWithModel,
+  type TaskDefinition,
+} from "../runner/index.js";
 
 const greetingSchema = z.object({
   greeting: z.string(),
@@ -34,16 +39,28 @@ function makeMockModel(output: GreetingOutput) {
 }
 
 describe("runTask", () => {
+  it("defaults production task execution to the canonical Vercel AI Gateway model id", () => {
+    expect(DEFAULT_MODEL_ID).toBe("google/gemini-3-flash");
+    expect(DEFAULT_MODEL).toBe(DEFAULT_MODEL_ID);
+    expect(MODELS.production).toBe(DEFAULT_MODEL_ID);
+  });
+
+  it("keeps direct model injection out of the public package API", async () => {
+    const publicApi = await import("../index.js");
+
+    expect("runTaskWithModel" in publicApi).toBe(false);
+  });
+
   it("returns validated structured output", async () => {
     const expected: GreetingOutput = { greeting: "Bonjour", language: "French" };
-    const result = await runTask(greetingTask, { language: "French" }, makeMockModel(expected));
+    const result = await runTaskWithModel(greetingTask, { language: "French" }, makeMockModel(expected));
 
     expect(result.output.greeting).toBe("Bonjour");
     expect(result.output.language).toBe("French");
   });
 
   it("records input and output token usage", async () => {
-    const result = await runTask(
+    const result = await runTaskWithModel(
       greetingTask,
       { language: "Spanish" },
       makeMockModel({ greeting: "Hola", language: "Spanish" })
@@ -54,7 +71,7 @@ describe("runTask", () => {
   });
 
   it("records latency in milliseconds", async () => {
-    const result = await runTask(
+    const result = await runTaskWithModel(
       greetingTask,
       { language: "German" },
       makeMockModel({ greeting: "Hallo", language: "German" })
@@ -65,7 +82,7 @@ describe("runTask", () => {
   });
 
   it("includes task name and version in run metadata", async () => {
-    const result = await runTask(
+    const result = await runTaskWithModel(
       greetingTask,
       { language: "Italian" },
       makeMockModel({ greeting: "Ciao", language: "Italian" })
@@ -83,7 +100,7 @@ describe("runTask", () => {
     });
 
     await expect(
-      runTask(greetingTask, { language: "Japanese" }, failingModel)
+      runTaskWithModel(greetingTask, { language: "Japanese" }, failingModel)
     ).rejects.toMatchObject({
       taskName: "generate-greeting",
       cause: expect.objectContaining({ message: "Provider unavailable" }),
