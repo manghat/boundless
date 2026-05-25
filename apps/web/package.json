@@ -14,6 +14,7 @@
     "@broadly/db": "workspace:*",
     "@broadly/domain": "workspace:*",
     "@broadly/workflows": "workspace:*",
+    "better-auth": "^1.6.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "geist": "^1.3.1",

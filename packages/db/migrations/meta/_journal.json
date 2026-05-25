@@ -8,6 +8,13 @@
       "when": 1779720039706,
       "tag": "0000_learning_resource_import_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1779720875941,
+      "tag": "0001_better_auth_tables",
+      "breakpoints": true
     }
   ]
 }
