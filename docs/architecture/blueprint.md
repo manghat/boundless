@@ -195,8 +195,9 @@ Guardrails:
 - rejected commands rollback optimistic state with learner-friendly recovery
 - stale projection versions are ignored
 - pending states are gentle and specific
-- polling is the v1 update mechanism
-- projection APIs should remain SSE-ready for future server-to-client streaming
+- SSE is the preferred first live-update mechanism for post-command projection changes
+- polling remains the fallback and compatibility path
+- WebSockets stay out of scope unless bidirectional realtime interaction becomes necessary
 
 ## Privacy And Tenancy
 
@@ -300,9 +301,10 @@ These decisions should be made through implementation ADRs when the relevant iss
 - concrete ORM/query builder
 - concrete deployment target
 - production dependency choices (excluding AI task runner SDK — see ADR 0026)
-- whether and when to add SSE
 - whether and when to add a separate broker
 - whether and when to add a graph database or vector store
+
+For the issue-facing stack summary, see [Stack Freeze](./stack-freeze.md).
 
 ## Decision References
 
@@ -332,3 +334,11 @@ These decisions should be made through implementation ADRs when the relevant iss
 - [ADR 0024: Typed Postgres access with reviewed migrations](../adr/0024-typed-postgres-access-with-reviewed-migrations.md)
 - [ADR 0025: Clean monorepo module boundaries](../adr/0025-clean-monorepo-module-boundaries.md)
 - [ADR 0026: Vercel AI SDK for AI task runner implementation](../adr/0026-vercel-ai-sdk-for-task-runner.md)
+- [ADR 0027: Neon as managed Postgres provider](../adr/0027-neon-managed-postgres-provider.md)
+- [ADR 0028: Better Auth behind AuthContext](../adr/0028-better-auth-provider-behind-auth-context.md)
+- [ADR 0029: Drizzle for typed Postgres access](../adr/0029-drizzle-for-typed-postgres-access.md)
+- [ADR 0030: Vercel for web deployment](../adr/0030-vercel-for-web-deployment.md)
+- [ADR 0031: Next streaming and SSE-first projection updates](../adr/0031-next-streaming-and-sse-first-projection-updates.md)
+- [ADR 0032: Gemini 3 Flash as default AI model](../adr/0032-gemini-3-flash-default-ai-model.md)
+- [ADR 0033: Vercel AI Gateway for production AI routing](../adr/0033-vercel-ai-gateway-for-production-ai-routing.md)
+- [ADR 0034: PostHog for product analytics](../adr/0034-posthog-for-product-analytics.md)

@@ -2,6 +2,12 @@
 
 Issues and PRDs for this repo live as GitHub issues in `manghat/boundless`. Use the `gh` CLI for all operations.
 
+## Stack alignment
+
+Before creating, refining, or picking up an implementation issue, read `docs/architecture/stack-freeze.md`. Issues must follow the frozen stack and must not introduce deferred stack decisions by implication.
+
+If an issue needs a new production dependency, auth provider, ORM/query builder, deployment target, SSE, broker, graph database, vector store, analytics store, search store, or Python runtime, record that as an explicit stack decision and link the implementation ADR before coding.
+
 ## Conventions
 
 - **Create an issue**: `gh issue create --repo manghat/boundless --title "..." --body "..."`

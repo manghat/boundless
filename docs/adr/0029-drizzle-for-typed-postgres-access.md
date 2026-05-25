@@ -1,0 +1,3 @@
+# Drizzle for typed Postgres access
+
+Broadly Learning will use Drizzle for typed Postgres schema, migrations, and repository queries in `packages/db`, including Better Auth's Drizzle adapter against the same Postgres database. Drizzle fits the TypeScript-first stack, keeps schema and migrations reviewable in Git, works with Neon-hosted Postgres, and preserves the explicit transaction and outbox style required by the learning workflow architecture; imports from Drizzle should stay behind `packages/db` or the auth boundary rather than leaking into `packages/domain`, workflows, AI tasks, or UI code.

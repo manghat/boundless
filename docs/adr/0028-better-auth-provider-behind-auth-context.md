@@ -1,0 +1,3 @@
+# Better Auth behind AuthContext
+
+Broadly Learning will use Better Auth as the concrete authentication provider while keeping product code dependent on the existing AuthContext boundary. Better Auth owns authentication concerns such as users, accounts, sessions, verification, and provider flows; Broadly maps the authenticated user into domain records and AuthContext values for learner identity, workspace identity, session identity, and actor type so workflows, projections, AI tasks, and domain types do not depend on Better Auth APIs. The first hosted version will support Google OAuth only for any Google account, so successful login implies verified identity; allowlists, email/password, magic links, passkeys, SSO, organizations, and role administration are deferred.
