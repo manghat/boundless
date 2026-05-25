@@ -1,4 +1,4 @@
-export { runTask, TaskRunError, DEFAULT_MODEL } from "./runner/index.js";
+export { runTask, TaskRunError, DEFAULT_MODEL, DEFAULT_MODEL_ID } from "./runner/index.js";
 export type { TaskDefinition, TaskRunResult } from "./runner/index.js";
 
 export * from "./tasks/resource-understanding/index.js";
