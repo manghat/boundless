@@ -1,0 +1,46 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { getTableName } from "drizzle-orm";
+import {
+  learningEvents,
+  learningResourceProjections,
+  outboxRecords,
+} from "../schema.js";
+import {
+  DrizzleLearningResourceImportStore,
+  createLearningResourceImportStore,
+} from "../postgres-learning-resource-import-store.js";
+
+describe("Drizzle learning resource import schema", () => {
+  it("defines the event, projection, and outbox tables used by the import ledger", () => {
+    expect(getTableName(learningEvents)).toBe("learning_events");
+    expect(getTableName(learningResourceProjections)).toBe("learning_resource_projections");
+    expect(getTableName(outboxRecords)).toBe("outbox_records");
+  });
+
+  it("keeps the reviewed migration for the import ledger in Git", () => {
+    const migrationPath = join(
+      process.cwd(),
+      "packages/db/migrations/0001_learning_resource_import_ledger.sql",
+    );
+
+    expect(existsSync(migrationPath)).toBe(true);
+    const migration = readFileSync(migrationPath, "utf8");
+    expect(migration).toContain("create table if not exists learning_events");
+    expect(migration).toContain("create table if not exists learning_resource_projections");
+    expect(migration).toContain("create table if not exists outbox_records");
+    expect(migration).toContain("primary key (workspace_id, resource_id)");
+    expect(migration).toContain("references learning_events(event_id)");
+  });
+});
+
+describe("createLearningResourceImportStore", () => {
+  it("uses the Drizzle Postgres store when DATABASE_URL is configured", () => {
+    const store = createLearningResourceImportStore({
+      DATABASE_URL: "postgres://user:pass@example.neon.tech/broadly?sslmode=require",
+    });
+
+    expect(store).toBeInstanceOf(DrizzleLearningResourceImportStore);
+  });
+});

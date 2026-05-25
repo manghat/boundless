@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { InMemoryLearningResourceImportStore } from "@broadly/db";
+import { createLearningResourceImportStore } from "@broadly/db";
 import { ActorType, type AuthContext } from "@broadly/domain";
 import { CommandRejectionReason, handleImportLearningResource } from "@broadly/workflows";
 import { ingestYouTubeResource } from "@/lib/ingest";
 
-const importStore = new InMemoryLearningResourceImportStore();
+const importStore = createLearningResourceImportStore();
 
 export async function POST(req: NextRequest) {
   let body: unknown;
