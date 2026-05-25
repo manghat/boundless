@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
+import { LearnerCalibration } from "@/components/learner-calibration";
+import { EMPTY_CALIBRATION, type CalibrationState } from "@/lib/calibration";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import type { IngestResult, IngestedResource } from "@/lib/ingest";
 import {
@@ -139,6 +141,7 @@ function ResourceView({ resource, onReset }: { resource: IngestedResource; onRes
     buildOutcomeSelectionState(OUTCOME_SELECTION_MODEL)
   );
   const [refinedPrimaryLabel, setRefinedPrimaryLabel] = useState("");
+  const [calibration, setCalibration] = useState<CalibrationState>(EMPTY_CALIBRATION);
 
   function handleSelectPrimary(candidateId: string) {
     const secondaryIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
@@ -245,6 +248,17 @@ function ResourceView({ resource, onReset }: { resource: IngestedResource; onRes
               onToggleSecondary={handleToggleSecondary}
               onRefinedLabelChange={handleRefinedLabelChange}
             />
+
+            {outcomeSelection.primaryOutcome && (
+              <>
+                <Separator />
+                <LearnerCalibration
+                  state={calibration}
+                  onChange={setCalibration}
+                  primaryOutcomeLabel={outcomeSelection.primaryOutcome.label}
+                />
+              </>
+            )}
           </CardContent>
         </Card>
 
