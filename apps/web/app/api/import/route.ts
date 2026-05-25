@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { InMemoryLearningResourceImportStore } from "@broadly/db";
+import { ActorType, type AuthContext } from "@broadly/domain";
+import { CommandRejectionReason, handleImportLearningResource } from "@broadly/workflows";
 import { ingestYouTubeResource } from "@/lib/ingest";
+
+const importStore = new InMemoryLearningResourceImportStore();
 
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -14,11 +19,44 @@ export async function POST(req: NextRequest) {
   }
 
   const url = (body as { url: string }).url.trim();
-  const result = await ingestYouTubeResource(url);
+  const result = await handleImportLearningResource(
+    authContextFromRequest(req),
+    { resourceUrl: url },
+    {
+      importResource: ingestYouTubeResource,
+      store: importStore,
+    },
+  );
 
-  if (!result.ok) {
-    return NextResponse.json(result, { status: 422 });
+  if (result.status === "rejected") {
+    return NextResponse.json(
+      { ok: false, kind: result.reason, message: commandRejectionMessage(result.reason) },
+      { status: 401 },
+    );
   }
 
-  return NextResponse.json(result);
+  if (!result.value.ok) {
+    return NextResponse.json(result.value, { status: 422 });
+  }
+
+  return NextResponse.json(result.value);
+}
+
+function authContextFromRequest(req: NextRequest): AuthContext {
+  return {
+    learnerId: req.headers.get("x-learner-id") ?? "demo-learner",
+    workspaceId: req.headers.get("x-workspace-id") ?? "demo-workspace",
+    sessionId: req.headers.get("x-session-id") ?? "demo-session",
+    actorType: ActorType.Learner,
+  };
+}
+
+function commandRejectionMessage(reason: CommandRejectionReason): string {
+  if (reason === CommandRejectionReason.MissingAuthContext) {
+    return "Your learning session could not be found. Please refresh and try again.";
+  }
+  if (reason === CommandRejectionReason.InvalidScope) {
+    return "Your learning workspace could not be verified. Please refresh and try again.";
+  }
+  return "This learning action is not available. Please refresh and try again.";
 }
