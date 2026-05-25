@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
-import type { IngestedResource } from "./types.js";
+import type { IngestedResource } from "./types";
 
 // Cache lives at project root .cache/youtube so it's gitignore-able but workspace-wide
 const CACHE_DIR = join(process.cwd(), ".cache", "youtube");

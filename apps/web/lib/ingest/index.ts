@@ -1,8 +1,8 @@
-import { extractVideoId, isValidYouTubeUrl } from "../youtube.js";
-import { fetchYouTubeMetadata } from "./youtube-metadata.js";
-import { fetchYouTubeTranscript, durationFromSegments } from "./youtube-transcript.js";
-import { readFromCache, writeToCache } from "./cache.js";
-import { FRESHNESS_DAYS, type IngestResult, type IngestedResource, type ResourceFreshness } from "./types.js";
+import { extractVideoId, isValidYouTubeUrl } from "../youtube";
+import { fetchYouTubeMetadata } from "./youtube-metadata";
+import { fetchYouTubeTranscript, durationFromSegments } from "./youtube-transcript";
+import { readFromCache, writeToCache } from "./cache";
+import { FRESHNESS_DAYS, type IngestResult, type IngestedResource, type ResourceFreshness } from "./types";
 
 function buildFreshness(fetchedAt: string): ResourceFreshness {
   const ageMs = Date.now() - new Date(fetchedAt).getTime();
@@ -88,4 +88,4 @@ export async function ingestYouTubeResource(url: string): Promise<IngestResult> 
   return { ok: true, resource };
 }
 
-export type { IngestResult, IngestedResource, TranscriptSegment } from "./types.js";
+export type { IngestResult, IngestedResource, TranscriptSegment } from "./types";

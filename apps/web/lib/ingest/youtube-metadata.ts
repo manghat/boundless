@@ -1,4 +1,4 @@
-import type { YouTubeResourceMetadata, MetadataSource } from "./types.js";
+import type { YouTubeResourceMetadata, MetadataSource } from "./types";
 
 type OEmbedResponse = {
   title: string;

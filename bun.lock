@@ -33,6 +33,7 @@
         "youtube-transcript": "^1.3.1",
       },
       "devDependencies": {
+        "@broadly/ai-tasks": "workspace:*",
         "@tailwindcss/postcss": "^4.0.0",
         "@types/node": "^22.0.0",
         "@types/react": "^19.0.0",

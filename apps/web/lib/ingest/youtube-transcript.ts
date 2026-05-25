@@ -1,5 +1,5 @@
 import { YoutubeTranscript, type TranscriptResponse } from "youtube-transcript";
-import type { TranscriptSegment } from "./types.js";
+import type { TranscriptSegment } from "./types";
 
 export type TranscriptResult =
   | { available: true; segments: TranscriptSegment[] }

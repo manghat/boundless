@@ -31,6 +31,7 @@ describe("packages/domain dependency boundary", () => {
         const match = line.match(/from\s+["']([^"']+)["']/);
         if (!match) continue;
         const specifier = match[1];
+        if (!specifier) continue;
         // Allow relative imports and node builtins; reject anything else
         if (!specifier.startsWith(".") && !specifier.startsWith("node:")) {
           violations.push(`${file}: ${line.trim()}`);

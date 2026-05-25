@@ -6,7 +6,15 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
+import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import type { IngestResult, IngestedResource } from "@/lib/ingest";
+import {
+  buildOutcomeSelectionModel,
+  buildOutcomeSelectionState,
+  saveSecondaryOutcomes,
+  selectPrimaryOutcome,
+} from "@/lib/outcome-selection";
 import { isValidYouTubeUrl } from "@/lib/youtube";
 
 function formatDuration(seconds: number | null): string {
@@ -28,6 +36,8 @@ type PageState =
   | { stage: "submitting" }
   | { stage: "done"; resource: IngestedResource }
   | { stage: "error"; kind: string; message: string };
+
+const OUTCOME_SELECTION_MODEL = buildOutcomeSelectionModel(demoOutcomeCandidateGeneration);
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -125,6 +135,38 @@ export default function Home() {
 
 function ResourceView({ resource, onReset }: { resource: IngestedResource; onReset: () => void }) {
   const { metadata, transcript, transcriptAvailable, provenance, freshness } = resource;
+  const [outcomeSelection, setOutcomeSelection] = useState(() =>
+    buildOutcomeSelectionState(OUTCOME_SELECTION_MODEL)
+  );
+  const [refinedPrimaryLabel, setRefinedPrimaryLabel] = useState("");
+
+  function handleSelectPrimary(candidateId: string) {
+    const secondaryIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
+    const nextSelection = selectPrimaryOutcome(outcomeSelection, candidateId, secondaryIds);
+    setOutcomeSelection(nextSelection);
+    setRefinedPrimaryLabel(nextSelection.primaryOutcome?.label ?? "");
+  }
+
+  function handleToggleSecondary(candidateId: string) {
+    const currentIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
+    const nextIds = currentIds.includes(candidateId)
+      ? currentIds.filter((id) => id !== candidateId)
+      : [...currentIds, candidateId];
+
+    setOutcomeSelection(saveSecondaryOutcomes(outcomeSelection, nextIds));
+  }
+
+  function handleRefinedLabelChange(label: string) {
+    setRefinedPrimaryLabel(label);
+    if (!outcomeSelection.primaryOutcome) return;
+
+    const secondaryIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
+    setOutcomeSelection(
+      selectPrimaryOutcome(outcomeSelection, outcomeSelection.primaryOutcome.candidateId, secondaryIds, {
+        refinedLabel: label,
+      })
+    );
+  }
 
   return (
     <main className="flex min-h-screen flex-col items-center px-4 py-16">
@@ -193,11 +235,21 @@ function ResourceView({ resource, onReset }: { resource: IngestedResource; onRes
                 </div>
               </>
             )}
+
+            <Separator />
+            <OutcomeSelectionPanel
+              model={OUTCOME_SELECTION_MODEL}
+              selection={outcomeSelection}
+              refinedLabel={refinedPrimaryLabel}
+              onSelectPrimary={handleSelectPrimary}
+              onToggleSecondary={handleToggleSecondary}
+              onRefinedLabelChange={handleRefinedLabelChange}
+            />
           </CardContent>
         </Card>
 
         <p className="text-muted-foreground text-center text-xs">
-          Resource cached locally · Outcome Candidates and Learning Map analysis coming next
+          Resource cached locally · Learning Map analysis coming next
         </p>
       </div>
     </main>
