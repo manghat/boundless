@@ -22,16 +22,19 @@ describe("Drizzle learning resource import schema", () => {
   it("keeps the reviewed migration for the import ledger in Git", () => {
     const migrationPath = join(
       process.cwd(),
-      "packages/db/migrations/0001_learning_resource_import_ledger.sql",
+      "packages/db/migrations/0000_learning_resource_import_ledger.sql",
     );
 
     expect(existsSync(migrationPath)).toBe(true);
     const migration = readFileSync(migrationPath, "utf8");
-    expect(migration).toContain("create table if not exists learning_events");
-    expect(migration).toContain("create table if not exists learning_resource_projections");
-    expect(migration).toContain("create table if not exists outbox_records");
-    expect(migration).toContain("primary key (workspace_id, resource_id)");
-    expect(migration).toContain("references learning_events(event_id)");
+    expect(migration).toContain('CREATE TABLE "learning_events"');
+    expect(migration).toContain('CREATE TABLE "learning_resource_projections"');
+    expect(migration).toContain('CREATE TABLE "outbox_records"');
+    expect(migration).toContain(
+      'CONSTRAINT "learning_resource_projections_pk" PRIMARY KEY("workspace_id","resource_id")',
+    );
+    expect(migration).toContain('REFERENCES "public"."learning_events"("event_id")');
+    expect(migration).toContain("ON DELETE cascade");
   });
 });
 

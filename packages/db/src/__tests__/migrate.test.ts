@@ -7,7 +7,8 @@ describe("db:migrate entrypoint", () => {
   it("exposes the committed migrations folder", () => {
     const folder = defaultMigrationsFolder();
     expect(existsSync(folder)).toBe(true);
-    expect(existsSync(join(folder, "0001_learning_resource_import_ledger.sql"))).toBe(true);
+    expect(existsSync(join(folder, "0000_learning_resource_import_ledger.sql"))).toBe(true);
+    expect(existsSync(join(folder, "meta", "_journal.json"))).toBe(true);
   });
 
   it("is wired as a bun script in packages/db/package.json", () => {
