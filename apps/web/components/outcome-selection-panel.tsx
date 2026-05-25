@@ -19,6 +19,7 @@ const BLOOM_LABELS: Record<BloomLevel, string> = {
 
 const STATUS_LABELS: Record<OutcomeCandidateStatus, string> = {
   supported: "Supported",
+  partial: "Partial",
   extension: "Extension",
 };
 

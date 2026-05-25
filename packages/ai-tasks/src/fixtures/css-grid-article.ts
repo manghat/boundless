@@ -28,6 +28,7 @@ export const outcomeCandidateGeneration: OutcomeCandidateGenerationOutput = {
     { label: "Explain how fr units, repeat(), and minmax() interact to define grid tracks", bloomLevel: "understand", rationale: "These are covered in depth with worked examples." },
     { label: "Design a named-area grid layout for a common page structure", bloomLevel: "apply", rationale: "Template areas section provides enough to build and customize." },
   ],
+  partial: [],
   extension: [
     { label: "Audit a production layout for grid vs flexbox suitability and justify the choice", bloomLevel: "evaluate", coverageGap: "The article describes Grid features but does not deeply compare when to choose Grid over Flexbox." },
   ],

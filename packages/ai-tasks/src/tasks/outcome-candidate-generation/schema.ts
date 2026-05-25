@@ -12,6 +12,13 @@ export interface SupportedOutcomeCandidate {
   rationale: string;
 }
 
+export interface PartialOutcomeCandidate {
+  label: string;
+  bloomLevel: BloomLevel;
+  rationale: string;
+  coverageGap: string;
+}
+
 export interface ExtensionOutcomeCandidate {
   label: string;
   bloomLevel: BloomLevel;
@@ -20,6 +27,7 @@ export interface ExtensionOutcomeCandidate {
 
 export interface OutcomeCandidateGenerationOutput {
   supported: SupportedOutcomeCandidate[];
+  partial: PartialOutcomeCandidate[];
   extension: ExtensionOutcomeCandidate[];
 }
 
@@ -51,6 +59,27 @@ export function parseOutcomeCandidateGeneration(raw: unknown): OutcomeCandidateG
     };
   });
 
+  const partial: PartialOutcomeCandidate[] = Array.isArray(obj["partial"])
+    ? (obj["partial"] as unknown[]).map((c, i) => {
+        const candidate = c as Record<string, unknown>;
+        if (
+          typeof candidate["label"] !== "string" ||
+          !BLOOM_LEVELS.includes(candidate["bloomLevel"] as BloomLevel) ||
+          typeof candidate["rationale"] !== "string" ||
+          typeof candidate["coverageGap"] !== "string" ||
+          candidate["coverageGap"].length === 0
+        ) {
+          throw new Error(`Invalid partial candidate at index ${i}`);
+        }
+        return {
+          label: candidate["label"],
+          bloomLevel: candidate["bloomLevel"] as BloomLevel,
+          rationale: candidate["rationale"],
+          coverageGap: candidate["coverageGap"],
+        };
+      })
+    : [];
+
   const extension: ExtensionOutcomeCandidate[] = Array.isArray(obj["extension"])
     ? (obj["extension"] as unknown[]).map((c, i) => {
         const candidate = c as Record<string, unknown>;
@@ -70,5 +99,5 @@ export function parseOutcomeCandidateGeneration(raw: unknown): OutcomeCandidateG
       })
     : [];
 
-  return { supported, extension };
+  return { supported, partial, extension };
 }

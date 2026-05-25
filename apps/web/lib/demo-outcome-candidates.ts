@@ -19,6 +19,16 @@ export const demoOutcomeCandidateGeneration: OutcomeCandidateGenerationOutput = 
       rationale: "The quicksort worst-case vs average-case section supports this analysis outcome.",
     },
   ],
+  partial: [
+    {
+      label: "Evaluate whether a complexity tradeoff is justified for a product constraint",
+      bloomLevel: "evaluate",
+      rationale:
+        "The video introduces worst-case and average-case tradeoffs, but does not fully walk through a defended evaluation.",
+      coverageGap:
+        "Learners still need a decision scenario where they weigh constraints and justify the tradeoff.",
+    },
+  ],
   extension: [
     {
       label: "Prove the formal definition of Big-O using epsilon-delta style arguments",

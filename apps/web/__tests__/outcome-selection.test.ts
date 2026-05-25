@@ -11,7 +11,7 @@ import {
 import { OutcomeSelectionPanel } from "../components/outcome-selection-panel";
 
 describe("buildOutcomeSelectionModel", () => {
-  it("groups supported and extension Outcome Candidates by Bloom Lens level", () => {
+  it("groups supported, partial, and extension Outcome Candidates by Bloom Lens level", () => {
     const model = buildOutcomeSelectionModel(outcomeCandidateGenerationFixture);
 
     expect(model.groups.map((group) => group.bloomLevel)).toEqual([
@@ -29,6 +29,13 @@ describe("buildOutcomeSelectionModel", () => {
     });
 
     expect(model.groups[3]?.candidates[0]).toMatchObject({
+      label: "Evaluate whether a complexity tradeoff is justified for a product constraint",
+      status: "partial",
+      rationale:
+        "The video introduces worst-case and average-case tradeoffs, but does not fully walk through a defended evaluation. Gap: Learners still need a decision scenario where they weigh constraints and justify the tradeoff.",
+    });
+
+    expect(model.groups[3]?.candidates[1]).toMatchObject({
       label: "Prove the formal definition of Big-O using epsilon-delta style arguments",
       status: "extension",
       rationale: "The video uses informal definitions only; formal proof techniques are not covered.",
@@ -101,6 +108,8 @@ describe("OutcomeSelectionPanel", () => {
     expect(html).toContain("Understand");
     expect(html).toContain("Supported");
     expect(html).toContain("Apply asymptotic notation to classify common algorithm complexities");
+    expect(html).toContain("Partial");
+    expect(html).toContain("Evaluate whether a complexity tradeoff is justified for a product constraint");
     expect(html).toContain("Extension");
     expect(html).toContain("Design an algorithm with provably optimal asymptotic complexity for a novel problem");
   });

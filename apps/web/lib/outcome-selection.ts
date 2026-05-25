@@ -1,6 +1,6 @@
 import type { BloomLevel, OutcomeCandidateGenerationOutput } from "@broadly/ai-tasks";
 
-export type OutcomeCandidateStatus = "supported" | "extension";
+export type OutcomeCandidateStatus = "supported" | "partial" | "extension";
 
 export type OutcomeSelectionCandidate = {
   id: string;
@@ -51,6 +51,13 @@ export function buildOutcomeSelectionModel(
       bloomLevel: candidate.bloomLevel,
       status: "supported" as const,
       rationale: candidate.rationale,
+    })),
+    ...output.partial.map((candidate, index) => ({
+      id: `partial-${index}`,
+      label: candidate.label,
+      bloomLevel: candidate.bloomLevel,
+      status: "partial" as const,
+      rationale: `${candidate.rationale} Gap: ${candidate.coverageGap}`,
     })),
     ...output.extension.map((candidate, index) => ({
       id: `extension-${index}`,

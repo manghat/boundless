@@ -28,6 +28,7 @@ export const outcomeCandidateGeneration: OutcomeCandidateGenerationOutput = {
     { label: "Explain why outer joins return NULL values and how to handle them", bloomLevel: "understand", rationale: "NULL semantics in outer joins are explicitly covered." },
     { label: "Choose the appropriate join type for a query requirement", bloomLevel: "analyze", rationale: "The tutorial contrasts join types with the same schema, supporting comparison analysis." },
   ],
+  partial: [],
   extension: [
     { label: "Optimize join performance on large tables using index strategy", bloomLevel: "evaluate", coverageGap: "The tutorial covers correctness only; query planning and index strategy are out of scope." },
   ],

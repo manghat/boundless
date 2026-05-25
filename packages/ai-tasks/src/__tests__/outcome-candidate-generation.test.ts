@@ -29,6 +29,36 @@ describe("OutcomeCandidateGeneration contract", () => {
     }
   });
 
+  it("parses partial candidates with a learning gap rationale", () => {
+    const result = parseOutcomeCandidateGeneration({
+      supported: [
+        {
+          label: "Explain Big-O notation with examples",
+          bloomLevel: "understand",
+          rationale: "The resource defines Big-O and walks through examples.",
+        },
+      ],
+      partial: [
+        {
+          label: "Evaluate whether one complexity tradeoff is worth another",
+          bloomLevel: "evaluate",
+          rationale: "The resource introduces tradeoffs but does not model a full evaluation decision.",
+          coverageGap: "Learners still need practice weighing constraints and defending a judgment.",
+        },
+      ],
+      extension: [],
+    });
+
+    expect(result.partial).toEqual([
+      {
+        label: "Evaluate whether one complexity tradeoff is worth another",
+        bloomLevel: "evaluate",
+        rationale: "The resource introduces tradeoffs but does not model a full evaluation decision.",
+        coverageGap: "Learners still need practice weighing constraints and defending a judgment.",
+      },
+    ]);
+  });
+
   it("rejects output missing supported candidates", () => {
     expect(() => parseOutcomeCandidateGeneration({ supported: [] })).toThrow();
     expect(() => parseOutcomeCandidateGeneration({})).toThrow();

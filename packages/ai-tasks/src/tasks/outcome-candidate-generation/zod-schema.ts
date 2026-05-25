@@ -6,6 +6,14 @@ export const outcomeCandidateGenerationZodSchema = z.object({
   supported: z
     .array(z.object({ label: z.string().min(1), bloomLevel, rationale: z.string() }))
     .min(1),
+  partial: z.array(
+    z.object({
+      label: z.string().min(1),
+      bloomLevel,
+      rationale: z.string().min(1),
+      coverageGap: z.string().min(1),
+    })
+  ),
   extension: z.array(
     z.object({ label: z.string().min(1), bloomLevel, coverageGap: z.string().min(1) })
   ),
