@@ -130,6 +130,8 @@ export const outboxRecords = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
     availableAt: timestamp("available_at", { withTimezone: true, mode: "string" }).notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    lastError: text("last_error"),
+    processedAt: timestamp("processed_at", { withTimezone: true, mode: "string" }),
   },
   (table) => [
     index("outbox_records_pending_idx").on(table.status, table.availableAt),
