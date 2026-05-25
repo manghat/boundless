@@ -6,6 +6,10 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun run src/migrate.ts"
+  },
   "dependencies": {
     "@broadly/domain": "workspace:*",
     "@neondatabase/serverless": "^1.1.0",
