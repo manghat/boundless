@@ -16,7 +16,7 @@ describe("db:migrate entrypoint", () => {
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
       scripts?: Record<string, string>;
     };
-    expect(pkg.scripts?.["db:migrate"]).toBe("bun run src/migrate.ts");
+    expect(pkg.scripts?.["db:migrate"]).toBe("bun --env-file=../../.env run src/migrate.ts");
     expect(pkg.scripts?.["db:generate"]).toBe("drizzle-kit generate");
   });
 });

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "bun run src/migrate.ts"
+    "db:migrate": "bun --env-file=../../.env run src/migrate.ts"
   },
   "dependencies": {
     "@broadly/domain": "workspace:*",

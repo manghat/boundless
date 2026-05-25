@@ -10,12 +10,14 @@ Hosted Postgres is Neon. Local development can use Neon branches or any Postgres
 
 Migration files live in [`migrations/`](./migrations) and are committed to Git.
 
+`DATABASE_URL` is read from the repo-root `.env` file (see `.env.example`). The migrate script passes `--env-file=../../.env` so it works regardless of where it's invoked from.
+
 ```bash
 # Generate a new migration from schema changes
 bun run --filter @broadly/db db:generate
 
-# Apply pending migrations against DATABASE_URL
-DATABASE_URL=postgres://... bun run --filter @broadly/db db:migrate
+# Apply pending migrations (reads DATABASE_URL from root .env)
+bun run --filter @broadly/db db:migrate
 ```
 
 The migration entrypoint (`src/migrate.ts`) is exported as `runMigrations(...)` for programmatic use (tests, scripts, worker startup).
