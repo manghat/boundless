@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLearningResourceImportStore } from "@broadly/db";
-import { ActorType, type AuthContext } from "@broadly/domain";
 import { CommandRejectionReason, handleImportLearningResource } from "@broadly/workflows";
+import { resolveAuthContext } from "@/lib/auth/context";
 import { ingestYouTubeResource } from "@/lib/ingest";
 
 const importStore = createLearningResourceImportStore();
 
 export async function POST(req: NextRequest) {
+  const auth = await resolveAuthContext(req.headers);
+  if (auth.status !== "authenticated") {
+    return NextResponse.json(
+      { ok: false, kind: "unauthenticated", message: "Sign in with Google to import resources." },
+      { status: 401 },
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();
@@ -20,7 +28,7 @@ export async function POST(req: NextRequest) {
 
   const url = (body as { url: string }).url.trim();
   const result = await handleImportLearningResource(
-    authContextFromRequest(req),
+    auth.ctx,
     { resourceUrl: url },
     {
       importResource: ingestYouTubeResource,
@@ -40,15 +48,6 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json(result.value);
-}
-
-function authContextFromRequest(req: NextRequest): AuthContext {
-  return {
-    learnerId: req.headers.get("x-learner-id") ?? "demo-learner",
-    workspaceId: req.headers.get("x-workspace-id") ?? "demo-workspace",
-    sessionId: req.headers.get("x-session-id") ?? "demo-session",
-    actorType: ActorType.Learner,
-  };
 }
 
 function commandRejectionMessage(reason: CommandRejectionReason): string {

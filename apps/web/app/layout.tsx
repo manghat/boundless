@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 import "./globals.css";
+import { AuthGate } from "@/components/auth-gate";
 
 export const metadata: Metadata = {
   title: "Broadly Learning",
@@ -15,7 +16,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={GeistSans.variable}>
       <body className="antialiased min-h-screen bg-background text-foreground">
-        {children}
+        <AuthGate>{children}</AuthGate>
       </body>
     </html>
   );

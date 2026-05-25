@@ -1,10 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import { ingestYouTubeResource } from "@/lib/ingest";
-import { POST } from "../app/api/import/route";
+import { ActorType } from "@broadly/domain";
 
 vi.mock("@/lib/ingest", () => ({
   ingestYouTubeResource: vi.fn(),
 }));
+vi.mock("@/lib/auth/context", () => ({
+  resolveAuthContext: vi.fn(),
+}));
+vi.mock("@/lib/auth/server", () => ({
+  auth: { api: { getSession: vi.fn() } },
+  assignBroadlyIds: () => ({ workspaceId: "ws_x", learnerId: "lr_x" }),
+}));
+
+import { ingestYouTubeResource } from "@/lib/ingest";
+import { resolveAuthContext } from "@/lib/auth/context";
+import { POST } from "../app/api/import/route";
 
 const resource = {
   metadata: {
@@ -31,22 +41,38 @@ const resource = {
   },
 };
 
+function makeRequest() {
+  return new Request("http://localhost/api/import", {
+    method: "POST",
+    body: JSON.stringify({ url: resource.metadata.url }),
+    headers: { "content-type": "application/json" },
+  });
+}
+
 describe("POST /api/import", () => {
-  it("accepts the import command and returns durable workflow metadata", async () => {
+  it("rejects unauthenticated requests with 401", async () => {
+    vi.mocked(resolveAuthContext).mockResolvedValue({ status: "unauthenticated" });
+    const response = await POST(makeRequest() as never);
+    expect(response.status).toBe(401);
+    const data = await response.json();
+    expect(data).toMatchObject({ ok: false, kind: "unauthenticated" });
+  });
+
+  it("accepts the import command for an authenticated learner", async () => {
+    vi.mocked(resolveAuthContext).mockResolvedValue({
+      status: "authenticated",
+      email: "ada@example.com",
+      name: "Ada",
+      ctx: {
+        learnerId: "lr_ada",
+        workspaceId: "ws_ada",
+        sessionId: "sess_1",
+        actorType: ActorType.Learner,
+      },
+    });
     vi.mocked(ingestYouTubeResource).mockResolvedValue({ ok: true, resource });
 
-    const response = await POST(
-      new Request("http://localhost/api/import", {
-        method: "POST",
-        body: JSON.stringify({ url: resource.metadata.url }),
-        headers: {
-          "content-type": "application/json",
-          "x-learner-id": "learner_1",
-          "x-workspace-id": "workspace_1",
-          "x-session-id": "session_1",
-        },
-      }) as never,
-    );
+    const response = await POST(makeRequest() as never);
     const data = await response.json();
 
     expect(response.status).toBe(200);
