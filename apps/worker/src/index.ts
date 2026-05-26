@@ -1,10 +1,12 @@
 import {
   DrizzleOutboxProcessor,
+  DrizzleAiTaskRunStore,
+  DrizzleResourceProjectionLoader,
   DEFAULT_MAX_ATTEMPTS,
   backoffDelayMs,
   createNeonDatabase,
 } from "@broadly/db";
-import { DEFAULT_WORKFLOW_REGISTRY } from "@broadly/workflows";
+import { createResourceImportFollowUpHandler, type WorkflowRegistry } from "@broadly/workflows";
 import { runOutboxWorker, type OutboxWorkerOptions } from "./outbox-worker.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
@@ -15,10 +17,19 @@ if (!databaseUrl) {
 
 const db = createNeonDatabase(databaseUrl);
 const processor = new DrizzleOutboxProcessor(db);
+const aiTaskRunStore = new DrizzleAiTaskRunStore(db);
+const projectionLoader = new DrizzleResourceProjectionLoader(db);
+
+const registry: WorkflowRegistry = {
+  "resource-import-follow-up": createResourceImportFollowUpHandler({
+    aiTaskRunStore,
+    projectionLoader,
+  }),
+};
 
 const options: OutboxWorkerOptions = {
   processor,
-  registry: DEFAULT_WORKFLOW_REGISTRY,
+  registry,
   pollIntervalMs: 1_000,
   maxAttempts: DEFAULT_MAX_ATTEMPTS,
   backoffDelayMs,

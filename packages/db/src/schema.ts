@@ -116,6 +116,38 @@ export const authVerification = pgTable("verification", {
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }),
 });
 
+// Persisted record of every AI task execution. Captures provider, model,
+// validation status, cost, latency, and failure class so workflows have a
+// durable ledger and Phoenix-style trace dashboards have backing data.
+export const aiTaskRuns = pgTable(
+  "ai_task_runs",
+  {
+    runId: text("run_id").primaryKey(),
+    taskName: text("task_name").notNull(),
+    taskVersion: text("task_version").notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    schemaVersion: text("schema_version").notNull(),
+    model: text("model").notNull(),
+    workspaceId: text("workspace_id"),
+    learnerId: text("learner_id"),
+    aggregateId: text("aggregate_id"),
+    validationStatus: text("validation_status").notNull(),
+    failureClass: text("failure_class"),
+    failureMessage: text("failure_message"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    costUsd: text("cost_usd"),
+    latencyMs: integer("latency_ms").notNull(),
+    traceId: text("trace_id").notNull(),
+    spanId: text("span_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull(),
+  },
+  (table) => [
+    index("ai_task_runs_workspace_created_at_idx").on(table.workspaceId, table.createdAt),
+    index("ai_task_runs_task_created_at_idx").on(table.taskName, table.createdAt),
+  ],
+);
+
 export const outboxRecords = pgTable(
   "outbox_records",
   {

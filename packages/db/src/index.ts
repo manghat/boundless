@@ -12,3 +12,12 @@ export {
   backoffDelayMs,
 } from "./outbox-processor.js";
 export type { OutboxProcessor, ClaimedOutboxMessage, InMemoryOutboxRecord } from "./outbox-processor.js";
+export {
+  FailureClass,
+  ValidationStatus,
+  DrizzleAiTaskRunStore,
+  InMemoryAiTaskRunStore,
+} from "./ai-task-run-store.js";
+export type { AiTaskRunStore, AiTaskRunRecord } from "./ai-task-run-store.js";
+export { DrizzleResourceProjectionLoader } from "./resource-projection-loader.js";
+export type { ResourceProjectionLoader, ResourceProjectionRow } from "./resource-projection-loader.js";
