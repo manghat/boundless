@@ -6,6 +6,7 @@ import {
   type ClaimedOutboxMessage,
 } from "@broadly/db";
 import type { WorkflowRegistry } from "@broadly/workflows";
+// (registry is now composed in apps/worker/src/index.ts; tests build their own)
 import { processNextOutboxMessage, type OutboxWorkerOptions } from "../outbox-worker.js";
 
 function seedProcessor(): InMemoryOutboxProcessor {

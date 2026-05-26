@@ -49,10 +49,10 @@ export async function dispatchOutboxMessage(
 }
 
 /**
- * Initial workflow registry. The resource-import follow-up is a no-op
- * placeholder — issue #21 (AI Task Runner execution) will replace this
- * with a real handler that runs the resource-understanding AI task.
+ * Trivial no-op registry kept available for tests and bootstrapping. The
+ * real worker registry is composed in `apps/worker` from the concrete
+ * dependencies (db, store, projection loader).
  */
-export const DEFAULT_WORKFLOW_REGISTRY: WorkflowRegistry = {
+export const NOOP_WORKFLOW_REGISTRY: WorkflowRegistry = {
   "resource-import-follow-up": async () => ({ status: "processed" }),
 };
