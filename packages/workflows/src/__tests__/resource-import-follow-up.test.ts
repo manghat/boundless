@@ -1,5 +1,9 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
-import { InMemoryAiTaskRunStore } from "@broadly/db";
+import {
+  InMemoryAiTaskRunStore,
+  InMemoryOutcomeCandidateProjectionStore,
+  OutcomeCandidateProjectionStatus,
+} from "@broadly/db";
 import { captureSpans } from "@broadly/observability";
 import { resourceUnderstandingFixture } from "@broadly/ai-tasks";
 import { createResourceImportFollowUpHandler } from "../handlers/resource-import-follow-up.js";
@@ -25,11 +29,20 @@ class StubLoader {
       channelName: string;
       transcriptAvailable: boolean;
       transcriptText: string | null;
+      learnerId: string;
     } | null>,
   ) {}
   async loadByResourceId(_workspaceId: string, resourceId: string) {
     return this.rows[resourceId] ?? null;
   }
+}
+
+function makeDeps(loaderRows: ConstructorParameters<typeof StubLoader>[0] = {}) {
+  return {
+    aiTaskRunStore: new InMemoryAiTaskRunStore(),
+    projectionLoader: new StubLoader(loaderRows),
+    outcomeProjectionStore: new InMemoryOutcomeCandidateProjectionStore(),
+  };
 }
 
 let spans: ReturnType<typeof captureSpans>;
@@ -41,45 +54,41 @@ afterEach(() => {
 });
 
 describe("resource-import-follow-up handler", () => {
-  // Note: success path is covered end-to-end in execute-task-run.test.ts.
-  // These handler tests focus on the pre-task gating: payload validity,
-  // projection presence, and transcript availability.
+  // The success path runs both AI tasks through executeTaskRun and writes
+  // the OutcomeCandidatesGenerated projection. Pre-task gating is covered
+  // here; end-to-end success behavior is covered in the integration test
+  // below and in execute-task-run.test.ts.
   void resourceUnderstandingFixture;
 
   it("terminal-fails when payload is missing resourceId", async () => {
-    const handler = createResourceImportFollowUpHandler({
-      aiTaskRunStore: new InMemoryAiTaskRunStore(),
-      projectionLoader: new StubLoader({}),
+    const handler = createResourceImportFollowUpHandler(makeDeps());
+    const outcome = await handler({
+      ...baseMessage,
+      payload: { workflow: "resource-import-follow-up" },
     });
-
-    const outcome = await handler({ ...baseMessage, payload: { workflow: "resource-import-follow-up" } });
     expect(outcome.status).toBe("terminal_failure");
     expect(outcome.status === "terminal_failure" && outcome.error).toContain("resourceId");
   });
 
   it("terminal-fails when the projection is missing", async () => {
-    const handler = createResourceImportFollowUpHandler({
-      aiTaskRunStore: new InMemoryAiTaskRunStore(),
-      projectionLoader: new StubLoader({}),
-    });
+    const handler = createResourceImportFollowUpHandler(makeDeps());
     const outcome = await handler(baseMessage);
     expect(outcome.status).toBe("terminal_failure");
     expect(outcome.status === "terminal_failure" && outcome.error).toContain("not found");
   });
 
   it("terminal-fails when the projection has no transcript", async () => {
-    const handler = createResourceImportFollowUpHandler({
-      aiTaskRunStore: new InMemoryAiTaskRunStore(),
-      projectionLoader: new StubLoader({
-        "youtube:abc": {
-          resourceId: "youtube:abc",
-          title: "Untitled",
-          channelName: "Test",
-          transcriptAvailable: false,
-          transcriptText: null,
-        },
-      }),
+    const deps = makeDeps({
+      "youtube:abc": {
+        resourceId: "youtube:abc",
+        title: "Untitled",
+        channelName: "Test",
+        transcriptAvailable: false,
+        transcriptText: null,
+        learnerId: "lr_test",
+      },
     });
+    const handler = createResourceImportFollowUpHandler(deps);
     const outcome = await handler(baseMessage);
     expect(outcome.status).toBe("terminal_failure");
     expect(outcome.status === "terminal_failure" && outcome.error).toContain("transcript");

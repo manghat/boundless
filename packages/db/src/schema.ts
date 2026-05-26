@@ -58,6 +58,36 @@ export const learningResourceProjections = pgTable(
   ],
 );
 
+// Per-resource projection of AI-generated outcome candidates. Owned by
+// the worker (via OutcomeCandidatesGenerated event); the web app reads
+// it through the auth-scoped /api/outcome-candidates endpoint.
+export const outcomeCandidateProjections = pgTable(
+  "outcome_candidate_projections",
+  {
+    resourceId: text("resource_id").notNull(),
+    workspaceId: text("workspace_id").notNull(),
+    learnerId: text("learner_id").notNull(),
+    projectionVersion: integer("projection_version").notNull(),
+    status: text("status").notNull(),
+    candidates: jsonb("candidates").$type<Record<string, unknown> | null>(),
+    failureMessage: text("failure_message"),
+    generatedAt: timestamp("generated_at", { withTimezone: true, mode: "string" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.resourceId],
+      name: "outcome_candidate_projections_pk",
+    }),
+    index("outcome_candidate_projections_workspace_updated_at_idx").on(
+      table.workspaceId,
+      table.updatedAt,
+    ),
+  ],
+);
+
 // Better Auth tables. Names and shapes match the defaults expected by
 // better-auth/adapters/drizzle so the adapter can read and write them
 // directly. The `workspace_id` and `learner_id` columns on `user` are

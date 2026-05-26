@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createLearningResourceImportStore } from "@broadly/db";
+import {
+  createLearningResourceImportStore,
+  createNeonDatabase,
+  DrizzleOutcomeCandidateProjectionStore,
+} from "@broadly/db";
 import { CommandRejectionReason, handleImportLearningResource } from "@broadly/workflows";
 import { resolveAuthContext } from "@/lib/auth/context";
 import { ingestYouTubeResource } from "@/lib/ingest";
 
 const importStore = createLearningResourceImportStore();
+const outcomeProjectionStore = process.env["DATABASE_URL"]
+  ? new DrizzleOutcomeCandidateProjectionStore(createNeonDatabase(process.env["DATABASE_URL"]))
+  : null;
 
 export async function POST(req: NextRequest) {
   const auth = await resolveAuthContext(req.headers);
@@ -45,6 +52,17 @@ export async function POST(req: NextRequest) {
 
   if (!result.value.ok) {
     return NextResponse.json(result.value, { status: 422 });
+  }
+
+  // Mark the outcome-candidate projection as pending so the UI knows
+  // generation is in flight while the worker runs. Best-effort — if this
+  // fails, the worker will still create the projection on success.
+  if (outcomeProjectionStore) {
+    try {
+      await outcomeProjectionStore.markPending(auth.ctx, result.value.resourceId, new Date());
+    } catch (err) {
+      console.warn("markPending failed (worker will still create projection):", err);
+    }
   }
 
   return NextResponse.json(result.value);

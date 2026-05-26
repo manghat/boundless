@@ -2,6 +2,7 @@ import {
   DrizzleOutboxProcessor,
   DrizzleAiTaskRunStore,
   DrizzleResourceProjectionLoader,
+  DrizzleOutcomeCandidateProjectionStore,
   DEFAULT_MAX_ATTEMPTS,
   backoffDelayMs,
   createNeonDatabase,
@@ -19,11 +20,13 @@ const db = createNeonDatabase(databaseUrl);
 const processor = new DrizzleOutboxProcessor(db);
 const aiTaskRunStore = new DrizzleAiTaskRunStore(db);
 const projectionLoader = new DrizzleResourceProjectionLoader(db);
+const outcomeProjectionStore = new DrizzleOutcomeCandidateProjectionStore(db);
 
 const registry: WorkflowRegistry = {
   "resource-import-follow-up": createResourceImportFollowUpHandler({
     aiTaskRunStore,
     projectionLoader,
+    outcomeProjectionStore,
   }),
 };
 
