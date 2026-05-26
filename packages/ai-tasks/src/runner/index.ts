@@ -1,5 +1,6 @@
 import { generateText, Output } from "ai";
 import type { LanguageModel } from "ai";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import type { ZodType } from "zod";
 
 export interface TaskDefinition<TOutput> {
@@ -38,16 +39,29 @@ export interface TaskRunOptions {
   timeoutMs?: number;
 }
 
-export const DEFAULT_MODEL_ID = "google/gemini-3-flash";
+// Model selection:
+//   - If GEMINI_API_KEY is set, call the Google Generative AI endpoint
+//     directly with gemini-2.5-flash (works on Google's free tier).
+//   - Otherwise fall back to the canonical Vercel AI Gateway model id
+//     google/gemini-3-flash, which the AI SDK routes through the gateway
+//     when AI_GATEWAY_API_KEY is set. ADR 0032 / 0033 reference the
+//     gateway path; the direct-API path is a pragmatic local-dev fallback
+//     while the gateway requires paid credits for Gemini 3 Flash.
+const geminiApiKey = process.env["GEMINI_API_KEY"] ?? process.env["GOOGLE_GENERATIVE_AI_API_KEY"];
 
-// Plain model ids are routed through Vercel AI Gateway by the AI SDK.
+export const DEFAULT_MODEL_ID = geminiApiKey
+  ? "google:gemini-2.5-flash"
+  : "google/gemini-3-flash";
+
 export const MODELS = {
   production: DEFAULT_MODEL_ID,
 } as const;
 
 export type SupportedProvider = keyof typeof MODELS;
 
-export const DEFAULT_MODEL: LanguageModel = MODELS.production;
+export const DEFAULT_MODEL: LanguageModel = geminiApiKey
+  ? createGoogleGenerativeAI({ apiKey: geminiApiKey })("gemini-2.5-flash")
+  : MODELS.production;
 
 export async function runTask<TOutput>(
   task: TaskDefinition<TOutput>,

@@ -39,9 +39,18 @@ function makeMockModel(output: GreetingOutput) {
 }
 
 describe("runTask", () => {
-  it("defaults production task execution to the canonical Vercel AI Gateway model id", () => {
-    expect(DEFAULT_MODEL_ID).toBe("google/gemini-3-flash");
-    expect(DEFAULT_MODEL).toBe(DEFAULT_MODEL_ID);
+  it("defaults production task execution to a Gemini model (gateway by default, direct API when GEMINI_API_KEY is set)", () => {
+    const hasDirectKey =
+      Boolean(process.env["GEMINI_API_KEY"]) ||
+      Boolean(process.env["GOOGLE_GENERATIVE_AI_API_KEY"]);
+    if (hasDirectKey) {
+      expect(DEFAULT_MODEL_ID).toBe("google:gemini-2.5-flash");
+    } else {
+      expect(DEFAULT_MODEL_ID).toBe("google/gemini-3-flash");
+      // When no direct key is present, DEFAULT_MODEL falls back to the plain
+      // gateway model id which is itself a LanguageModel reference.
+      expect(DEFAULT_MODEL).toBe(DEFAULT_MODEL_ID);
+    }
     expect(MODELS.production).toBe(DEFAULT_MODEL_ID);
   });
 
