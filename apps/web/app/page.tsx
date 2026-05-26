@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,7 @@ import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
 import { EMPTY_CALIBRATION, type CalibrationState } from "@/lib/calibration";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
-import type { IngestResult, IngestedResource } from "@/lib/ingest";
+import type { IngestedResource } from "@/lib/ingest";
 import {
   buildOutcomeSelectionModel,
   buildOutcomeSelectionState,
@@ -18,6 +18,7 @@ import {
   selectPrimaryOutcome,
 } from "@/lib/outcome-selection";
 import { isValidYouTubeUrl } from "@/lib/youtube";
+import type { OutcomeCandidateGenerationOutput } from "@broadly/ai-tasks";
 
 function formatDuration(seconds: number | null): string {
   if (seconds === null) return "Unknown duration";
@@ -36,10 +37,21 @@ function formatDate(iso: string | null): string {
 type PageState =
   | { stage: "idle" }
   | { stage: "submitting" }
-  | { stage: "done"; resource: IngestedResource }
+  | { stage: "done"; resource: IngestedResource; resourceId: string }
   | { stage: "error"; kind: string; message: string };
 
-const OUTCOME_SELECTION_MODEL = buildOutcomeSelectionModel(demoOutcomeCandidateGeneration);
+type CandidatesResponse =
+  | { ok: true; status: "missing" }
+  | {
+      ok: true;
+      status: "pending" | "generated" | "failed";
+      projectionVersion: number;
+      candidates: OutcomeCandidateGenerationOutput | null;
+      failureMessage: string | null;
+      generatedAt: string | null;
+      updatedAt: string;
+    }
+  | { ok: false; kind: string };
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -65,10 +77,12 @@ export default function Home() {
         body: JSON.stringify({ url: trimmed }),
       });
 
-      const data = (await res.json()) as IngestResult;
+      const data = (await res.json()) as
+        | { ok: true; resource: IngestedResource; resourceId: string }
+        | { ok: false; kind: string; message: string };
 
       if (data.ok) {
-        setState({ stage: "done", resource: data.resource });
+        setState({ stage: "done", resource: data.resource, resourceId: data.resourceId });
       } else {
         setState({ stage: "error", kind: data.kind, message: data.message });
       }
@@ -88,7 +102,7 @@ export default function Home() {
   }
 
   if (state.stage === "done") {
-    return <ResourceView resource={state.resource} onReset={handleReset} />;
+    return <ResourceView resource={state.resource} resourceId={state.resourceId} onReset={handleReset} />;
   }
 
   if (state.stage === "error") {
@@ -135,13 +149,127 @@ export default function Home() {
   );
 }
 
-function ResourceView({ resource, onReset }: { resource: IngestedResource; onReset: () => void }) {
+function ResourceView({
+  resource,
+  resourceId,
+  onReset,
+}: {
+  resource: IngestedResource;
+  resourceId: string;
+  onReset: () => void;
+}) {
   const { metadata, transcript, transcriptAvailable, provenance, freshness } = resource;
+
+  const [candidatesState, setCandidatesState] = useState<
+    | { kind: "loading" }
+    | { kind: "pending" }
+    | { kind: "generated"; data: OutcomeCandidateGenerationOutput; projectionVersion: number }
+    | { kind: "failed"; message: string; data: OutcomeCandidateGenerationOutput | null }
+  >({ kind: "loading" });
+
+  // Poll the projection endpoint until generation completes. The worker
+  // typically takes 10-20s for a fresh resource.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const maxAttempts = 60; // ~2 minutes at 2s intervals
+
+    async function poll() {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const res = await fetch(`/api/outcome-candidates/${encodeURIComponent(resourceId)}`);
+        const data = (await res.json()) as CandidatesResponse;
+
+        if (cancelled) return;
+
+        if (!data.ok) {
+          setCandidatesState({ kind: "failed", message: data.kind, data: null });
+          return;
+        }
+
+        if (data.status === "missing") {
+          // The /api/import handler best-effort writes a pending row, but if
+          // it failed, the worker hasn't created one yet either. Keep polling.
+          if (attempts < maxAttempts) {
+            timer = setTimeout(poll, 2000);
+          } else {
+            setCandidatesState({
+              kind: "failed",
+              message: "Outcome generation did not start within the expected time.",
+              data: null,
+            });
+          }
+          return;
+        }
+
+        if (data.status === "generated" && data.candidates) {
+          setCandidatesState({
+            kind: "generated",
+            data: data.candidates,
+            projectionVersion: data.projectionVersion,
+          });
+          return;
+        }
+
+        if (data.status === "failed") {
+          setCandidatesState({
+            kind: "failed",
+            message: data.failureMessage ?? "Outcome generation failed.",
+            data: data.candidates,
+          });
+          return;
+        }
+
+        // pending — keep polling
+        if (attempts < maxAttempts) {
+          setCandidatesState({ kind: "pending" });
+          timer = setTimeout(poll, 2000);
+        } else {
+          setCandidatesState({
+            kind: "failed",
+            message: "Outcome generation is taking longer than expected. Check the worker logs.",
+            data: null,
+          });
+        }
+      } catch {
+        if (!cancelled && attempts < maxAttempts) {
+          timer = setTimeout(poll, 4000);
+        }
+      }
+    }
+
+    poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [resourceId]);
+
+  // Choose the candidates feed for the selection model: prefer generated,
+  // then last-good (preserved on failure), then the demo fixture as a
+  // visible-skeleton fallback during pending state.
+  const activeCandidates: OutcomeCandidateGenerationOutput =
+    candidatesState.kind === "generated"
+      ? candidatesState.data
+      : candidatesState.kind === "failed" && candidatesState.data
+        ? candidatesState.data
+        : demoOutcomeCandidateGeneration;
+
+  const outcomeModel = useMemo(() => buildOutcomeSelectionModel(activeCandidates), [activeCandidates]);
+
   const [outcomeSelection, setOutcomeSelection] = useState(() =>
-    buildOutcomeSelectionState(OUTCOME_SELECTION_MODEL)
+    buildOutcomeSelectionState(outcomeModel)
   );
   const [refinedPrimaryLabel, setRefinedPrimaryLabel] = useState("");
   const [calibration, setCalibration] = useState<CalibrationState>(EMPTY_CALIBRATION);
+
+  // When the candidates feed swaps (e.g. generated arrives), reset selection.
+  useEffect(() => {
+    setOutcomeSelection(buildOutcomeSelectionState(outcomeModel));
+    setRefinedPrimaryLabel("");
+  }, [outcomeModel]);
 
   function handleSelectPrimary(candidateId: string) {
     const secondaryIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
@@ -240,8 +368,9 @@ function ResourceView({ resource, onReset }: { resource: IngestedResource; onRes
             )}
 
             <Separator />
+            <CandidatesStatus state={candidatesState} />
             <OutcomeSelectionPanel
-              model={OUTCOME_SELECTION_MODEL}
+              model={outcomeModel}
               selection={outcomeSelection}
               refinedLabel={refinedPrimaryLabel}
               onSelectPrimary={handleSelectPrimary}
@@ -267,6 +396,65 @@ function ResourceView({ resource, onReset }: { resource: IngestedResource; onRes
         </p>
       </div>
     </main>
+  );
+}
+
+function CandidatesStatus({
+  state,
+}: {
+  state:
+    | { kind: "loading" }
+    | { kind: "pending" }
+    | { kind: "generated"; data: OutcomeCandidateGenerationOutput; projectionVersion: number }
+    | { kind: "failed"; message: string; data: OutcomeCandidateGenerationOutput | null };
+}) {
+  if (state.kind === "generated") {
+    return (
+      <div
+        aria-live="polite"
+        data-testid="candidates-status-generated"
+        className="border-border/60 bg-muted/30 flex items-center gap-2 rounded-md border p-3 text-xs"
+      >
+        <Badge variant="secondary" className="text-[10px]">
+          Generated
+        </Badge>
+        <span className="text-muted-foreground">
+          Outcomes tailored to this resource · projection v{state.projectionVersion}
+        </span>
+      </div>
+    );
+  }
+
+  if (state.kind === "failed") {
+    return (
+      <div
+        aria-live="polite"
+        data-testid="candidates-status-failed"
+        className="border-destructive/60 bg-destructive/5 rounded-md border p-3 text-xs"
+      >
+        <p className="text-destructive font-medium">Outcome generation hit a snag</p>
+        <p className="text-muted-foreground mt-1">
+          {state.data
+            ? "Showing the last set we generated for this resource. Try again later for a refreshed list."
+            : "Showing placeholder outcomes while we retry generation in the background."}
+        </p>
+        <p className="text-muted-foreground/70 mt-1 truncate">{state.message}</p>
+      </div>
+    );
+  }
+
+  // loading or pending
+  return (
+    <div
+      aria-live="polite"
+      data-testid="candidates-status-pending"
+      className="border-border/60 bg-muted/20 flex items-center gap-2 rounded-md border p-3 text-xs"
+    >
+      <span className="inline-block size-2 animate-pulse rounded-full bg-blue-500" />
+      <span className="text-muted-foreground">
+        Generating outcome candidates from this resource… (placeholders shown below)
+      </span>
+    </div>
   );
 }
 

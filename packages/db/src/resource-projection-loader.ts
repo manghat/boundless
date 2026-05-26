@@ -8,6 +8,7 @@ export interface ResourceProjectionRow {
   readonly channelName: string;
   readonly transcriptAvailable: boolean;
   readonly transcriptText: string | null;
+  readonly learnerId: string;
 }
 
 export interface ResourceProjectionLoader {
@@ -27,6 +28,7 @@ export class DrizzleResourceProjectionLoader implements ResourceProjectionLoader
         title: schema.learningResourceProjections.title,
         channelName: schema.learningResourceProjections.channelName,
         transcriptAvailable: schema.learningResourceProjections.transcriptAvailable,
+        learnerId: schema.learningResourceProjections.learnerId,
         resource: schema.learningResourceProjections.resource,
       })
       .from(schema.learningResourceProjections)
@@ -47,6 +49,7 @@ export class DrizzleResourceProjectionLoader implements ResourceProjectionLoader
       channelName: row.channelName,
       transcriptAvailable: row.transcriptAvailable,
       transcriptText: extractTranscriptText(row.resource),
+      learnerId: row.learnerId,
     };
   }
 }
