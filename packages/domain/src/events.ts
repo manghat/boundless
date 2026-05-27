@@ -3,6 +3,7 @@ export const EventName = {
   OutcomeCandidatesGenerated: "OutcomeCandidatesGenerated",
   PrimaryOutcomeSelected: "PrimaryOutcomeSelected",
   LearnerCalibrationCompleted: "LearnerCalibrationCompleted",
+  ResourceFitRequested: "ResourceFitRequested",
   ResourceFitComputed: "ResourceFitComputed",
   LearningQueueUpdated: "LearningQueueUpdated",
   LearningEvidenceSubmitted: "LearningEvidenceSubmitted",

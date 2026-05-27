@@ -132,12 +132,18 @@ void lte;
 
 // ----- In-memory implementation (for tests) -----
 
-export interface InMemoryOutboxRecord extends ClaimedOutboxMessage {
+// The in-memory record needs to mutate `attempts` and `status` as the
+// processor advances; the underlying `ClaimedOutboxMessage` declares
+// those readonly for external callers. Strip the readonly modifiers
+// here so the test-only store can manage its own lifecycle.
+export type InMemoryOutboxRecord = {
+  -readonly [K in keyof ClaimedOutboxMessage]: ClaimedOutboxMessage[K];
+} & {
   status: OutboxStatus;
   availableAt: Date;
   lastError: string | null;
   processedAt: Date | null;
-}
+};
 
 export class InMemoryOutboxProcessor implements OutboxProcessor {
   private readonly records: InMemoryOutboxRecord[] = [];

@@ -31,3 +31,16 @@ export type {
   OutcomeCandidateProjectionStore,
   OutcomeCandidateProjectionRow,
 } from "./outcome-candidate-projection-store.js";
+export {
+  ResourceFitProjectionStatus,
+  DrizzleResourceFitProjectionStore,
+  InMemoryResourceFitProjectionStore,
+} from "./resource-fit-projection-store.js";
+export type {
+  ResourceFitProjectionStore,
+  ResourceFitProjectionRow,
+  ResourceFitProjectionOutcomeSnapshot,
+  ResourceFitProjectionCalibrationSnapshot,
+  ResourceFitRequestEnvelope,
+  InMemoryFitOutboxRecord,
+} from "./resource-fit-projection-store.js";
