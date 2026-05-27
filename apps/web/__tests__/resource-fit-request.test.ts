@@ -4,8 +4,9 @@ import {
   InMemoryResourceFitProjectionStore,
   ResourceFitProjectionStatus,
 } from "@broadly/db";
-import { handleRequestResourceFit } from "@/lib/resource-fit/handler";
+import { handleRequestResourceFit, type ResourceFitRequestBody } from "@/lib/resource-fit/handler";
 import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
+import type { CalibrationState } from "@/lib/calibration";
 
 const ctx = {
   workspaceId: "ws_test",
@@ -14,19 +15,28 @@ const ctx = {
   actorType: ActorType.Learner,
 } as const;
 
-const validBody = {
+const completeCalibration: CalibrationState = {
+  familiarity: "some",
+  intendedUse: "career",
+  preferredPath: "hands-on",
+  priorApplication: "some",
+};
+
+const calibrationSnapshot = {
+  familiarity: "some",
+  intendedUse: "career",
+  preferredPath: "hands-on",
+  priorApplication: "some",
+};
+
+const validBody: ResourceFitRequestBody = {
   resourceId: "youtube:fit",
   outcome: {
     label: "Apply asymptotic notation to classify common algorithm complexities",
     bloomLevel: "apply",
     rationale: "Practice classifying examples from the video.",
   },
-  calibration: {
-    familiarity: "some",
-    intendedUse: "career",
-    preferredPath: "hands-on",
-    priorApplication: "some",
-  },
+  calibration: completeCalibration,
 };
 
 const now = (n: number) => new Date(`2026-05-27T12:00:${String(n).padStart(2, "0")}Z`);
@@ -36,7 +46,7 @@ describe("handleRequestResourceFit", () => {
     const store = new InMemoryResourceFitProjectionStore();
     const result = await handleRequestResourceFit(ctx, store, now(0), {
       ...validBody,
-      calibration: { ...validBody.calibration, familiarity: null as never },
+      calibration: { ...completeCalibration, familiarity: null },
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -92,7 +102,7 @@ describe("handleRequestResourceFit", () => {
       validBody.resourceId,
       outcomeId,
       validBody.outcome,
-      validBody.calibration,
+      calibrationSnapshot,
       now(0),
     );
     await store.markComputed(
@@ -122,7 +132,7 @@ describe("handleRequestResourceFit", () => {
       validBody.resourceId,
       outcomeId,
       validBody.outcome,
-      validBody.calibration,
+      calibrationSnapshot,
       now(0),
     );
     await store.markComputed(
@@ -133,9 +143,9 @@ describe("handleRequestResourceFit", () => {
       now(1),
     );
 
-    const changed = {
+    const changed: ResourceFitRequestBody = {
       ...validBody,
-      calibration: { ...validBody.calibration, familiarity: "strong" as const },
+      calibration: { ...completeCalibration, familiarity: "strong" as const },
     };
     const result = await handleRequestResourceFit(ctx, store, now(2), changed);
     expect(result.ok).toBe(true);

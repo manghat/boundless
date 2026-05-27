@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
-import { EMPTY_CALIBRATION, type CalibrationState } from "@/lib/calibration";
+import { ResourceFitPanel } from "@/components/resource-fit-panel";
+import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import type { IngestedResource } from "@/lib/ingest";
 import {
@@ -18,7 +19,7 @@ import {
   selectPrimaryOutcome,
 } from "@/lib/outcome-selection";
 import { isValidYouTubeUrl } from "@/lib/youtube";
-import type { OutcomeCandidateGenerationOutput } from "@broadly/ai-tasks";
+import type { OutcomeCandidateGenerationOutput, ResourceFitOutput } from "@broadly/ai-tasks";
 
 function formatDuration(seconds: number | null): string {
   if (seconds === null) return "Unknown duration";
@@ -265,6 +266,128 @@ function ResourceView({
   const [refinedPrimaryLabel, setRefinedPrimaryLabel] = useState("");
   const [calibration, setCalibration] = useState<CalibrationState>(EMPTY_CALIBRATION);
 
+  type FitState =
+    | { kind: "idle" }
+    | { kind: "starting" }
+    | { kind: "pending"; outcomeId: string }
+    | {
+        kind: "computed";
+        outcomeId: string;
+        fit: ResourceFitOutput;
+        calibrationSnapshot: CalibrationState;
+        projectionVersion: number;
+      }
+    | { kind: "failed"; message: string };
+  const [fitState, setFitState] = useState<FitState>({ kind: "idle" });
+
+  const primaryOutcome = outcomeSelection.primaryOutcome;
+  const calibrationComplete = isCalibrationComplete(calibration);
+
+  // Reset fit when the primary outcome changes (different outcomeId → fresh story).
+  useEffect(() => {
+    setFitState({ kind: "idle" });
+  }, [primaryOutcome?.candidateId, primaryOutcome?.label]);
+
+  async function startFit() {
+    if (!primaryOutcome || !calibrationComplete) return;
+    const primaryCandidate = outcomeSelection.candidates.find(
+      (c) => c.id === primaryOutcome.candidateId,
+    );
+    const rationale = primaryCandidate?.rationale ?? "";
+    setFitState({ kind: "starting" });
+    try {
+      const body = {
+        resourceId,
+        outcome: {
+          label: primaryOutcome.label,
+          bloomLevel: primaryOutcome.bloomLevel,
+          rationale,
+        },
+        calibration,
+      };
+      const res = await fetch("/api/resource-fit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json()) as
+        | { ok: true; status: "pending" | "computed" | "failed"; outcomeId: string; projectionVersion: number; cacheHit: boolean }
+        | { ok: false; kind: string; message: string };
+      if (!data.ok) {
+        setFitState({ kind: "failed", message: data.message });
+        return;
+      }
+      setFitState({ kind: "pending", outcomeId: data.outcomeId });
+    } catch (err) {
+      setFitState({
+        kind: "failed",
+        message: err instanceof Error ? err.message : "Network error",
+      });
+    }
+  }
+
+  // Poll the fit projection once a request is pending.
+  useEffect(() => {
+    if (fitState.kind !== "pending") return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const maxAttempts = 60;
+    const outcomeId = fitState.outcomeId;
+
+    async function poll() {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const res = await fetch(
+          `/api/resource-fit/${encodeURIComponent(resourceId)}?outcomeId=${encodeURIComponent(outcomeId)}`,
+        );
+        const data = await res.json();
+        if (cancelled) return;
+
+        if (!data.ok) {
+          setFitState({ kind: "failed", message: data.message ?? data.kind });
+          return;
+        }
+        if (data.status === "computed" && data.fitOutput) {
+          setFitState({
+            kind: "computed",
+            outcomeId,
+            fit: data.fitOutput as ResourceFitOutput,
+            calibrationSnapshot: data.calibrationSnapshot,
+            projectionVersion: data.projectionVersion,
+          });
+          return;
+        }
+        if (data.status === "failed") {
+          setFitState({
+            kind: "failed",
+            message: data.failureMessage ?? "Fit computation failed.",
+          });
+          return;
+        }
+        if (attempts < maxAttempts) {
+          timer = setTimeout(poll, 2000);
+        } else {
+          setFitState({
+            kind: "failed",
+            message: "Fit computation is taking longer than expected.",
+          });
+        }
+      } catch {
+        if (!cancelled && attempts < maxAttempts) {
+          timer = setTimeout(poll, 4000);
+        }
+      }
+    }
+
+    poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [fitState.kind === "pending" ? fitState.outcomeId : null, resourceId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // When the candidates feed swaps (e.g. generated arrives), reset selection.
   useEffect(() => {
     setOutcomeSelection(buildOutcomeSelectionState(outcomeModel));
@@ -388,6 +511,17 @@ function ResourceView({
                 />
               </>
             )}
+
+            {primaryOutcome && calibrationComplete && (
+              <>
+                <Separator />
+                <FitSection
+                  fitState={fitState}
+                  currentCalibration={calibration}
+                  onStart={startFit}
+                />
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -496,5 +630,96 @@ function ErrorView({
         </div>
       </div>
     </main>
+  );
+}
+
+function FitSection({
+  fitState,
+  currentCalibration,
+  onStart,
+}: {
+  fitState:
+    | { kind: "idle" }
+    | { kind: "starting" }
+    | { kind: "pending"; outcomeId: string }
+    | {
+        kind: "computed";
+        outcomeId: string;
+        fit: ResourceFitOutput;
+        calibrationSnapshot: CalibrationState;
+        projectionVersion: number;
+      }
+    | { kind: "failed"; message: string };
+  currentCalibration: CalibrationState;
+  onStart: () => void;
+}) {
+  if (fitState.kind === "idle") {
+    return (
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold">Resource Fit</h2>
+          <p className="text-sm text-muted-foreground">
+            See whether this resource is worth your time for your selected outcome.
+          </p>
+        </div>
+        <Button onClick={onStart} className="h-10">
+          See how this fits
+        </Button>
+      </div>
+    );
+  }
+
+  if (fitState.kind === "starting" || fitState.kind === "pending") {
+    return (
+      <div
+        aria-live="polite"
+        data-testid="resource-fit-pending"
+        className="space-y-2"
+      >
+        <h2 className="text-lg font-semibold">Resource Fit</h2>
+        <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 p-3 text-sm">
+          <span className="inline-block size-2 animate-pulse rounded-full bg-blue-500" />
+          <span className="text-muted-foreground">
+            Reading the resource for your outcome…
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (fitState.kind === "failed") {
+    return (
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold">Resource Fit</h2>
+        <div className="rounded-md border border-destructive/60 bg-destructive/5 p-3 text-sm">
+          <p className="font-medium text-destructive">Could not compute fit</p>
+          <p className="mt-1 text-muted-foreground">{fitState.message}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-2 h-8"
+            onClick={onStart}
+          >
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // computed
+  const isStale =
+    currentCalibration.familiarity !== fitState.calibrationSnapshot.familiarity ||
+    currentCalibration.intendedUse !== fitState.calibrationSnapshot.intendedUse ||
+    currentCalibration.preferredPath !== fitState.calibrationSnapshot.preferredPath ||
+    currentCalibration.priorApplication !== fitState.calibrationSnapshot.priorApplication;
+
+  return (
+    <ResourceFitPanel
+      fit={fitState.fit}
+      isStale={isStale}
+      onRecompute={onStart}
+      isRecomputing={false}
+    />
   );
 }

@@ -164,7 +164,7 @@ export async function readResourceFitProjection(
 }
 
 function calibrationsMatch(
-  snapshot: Record<string, string>,
+  snapshot: { familiarity: string; intendedUse: string; preferredPath: string; priorApplication: string },
   current: CalibrationState,
 ): boolean {
   return (
