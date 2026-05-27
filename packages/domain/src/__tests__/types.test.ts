@@ -3,9 +3,15 @@ import {
   ProgressState,
   LearningGapKind,
   EvidenceKind,
+  FitVerdict,
+  SegmentFit,
+  CoverageGapSeverity,
   isValidProgressState,
   isValidLearningGapKind,
   isValidEvidenceKind,
+  isValidFitVerdict,
+  isValidSegmentFit,
+  isValidCoverageGapSeverity,
 } from "../types.js";
 
 describe("ProgressState", () => {
@@ -50,5 +56,48 @@ describe("EvidenceKind", () => {
   it("validates known evidence kinds", () => {
     expect(isValidEvidenceKind("reflection-note")).toBe(true);
     expect(isValidEvidenceKind("essay")).toBe(false);
+  });
+});
+
+describe("FitVerdict", () => {
+  it("defines the three resource-fit verdict levels", () => {
+    expect(FitVerdict.High).toBe("high");
+    expect(FitVerdict.Partial).toBe("partial");
+    expect(FitVerdict.Low).toBe("low");
+  });
+
+  it("validates known fit verdicts", () => {
+    expect(isValidFitVerdict("high")).toBe(true);
+    expect(isValidFitVerdict("partial")).toBe(true);
+    expect(isValidFitVerdict("low")).toBe(true);
+    expect(isValidFitVerdict("mediocre")).toBe(false);
+    expect(isValidFitVerdict("")).toBe(false);
+  });
+});
+
+describe("SegmentFit", () => {
+  it("defines per-segment fit values", () => {
+    expect(SegmentFit.High).toBe("high");
+    expect(SegmentFit.Skip).toBe("skip");
+  });
+
+  it("validates known segment fit values", () => {
+    expect(isValidSegmentFit("high")).toBe(true);
+    expect(isValidSegmentFit("skip")).toBe(true);
+    expect(isValidSegmentFit("partial")).toBe(false);
+  });
+});
+
+describe("CoverageGapSeverity", () => {
+  it("defines coverage gap severity levels", () => {
+    expect(CoverageGapSeverity.Minor).toBe("minor");
+    expect(CoverageGapSeverity.Moderate).toBe("moderate");
+    expect(CoverageGapSeverity.Significant).toBe("significant");
+  });
+
+  it("validates known severity values", () => {
+    expect(isValidCoverageGapSeverity("minor")).toBe(true);
+    expect(isValidCoverageGapSeverity("significant")).toBe(true);
+    expect(isValidCoverageGapSeverity("critical")).toBe(false);
   });
 });
