@@ -6,7 +6,11 @@ const databaseUrl = process.env["DATABASE_URL"];
 const googleClientId = process.env["GOOGLE_CLIENT_ID"];
 const googleClientSecret = process.env["GOOGLE_CLIENT_SECRET"];
 const betterAuthSecret = process.env["BETTER_AUTH_SECRET"];
-const betterAuthUrl = process.env["BETTER_AUTH_URL"];
+const vercelUrl = process.env["VERCEL_URL"];
+const vercelProjectProductionUrl = process.env["VERCEL_PROJECT_PRODUCTION_URL"];
+const betterAuthUrl =
+  process.env["BETTER_AUTH_URL"] ??
+  (vercelProjectProductionUrl ? `https://${vercelProjectProductionUrl}` : undefined);
 
 if (!databaseUrl) {
   throw new Error("DATABASE_URL is required to initialize the auth boundary.");
@@ -20,9 +24,16 @@ if (!betterAuthSecret) {
 
 const db = createNeonDatabase(databaseUrl);
 
+const trustedOrigins = [
+  betterAuthUrl,
+  vercelUrl ? `https://${vercelUrl}` : undefined,
+  vercelProjectProductionUrl ? `https://${vercelProjectProductionUrl}` : undefined,
+].filter((value): value is string => Boolean(value));
+
 export const auth = betterAuth({
   baseURL: betterAuthUrl,
   secret: betterAuthSecret,
+  trustedOrigins,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
