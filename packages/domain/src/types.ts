@@ -51,6 +51,7 @@ export function isValidFitVerdict(value: unknown): value is FitVerdict {
 
 export const SegmentFit = {
   High: "high",
+  Partial: "partial",
   Skip: "skip",
 } as const;
 

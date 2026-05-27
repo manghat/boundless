@@ -24,6 +24,7 @@ export interface SegmentFitResult {
   rationale: string;
   tieToOutcome: string;
   skipReason: string | null;
+  watchNote: string | null;
   confidence: ConfidenceSignal;
 }
 
@@ -143,8 +144,24 @@ export function parseResourceFit(raw: unknown): ResourceFitOutput {
     if (fit === "skip" && skipReason === null) {
       throw new Error(`segment.skipReason is required at index ${i} when fit is 'skip'`);
     }
-    if (fit === "high" && skipReason !== null) {
-      throw new Error(`segment.skipReason must be null at index ${i} when fit is 'high'`);
+    if (fit !== "skip" && skipReason !== null) {
+      throw new Error(`segment.skipReason must be null at index ${i} when fit is not 'skip'`);
+    }
+    const watchNoteRaw = seg["watchNote"];
+    const watchNote =
+      watchNoteRaw === null
+        ? null
+        : typeof watchNoteRaw === "string"
+          ? watchNoteRaw
+          : undefined;
+    if (watchNote === undefined) {
+      throw new Error(`Invalid segment.watchNote at index ${i}: must be string or null`);
+    }
+    if (fit === "partial" && watchNote === null) {
+      throw new Error(`segment.watchNote is required at index ${i} when fit is 'partial'`);
+    }
+    if (fit !== "partial" && watchNote !== null) {
+      throw new Error(`segment.watchNote must be null at index ${i} when fit is not 'partial'`);
     }
     return {
       startSeconds: seg["startSeconds"] as number,
@@ -154,6 +171,7 @@ export function parseResourceFit(raw: unknown): ResourceFitOutput {
       rationale: seg["rationale"] as string,
       tieToOutcome: seg["tieToOutcome"] as string,
       skipReason,
+      watchNote,
       confidence: seg["confidence"] as ConfidenceSignal,
     };
   });

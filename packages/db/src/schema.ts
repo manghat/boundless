@@ -126,6 +126,52 @@ export const resourceFitProjections = pgTable(
   ],
 );
 
+// Persisted learner intent — the outcome they chose for a resource and
+// the calibration they completed. One row per (workspace, resource,
+// learner). User input, written synchronously, no async follow-up.
+export const learnerIntentProjections = pgTable(
+  "learner_intent_projections",
+  {
+    workspaceId: text("workspace_id").notNull(),
+    resourceId: text("resource_id").notNull(),
+    learnerId: text("learner_id").notNull(),
+    selectedOutcomeId: text("selected_outcome_id"),
+    selectedOutcomeLabel: text("selected_outcome_label"),
+    selectedOutcomeBloomLevel: text("selected_outcome_bloom_level"),
+    selectedOutcomeRationale: text("selected_outcome_rationale"),
+    refinedPrimaryLabel: text("refined_primary_label"),
+    secondaryOutcomeIds: jsonb("secondary_outcome_ids")
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    outcomeSelectedAt: timestamp("outcome_selected_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    calibrationFamiliarity: text("calibration_familiarity"),
+    calibrationIntendedUse: text("calibration_intended_use"),
+    calibrationPreferredPath: text("calibration_preferred_path"),
+    calibrationPriorApplication: text("calibration_prior_application"),
+    calibrationCompletedAt: timestamp("calibration_completed_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.resourceId, table.learnerId],
+      name: "learner_intent_projections_pk",
+    }),
+    index("learner_intent_projections_workspace_updated_at_idx").on(
+      table.workspaceId,
+      table.updatedAt,
+    ),
+  ],
+);
+
 // Better Auth tables. Names and shapes match the defaults expected by
 // better-auth/adapters/drizzle so the adapter can read and write them
 // directly. The `workspace_id` and `learner_id` columns on `user` are

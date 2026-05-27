@@ -37,6 +37,16 @@ export type {
   OutcomeCandidateProjectionRow,
 } from "./outcome-candidate-projection-store.js";
 export {
+  DrizzleLearnerIntentProjectionStore,
+  InMemoryLearnerIntentProjectionStore,
+} from "./learner-intent-projection-store.js";
+export type {
+  LearnerIntentProjectionStore,
+  LearnerIntentProjectionRow,
+  LearnerIntentOutcomeSnapshot,
+  LearnerIntentCalibration,
+} from "./learner-intent-projection-store.js";
+export {
   ResourceFitProjectionStatus,
   DrizzleResourceFitProjectionStore,
   InMemoryResourceFitProjectionStore,

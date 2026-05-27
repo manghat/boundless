@@ -58,41 +58,81 @@ export function OutcomeSelectionPanel({
           <div key={group.bloomLevel} className="space-y-2">
             <h3 className="text-sm font-medium">{BLOOM_LABELS[group.bloomLevel]}</h3>
             <div className="space-y-2">
-              {group.candidates.map((candidate) => (
-                <article key={candidate.id} className="desk-panel-muted p-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <Badge variant={candidate.status === "supported" ? "secondary" : "outline"}>
-                        {STATUS_LABELS[candidate.status]}
-                      </Badge>
-                      <div className="flex items-center gap-2">
-                        {onToggleSecondary && (
-                          <label className="text-muted-foreground flex items-center gap-1 text-xs">
-                            <input
-                              type="checkbox"
-                              checked={secondaryCandidateIds.has(candidate.id)}
-                              onChange={() => onToggleSecondary(candidate.id)}
-                              disabled={primaryCandidateId === candidate.id}
-                            />
-                            Save
-                          </label>
-                        )}
-                        {onSelectPrimary && (
-                          <button
-                            type="button"
-                            onClick={() => onSelectPrimary(candidate.id)}
-                            className="border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground rounded-md border px-2 py-1 text-xs font-medium transition-colors"
-                          >
-                            {primaryCandidateId === candidate.id ? "Primary" : "Choose"}
-                          </button>
-                        )}
+              {group.candidates.map((candidate) => {
+                const isPrimary = primaryCandidateId === candidate.id;
+                const isSecondary = secondaryCandidateIds.has(candidate.id);
+                const articleClass = isPrimary
+                  ? "relative rounded-lg border-2 border-primary bg-primary/5 p-4 shadow-sm ring-1 ring-primary/30"
+                  : isSecondary
+                    ? "desk-panel-muted border-foreground/15 p-4"
+                    : "desk-panel-muted p-4";
+                return (
+                  <article key={candidate.id} className={articleClass}>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <Badge variant={candidate.status === "supported" ? "secondary" : "outline"}>
+                            {STATUS_LABELS[candidate.status]}
+                          </Badge>
+                          {isPrimary && (
+                            <Badge className="bg-primary text-primary-foreground hover:bg-primary">
+                              Primary
+                            </Badge>
+                          )}
+                          {isSecondary && !isPrimary && (
+                            <Badge variant="outline" className="text-foreground/80">
+                              Also tracking
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {onToggleSecondary && (
+                            <label
+                              className={`flex items-center gap-1 text-xs ${
+                                isPrimary
+                                  ? "text-muted-foreground/50"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isSecondary}
+                                onChange={() => onToggleSecondary(candidate.id)}
+                                disabled={isPrimary}
+                              />
+                              Also track
+                            </label>
+                          )}
+                          {onSelectPrimary && (
+                            <button
+                              type="button"
+                              onClick={() => onSelectPrimary(candidate.id)}
+                              aria-pressed={isPrimary}
+                              className={
+                                isPrimary
+                                  ? "bg-primary text-primary-foreground rounded-md border border-primary px-2.5 py-1 text-xs font-semibold shadow-sm"
+                                  : "border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground rounded-md border px-2 py-1 text-xs font-medium transition-colors"
+                              }
+                            >
+                              {isPrimary ? "Primary" : "Choose"}
+                            </button>
+                          )}
+                        </div>
                       </div>
+                      <h4
+                        className={
+                          isPrimary
+                            ? "text-base font-semibold leading-snug text-foreground"
+                            : "text-base font-semibold leading-snug"
+                        }
+                      >
+                        {candidate.label}
+                      </h4>
+                      <p className="text-muted-foreground text-sm leading-6">{candidate.rationale}</p>
                     </div>
-                    <h4 className="text-base font-semibold leading-snug">{candidate.label}</h4>
-                    <p className="text-muted-foreground text-sm leading-6">{candidate.rationale}</p>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </div>
         ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, ClipboardList, Compass, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
   selectPrimaryOutcome,
 } from "@/lib/outcome-selection";
 import { isValidYouTubeUrl } from "@/lib/youtube";
+import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
 import type { OutcomeCandidateGenerationOutput, ResourceFitOutput } from "@broadly/ai-tasks";
 
 function formatDuration(seconds: number | null): string {
@@ -493,6 +494,78 @@ function ResourceView({
   const [refinedPrimaryLabel, setRefinedPrimaryLabel] = useState("");
   const [calibration, setCalibration] = useState<CalibrationState>(EMPTY_CALIBRATION);
 
+  // Persisted learner intent (outcome pick + calibration). Loaded once per
+  // resourceId; the candidates-swap effect and calibration-hydration effect
+  // below apply it when the data is available.
+  const [hydratedIntent, setHydratedIntent] = useState<
+    | null
+    | {
+        outcome: { candidateId: string; refinedLabel: string | null } | null;
+        secondaryCandidateIds: string[];
+        calibration: CalibrationState | null;
+      }
+  >(null);
+  const autoResumedFitRef = useRef(false);
+  const calibrationWriteKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    autoResumedFitRef.current = false;
+    calibrationWriteKeyRef.current = null;
+    setHydratedIntent(null);
+    fetch(`/api/learner-intent/${encodeURIComponent(resourceId)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.ok && data.status === "found" && data.projection) {
+          const p = data.projection;
+          setHydratedIntent({
+            outcome: p.outcome
+              ? {
+                  candidateId: p.outcome.outcomeId,
+                  refinedLabel: p.outcome.refinedLabel ?? null,
+                }
+              : null,
+            secondaryCandidateIds: Array.isArray(p.secondaryOutcomeIds)
+              ? (p.secondaryOutcomeIds as string[])
+              : [],
+            calibration: p.calibration
+              ? {
+                  familiarity: p.calibration.familiarity,
+                  intendedUse: p.calibration.intendedUse,
+                  preferredPath: p.calibration.preferredPath,
+                  priorApplication: p.calibration.priorApplication,
+                }
+              : null,
+          });
+          if (p.calibration) {
+            calibrationWriteKeyRef.current = JSON.stringify({
+              familiarity: p.calibration.familiarity,
+              intendedUse: p.calibration.intendedUse,
+              preferredPath: p.calibration.preferredPath,
+              priorApplication: p.calibration.priorApplication,
+            });
+          }
+        } else {
+          setHydratedIntent({ outcome: null, secondaryCandidateIds: [], calibration: null });
+        }
+      })
+      .catch(() => {
+        if (!cancelled)
+          setHydratedIntent({ outcome: null, secondaryCandidateIds: [], calibration: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resourceId]);
+
+  // Hydrate calibration once when the persisted snapshot arrives.
+  useEffect(() => {
+    if (hydratedIntent?.calibration) {
+      setCalibration(hydratedIntent.calibration);
+    }
+  }, [hydratedIntent]);
+
   type FitState =
     | { kind: "idle" }
     | { kind: "starting" }
@@ -615,17 +688,65 @@ function ResourceView({
     };
   }, [fitState.kind === "pending" ? fitState.outcomeId : null, resourceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // When the candidates feed swaps (e.g. generated arrives), reset selection.
+  // When the candidates feed swaps (e.g. generated arrives), rebuild the
+  // selection. If we have a persisted outcome pick whose candidate still
+  // exists in the new model, hydrate it; otherwise start fresh.
   useEffect(() => {
-    setOutcomeSelection(buildOutcomeSelectionState(outcomeModel));
+    const baseState = buildOutcomeSelectionState(outcomeModel);
+    const persistedCandidateId = hydratedIntent?.outcome?.candidateId;
+    if (persistedCandidateId) {
+      const match = baseState.candidates.find((c) => c.id === persistedCandidateId);
+      if (match) {
+        const refined = hydratedIntent?.outcome?.refinedLabel ?? "";
+        const validSecondaryIds = (hydratedIntent?.secondaryCandidateIds ?? []).filter(
+          (id) =>
+            id !== match.id && baseState.candidates.some((c) => c.id === id),
+        );
+        const next = selectPrimaryOutcome(baseState, match.id, validSecondaryIds, {
+          refinedLabel: refined,
+        });
+        setOutcomeSelection(next);
+        setRefinedPrimaryLabel(next.primaryOutcome?.label ?? "");
+        return;
+      }
+    }
+    setOutcomeSelection(baseState);
     setRefinedPrimaryLabel("");
-  }, [outcomeModel]);
+  }, [outcomeModel, hydratedIntent]);
+
+  function persistOutcomeSelection(
+    candidateId: string,
+    refinedLabel: string,
+    secondaryIds: string[],
+  ) {
+    const candidate = outcomeSelection.candidates.find((c) => c.id === candidateId);
+    if (!candidate) return;
+    const trimmedRefined = refinedLabel.trim();
+    fetch("/api/learner-intent/outcome", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        resourceId,
+        outcomeId: candidate.id,
+        label: trimmedRefined || candidate.label,
+        bloomLevel: candidate.bloomLevel,
+        rationale: candidate.rationale,
+        refinedLabel: trimmedRefined ? trimmedRefined : null,
+        secondaryOutcomeIds: secondaryIds,
+      }),
+    }).catch(() => {});
+  }
 
   function handleSelectPrimary(candidateId: string) {
     const secondaryIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
     const nextSelection = selectPrimaryOutcome(outcomeSelection, candidateId, secondaryIds);
     setOutcomeSelection(nextSelection);
     setRefinedPrimaryLabel(nextSelection.primaryOutcome?.label ?? "");
+    persistOutcomeSelection(
+      candidateId,
+      "",
+      nextSelection.secondaryOutcomes.map((o) => o.candidateId),
+    );
   }
 
   function handleToggleSecondary(candidateId: string) {
@@ -634,7 +755,15 @@ function ResourceView({
       ? currentIds.filter((id) => id !== candidateId)
       : [...currentIds, candidateId];
 
-    setOutcomeSelection(saveSecondaryOutcomes(outcomeSelection, nextIds));
+    const nextSelection = saveSecondaryOutcomes(outcomeSelection, nextIds);
+    setOutcomeSelection(nextSelection);
+    if (nextSelection.primaryOutcome) {
+      persistOutcomeSelection(
+        nextSelection.primaryOutcome.candidateId,
+        refinedPrimaryLabel,
+        nextSelection.secondaryOutcomes.map((o) => o.candidateId),
+      );
+    }
   }
 
   function handleRefinedLabelChange(label: string) {
@@ -647,7 +776,58 @@ function ResourceView({
         refinedLabel: label,
       })
     );
+    persistOutcomeSelection(
+      outcomeSelection.primaryOutcome.candidateId,
+      label,
+      secondaryIds,
+    );
   }
+
+  // Persist calibration once it becomes complete. Guarded against re-posting
+  // the same payload (including the one we just hydrated).
+  useEffect(() => {
+    if (!hydratedIntent) return;
+    if (!isCalibrationComplete(calibration)) return;
+    const key = JSON.stringify(calibration);
+    if (calibrationWriteKeyRef.current === key) return;
+    calibrationWriteKeyRef.current = key;
+    fetch("/api/learner-intent/calibration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resourceId, ...calibration }),
+    }).catch(() => {});
+  }, [calibration, hydratedIntent, resourceId]);
+
+  // Auto-resume fit on hydration: if both pieces are present and we haven't
+  // already kicked off a fit this session, GET the existing projection
+  // directly. If it exists (pending/computed), drop into the polling loop.
+  useEffect(() => {
+    if (autoResumedFitRef.current) return;
+    if (!hydratedIntent) return;
+    if (!primaryOutcome || !calibrationComplete) return;
+    if (fitState.kind !== "idle") return;
+    autoResumedFitRef.current = true;
+    const outcomeId = deriveOutcomeId(primaryOutcome.label, primaryOutcome.bloomLevel);
+    fetch(
+      `/api/resource-fit/${encodeURIComponent(resourceId)}?outcomeId=${encodeURIComponent(outcomeId)}`,
+    )
+      .then((r) => r.json())
+      .then((data) => {
+        if (!data?.ok || data.status === "missing") return;
+        if (data.status === "computed" && data.fitOutput) {
+          setFitState({
+            kind: "computed",
+            outcomeId,
+            fit: data.fitOutput as ResourceFitOutput,
+            calibrationSnapshot: data.calibrationSnapshot,
+            projectionVersion: data.projectionVersion,
+          });
+        } else if (data.status === "pending") {
+          setFitState({ kind: "pending", outcomeId });
+        }
+      })
+      .catch(() => {});
+  }, [hydratedIntent, primaryOutcome, calibrationComplete, fitState.kind, resourceId]);
 
   return (
     <main className="desk-shell">
