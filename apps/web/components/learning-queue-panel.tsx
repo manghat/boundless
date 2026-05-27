@@ -44,14 +44,16 @@ export function LearningQueuePanel({
   resourceId,
   primaryOutcomeLabel,
   fit,
+  extraItems = [],
 }: {
   resourceId: string;
   primaryOutcomeLabel: string;
   fit: ResourceFitOutput;
+  extraItems?: readonly LearningQueueItem[];
 }) {
   const initialItems = useMemo(
-    () => buildLearningQueue({ resourceId, primaryOutcomeLabel, fit }),
-    [fit, primaryOutcomeLabel, resourceId],
+    () => buildLearningQueue({ resourceId, primaryOutcomeLabel, fit, extraItems }),
+    [extraItems, fit, primaryOutcomeLabel, resourceId],
   );
   const [items, setItems] = useState(initialItems);
   const queueIdentity = initialItems.map((item) => item.id).join("|");
