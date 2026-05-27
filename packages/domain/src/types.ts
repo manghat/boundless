@@ -36,3 +36,43 @@ export type EvidenceKind = (typeof EvidenceKind)[keyof typeof EvidenceKind];
 export function isValidEvidenceKind(value: unknown): value is EvidenceKind {
   return Object.values(EvidenceKind).includes(value as EvidenceKind);
 }
+
+export const FitVerdict = {
+  High: "high",
+  Partial: "partial",
+  Low: "low",
+} as const;
+
+export type FitVerdict = (typeof FitVerdict)[keyof typeof FitVerdict];
+
+export function isValidFitVerdict(value: unknown): value is FitVerdict {
+  return Object.values(FitVerdict).includes(value as FitVerdict);
+}
+
+export const SegmentFit = {
+  High: "high",
+  Skip: "skip",
+} as const;
+
+export type SegmentFit = (typeof SegmentFit)[keyof typeof SegmentFit];
+
+export function isValidSegmentFit(value: unknown): value is SegmentFit {
+  return Object.values(SegmentFit).includes(value as SegmentFit);
+}
+
+export const CoverageGapSeverity = {
+  Minor: "minor",
+  Moderate: "moderate",
+  Significant: "significant",
+} as const;
+
+export type CoverageGapSeverity =
+  (typeof CoverageGapSeverity)[keyof typeof CoverageGapSeverity];
+
+export function isValidCoverageGapSeverity(
+  value: unknown,
+): value is CoverageGapSeverity {
+  return Object.values(CoverageGapSeverity).includes(
+    value as CoverageGapSeverity,
+  );
+}

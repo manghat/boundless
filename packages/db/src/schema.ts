@@ -88,6 +88,44 @@ export const outcomeCandidateProjections = pgTable(
   ],
 );
 
+// Per-(resource, outcome) projection of AI-judged Resource Fit. Composite
+// key (workspace_id, resource_id, outcome_id). outcome_id is a stable
+// client-derived hash of the selected Primary Learning Outcome so the
+// row is independent of how the outcome was named in the UI session.
+export const resourceFitProjections = pgTable(
+  "resource_fit_projections",
+  {
+    workspaceId: text("workspace_id").notNull(),
+    resourceId: text("resource_id").notNull(),
+    outcomeId: text("outcome_id").notNull(),
+    learnerId: text("learner_id").notNull(),
+    projectionVersion: integer("projection_version").notNull(),
+    status: text("status").notNull(),
+    outcomeLabel: text("outcome_label").notNull(),
+    outcomeBloomLevel: text("outcome_bloom_level").notNull(),
+    outcomeRationale: text("outcome_rationale").notNull(),
+    calibrationSnapshot: jsonb("calibration_snapshot")
+      .$type<Record<string, string>>()
+      .notNull(),
+    fitOutput: jsonb("fit_output").$type<Record<string, unknown> | null>(),
+    failureMessage: text("failure_message"),
+    computedAt: timestamp("computed_at", { withTimezone: true, mode: "string" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.resourceId, table.outcomeId],
+      name: "resource_fit_projections_pk",
+    }),
+    index("resource_fit_projections_workspace_updated_at_idx").on(
+      table.workspaceId,
+      table.updatedAt,
+    ),
+  ],
+);
+
 // Better Auth tables. Names and shapes match the defaults expected by
 // better-auth/adapters/drizzle so the adapter can read and write them
 // directly. The `workspace_id` and `learner_id` columns on `user` are
