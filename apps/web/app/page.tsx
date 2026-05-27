@@ -10,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
 import { ResourceFitPanel } from "@/components/resource-fit-panel";
+import { LearningQueuePanel } from "@/components/learning-queue-panel";
 import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import type { IngestedResource } from "@/lib/ingest";
@@ -950,6 +951,8 @@ function ResourceView({
                     fitState={fitState}
                     currentCalibration={calibration}
                     onStart={startFit}
+                    resourceId={resourceId}
+                    primaryOutcomeLabel={primaryOutcome.label}
                   />
                 </WorkbenchStep>
               </>
@@ -1090,6 +1093,8 @@ function FitSection({
   fitState,
   currentCalibration,
   onStart,
+  resourceId,
+  primaryOutcomeLabel,
 }: {
   fitState:
     | { kind: "idle" }
@@ -1105,6 +1110,8 @@ function FitSection({
     | { kind: "failed"; message: string };
   currentCalibration: CalibrationState;
   onStart: () => void;
+  resourceId: string;
+  primaryOutcomeLabel: string;
 }) {
   if (fitState.kind === "idle") {
     return (
@@ -1170,11 +1177,19 @@ function FitSection({
     currentCalibration.priorApplication !== fitState.calibrationSnapshot.priorApplication;
 
   return (
-    <ResourceFitPanel
-      fit={fitState.fit}
-      isStale={isStale}
-      onRecompute={onStart}
-      isRecomputing={false}
-    />
+    <div className="space-y-6">
+      <ResourceFitPanel
+        fit={fitState.fit}
+        isStale={isStale}
+        onRecompute={onStart}
+        isRecomputing={false}
+      />
+      <Separator />
+      <LearningQueuePanel
+        resourceId={resourceId}
+        primaryOutcomeLabel={primaryOutcomeLabel}
+        fit={fitState.fit}
+      />
+    </div>
   );
 }
