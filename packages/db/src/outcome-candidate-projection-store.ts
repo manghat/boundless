@@ -1,6 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { AuthContext } from "@broadly/domain";
-import type { BroadlyDatabase } from "./postgres-learning-resource-import-store.js";
+import {
+  createNeonDatabase,
+  type BroadlyDatabase,
+} from "./postgres-learning-resource-import-store.js";
 import * as schema from "./schema.js";
 
 export const OutcomeCandidateProjectionStatus = {
@@ -234,6 +237,13 @@ export class DrizzleOutcomeCandidateProjectionStore implements OutcomeCandidateP
     if (!rows[0]) return null;
     return rowToRecord(rows[0]);
   }
+}
+
+export function createOutcomeCandidateProjectionStore(
+  env: { readonly DATABASE_URL?: string } = { DATABASE_URL: process.env["DATABASE_URL"] },
+): OutcomeCandidateProjectionStore | null {
+  if (!env.DATABASE_URL) return null;
+  return new DrizzleOutcomeCandidateProjectionStore(createNeonDatabase(env.DATABASE_URL));
 }
 
 export class InMemoryOutcomeCandidateProjectionStore

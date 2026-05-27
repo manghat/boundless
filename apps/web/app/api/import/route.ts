@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   createLearningResourceImportStore,
-  createNeonDatabase,
-  DrizzleOutcomeCandidateProjectionStore,
+  createOutcomeCandidateProjectionStore,
 } from "@broadly/db";
 import { CommandRejectionReason, handleImportLearningResource } from "@broadly/workflows";
 import { resolveAuthContext } from "@/lib/auth/context";
 import { ingestYouTubeResource } from "@/lib/ingest";
 
 const importStore = createLearningResourceImportStore();
-const outcomeProjectionStore = process.env["DATABASE_URL"]
-  ? new DrizzleOutcomeCandidateProjectionStore(createNeonDatabase(process.env["DATABASE_URL"]))
-  : null;
+const outcomeProjectionStore = createOutcomeCandidateProjectionStore();
 
 export async function POST(req: NextRequest) {
   const auth = await resolveAuthContext(req.headers);

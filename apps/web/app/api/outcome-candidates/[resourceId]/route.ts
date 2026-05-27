@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  createNeonDatabase,
-  DrizzleOutcomeCandidateProjectionStore,
-} from "@broadly/db";
+import { createOutcomeCandidateProjectionStore } from "@broadly/db";
 import { resolveAuthContext } from "@/lib/auth/context";
 
-const store = process.env["DATABASE_URL"]
-  ? new DrizzleOutcomeCandidateProjectionStore(createNeonDatabase(process.env["DATABASE_URL"]))
-  : null;
+const store = createOutcomeCandidateProjectionStore();
 
 export async function GET(
   req: NextRequest,

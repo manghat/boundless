@@ -1,31 +1,11 @@
-import { EventName, type ActorType, type AuthContext } from "@broadly/domain";
+import {
+  EventName,
+  type ActorType,
+  type AuthContext,
+  type LearningResourceImportRecord,
+} from "@broadly/domain";
 
-export type LearningResourceImportMetadata = {
-  readonly videoId: string;
-  readonly url: string;
-  readonly title: string;
-  readonly channelName: string;
-  readonly durationSeconds: number | null;
-  readonly publishedAt: string | null;
-  readonly thumbnailUrl: string;
-};
-
-export type LearningResourceImportRecord = {
-  readonly metadata: LearningResourceImportMetadata;
-  readonly transcript: readonly unknown[] | null;
-  readonly transcriptAvailable: boolean;
-  readonly provenance: {
-    readonly source: "youtube";
-    readonly fetchedAt: string;
-    readonly metadataSource: string;
-    readonly transcriptSource: string;
-  };
-  readonly freshness: {
-    readonly fetchedAt: string;
-    readonly staleDays: number;
-    readonly isStale: boolean;
-  };
-};
+export type { LearningResourceImportRecord } from "@broadly/domain";
 
 export type LearningEventRecord = {
   readonly eventId: string;
