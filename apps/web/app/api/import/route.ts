@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  createLearningLibraryStore,
   createLearningResourceImportStore,
   createOutcomeCandidateProjectionStore,
+  OutcomeCandidateProjectionStatus,
 } from "@broadly/db";
 import { CommandRejectionReason, handleImportLearningResource } from "@broadly/workflows";
 import { resolveAuthContext } from "@/lib/auth/context";
 import { ingestYouTubeResource } from "@/lib/ingest";
+import { extractVideoId, isValidYouTubeUrl } from "@/lib/youtube";
 
 const importStore = createLearningResourceImportStore();
 const outcomeProjectionStore = createOutcomeCandidateProjectionStore();
+const libraryStore = createLearningLibraryStore();
 
 export async function POST(req: NextRequest) {
   const auth = await resolveAuthContext(req.headers);
@@ -31,6 +35,35 @@ export async function POST(req: NextRequest) {
   }
 
   const url = (body as { url: string }).url.trim();
+
+  // Dedup: if this video was already imported AND has generated outcome
+  // candidates, resume into the saved state rather than re-running the
+  // worker pipeline. Re-import is still allowed when outcomes failed or
+  // were never generated, so the user has a way to retry.
+  if (libraryStore && isValidYouTubeUrl(url)) {
+    const videoId = extractVideoId(url);
+    if (videoId) {
+      const resourceId = `youtube:${videoId}`;
+      const existing = await libraryStore.loadResourcePayload(
+        auth.ctx.workspaceId,
+        resourceId,
+      );
+      if (existing) {
+        const outcomeRow = outcomeProjectionStore
+          ? await outcomeProjectionStore.loadByResourceId(auth.ctx.workspaceId, resourceId)
+          : null;
+        if (outcomeRow?.status === OutcomeCandidateProjectionStatus.Generated) {
+          return NextResponse.json({
+            ok: true,
+            resource: existing,
+            resourceId,
+            resumed: true,
+          });
+        }
+      }
+    }
+  }
+
   const result = await handleImportLearningResource(
     auth.ctx,
     { resourceUrl: url },

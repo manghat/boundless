@@ -22,6 +22,11 @@ export type { AiTaskRunStore, AiTaskRunRecord } from "./ai-task-run-store.js";
 export { DrizzleResourceProjectionLoader } from "./resource-projection-loader.js";
 export type { ResourceProjectionLoader, ResourceProjectionRow } from "./resource-projection-loader.js";
 export {
+  DrizzleLearningLibraryStore,
+  createLearningLibraryStore,
+} from "./learning-library-store.js";
+export type { LearningLibraryStore, LibraryEntry } from "./learning-library-store.js";
+export {
   OutcomeCandidateProjectionStatus,
   createOutcomeCandidateProjectionStore,
   DrizzleOutcomeCandidateProjectionStore,
