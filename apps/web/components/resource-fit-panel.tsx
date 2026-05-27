@@ -84,7 +84,7 @@ export function ResourceFitPanel({
           role="status"
           aria-live="polite"
           data-testid="resource-fit-stale"
-          className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+          className="rounded-md border border-chart-3/60 bg-chart-3/10 p-3 text-sm text-foreground"
         >
           <div className="flex items-start justify-between gap-3">
             <p className="leading-snug">
@@ -117,7 +117,7 @@ export function ResourceFitPanel({
         {wholeResourceFit.salvageNote && (
           <div
             data-testid="resource-fit-salvage"
-            className="rounded-md border border-amber-200 bg-amber-50/50 p-3 text-sm text-amber-900"
+            className="rounded-md border border-chart-3/50 bg-chart-3/10 p-3 text-sm text-foreground"
           >
             <p className="font-medium">What you can still salvage</p>
             <p className="mt-1 leading-snug">{wholeResourceFit.salvageNote}</p>
@@ -129,14 +129,14 @@ export function ResourceFitPanel({
         <>
           <Separator />
           <div className="space-y-3" data-testid="resource-fit-recommended">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 className="desk-kicker">
               Recommended segments
             </h3>
             <ul className="space-y-2">
               {recommended.map(({ seg, idx }) => (
                 <li
                   key={idx}
-                  className="rounded-md border border-border bg-card p-3"
+                  className="desk-panel-muted p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-muted-foreground">
@@ -181,7 +181,7 @@ export function ResourceFitPanel({
                 {skipped.map((seg, i) => (
                   <li
                     key={i}
-                    className="rounded-md border border-dashed border-border/70 bg-muted/20 p-3"
+                    className="rounded-md border border-dashed border-border/70 bg-muted/30 p-3"
                   >
                     <div className="font-mono text-xs text-muted-foreground">
                       {formatTimestamp(seg.startSeconds)}–{formatTimestamp(seg.endSeconds)}
@@ -202,7 +202,7 @@ export function ResourceFitPanel({
         <>
           <Separator />
           <div className="space-y-2" data-testid="resource-fit-gaps">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 className="desk-kicker">
               After this resource, you&apos;ll still need to learn
             </h3>
             <ul className="space-y-1.5">

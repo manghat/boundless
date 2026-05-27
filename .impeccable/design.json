@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-05-27T00:00:00+05:30",
+  "title": "Design System: Broadly Learning",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Desk Paper",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 49.25)",
+          "oklch(0.26 0.004 49.25)",
+          "oklch(0.38 0.004 49.25)",
+          "oklch(0.5 0.004 49.25)",
+          "oklch(0.62 0.004 49.25)",
+          "oklch(0.74 0.004 49.25)",
+          "oklch(0.86 0.004 49.25)",
+          "oklch(0.97 0.004 49.25)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Ink Stone",
+        "canonical": "oklch(0.147 0.004 49.25)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 49.25)",
+          "oklch(0.26 0.004 49.25)",
+          "oklch(0.38 0.004 49.25)",
+          "oklch(0.5 0.004 49.25)",
+          "oklch(0.62 0.004 49.25)",
+          "oklch(0.74 0.004 49.25)",
+          "oklch(0.86 0.004 49.25)",
+          "oklch(0.95 0.004 49.25)"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Map Pin Blue",
+        "canonical": "oklch(0.488 0.243 264.376)",
+        "tonalRamp": [
+          "oklch(0.18 0.12 264.376)",
+          "oklch(0.28 0.16 264.376)",
+          "oklch(0.38 0.2 264.376)",
+          "oklch(0.488 0.243 264.376)",
+          "oklch(0.6 0.2 264.376)",
+          "oklch(0.72 0.15 264.376)",
+          "oklch(0.84 0.08 264.376)",
+          "oklch(0.95 0.025 264.376)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Quiet Stone Wash",
+        "canonical": "oklch(0.97 0.001 106.424)",
+        "tonalRamp": [
+          "oklch(0.15 0.001 106.424)",
+          "oklch(0.28 0.001 106.424)",
+          "oklch(0.4 0.001 106.424)",
+          "oklch(0.52 0.001 106.424)",
+          "oklch(0.64 0.001 106.424)",
+          "oklch(0.76 0.001 106.424)",
+          "oklch(0.88 0.001 106.424)",
+          "oklch(0.97 0.001 106.424)"
+        ]
+      },
+      "destructive": {
+        "role": "danger",
+        "displayName": "Plain Warning Red",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "tonalRamp": [
+          "oklch(0.18 0.12 27.325)",
+          "oklch(0.28 0.16 27.325)",
+          "oklch(0.4 0.2 27.325)",
+          "oklch(0.577 0.245 27.325)",
+          "oklch(0.68 0.18 27.325)",
+          "oklch(0.78 0.12 27.325)",
+          "oklch(0.88 0.06 27.325)",
+          "oklch(0.96 0.025 27.325)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Product and entry-screen titles only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Major app sections and imported resource titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Cards, outcomes, and compact section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rationales, explanations, and learner guidance."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Badges, small controls, and metadata."
+      }
+    },
+    "shadows": [
+      {
+        "name": "button-whisper",
+        "value": "var(--shadow-xs)",
+        "purpose": "Tiny affordance on clickable controls."
+      },
+      {
+        "name": "surface-low",
+        "value": "var(--shadow-sm)",
+        "purpose": "Main work surfaces only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-transition",
+        "value": "transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out",
+        "purpose": "Default response for buttons, inputs, chips, and panel state changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The next meaningful learner action.",
+      "html": "<button class=\"ds-btn-primary\">See how this fits</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; padding: 0.5rem 1rem; border: 1px solid transparent; border-radius: 0.5rem; background: var(--primary); color: var(--primary-foreground); font: 500 0.875rem/1.25 Geist, system-ui, sans-serif; box-shadow: var(--shadow-xs, 0 1px 2px rgb(0 0 0 / 0.05)); transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out; } .ds-btn-primary:hover { background: color-mix(in oklch, var(--primary) 90%, black); } .ds-btn-primary:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Lower-risk actions such as retry, recompute, or secondary choices.",
+      "html": "<button class=\"ds-btn-outline\">Recompute</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; padding: 0.5rem 1rem; border: 1px solid var(--input); border-radius: 0.5rem; background: var(--background); color: var(--foreground); font: 500 0.875rem/1.25 Geist, system-ui, sans-serif; box-shadow: var(--shadow-xs, 0 1px 2px rgb(0 0 0 / 0.05)); transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out; } .ds-btn-outline:hover { background: var(--accent); color: var(--accent-foreground); } .ds-btn-outline:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Transparent, compact field for resource URLs and refinements.",
+      "html": "<input class=\"ds-input\" value=\"https://youtube.com/watch?v=...\" aria-label=\"YouTube URL\" />",
+      "css": ".ds-input { width: 100%; min-height: 2.25rem; padding: 0.25rem 0.75rem; border: 1px solid var(--input); border-radius: 0.5rem; background: transparent; color: var(--foreground); font: 400 0.875rem/1.5 Geist, system-ui, sans-serif; box-shadow: var(--shadow-xs, 0 1px 2px rgb(0 0 0 / 0.05)); transition: color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out; } .ds-input::placeholder { color: var(--muted-foreground); } .ds-input:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge-secondary",
+      "description": "Compact status language for generated, imported, complete, and fit states.",
+      "html": "<span class=\"ds-badge\">Generated</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: 999px; background: var(--secondary); color: var(--secondary-foreground); padding: 0.125rem 0.625rem; font: 600 0.75rem/1.25 Geist, system-ui, sans-serif; transition: color 150ms ease-out, background-color 150ms ease-out; } .ds-badge:hover { background: color-mix(in oklch, var(--secondary) 80%, black); } .ds-badge:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "Primary work surface for imported resources and learning panels.",
+      "html": "<section class=\"ds-card\"><h3>Outcome Candidates</h3><p>Pick the learning outcome you want this resource to serve.</p></section>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 1.5rem; border: 1px solid var(--border); border-radius: 0.875rem; background: var(--card); color: var(--card-foreground); padding: 1.5rem; box-shadow: var(--shadow-sm, 0 1px 3px rgb(0 0 0 / 0.1)); } .ds-card h3 { margin: 0; font: 600 1rem/1 Geist, system-ui, sans-serif; } .ds-card p { margin: 0; color: var(--muted-foreground); font: 400 0.875rem/1.5 Geist, system-ui, sans-serif; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Living Map Desk",
+    "overview": "Broadly Learning should feel like a learner's personal desk where the map is always being redrawn: structured enough to trust, intimate enough to feel tailored, and lightly whimsical without turning learning into a game. The current production system is a restrained shadcn/Radix foundation with Geist type, stone-tinted neutrals, one blue primary, modest radius, and quiet component states.\n\nThe next design pass should preserve the product discipline while adding more authorship. Broadly should not feel like Coursera, Duolingo, a generic AI tutor, a generic productivity dashboard, or overly serious education software. It should feel encouraging, trustworthy, and personal, with each interaction making the learner's map feel more alive and more sensible.",
+    "keyCharacteristics": [
+      "Personal, but never sentimental.",
+      "Structured, but never institutional.",
+      "Whimsical, but never game-like.",
+      "Candid, but never clinical.",
+      "Calmly useful after every learner input."
+    ],
+    "rules": [
+      {
+        "name": "The Current-But-Not-Finished Rule",
+        "body": "Document the current blue and stone tokens honestly, but do not let them become the final brand personality by inertia.",
+        "section": "colors"
+      },
+      {
+        "name": "The Less Than Ten Percent Rule",
+        "body": "Saturated color belongs on decisions, status, and map movement. If a screen becomes blue as a mood, it has lost the desk.",
+        "section": "colors"
+      },
+      {
+        "name": "The Plainspoken Map Rule",
+        "body": "Typography should help learners understand what changed and what to do next. Never use type scale to make ordinary product chrome feel like a landing page.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Floating Stack Rule",
+        "body": "Do not pile cards inside cards. If a panel needs internal structure, use dividers, rows, indentation, or tonal bands.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do make the learning map feel alive through visible state changes, tailored rationales, and clear next actions.",
+      "Do keep learner agency visible: choose, refine, save, recompute, and try again should feel reversible and understandable.",
+      "Do use softly layered structure: borders, tonal fills, and small shadows for primary work surfaces.",
+      "Do pair every status color with text, shape, or iconography for WCAG AA and color-blind-safe interpretation.",
+      "Do warm the production system over time with paper, ink, and progress-color language rather than generic SaaS blue."
+    ],
+    "donts": [
+      "Don't feel like Coursera or Duolingo.",
+      "Don't drift into a generic AI tutor, generic productivity dashboard, or overly serious education software.",
+      "Don't use side-stripe borders, gradient text, glassmorphism, hero-metric templates, or identical icon-card grids.",
+      "Don't turn progress into grades, streaks, scores, or pass/fail framing.",
+      "Don't make saturated blue carry the product mood. Blue is a tool, not the atmosphere."
+    ]
+  }
+}

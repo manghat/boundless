@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, CheckCircle2, ClipboardList, Compass, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,42 +112,95 @@ export default function Home() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-4 py-24">
-      <div className="w-full max-w-lg space-y-8">
-        <div className="space-y-2 text-center">
-          <h1 className="text-3xl font-semibold tracking-tight">Broadly Learning</h1>
-          <p className="text-muted-foreground text-sm">
-            Paste a YouTube URL to build your outcome-centered Learning Map.
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="flex gap-2">
-            <Input
-              type="url"
-              placeholder="https://youtube.com/watch?v=..."
-              value={url}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                setValidationError("");
-              }}
-              aria-label="YouTube URL"
-              aria-invalid={!!validationError}
-              className="flex-1"
-              disabled={state.stage === "submitting"}
-            />
-            <Button type="submit" disabled={state.stage === "submitting" || !url.trim()}>
-              {state.stage === "submitting" ? "Importing…" : "Import"}
-            </Button>
+    <main className="desk-shell flex items-center">
+      <div className="desk-page grid items-center gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]">
+        <section className="space-y-8">
+          <div className="space-y-4">
+            <div className="desk-kicker flex items-center gap-2">
+              <Sparkles className="size-4" aria-hidden="true" />
+              Broadly Learning
+            </div>
+            <div className="max-w-2xl space-y-4">
+              <h1 className="text-4xl font-semibold leading-[1.03] tracking-normal sm:text-5xl">
+                Start a learning map that feels alive.
+              </h1>
+              <p className="text-muted-foreground max-w-[68ch] text-base leading-7">
+                Paste a resource and Broadly turns it into outcome candidates, calibration prompts, and a candid fit check for the learner you are today.
+              </p>
+            </div>
           </div>
-          {validationError && <p className="text-destructive text-sm">{validationError}</p>}
-        </form>
 
-        <p className="text-muted-foreground text-center text-xs">
-          Supports youtube.com and youtu.be links · A transcript is required to build a Learning Map
-        </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <MapStep index="1" title="Paste a resource" body="Bring in a YouTube learning resource with a transcript." />
+            <MapStep index="2" title="Outcome map" body="Choose and refine the capability you want this resource to serve." />
+            <MapStep index="3" title="Fit check" body="See what is worth using, what to skip, and what remains uncovered." />
+          </div>
+        </section>
+
+        <section className="desk-panel p-5 sm:p-6" aria-labelledby="import-title">
+          <div className="space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="bg-primary text-primary-foreground grid size-10 shrink-0 place-items-center rounded-lg">
+                <Compass className="size-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2 id="import-title" className="text-xl font-semibold">Start from a resource</h2>
+                <p className="text-muted-foreground text-sm leading-6">
+                  A transcript lets the map stay grounded in the resource, not generic advice.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <Input
+                  type="url"
+                  placeholder="https://youtube.com/watch?v=..."
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setValidationError("");
+                  }}
+                  aria-label="YouTube URL"
+                  aria-invalid={!!validationError}
+                  className="h-11"
+                  disabled={state.stage === "submitting"}
+                />
+                <Button type="submit" className="h-11" disabled={state.stage === "submitting" || !url.trim()}>
+                  {state.stage === "submitting" ? "Importing…" : "Import"}
+                </Button>
+              </div>
+              {validationError && <p className="text-destructive text-sm">{validationError}</p>}
+            </form>
+
+            <div className="desk-panel-muted space-y-3 p-4">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p className="text-sm leading-6">
+                  Supports youtube.com and youtu.be links. A transcript is required to build a Learning Map.
+                </p>
+              </div>
+              <div className="desk-rule" />
+              <p className="text-muted-foreground text-xs leading-5">
+                Broadly keeps learner meaning in view: outcomes first, fit second, next actions only when they make sense.
+              </p>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
+  );
+}
+
+function MapStep({ index, title, body }: { index: string; title: string; body: string }) {
+  return (
+    <article className="map-step">
+      <span className="map-step-index">{index}</span>
+      <div className="space-y-1">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="text-muted-foreground text-xs leading-5">{body}</p>
+      </div>
+    </article>
   );
 }
 
@@ -223,7 +277,7 @@ function ResourceView({
           return;
         }
 
-        // pending — keep polling
+        // pending, keep polling
         if (attempts < maxAttempts) {
           setCandidatesState({ kind: "pending" });
           timer = setTimeout(poll, 2000);
@@ -423,14 +477,15 @@ function ResourceView({
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center px-4 py-16">
-      <div className="w-full max-w-2xl space-y-6">
-        <div className="flex items-center justify-between">
+    <main className="desk-shell">
+      <div className="desk-page space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={onReset}
-            className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-1 text-sm transition-colors"
           >
-            ← Import another
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Import another
           </button>
           <div className="flex items-center gap-2">
             {freshness.isStale && (
@@ -442,19 +497,27 @@ function ResourceView({
           </div>
         </div>
 
-        <Card>
-          <CardHeader>
-            <div className="space-y-1">
-              <CardTitle className="text-xl">{metadata.title}</CardTitle>
-              <CardDescription>
-                {metadata.channelName}
-                {metadata.durationSeconds !== null && ` · ${formatDuration(metadata.durationSeconds)}`}
-                {metadata.publishedAt && ` · ${formatDate(metadata.publishedAt)}`}
-              </CardDescription>
+        <section className="desk-panel overflow-hidden" aria-labelledby="resource-title">
+          <div className="grid border-b border-border/70 bg-muted/35 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:p-6">
+            <div className="space-y-3">
+              <div className="desk-kicker flex items-center gap-2">
+                <ClipboardList className="size-4" aria-hidden="true" />
+                Imported learning resource
+              </div>
+              <div className="space-y-2">
+                <h1 id="resource-title" className="max-w-3xl text-2xl font-semibold leading-tight">
+                  {metadata.title}
+                </h1>
+                <p className="text-muted-foreground text-sm">
+                  {metadata.channelName}
+                  {metadata.durationSeconds !== null && ` · ${formatDuration(metadata.durationSeconds)}`}
+                  {metadata.publishedAt && ` · ${formatDate(metadata.publishedAt)}`}
+                </p>
+              </div>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="space-y-6">
+          <div className="space-y-7 p-5 sm:p-6">
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span>
                 Transcript:{" "}
@@ -471,10 +534,10 @@ function ResourceView({
             {transcript && transcript.length > 0 && (
               <>
                 <Separator />
-                <div className="space-y-3">
-                  <h2 className="text-sm font-medium">Transcript Preview</h2>
+                <div className="desk-panel-muted space-y-3 p-4">
+                  <h2 className="text-sm font-semibold">Transcript Preview</h2>
                   <p className="text-muted-foreground text-xs">
-                    First 5 segments — full transcript cached for Learning Map analysis.
+                    First 5 segments. Full transcript cached for Learning Map analysis.
                   </p>
                   <ul className="space-y-2">
                     {transcript.slice(0, 5).map((seg, i) => (
@@ -492,44 +555,70 @@ function ResourceView({
 
             <Separator />
             <CandidatesStatus state={candidatesState} />
-            <OutcomeSelectionPanel
-              model={outcomeModel}
-              selection={outcomeSelection}
-              refinedLabel={refinedPrimaryLabel}
-              onSelectPrimary={handleSelectPrimary}
-              onToggleSecondary={handleToggleSecondary}
-              onRefinedLabelChange={handleRefinedLabelChange}
-            />
+            <WorkbenchStep number="01" title="Shape the outcome">
+              <OutcomeSelectionPanel
+                model={outcomeModel}
+                selection={outcomeSelection}
+                refinedLabel={refinedPrimaryLabel}
+                onSelectPrimary={handleSelectPrimary}
+                onToggleSecondary={handleToggleSecondary}
+                onRefinedLabelChange={handleRefinedLabelChange}
+              />
+            </WorkbenchStep>
 
             {outcomeSelection.primaryOutcome && (
               <>
                 <Separator />
-                <LearnerCalibration
-                  state={calibration}
-                  onChange={setCalibration}
-                  primaryOutcomeLabel={outcomeSelection.primaryOutcome.label}
-                />
+                <WorkbenchStep number="02" title="Make it personal">
+                  <LearnerCalibration
+                    state={calibration}
+                    onChange={setCalibration}
+                    primaryOutcomeLabel={outcomeSelection.primaryOutcome.label}
+                  />
+                </WorkbenchStep>
               </>
             )}
 
             {primaryOutcome && calibrationComplete && (
               <>
                 <Separator />
-                <FitSection
-                  fitState={fitState}
-                  currentCalibration={calibration}
-                  onStart={startFit}
-                />
+                <WorkbenchStep number="03" title="Check the fit">
+                  <FitSection
+                    fitState={fitState}
+                    currentCalibration={calibration}
+                    onStart={startFit}
+                  />
+                </WorkbenchStep>
               </>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
         <p className="text-muted-foreground text-center text-xs">
           Resource cached locally · Learning Map analysis coming next
         </p>
       </div>
     </main>
+  );
+}
+
+function WorkbenchStep({
+  number,
+  title,
+  children,
+}: {
+  number: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="grid gap-4 md:grid-cols-[5.5rem_minmax(0,1fr)]">
+      <div className="flex items-center gap-2 md:block">
+        <div className="text-primary font-mono text-sm font-semibold">{number}</div>
+        <div className="desk-kicker md:mt-2">{title}</div>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
   );
 }
 
@@ -547,7 +636,7 @@ function CandidatesStatus({
       <div
         aria-live="polite"
         data-testid="candidates-status-generated"
-        className="border-border/60 bg-muted/30 flex items-center gap-2 rounded-md border p-3 text-xs"
+        className="desk-panel-muted flex items-center gap-2 p-3 text-xs"
       >
         <Badge variant="secondary" className="text-[10px]">
           Generated
@@ -564,7 +653,7 @@ function CandidatesStatus({
       <div
         aria-live="polite"
         data-testid="candidates-status-failed"
-        className="border-destructive/60 bg-destructive/5 rounded-md border p-3 text-xs"
+        className="rounded-md border border-destructive/60 bg-destructive/5 p-3 text-xs"
       >
         <p className="text-destructive font-medium">Outcome generation hit a snag</p>
         <p className="text-muted-foreground mt-1">
@@ -582,9 +671,9 @@ function CandidatesStatus({
     <div
       aria-live="polite"
       data-testid="candidates-status-pending"
-      className="border-border/60 bg-muted/20 flex items-center gap-2 rounded-md border p-3 text-xs"
+      className="desk-panel-muted flex items-center gap-2 p-3 text-xs"
     >
-      <span className="inline-block size-2 animate-pulse rounded-full bg-blue-500" />
+      <span className="bg-primary inline-block size-2 animate-pulse rounded-full" />
       <span className="text-muted-foreground">
         Generating outcome candidates from this resource… (placeholders shown below)
       </span>
@@ -609,9 +698,9 @@ function ErrorView({
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-4 py-24">
+    <main className="desk-shell flex items-center justify-center">
       <div className="w-full max-w-lg space-y-6">
-        <Card>
+        <Card className="desk-panel">
           <CardHeader>
             <Badge variant="outline" className="w-fit">
               {icon[kind] ?? "Error"}
@@ -623,9 +712,10 @@ function ErrorView({
         <div className="text-center">
           <button
             onClick={onReset}
-            className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
           >
-            ← Try a different URL
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Try a different URL
           </button>
         </div>
       </div>
@@ -662,7 +752,8 @@ function FitSection({
             See whether this resource is worth your time for your selected outcome.
           </p>
         </div>
-        <Button onClick={onStart} className="h-10">
+        <Button onClick={onStart} className="h-10 gap-2">
+          <Compass className="size-4" aria-hidden="true" />
           See how this fits
         </Button>
       </div>
@@ -677,8 +768,8 @@ function FitSection({
         className="space-y-2"
       >
         <h2 className="text-lg font-semibold">Resource Fit</h2>
-        <div className="flex items-center gap-2 rounded-md border border-border bg-muted/30 p-3 text-sm">
-          <span className="inline-block size-2 animate-pulse rounded-full bg-blue-500" />
+        <div className="desk-panel-muted flex items-center gap-2 p-3 text-sm">
+          <span className="bg-primary inline-block size-2 animate-pulse rounded-full" />
           <span className="text-muted-foreground">
             Reading the resource for your outcome…
           </span>
@@ -697,9 +788,10 @@ function FitSection({
           <Button
             size="sm"
             variant="outline"
-            className="mt-2 h-8"
+            className="mt-2 h-8 gap-2"
             onClick={onStart}
           >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
             Try again
           </Button>
         </div>
