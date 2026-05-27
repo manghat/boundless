@@ -1,6 +1,5 @@
 import React from "react";
 import { Badge } from "./ui/badge";
-import { Card, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import type {
   OutcomeCandidateStatus,
   OutcomeSelectionModel,
@@ -60,8 +59,8 @@ export function OutcomeSelectionPanel({
             <h3 className="text-sm font-medium">{BLOOM_LABELS[group.bloomLevel]}</h3>
             <div className="space-y-2">
               {group.candidates.map((candidate) => (
-                <Card key={candidate.id}>
-                  <CardHeader className="space-y-3">
+                <article key={candidate.id} className="desk-panel-muted p-4">
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <Badge variant={candidate.status === "supported" ? "secondary" : "outline"}>
                         {STATUS_LABELS[candidate.status]}
@@ -82,17 +81,17 @@ export function OutcomeSelectionPanel({
                           <button
                             type="button"
                             onClick={() => onSelectPrimary(candidate.id)}
-                            className="text-foreground rounded-md border px-2 py-1 text-xs font-medium"
+                            className="border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground rounded-md border px-2 py-1 text-xs font-medium transition-colors"
                           >
                             {primaryCandidateId === candidate.id ? "Primary" : "Choose"}
                           </button>
                         )}
                       </div>
                     </div>
-                    <CardTitle className="text-base">{candidate.label}</CardTitle>
-                    <CardDescription>{candidate.rationale}</CardDescription>
-                  </CardHeader>
-                </Card>
+                    <h4 className="text-base font-semibold leading-snug">{candidate.label}</h4>
+                    <p className="text-muted-foreground text-sm leading-6">{candidate.rationale}</p>
+                  </div>
+                </article>
               ))}
             </div>
           </div>
@@ -100,7 +99,7 @@ export function OutcomeSelectionPanel({
       </div>
 
       {selection?.primaryOutcome && onRefinedLabelChange && (
-        <div className="space-y-2 rounded-md border p-3">
+        <div className="desk-panel-muted space-y-2 p-3">
           <label htmlFor="primary-outcome-refinement" className="text-sm font-medium">
             Refine Primary Learning Outcome
           </label>

@@ -59,9 +59,9 @@ export function LearnerCalibration({
         <div
           aria-live="polite"
           data-testid="calibration-guidance"
-          className="border-border/60 bg-muted/40 rounded-md border p-3"
+          className="desk-panel-muted p-3"
         >
-          <p className="text-muted-foreground mb-1 text-xs uppercase tracking-wide">
+          <p className="desk-kicker mb-1">
             Based on what you told us
           </p>
           <p className="text-sm leading-relaxed">{guidance}</p>
