@@ -39,12 +39,22 @@ export interface ResourceFitProjectionRow {
   readonly updatedAt: string;
 }
 
+export interface ResourceFitRequestEnvelope {
+  readonly projection: ResourceFitProjectionRow;
+  readonly eventId: string;
+  readonly outboxId: string;
+}
+
 export interface ResourceFitProjectionStore {
   /**
    * Upsert a pending row for `(workspace, resource, outcomeId)`, snapshotting
    * the outcome and the calibration used for this attempt. Always bumps
    * `projectionVersion`. A prior `fitOutput` is preserved while status flips
    * back to `pending` so polling clients can still render last-known data.
+   *
+   * Intended for the workflow handler retrying a stale row. The API path
+   * should use `requestComputation` instead, which also writes the
+   * `ResourceFitRequested` event + outbox row atomically.
    */
   initPending(
     ctx: AuthContext,
@@ -54,6 +64,21 @@ export interface ResourceFitProjectionStore {
     calibration: ResourceFitProjectionCalibrationSnapshot,
     now: Date,
   ): Promise<ResourceFitProjectionRow>;
+
+  /**
+   * Atomic: writes `ResourceFitRequested` event + outbox row + pending
+   * projection upsert in a single transaction. Called by the POST
+   * /api/resource-fit handler; the worker picks the outbox row up and
+   * eventually calls `markComputed`/`markFailed`.
+   */
+  requestComputation(
+    ctx: AuthContext,
+    resourceId: string,
+    outcomeId: string,
+    outcome: ResourceFitProjectionOutcomeSnapshot,
+    calibration: ResourceFitProjectionCalibrationSnapshot,
+    now: Date,
+  ): Promise<ResourceFitRequestEnvelope>;
 
   /**
    * Atomic: writes a `ResourceFitComputed` learning event and stores the
@@ -138,6 +163,112 @@ export class DrizzleResourceFitProjectionStore implements ResourceFitProjectionS
         },
       });
     return (await this.loadByKey(ctx.workspaceId, resourceId, outcomeId))!;
+  }
+
+  async requestComputation(
+    ctx: AuthContext,
+    resourceId: string,
+    outcomeId: string,
+    outcome: ResourceFitProjectionOutcomeSnapshot,
+    calibration: ResourceFitProjectionCalibrationSnapshot,
+    now: Date,
+  ): Promise<ResourceFitRequestEnvelope> {
+    const nowIso = now.toISOString();
+    const eventId = crypto.randomUUID();
+    const outboxId = crypto.randomUUID();
+
+    return this.db.transaction(async (tx) => {
+      const [previous] = await tx
+        .select()
+        .from(schema.resourceFitProjections)
+        .where(
+          and(
+            eq(schema.resourceFitProjections.workspaceId, ctx.workspaceId),
+            eq(schema.resourceFitProjections.resourceId, resourceId),
+            eq(schema.resourceFitProjections.outcomeId, outcomeId),
+          ),
+        )
+        .for("update");
+
+      const nextVersion = (previous?.projectionVersion ?? 0) + 1;
+
+      await tx.insert(schema.learningEvents).values({
+        eventId,
+        name: "ResourceFitRequested",
+        workspaceId: ctx.workspaceId,
+        learnerId: ctx.learnerId,
+        sessionId: ctx.sessionId,
+        actorType: ctx.actorType,
+        aggregateId: resourceId,
+        occurredAt: nowIso,
+        payload: { resourceId, outcomeId, projectionVersion: nextVersion },
+      });
+
+      await tx.insert(schema.outboxRecords).values({
+        outboxId,
+        eventId,
+        eventName: "ResourceFitRequested",
+        workspaceId: ctx.workspaceId,
+        status: "pending",
+        attempts: 0,
+        createdAt: nowIso,
+        availableAt: nowIso,
+        payload: {
+          resourceId,
+          outcomeId,
+          workflow: "resource-fit-computation",
+        },
+      });
+
+      await tx
+        .insert(schema.resourceFitProjections)
+        .values({
+          workspaceId: ctx.workspaceId,
+          resourceId,
+          outcomeId,
+          learnerId: ctx.learnerId,
+          projectionVersion: nextVersion,
+          status: ResourceFitProjectionStatus.Pending,
+          outcomeLabel: outcome.label,
+          outcomeBloomLevel: outcome.bloomLevel,
+          outcomeRationale: outcome.rationale,
+          calibrationSnapshot: calibration as unknown as Record<string, string>,
+          fitOutput: previous?.fitOutput ?? null,
+          failureMessage: null,
+          computedAt: previous?.computedAt ?? null,
+          updatedAt: nowIso,
+        })
+        .onConflictDoUpdate({
+          target: [
+            schema.resourceFitProjections.workspaceId,
+            schema.resourceFitProjections.resourceId,
+            schema.resourceFitProjections.outcomeId,
+          ],
+          set: {
+            projectionVersion: nextVersion,
+            status: ResourceFitProjectionStatus.Pending,
+            outcomeLabel: outcome.label,
+            outcomeBloomLevel: outcome.bloomLevel,
+            outcomeRationale: outcome.rationale,
+            calibrationSnapshot: calibration as unknown as Record<string, string>,
+            failureMessage: null,
+            updatedAt: nowIso,
+          },
+        });
+
+      const rows = await tx
+        .select()
+        .from(schema.resourceFitProjections)
+        .where(
+          and(
+            eq(schema.resourceFitProjections.workspaceId, ctx.workspaceId),
+            eq(schema.resourceFitProjections.resourceId, resourceId),
+            eq(schema.resourceFitProjections.outcomeId, outcomeId),
+          ),
+        )
+        .limit(1);
+      return { projection: rowToRecord(rows[0]!), eventId, outboxId };
+    });
   }
 
   async markComputed(
@@ -257,8 +388,17 @@ export class DrizzleResourceFitProjectionStore implements ResourceFitProjectionS
   }
 }
 
+export interface InMemoryFitOutboxRecord {
+  readonly outboxId: string;
+  readonly eventId: string;
+  readonly eventName: string;
+  readonly workspaceId: string;
+  readonly payload: Record<string, unknown>;
+}
+
 export class InMemoryResourceFitProjectionStore implements ResourceFitProjectionStore {
   private readonly rows = new Map<string, ResourceFitProjectionRow>();
+  private readonly outbox: InMemoryFitOutboxRecord[] = [];
 
   async loadByKey(workspaceId: string, resourceId: string, outcomeId: string) {
     return this.rows.get(key(workspaceId, resourceId, outcomeId)) ?? null;
@@ -290,6 +430,42 @@ export class InMemoryResourceFitProjectionStore implements ResourceFitProjection
     };
     this.rows.set(k, row);
     return row;
+  }
+
+  async requestComputation(
+    ctx: AuthContext,
+    resourceId: string,
+    outcomeId: string,
+    outcome: ResourceFitProjectionOutcomeSnapshot,
+    calibration: ResourceFitProjectionCalibrationSnapshot,
+    now: Date,
+  ): Promise<ResourceFitRequestEnvelope> {
+    const projection = await this.initPending(
+      ctx,
+      resourceId,
+      outcomeId,
+      outcome,
+      calibration,
+      now,
+    );
+    const eventId = crypto.randomUUID();
+    const outboxId = crypto.randomUUID();
+    this.outbox.push({
+      outboxId,
+      eventId,
+      eventName: "ResourceFitRequested",
+      workspaceId: ctx.workspaceId,
+      payload: {
+        resourceId,
+        outcomeId,
+        workflow: "resource-fit-computation",
+      },
+    });
+    return { projection, eventId, outboxId };
+  }
+
+  pendingOutbox(): readonly InMemoryFitOutboxRecord[] {
+    return [...this.outbox];
   }
 
   async markComputed(

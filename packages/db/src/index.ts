@@ -40,4 +40,6 @@ export type {
   ResourceFitProjectionRow,
   ResourceFitProjectionOutcomeSnapshot,
   ResourceFitProjectionCalibrationSnapshot,
+  ResourceFitRequestEnvelope,
+  InMemoryFitOutboxRecord,
 } from "./resource-fit-projection-store.js";

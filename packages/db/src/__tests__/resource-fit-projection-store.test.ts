@@ -103,6 +103,34 @@ describe("InMemoryResourceFitProjectionStore", () => {
     expect(await store.loadByKey(otherCtx.workspaceId, resourceId, outcomeId)).toBeNull();
   });
 
+  it("requestComputation writes a ResourceFitRequested event + outbox + pending projection", async () => {
+    const store = new InMemoryResourceFitProjectionStore();
+    const result = await store.requestComputation(
+      ctx,
+      resourceId,
+      outcomeId,
+      outcomeSnapshot,
+      calibration,
+      now(0),
+    );
+    expect(result.projection.status).toBe(ResourceFitProjectionStatus.Pending);
+    expect(result.projection.projectionVersion).toBe(1);
+    expect(result.eventId).toMatch(/.+/);
+    expect(result.outboxId).toMatch(/.+/);
+
+    const pendingOutbox = store.pendingOutbox();
+    expect(pendingOutbox).toHaveLength(1);
+    expect(pendingOutbox[0]).toMatchObject({
+      eventName: "ResourceFitRequested",
+      workspaceId: ctx.workspaceId,
+      payload: {
+        resourceId,
+        outcomeId,
+        workflow: "resource-fit-computation",
+      },
+    });
+  });
+
   it("distinguishes rows by outcomeId for the same resource", async () => {
     const store = new InMemoryResourceFitProjectionStore();
     await store.initPending(ctx, resourceId, outcomeId, outcomeSnapshot, calibration, now(0));
