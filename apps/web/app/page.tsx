@@ -38,8 +38,19 @@ function formatDate(iso: string | null): string {
 type PageState =
   | { stage: "idle" }
   | { stage: "submitting" }
-  | { stage: "done"; resource: IngestedResource; resourceId: string }
+  | { stage: "done"; resource: IngestedResource; resourceId: string; resumed: boolean }
   | { stage: "error"; kind: string; message: string };
+
+type LibraryItem = {
+  resourceId: string;
+  title: string;
+  url: string;
+  channelName: string;
+  transcriptAvailable: boolean;
+  importedAt: string;
+  updatedAt: string;
+  outcomeStatus: "pending" | "generated" | "failed" | null;
+};
 
 type CandidatesResponse =
   | { ok: true; status: "missing" }
@@ -58,6 +69,32 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [validationError, setValidationError] = useState("");
   const [state, setState] = useState<PageState>({ stage: "idle" });
+  const [library, setLibrary] = useState<LibraryItem[] | null>(null);
+  const [resumingId, setResumingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadLibrary() {
+      try {
+        const res = await fetch("/api/imports");
+        if (!res.ok) {
+          if (!cancelled) setLibrary([]);
+          return;
+        }
+        const data = (await res.json()) as
+          | { ok: true; items: LibraryItem[] }
+          | { ok: false };
+        if (cancelled) return;
+        setLibrary(data.ok ? data.items : []);
+      } catch {
+        if (!cancelled) setLibrary([]);
+      }
+    }
+    loadLibrary();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,11 +116,16 @@ export default function Home() {
       });
 
       const data = (await res.json()) as
-        | { ok: true; resource: IngestedResource; resourceId: string }
+        | { ok: true; resource: IngestedResource; resourceId: string; resumed?: boolean }
         | { ok: false; kind: string; message: string };
 
       if (data.ok) {
-        setState({ stage: "done", resource: data.resource, resourceId: data.resourceId });
+        setState({
+          stage: "done",
+          resource: data.resource,
+          resourceId: data.resourceId,
+          resumed: data.resumed === true,
+        });
       } else {
         setState({ stage: "error", kind: data.kind, message: data.message });
       }
@@ -96,6 +138,33 @@ export default function Home() {
     }
   }
 
+  async function handleResume(resourceId: string) {
+    setResumingId(resourceId);
+    try {
+      const res = await fetch(`/api/imports/${encodeURIComponent(resourceId)}`);
+      const data = (await res.json()) as
+        | { ok: true; resource: IngestedResource; resourceId: string }
+        | { ok: false; kind: string };
+      if (data.ok) {
+        setState({ stage: "done", resource: data.resource, resourceId: data.resourceId, resumed: true });
+      } else {
+        setState({
+          stage: "error",
+          kind: data.kind,
+          message: "We couldn't open that saved resource. Try importing it again.",
+        });
+      }
+    } catch {
+      setState({
+        stage: "error",
+        kind: "network",
+        message: "Something went wrong loading that saved resource. Please try again.",
+      });
+    } finally {
+      setResumingId(null);
+    }
+  }
+
   function handleReset() {
     setState({ stage: "idle" });
     setUrl("");
@@ -103,60 +172,168 @@ export default function Home() {
   }
 
   if (state.stage === "done") {
-    return <ResourceView resource={state.resource} resourceId={state.resourceId} onReset={handleReset} />;
+    return (
+      <ResourceView
+        resource={state.resource}
+        resourceId={state.resourceId}
+        resumed={state.resumed}
+        onReset={handleReset}
+      />
+    );
   }
 
   if (state.stage === "error") {
     return <ErrorView kind={state.kind} message={state.message} onReset={handleReset} />;
   }
 
+  const hasLibrary = library !== null && library.length > 0;
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-4 py-24">
-      <div className="w-full max-w-lg space-y-8">
+    <main className="flex min-h-screen flex-col items-center px-4 py-16">
+      <div className="w-full max-w-2xl space-y-10">
         <div className="space-y-2 text-center">
           <h1 className="text-3xl font-semibold tracking-tight">Broadly Learning</h1>
           <p className="text-muted-foreground text-sm">
-            Paste a YouTube URL to build your outcome-centered Learning Map.
+            {hasLibrary
+              ? "Pick up where you left off, or add a new resource."
+              : "Paste a YouTube URL to build your outcome-centered Learning Map."}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="flex gap-2">
-            <Input
-              type="url"
-              placeholder="https://youtube.com/watch?v=..."
-              value={url}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                setValidationError("");
-              }}
-              aria-label="YouTube URL"
-              aria-invalid={!!validationError}
-              className="flex-1"
-              disabled={state.stage === "submitting"}
-            />
-            <Button type="submit" disabled={state.stage === "submitting" || !url.trim()}>
-              {state.stage === "submitting" ? "Importing…" : "Import"}
-            </Button>
-          </div>
-          {validationError && <p className="text-destructive text-sm">{validationError}</p>}
-        </form>
+        {hasLibrary && (
+          <LibrarySection
+            items={library!}
+            onResume={handleResume}
+            resumingId={resumingId}
+          />
+        )}
 
-        <p className="text-muted-foreground text-center text-xs">
-          Supports youtube.com and youtu.be links · A transcript is required to build a Learning Map
-        </p>
+        <div className={hasLibrary ? "space-y-3" : "space-y-3"}>
+          {hasLibrary && (
+            <h2 className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+              Add another
+            </h2>
+          )}
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="flex gap-2">
+              <Input
+                type="url"
+                placeholder="https://youtube.com/watch?v=..."
+                value={url}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setValidationError("");
+                }}
+                aria-label="YouTube URL"
+                aria-invalid={!!validationError}
+                className="flex-1"
+                disabled={state.stage === "submitting"}
+              />
+              <Button type="submit" disabled={state.stage === "submitting" || !url.trim()}>
+                {state.stage === "submitting" ? "Importing…" : "Import"}
+              </Button>
+            </div>
+            {validationError && <p className="text-destructive text-sm">{validationError}</p>}
+          </form>
+
+          <p className="text-muted-foreground text-xs">
+            Supports youtube.com and youtu.be links · A transcript is required to build a Learning Map
+          </p>
+        </div>
       </div>
     </main>
   );
 }
 
+function LibrarySection({
+  items,
+  onResume,
+  resumingId,
+}: {
+  items: LibraryItem[];
+  onResume: (resourceId: string) => void;
+  resumingId: string | null;
+}) {
+  return (
+    <section aria-labelledby="library-heading" className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <h2 id="library-heading" className="text-lg font-semibold">
+          Your library
+        </h2>
+        <span className="text-muted-foreground text-xs">
+          {items.length} {items.length === 1 ? "resource" : "resources"}
+        </span>
+      </div>
+      <ul className="space-y-2" data-testid="library-list">
+        {items.map((item) => (
+          <li key={item.resourceId}>
+            <button
+              type="button"
+              onClick={() => onResume(item.resourceId)}
+              disabled={resumingId !== null}
+              data-testid="library-item"
+              className="border-border/60 hover:bg-muted/40 focus-visible:ring-ring/40 group w-full rounded-md border p-3 text-left transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate text-sm font-medium">{item.title}</p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {item.channelName} · imported {formatDate(item.importedAt)}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <OutcomeStatusBadge status={item.outcomeStatus} />
+                  {resumingId === item.resourceId && (
+                    <span className="text-muted-foreground text-xs">Opening…</span>
+                  )}
+                </div>
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function OutcomeStatusBadge({
+  status,
+}: {
+  status: "pending" | "generated" | "failed" | null;
+}) {
+  if (status === "generated") {
+    return (
+      <Badge variant="secondary" className="text-[10px]">
+        Outcomes ready
+      </Badge>
+    );
+  }
+  if (status === "pending") {
+    return (
+      <Badge variant="outline" className="text-[10px]">
+        Generating…
+      </Badge>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <Badge variant="outline" className="text-destructive text-[10px]">
+        Needs retry
+      </Badge>
+    );
+  }
+  return null;
+}
+
 function ResourceView({
   resource,
   resourceId,
+  resumed,
   onReset,
 }: {
   resource: IngestedResource;
   resourceId: string;
+  resumed: boolean;
   onReset: () => void;
 }) {
   const { metadata, transcript, transcriptAvailable, provenance, freshness } = resource;
@@ -438,7 +615,17 @@ function ResourceView({
                 Stale
               </Badge>
             )}
-            <Badge variant="secondary">Imported</Badge>
+            {resumed ? (
+              <Badge
+                variant="secondary"
+                data-testid="resumed-badge"
+                title="Resumed from your library — no reprocessing needed"
+              >
+                Already imported · resumed
+              </Badge>
+            ) : (
+              <Badge variant="secondary">Imported</Badge>
+            )}
           </div>
         </div>
 
