@@ -6,12 +6,16 @@ import {
   FitVerdict,
   SegmentFit,
   CoverageGapSeverity,
+  ResourceProvenanceSource,
+  ResourceFreshnessStatus,
   isValidProgressState,
   isValidLearningGapKind,
   isValidEvidenceKind,
   isValidFitVerdict,
   isValidSegmentFit,
   isValidCoverageGapSeverity,
+  isValidResourceProvenanceSource,
+  isValidResourceFreshnessStatus,
 } from "../types.js";
 
 describe("ProgressState", () => {
@@ -101,5 +105,34 @@ describe("CoverageGapSeverity", () => {
     expect(isValidCoverageGapSeverity("minor")).toBe(true);
     expect(isValidCoverageGapSeverity("significant")).toBe(true);
     expect(isValidCoverageGapSeverity("critical")).toBe(false);
+  });
+});
+
+describe("ResourceProvenanceSource", () => {
+  it("defines where a candidate resource came from", () => {
+    expect(ResourceProvenanceSource.LearnerImport).toBe("learner-import");
+    expect(ResourceProvenanceSource.CuratedLibrary).toBe("curated-library");
+    expect(ResourceProvenanceSource.AgentSuggestion).toBe("agent-suggestion");
+    expect(ResourceProvenanceSource.ExternalSearch).toBe("external-search");
+  });
+
+  it("validates known provenance sources", () => {
+    expect(isValidResourceProvenanceSource("learner-import")).toBe(true);
+    expect(isValidResourceProvenanceSource("agent-suggestion")).toBe(true);
+    expect(isValidResourceProvenanceSource("unknown-source")).toBe(false);
+  });
+});
+
+describe("ResourceFreshnessStatus", () => {
+  it("differentiates verified, unverified, and stale freshness", () => {
+    expect(ResourceFreshnessStatus.Verified).toBe("verified");
+    expect(ResourceFreshnessStatus.Unverified).toBe("unverified");
+    expect(ResourceFreshnessStatus.Stale).toBe("stale");
+  });
+
+  it("validates known freshness statuses", () => {
+    expect(isValidResourceFreshnessStatus("verified")).toBe(true);
+    expect(isValidResourceFreshnessStatus("stale")).toBe(true);
+    expect(isValidResourceFreshnessStatus("brand-new")).toBe(false);
   });
 });

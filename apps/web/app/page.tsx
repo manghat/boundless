@@ -11,6 +11,7 @@ import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
 import { ResourceFitPanel } from "@/components/resource-fit-panel";
 import { LearningQueuePanel } from "@/components/learning-queue-panel";
+import { LearningGapsPanel } from "@/components/learning-gaps-panel";
 import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import type { IngestedResource } from "@/lib/ingest";
@@ -1189,6 +1190,13 @@ function FitSection({
         resourceId={resourceId}
         primaryOutcomeLabel={primaryOutcomeLabel}
         fit={fitState.fit}
+      />
+      <Separator />
+      <LearningGapsPanel
+        resourceId={resourceId}
+        primaryOutcomeLabel={primaryOutcomeLabel}
+        fit={fitState.fit}
+        calibration={fitState.calibrationSnapshot}
       />
     </div>
   );
