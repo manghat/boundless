@@ -11,6 +11,10 @@ import {
   DrizzleLearningResourceImportStore,
   createLearningResourceImportStore,
 } from "../postgres-learning-resource-import-store.js";
+import {
+  createOutcomeCandidateProjectionStore,
+  DrizzleOutcomeCandidateProjectionStore,
+} from "../outcome-candidate-projection-store.js";
 
 describe("Drizzle learning resource import schema", () => {
   it("defines the event, projection, and outbox tables used by the import ledger", () => {
@@ -45,5 +49,19 @@ describe("createLearningResourceImportStore", () => {
     });
 
     expect(store).toBeInstanceOf(DrizzleLearningResourceImportStore);
+  });
+});
+
+describe("createOutcomeCandidateProjectionStore", () => {
+  it("uses the Drizzle Postgres adapter when DATABASE_URL is configured", () => {
+    const store = createOutcomeCandidateProjectionStore({
+      DATABASE_URL: "postgres://user:pass@example.neon.tech/broadly?sslmode=require",
+    });
+
+    expect(store).toBeInstanceOf(DrizzleOutcomeCandidateProjectionStore);
+  });
+
+  it("returns null when projection reads are not configured", () => {
+    expect(createOutcomeCandidateProjectionStore({})).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ export { DrizzleResourceProjectionLoader } from "./resource-projection-loader.js
 export type { ResourceProjectionLoader, ResourceProjectionRow } from "./resource-projection-loader.js";
 export {
   OutcomeCandidateProjectionStatus,
+  createOutcomeCandidateProjectionStore,
   DrizzleOutcomeCandidateProjectionStore,
   InMemoryOutcomeCandidateProjectionStore,
 } from "./outcome-candidate-projection-store.js";

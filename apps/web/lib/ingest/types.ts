@@ -1,45 +1,25 @@
-export type TranscriptSegment = {
-  text: string;
-  startSeconds: number;
-  durationSeconds: number;
-};
+import type {
+  LearningResourceImportRecord,
+  LearningResourceImportMetadata,
+  ResourceMetadataSource,
+  ResourceTranscriptSource,
+  TranscriptSegment,
+} from "@broadly/domain";
 
-export type MetadataSource = "youtube-data-api" | "oembed";
-export type TranscriptSource = "youtube-captions" | "none";
+export type { TranscriptSegment } from "@broadly/domain";
+export type MetadataSource = ResourceMetadataSource;
+export type TranscriptSource = ResourceTranscriptSource;
 
-export type ResourceProvenance = {
-  source: "youtube";
-  fetchedAt: string;
-  metadataSource: MetadataSource;
-  transcriptSource: TranscriptSource;
-};
+export type ResourceProvenance = LearningResourceImportRecord["provenance"];
 
 // Treat the resource as stale after this many days
 export const FRESHNESS_DAYS = 7;
 
-export type ResourceFreshness = {
-  fetchedAt: string;
-  staleDays: number;
-  isStale: boolean;
-};
+export type ResourceFreshness = LearningResourceImportRecord["freshness"];
 
-export type YouTubeResourceMetadata = {
-  videoId: string;
-  url: string;
-  title: string;
-  channelName: string;
-  durationSeconds: number | null;
-  publishedAt: string | null;
-  thumbnailUrl: string;
-};
+export type YouTubeResourceMetadata = LearningResourceImportMetadata;
 
-export type IngestedResource = {
-  metadata: YouTubeResourceMetadata;
-  transcript: TranscriptSegment[] | null;
-  transcriptAvailable: boolean;
-  provenance: ResourceProvenance;
-  freshness: ResourceFreshness;
-};
+export type IngestedResource = LearningResourceImportRecord;
 
 export type IngestSuccess = {
   ok: true;
