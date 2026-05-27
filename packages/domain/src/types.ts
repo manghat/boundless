@@ -77,3 +77,50 @@ export function isValidCoverageGapSeverity(
     value as CoverageGapSeverity,
   );
 }
+
+export const ResourceProvenanceSource = {
+  LearnerImport: "learner-import",
+  CuratedLibrary: "curated-library",
+  AgentSuggestion: "agent-suggestion",
+  ExternalSearch: "external-search",
+} as const;
+
+export type ResourceProvenanceSource =
+  (typeof ResourceProvenanceSource)[keyof typeof ResourceProvenanceSource];
+
+export function isValidResourceProvenanceSource(
+  value: unknown,
+): value is ResourceProvenanceSource {
+  return Object.values(ResourceProvenanceSource).includes(
+    value as ResourceProvenanceSource,
+  );
+}
+
+export interface ResourceProvenance {
+  readonly source: ResourceProvenanceSource;
+  readonly attribution: string;
+  readonly sourceUrl: string | null;
+}
+
+export const ResourceFreshnessStatus = {
+  Verified: "verified",
+  Unverified: "unverified",
+  Stale: "stale",
+} as const;
+
+export type ResourceFreshnessStatus =
+  (typeof ResourceFreshnessStatus)[keyof typeof ResourceFreshnessStatus];
+
+export function isValidResourceFreshnessStatus(
+  value: unknown,
+): value is ResourceFreshnessStatus {
+  return Object.values(ResourceFreshnessStatus).includes(
+    value as ResourceFreshnessStatus,
+  );
+}
+
+export interface ResourceFreshness {
+  readonly status: ResourceFreshnessStatus;
+  readonly lastVerifiedAt: string | null;
+  readonly note: string;
+}
