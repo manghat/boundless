@@ -6,11 +6,18 @@ const databaseUrl = process.env["DATABASE_URL"];
 const googleClientId = process.env["GOOGLE_CLIENT_ID"];
 const googleClientSecret = process.env["GOOGLE_CLIENT_SECRET"];
 const betterAuthSecret = process.env["BETTER_AUTH_SECRET"];
+const isVercel = Boolean(process.env["VERCEL"]);
 const vercelUrl = process.env["VERCEL_URL"];
 const vercelProjectProductionUrl = process.env["VERCEL_PROJECT_PRODUCTION_URL"];
-const betterAuthUrl =
-  process.env["BETTER_AUTH_URL"] ??
-  (vercelProjectProductionUrl ? `https://${vercelProjectProductionUrl}` : undefined);
+const vercelDeploymentUrl = vercelProjectProductionUrl ?? vercelUrl;
+// On Vercel, always derive baseURL from the deployment so a stray
+// BETTER_AUTH_URL (e.g. localhost in a shared .env) can't poison OAuth
+// redirect URIs. Locally, honor BETTER_AUTH_URL.
+const betterAuthUrl = isVercel
+  ? vercelDeploymentUrl
+    ? `https://${vercelDeploymentUrl}`
+    : process.env["BETTER_AUTH_URL"]
+  : process.env["BETTER_AUTH_URL"];
 
 if (!databaseUrl) {
   throw new Error("DATABASE_URL is required to initialize the auth boundary.");
