@@ -78,13 +78,15 @@ describe("FitVerdict", () => {
 describe("SegmentFit", () => {
   it("defines per-segment fit values", () => {
     expect(SegmentFit.High).toBe("high");
+    expect(SegmentFit.Partial).toBe("partial");
     expect(SegmentFit.Skip).toBe("skip");
   });
 
   it("validates known segment fit values", () => {
     expect(isValidSegmentFit("high")).toBe(true);
+    expect(isValidSegmentFit("partial")).toBe(true);
     expect(isValidSegmentFit("skip")).toBe(true);
-    expect(isValidSegmentFit("partial")).toBe(false);
+    expect(isValidSegmentFit("nope")).toBe(false);
   });
 });
 

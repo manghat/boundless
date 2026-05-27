@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const confidence = z.enum(["low", "medium", "high"]);
 const fitVerdict = z.enum(["high", "partial", "low"]);
-const segmentFit = z.enum(["high", "skip"]);
+const segmentFit = z.enum(["high", "partial", "skip"]);
 const severity = z.enum(["minor", "moderate", "significant"]);
 
 export const resourceFitZodSchema = z
@@ -23,6 +23,7 @@ export const resourceFitZodSchema = z
           rationale: z.string().min(1),
           tieToOutcome: z.string().min(1),
           skipReason: z.string().min(1).nullable(),
+          watchNote: z.string().min(1).nullable(),
           confidence,
         }),
       )
@@ -53,11 +54,25 @@ export const resourceFitZodSchema = z
           path: ["segments", i, "skipReason"],
         });
       }
-      if (seg.fit === "high" && seg.skipReason !== null) {
+      if (seg.fit !== "skip" && seg.skipReason !== null) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "skipReason must be null when fit is 'high'",
+          message: "skipReason must be null when fit is not 'skip'",
           path: ["segments", i, "skipReason"],
+        });
+      }
+      if (seg.fit === "partial" && seg.watchNote === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "watchNote is required when fit is 'partial'",
+          path: ["segments", i, "watchNote"],
+        });
+      }
+      if (seg.fit !== "partial" && seg.watchNote !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "watchNote must be null when fit is not 'partial'",
+          path: ["segments", i, "watchNote"],
         });
       }
     });

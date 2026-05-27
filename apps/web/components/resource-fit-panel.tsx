@@ -75,6 +75,7 @@ export function ResourceFitPanel({
   const recommended = topRecommendedSegmentIndexes
     .map((i) => ({ seg: segments[i], idx: i }))
     .filter((x): x is { seg: NonNullable<typeof x.seg>; idx: number } => Boolean(x.seg));
+  const partial = segments.filter((s) => s.fit === "partial");
   const skipped = segments.filter((s) => s.fit === "skip");
 
   return (
@@ -145,6 +146,43 @@ export function ResourceFitPanel({
                     <ConfidenceChip confidence={seg.confidence} />
                   </div>
                   <p className="mt-1 text-sm font-medium">{seg.summary}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground/80">
+                      Tied to your outcome:
+                    </span>{" "}
+                    {seg.tieToOutcome}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+
+      {partial.length > 0 && (
+        <>
+          <Separator />
+          <div className="space-y-3" data-testid="resource-fit-partial">
+            <h3 className="desk-kicker">Watch with caveats</h3>
+            <ul className="space-y-2">
+              {partial.map((seg, i) => (
+                <li
+                  key={i}
+                  className="rounded-md border border-amber-200 bg-amber-50/60 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {formatTimestamp(seg.startSeconds)}–{formatTimestamp(seg.endSeconds)}
+                    </span>
+                    <ConfidenceChip confidence={seg.confidence} />
+                  </div>
+                  <p className="mt-1 text-sm font-medium">{seg.summary}</p>
+                  {seg.watchNote && (
+                    <p className="mt-1 text-xs text-foreground/80">
+                      <span className="font-medium">What to take away:</span>{" "}
+                      {seg.watchNote}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-muted-foreground">
                     <span className="font-medium text-foreground/80">
                       Tied to your outcome:

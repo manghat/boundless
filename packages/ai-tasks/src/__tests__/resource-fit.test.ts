@@ -79,9 +79,33 @@ describe("ResourceFit contract — validation", () => {
       rationale: "Off-topic",
       tieToOutcome: "none",
       skipReason: null,
+      watchNote: null,
       confidence: "low",
     });
     expect(() => parseResourceFit(bad)).toThrow(/skipReason/);
+  });
+
+  it("rejects a partial-fit segment without a watchNote", () => {
+    const bad = highFitBase();
+    bad.segments[0].fit = "partial";
+    bad.segments[0].skipReason = null;
+    bad.segments[0].watchNote = null;
+    expect(() => parseResourceFit(bad)).toThrow(/watchNote/);
+  });
+
+  it("rejects a high-fit segment that carries a watchNote", () => {
+    const bad = highFitBase();
+    bad.segments[0].watchNote = "should be null";
+    expect(() => parseResourceFit(bad)).toThrow(/watchNote/);
+  });
+
+  it("accepts a partial-fit segment with a watchNote", () => {
+    const ok = highFitBase();
+    ok.segments[0].fit = "partial";
+    ok.segments[0].skipReason = null;
+    ok.segments[0].watchNote = "Useful framing, but stop before the off-topic tangent.";
+    ok.topRecommendedSegmentIndexes = ok.topRecommendedSegmentIndexes.filter((i) => i !== 0);
+    expect(() => parseResourceFit(ok)).not.toThrow();
   });
 
   it("rejects a high-fit segment that carries a skipReason", () => {

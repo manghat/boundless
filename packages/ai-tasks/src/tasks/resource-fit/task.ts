@@ -2,9 +2,9 @@ import type { TaskDefinition } from "../../runner/index.js";
 import { resourceFitZodSchema } from "./zod-schema.js";
 import type { ResourceFitOutput, ResourceFitTaskInput } from "./schema.js";
 
-export const RESOURCE_FIT_TASK_VERSION = "1.0.0";
-export const RESOURCE_FIT_PROMPT_VERSION = "1.0.0";
-export const RESOURCE_FIT_SCHEMA_VERSION = "1.0.0";
+export const RESOURCE_FIT_TASK_VERSION = "1.1.0";
+export const RESOURCE_FIT_PROMPT_VERSION = "1.1.0";
+export const RESOURCE_FIT_SCHEMA_VERSION = "1.1.0";
 
 const TRANSCRIPT_LIMIT = 12_000;
 
@@ -49,8 +49,10 @@ export const resourceFitTask: TaskDefinition<ResourceFitOutput> = {
       "- `wholeResourceFit`: { verdict: 'high'|'partial'|'low', rationale, confidence: 'low'|'medium'|'high', salvageNote: string|null }",
       "    * salvageNote MUST be non-null when verdict is 'partial' or 'low'.",
       "- `segments`: array of EXACTLY one entry per candidate segment, in the same order.",
-      "    * Each entry: { startSeconds, endSeconds, summary, fit: 'high'|'skip', rationale, tieToOutcome, skipReason: string|null, confidence }",
-      "    * skipReason MUST be a string when fit is 'skip' and MUST be null when fit is 'high'.",
+      "    * Each entry: { startSeconds, endSeconds, summary, fit: 'high'|'partial'|'skip', rationale, tieToOutcome, skipReason: string|null, watchNote: string|null, confidence }",
+      "    * fit values: 'high' = clearly worth watching for this outcome; 'partial' = watch with caveats (relevant but mismatched depth, missing context, or only partially on-outcome); 'skip' = not worth the learner's time.",
+      "    * skipReason MUST be a non-empty string when fit is 'skip' and MUST be null otherwise.",
+      "    * watchNote MUST be a non-empty string when fit is 'partial' (explain what to take away and what to ignore) and MUST be null otherwise.",
       "- `topRecommendedSegmentIndexes`: up to 3 indices into `segments`, ordered by best fit first. Only include indexes whose fit is 'high'.",
       "- `coverageGaps`: 0–5 entries describing what the resource will NOT teach about the outcome. Each entry: { description, severity: 'minor'|'moderate'|'significant' }.",
       "",
@@ -58,6 +60,7 @@ export const resourceFitTask: TaskDefinition<ResourceFitOutput> = {
       "- Use only information present in the transcript and segments. Do not invent content.",
       "- Rationales must reference the outcome or calibration explicitly.",
       "- Be candid when the resource is low-fit; salvage at most a handful of useful segments rather than overclaiming.",
+      "- When the whole-resource verdict is 'partial' or 'low', prefer marking salvageable-but-imperfect segments as 'partial' (with a clear watchNote) over 'skip' so the learner still has something useful to watch.",
     ].join("\n");
   },
 };
