@@ -13,6 +13,7 @@ import { ResourceFitPanel } from "@/components/resource-fit-panel";
 import { LearningQueuePanel } from "@/components/learning-queue-panel";
 import { EvidenceDesignPanel } from "@/components/evidence-design-panel";
 import { LearningGapsPanel } from "@/components/learning-gaps-panel";
+import { EvidenceAssessmentPanel } from "@/components/evidence-assessment-panel";
 import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import { buildEvidenceDesign, buildEvidenceQueueItems } from "@/lib/evidence-design";
@@ -25,7 +26,12 @@ import {
 } from "@/lib/outcome-selection";
 import { isValidYouTubeUrl } from "@/lib/youtube";
 import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
-import type { BloomLevel, OutcomeCandidateGenerationOutput, ResourceFitOutput } from "@broadly/ai-tasks";
+import {
+  evidenceDesignFixture,
+  type BloomLevel,
+  type OutcomeCandidateGenerationOutput,
+  type ResourceFitOutput,
+} from "@broadly/ai-tasks";
 
 function formatDuration(seconds: number | null): string {
   if (seconds === null) return "Unknown duration";
@@ -1217,6 +1223,11 @@ function FitSection({
         primaryOutcomeLabel={primaryOutcomeLabel}
         fit={fitState.fit}
         calibration={fitState.calibrationSnapshot}
+      />
+      <Separator />
+      <EvidenceAssessmentPanel
+        primaryOutcomeLabel={primaryOutcomeLabel}
+        evidenceDesign={evidenceDesignFixture}
       />
     </div>
   );
