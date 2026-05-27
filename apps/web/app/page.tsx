@@ -11,8 +11,10 @@ import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
 import { ResourceFitPanel } from "@/components/resource-fit-panel";
 import { LearningQueuePanel } from "@/components/learning-queue-panel";
+import { EvidenceDesignPanel } from "@/components/evidence-design-panel";
 import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
+import { buildEvidenceDesign, buildEvidenceQueueItems } from "@/lib/evidence-design";
 import type { IngestedResource } from "@/lib/ingest";
 import {
   buildOutcomeSelectionModel,
@@ -22,7 +24,7 @@ import {
 } from "@/lib/outcome-selection";
 import { isValidYouTubeUrl } from "@/lib/youtube";
 import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
-import type { OutcomeCandidateGenerationOutput, ResourceFitOutput } from "@broadly/ai-tasks";
+import type { BloomLevel, OutcomeCandidateGenerationOutput, ResourceFitOutput } from "@broadly/ai-tasks";
 
 function formatDuration(seconds: number | null): string {
   if (seconds === null) return "Unknown duration";
@@ -953,6 +955,7 @@ function ResourceView({
                     onStart={startFit}
                     resourceId={resourceId}
                     primaryOutcomeLabel={primaryOutcome.label}
+                    primaryOutcomeBloomLevel={primaryOutcome.bloomLevel}
                   />
                 </WorkbenchStep>
               </>
@@ -1095,6 +1098,7 @@ function FitSection({
   onStart,
   resourceId,
   primaryOutcomeLabel,
+  primaryOutcomeBloomLevel,
 }: {
   fitState:
     | { kind: "idle" }
@@ -1112,6 +1116,7 @@ function FitSection({
   onStart: () => void;
   resourceId: string;
   primaryOutcomeLabel: string;
+  primaryOutcomeBloomLevel: BloomLevel;
 }) {
   if (fitState.kind === "idle") {
     return (
@@ -1170,6 +1175,15 @@ function FitSection({
   }
 
   // computed
+  const evidenceDesign = buildEvidenceDesign({
+    primaryOutcomeLabel,
+    bloomLevel: primaryOutcomeBloomLevel,
+    fit: fitState.fit,
+  });
+  const evidenceItems = buildEvidenceQueueItems({
+    resourceId,
+    design: evidenceDesign,
+  });
   const isStale =
     currentCalibration.familiarity !== fitState.calibrationSnapshot.familiarity ||
     currentCalibration.intendedUse !== fitState.calibrationSnapshot.intendedUse ||
@@ -1189,6 +1203,12 @@ function FitSection({
         resourceId={resourceId}
         primaryOutcomeLabel={primaryOutcomeLabel}
         fit={fitState.fit}
+        extraItems={evidenceItems}
+      />
+      <Separator />
+      <EvidenceDesignPanel
+        design={evidenceDesign}
+        primaryOutcomeLabel={primaryOutcomeLabel}
       />
     </div>
   );
