@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { ActorType } from "@broadly/domain";
-import { InMemoryLearnerIntentProjectionStore } from "@broadly/db";
+import { ActorType, ResourceAttachmentState } from "@broadly/domain";
+import {
+  InMemoryLearnerIntentProjectionStore,
+  InMemoryOpenedOutcomeStore,
+} from "@broadly/db";
 import {
   handleRecordCalibration,
   handleRecordOutcomeSelection,
@@ -89,6 +92,64 @@ describe("handleRecordOutcomeSelection", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.projection.secondaryOutcomeIds).toEqual(["partial-0", "extension-1"]);
+  });
+
+  it("opens or resumes an opened outcome and auto-attaches the resource when an OpenedOutcomeStore is provided", async () => {
+    const store = new InMemoryLearnerIntentProjectionStore();
+    const opened = new InMemoryOpenedOutcomeStore();
+
+    const first = await handleRecordOutcomeSelection(
+      ctx,
+      store,
+      now,
+      validOutcomeBody,
+      opened,
+    );
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.opened?.openedOutcomeId).toBeTruthy();
+    expect(first.attachment?.resourceId).toBe("youtube:abc");
+    expect(first.attachment?.state).toBe(ResourceAttachmentState.PendingAnalysis);
+
+    // Re-selecting the same outcome with a refined label keeps the same opened id.
+    const later = new Date("2026-05-27T13:00:00Z");
+    const refined = await handleRecordOutcomeSelection(
+      ctx,
+      store,
+      later,
+      { ...validOutcomeBody, refinedLabel: "Apply Big-O in code review" },
+      opened,
+    );
+    expect(refined.ok).toBe(true);
+    if (!refined.ok) return;
+    expect(refined.opened?.openedOutcomeId).toBe(first.opened?.openedOutcomeId);
+    expect(refined.opened?.refinedLabel).toBe("Apply Big-O in code review");
+
+    // Re-adding the same resource does not create a duplicate attachment.
+    const attachments = await opened.listAttachments(
+      ctx.workspaceId,
+      refined.opened!.openedOutcomeId,
+    );
+    expect(attachments).toHaveLength(1);
+  });
+
+  it("continues to hydrate the bridge learner_intent_projections even when an OpenedOutcomeStore is provided", async () => {
+    const store = new InMemoryLearnerIntentProjectionStore();
+    const opened = new InMemoryOpenedOutcomeStore();
+    const result = await handleRecordOutcomeSelection(
+      ctx,
+      store,
+      now,
+      validOutcomeBody,
+      opened,
+    );
+    expect(result.ok).toBe(true);
+    const loaded = await store.loadByResource(
+      ctx.workspaceId,
+      "youtube:abc",
+      ctx.learnerId,
+    );
+    expect(loaded?.outcome?.outcomeId).toBe("supported-0");
   });
 
   it("accepts a refinedLabel string", async () => {

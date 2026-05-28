@@ -47,6 +47,16 @@ export type {
   LearnerIntentCalibration,
 } from "./learner-intent-projection-store.js";
 export {
+  DrizzleOpenedOutcomeStore,
+  InMemoryOpenedOutcomeStore,
+} from "./opened-outcome-store.js";
+export type {
+  OpenedOutcomeStore,
+  OutcomeSnapshotInput,
+  OpenOrResumeInput,
+  OpenOrResumeResult,
+} from "./opened-outcome-store.js";
+export {
   ResourceFitProjectionStatus,
   DrizzleResourceFitProjectionStore,
   InMemoryResourceFitProjectionStore,

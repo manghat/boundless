@@ -1,13 +1,25 @@
-import type { AuthContext } from "@broadly/domain";
+import type {
+  AuthContext,
+  OpenedLearningOutcome,
+  ResourceAttachment,
+} from "@broadly/domain";
 import type {
   LearnerIntentCalibration,
   LearnerIntentOutcomeSnapshot,
   LearnerIntentProjectionRow,
   LearnerIntentProjectionStore,
+  OpenedOutcomeStore,
 } from "@broadly/db";
 
+export interface LearnerIntentSuccess {
+  ok: true;
+  projection: LearnerIntentProjectionRow;
+  opened?: OpenedLearningOutcome;
+  attachment?: ResourceAttachment | null;
+}
+
 export type LearnerIntentResult =
-  | { ok: true; projection: LearnerIntentProjectionRow }
+  | LearnerIntentSuccess
   | { ok: false; kind: "invalid-body"; message: string };
 
 export async function handleRecordOutcomeSelection(
@@ -15,6 +27,7 @@ export async function handleRecordOutcomeSelection(
   store: LearnerIntentProjectionStore,
   now: Date,
   body: unknown,
+  openedOutcomeStore?: OpenedOutcomeStore,
 ): Promise<LearnerIntentResult> {
   if (!body || typeof body !== "object") {
     return { ok: false, kind: "invalid-body", message: "Body must be an object." };
@@ -79,7 +92,29 @@ export async function handleRecordOutcomeSelection(
     secondaryOutcomeIds,
     now,
   );
-  return { ok: true, projection };
+
+  const success: LearnerIntentSuccess = { ok: true, projection };
+
+  if (openedOutcomeStore) {
+    const { opened, attachment } = await openedOutcomeStore.openOrResume(
+      ctx,
+      {
+        snapshot: {
+          selectedOutcomeId: outcomeId,
+          label,
+          bloomLevel,
+          rationale,
+          refinedLabel,
+        },
+        startingResourceId: resourceId,
+      },
+      now,
+    );
+    success.opened = opened;
+    success.attachment = attachment;
+  }
+
+  return success;
 }
 
 export async function handleRecordCalibration(
