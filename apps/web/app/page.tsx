@@ -15,6 +15,12 @@ import { EvidenceDesignPanel } from "@/components/evidence-design-panel";
 import { LearningGapsPanel } from "@/components/learning-gaps-panel";
 import { EvidenceAssessmentPanel } from "@/components/evidence-assessment-panel";
 import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
+import {
+  buildAnalysisSnapshotBasis,
+  formatSnapshotBasisSummary,
+  getAnalysisSnapshotStaleness,
+  type AnalysisSnapshotBasis,
+} from "@/lib/analysis-snapshot";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import { buildEvidenceDesign, buildEvidenceQueueItems } from "@/lib/evidence-design";
 import type { IngestedResource } from "@/lib/ingest";
@@ -76,6 +82,22 @@ type CandidatesResponse =
       updatedAt: string;
     }
   | { ok: false; kind: string };
+
+type ResourceFitProjectionResponse =
+  | { ok: true; status: "missing" }
+  | {
+      ok: true;
+      status: "pending" | "computed" | "failed";
+      outcomeId: string;
+      isFallbackStale: boolean;
+      projectionVersion: number;
+      outcome: { label: string; bloomLevel: string; rationale: string };
+      calibrationSnapshot: CalibrationState;
+      analysisSnapshot: { basis: AnalysisSnapshotBasis };
+      fitOutput: ResourceFitOutput | null;
+      failureMessage: string | null;
+    }
+  | { ok: false; kind: string; message?: string };
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -579,32 +601,45 @@ function ResourceView({
   type FitState =
     | { kind: "idle" }
     | { kind: "starting" }
-    | { kind: "pending"; outcomeId: string }
-    | {
-        kind: "computed";
-        outcomeId: string;
-        fit: ResourceFitOutput;
-        calibrationSnapshot: CalibrationState;
-        projectionVersion: number;
-      }
+    | { kind: "pending"; outcomeId: string; previousComputed?: ComputedFitState }
+    | ComputedFitState
     | { kind: "failed"; message: string };
+  type ComputedFitState = {
+    kind: "computed";
+    outcomeId: string;
+    outcomeSnapshot: { label: string; bloomLevel: string; rationale: string };
+    analysisSnapshot: { basis: AnalysisSnapshotBasis };
+    isFallbackStale: boolean;
+    fit: ResourceFitOutput;
+    calibrationSnapshot: CalibrationState;
+    projectionVersion: number;
+    isRefreshing?: boolean;
+    refreshFailureMessage?: string;
+  };
   const [fitState, setFitState] = useState<FitState>({ kind: "idle" });
 
   const primaryOutcome = outcomeSelection.primaryOutcome;
   const calibrationComplete = isCalibrationComplete(calibration);
 
-  // Reset fit when the primary outcome changes (different outcomeId → fresh story).
+  // Reset fit when the resource changes. Outcome/calibration changes keep the
+  // last Analysis Snapshot visible and mark it stale instead of spending a new
+  // fit computation automatically.
   useEffect(() => {
     setFitState({ kind: "idle" });
-  }, [primaryOutcome?.candidateId, primaryOutcome?.label]);
+  }, [resourceId]);
 
   async function startFit() {
     if (!primaryOutcome || !calibrationComplete) return;
+    const previousComputed = fitState.kind === "computed" ? fitState : undefined;
     const primaryCandidate = outcomeSelection.candidates.find(
       (c) => c.id === primaryOutcome.candidateId,
     );
     const rationale = primaryCandidate?.rationale ?? "";
-    setFitState({ kind: "starting" });
+    setFitState(
+      previousComputed
+        ? { ...previousComputed, isRefreshing: true, refreshFailureMessage: undefined }
+        : { kind: "starting" },
+    );
     try {
       const body = {
         resourceId,
@@ -624,15 +659,25 @@ function ResourceView({
         | { ok: true; status: "pending" | "computed" | "failed"; outcomeId: string; projectionVersion: number; cacheHit: boolean }
         | { ok: false; kind: string; message: string };
       if (!data.ok) {
-        setFitState({ kind: "failed", message: data.message });
+        setFitState(
+          previousComputed
+            ? {
+                ...previousComputed,
+                isRefreshing: false,
+                refreshFailureMessage: data.message,
+              }
+            : { kind: "failed", message: data.message },
+        );
         return;
       }
-      setFitState({ kind: "pending", outcomeId: data.outcomeId });
+      setFitState({ kind: "pending", outcomeId: data.outcomeId, previousComputed });
     } catch (err) {
-      setFitState({
-        kind: "failed",
-        message: err instanceof Error ? err.message : "Network error",
-      });
+      const message = err instanceof Error ? err.message : "Network error";
+      setFitState(
+        previousComputed
+          ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+          : { kind: "failed", message },
+      );
     }
   }
 
@@ -644,6 +689,7 @@ function ResourceView({
     let attempts = 0;
     const maxAttempts = 60;
     const outcomeId = fitState.outcomeId;
+    const previousComputed = fitState.previousComputed;
 
     async function poll() {
       if (cancelled) return;
@@ -652,37 +698,49 @@ function ResourceView({
         const res = await fetch(
           `/api/resource-fit/${encodeURIComponent(resourceId)}?outcomeId=${encodeURIComponent(outcomeId)}`,
         );
-        const data = await res.json();
+        const data = (await res.json()) as ResourceFitProjectionResponse;
         if (cancelled) return;
 
         if (!data.ok) {
-          setFitState({ kind: "failed", message: data.message ?? data.kind });
+          const message = data.message ?? data.kind;
+          setFitState(
+            previousComputed
+              ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+              : { kind: "failed", message },
+          );
           return;
         }
         if (data.status === "computed" && data.fitOutput) {
           setFitState({
             kind: "computed",
-            outcomeId,
-            fit: data.fitOutput as ResourceFitOutput,
+            outcomeId: data.outcomeId,
+            outcomeSnapshot: data.outcome,
+            analysisSnapshot: data.analysisSnapshot,
+            isFallbackStale: data.isFallbackStale,
+            fit: data.fitOutput,
             calibrationSnapshot: data.calibrationSnapshot,
             projectionVersion: data.projectionVersion,
           });
           return;
         }
         if (data.status === "failed") {
-          setFitState({
-            kind: "failed",
-            message: data.failureMessage ?? "Fit computation failed.",
-          });
+          const message = data.failureMessage ?? "Fit computation failed.";
+          setFitState(
+            previousComputed
+              ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+              : { kind: "failed", message },
+          );
           return;
         }
         if (attempts < maxAttempts) {
           timer = setTimeout(poll, 2000);
         } else {
-          setFitState({
-            kind: "failed",
-            message: "Fit computation is taking longer than expected.",
-          });
+          const message = "Fit computation is taking longer than expected.";
+          setFitState(
+            previousComputed
+              ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+              : { kind: "failed", message },
+          );
         }
       } catch {
         if (!cancelled && attempts < maxAttempts) {
@@ -819,16 +877,19 @@ function ResourceView({
     autoResumedFitRef.current = true;
     const outcomeId = deriveOutcomeId(primaryOutcome.label, primaryOutcome.bloomLevel);
     fetch(
-      `/api/resource-fit/${encodeURIComponent(resourceId)}?outcomeId=${encodeURIComponent(outcomeId)}`,
+      `/api/resource-fit/${encodeURIComponent(resourceId)}?outcomeId=${encodeURIComponent(outcomeId)}&allowStaleFallback=true`,
     )
       .then((r) => r.json())
-      .then((data) => {
+      .then((data: ResourceFitProjectionResponse) => {
         if (!data?.ok || data.status === "missing") return;
         if (data.status === "computed" && data.fitOutput) {
           setFitState({
             kind: "computed",
-            outcomeId,
-            fit: data.fitOutput as ResourceFitOutput,
+            outcomeId: data.outcomeId,
+            outcomeSnapshot: data.outcome,
+            analysisSnapshot: data.analysisSnapshot,
+            isFallbackStale: data.isFallbackStale,
+            fit: data.fitOutput,
             calibrationSnapshot: data.calibrationSnapshot,
             projectionVersion: data.projectionVersion,
           });
@@ -959,10 +1020,16 @@ function ResourceView({
                   <FitSection
                     fitState={fitState}
                     currentCalibration={calibration}
+                    currentOutcome={{
+                      label: primaryOutcome.label,
+                      bloomLevel: primaryOutcome.bloomLevel,
+                      rationale:
+                        outcomeSelection.candidates.find(
+                          (c) => c.id === primaryOutcome.candidateId,
+                        )?.rationale ?? "",
+                    }}
                     onStart={startFit}
                     resourceId={resourceId}
-                    primaryOutcomeLabel={primaryOutcome.label}
-                    primaryOutcomeBloomLevel={primaryOutcome.bloomLevel}
                   />
                 </WorkbenchStep>
               </>
@@ -1102,29 +1169,40 @@ function ErrorView({
 function FitSection({
   fitState,
   currentCalibration,
+  currentOutcome,
   onStart,
   resourceId,
-  primaryOutcomeLabel,
-  primaryOutcomeBloomLevel,
 }: {
   fitState:
     | { kind: "idle" }
     | { kind: "starting" }
-    | { kind: "pending"; outcomeId: string }
-    | {
-        kind: "computed";
-        outcomeId: string;
-        fit: ResourceFitOutput;
-        calibrationSnapshot: CalibrationState;
-        projectionVersion: number;
-      }
+    | { kind: "pending"; outcomeId: string; previousComputed?: ComputedFitSectionState }
+    | ComputedFitSectionState
     | { kind: "failed"; message: string };
   currentCalibration: CalibrationState;
+  currentOutcome: { label: string; bloomLevel: string; rationale: string };
   onStart: () => void;
   resourceId: string;
-  primaryOutcomeLabel: string;
-  primaryOutcomeBloomLevel: BloomLevel;
 }) {
+  const visibleComputedFit =
+    fitState.kind === "computed"
+      ? fitState
+      : fitState.kind === "pending" && fitState.previousComputed
+        ? { ...fitState.previousComputed, isRefreshing: true }
+        : null;
+
+  if (visibleComputedFit) {
+    return (
+      <ComputedFitSection
+        fitState={visibleComputedFit}
+        currentCalibration={currentCalibration}
+        currentOutcome={currentOutcome}
+        onStart={onStart}
+        resourceId={resourceId}
+      />
+    );
+  }
+
   if (fitState.kind === "idle") {
     return (
       <div className="space-y-3">
@@ -1160,75 +1238,188 @@ function FitSection({
     );
   }
 
-  if (fitState.kind === "failed") {
-    return (
-      <div className="space-y-2">
-        <h2 className="text-lg font-semibold">Resource Fit</h2>
-        <div className="rounded-md border border-destructive/60 bg-destructive/5 p-3 text-sm">
-          <p className="font-medium text-destructive">Could not compute fit</p>
-          <p className="mt-1 text-muted-foreground">{fitState.message}</p>
-          <Button
-            size="sm"
-            variant="outline"
-            className="mt-2 h-8 gap-2"
-            onClick={onStart}
-          >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            Try again
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (fitState.kind !== "failed") return null;
 
-  // computed
+  return (
+    <div className="space-y-2">
+      <h2 className="text-lg font-semibold">Resource Fit</h2>
+      <div className="rounded-md border border-destructive/60 bg-destructive/5 p-3 text-sm">
+        <p className="font-medium text-destructive">Could not compute fit</p>
+        <p className="mt-1 text-muted-foreground">{fitState.message}</p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2 h-8 gap-2"
+          onClick={onStart}
+        >
+          <RefreshCw className="size-3.5" aria-hidden="true" />
+          Try again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type ComputedFitSectionState = {
+  kind: "computed";
+  outcomeId: string;
+  outcomeSnapshot: { label: string; bloomLevel: string; rationale: string };
+  analysisSnapshot: { basis: AnalysisSnapshotBasis };
+  isFallbackStale: boolean;
+  fit: ResourceFitOutput;
+  calibrationSnapshot: CalibrationState;
+  projectionVersion: number;
+  isRefreshing?: boolean;
+  refreshFailureMessage?: string;
+};
+
+function ComputedFitSection({
+  fitState,
+  currentCalibration,
+  currentOutcome,
+  onStart,
+  resourceId,
+}: {
+  fitState: ComputedFitSectionState;
+  currentCalibration: CalibrationState;
+  currentOutcome: { label: string; bloomLevel: string; rationale: string };
+  onStart: () => void;
+  resourceId: string;
+}) {
+  const snapshotBasis =
+    fitState.analysisSnapshot?.basis ??
+    buildAnalysisSnapshotBasis({
+      outcome: fitState.outcomeSnapshot,
+      calibration: fitState.calibrationSnapshot,
+    });
+  const snapshotStaleness = getAnalysisSnapshotStaleness(snapshotBasis, {
+    outcome: currentOutcome,
+    calibration: currentCalibration,
+  });
+  const staleReasons = Array.from(
+    new Set([
+      ...(fitState.isFallbackStale ? (["outcome"] as const) : []),
+      ...snapshotStaleness.reasons,
+    ]),
+  );
+  const isStale = fitState.isFallbackStale || snapshotStaleness.isStale;
+  const snapshotOutcomeLabel = snapshotBasis.outcome.label;
+  const snapshotBloomLevel = snapshotBasis.outcome.bloomLevel as BloomLevel;
   const evidenceDesign = buildEvidenceDesign({
-    primaryOutcomeLabel,
-    bloomLevel: primaryOutcomeBloomLevel,
+    primaryOutcomeLabel: snapshotOutcomeLabel,
+    bloomLevel: snapshotBloomLevel,
     fit: fitState.fit,
   });
   const evidenceItems = buildEvidenceQueueItems({
     resourceId,
     design: evidenceDesign,
   });
-  const isStale =
-    currentCalibration.familiarity !== fitState.calibrationSnapshot.familiarity ||
-    currentCalibration.intendedUse !== fitState.calibrationSnapshot.intendedUse ||
-    currentCalibration.preferredPath !== fitState.calibrationSnapshot.preferredPath ||
-    currentCalibration.priorApplication !== fitState.calibrationSnapshot.priorApplication;
 
   return (
     <div className="space-y-6">
+      <AnalysisSnapshotNotice
+        basis={snapshotBasis}
+        isStale={isStale}
+        reasons={staleReasons}
+        isRefreshing={fitState.isRefreshing ?? false}
+        onRefresh={onStart}
+      />
       <ResourceFitPanel
         fit={fitState.fit}
         isStale={isStale}
         onRecompute={onStart}
-        isRecomputing={false}
+        isRecomputing={fitState.isRefreshing ?? false}
       />
+      {fitState.refreshFailureMessage && (
+        <div
+          role="status"
+          className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm"
+        >
+          <p className="font-medium text-destructive">Refresh did not complete</p>
+          <p className="mt-1 text-muted-foreground">
+            Keeping the prior guidance visible. {fitState.refreshFailureMessage}
+          </p>
+        </div>
+      )}
       <Separator />
       <LearningQueuePanel
         resourceId={resourceId}
-        primaryOutcomeLabel={primaryOutcomeLabel}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
         fit={fitState.fit}
         extraItems={evidenceItems}
       />
       <Separator />
       <EvidenceDesignPanel
         design={evidenceDesign}
-        primaryOutcomeLabel={primaryOutcomeLabel}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
       />
       <Separator />
       <LearningGapsPanel
         resourceId={resourceId}
-        primaryOutcomeLabel={primaryOutcomeLabel}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
         fit={fitState.fit}
         calibration={fitState.calibrationSnapshot}
       />
       <Separator />
       <EvidenceAssessmentPanel
-        primaryOutcomeLabel={primaryOutcomeLabel}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
         evidenceDesign={evidenceDesignFixture}
       />
+    </div>
+  );
+}
+
+function AnalysisSnapshotNotice({
+  basis,
+  isStale,
+  reasons,
+  isRefreshing,
+  onRefresh,
+}: {
+  basis: AnalysisSnapshotBasis;
+  isStale: boolean;
+  reasons: readonly string[];
+  isRefreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const uniqueReasons = Array.from(new Set(reasons));
+  const reasonText =
+    uniqueReasons.length > 0
+      ? ` Current ${uniqueReasons.join(" and ")} differs from this snapshot.`
+      : "";
+
+  return (
+    <div
+      data-testid="analysis-snapshot-basis"
+      className={
+        isStale
+          ? "rounded-md border border-chart-3/60 bg-chart-3/10 p-3 text-sm"
+          : "desk-panel-muted p-3 text-sm"
+      }
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="font-medium">
+            {isStale ? "Earlier analysis snapshot" : "Analysis snapshot basis"}
+          </p>
+          <p className="text-muted-foreground leading-6">
+            {formatSnapshotBasisSummary(basis)}
+            {reasonText}
+          </p>
+        </div>
+        {isStale && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-2"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            {isRefreshing ? "Refreshing…" : "Refresh this resource"}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

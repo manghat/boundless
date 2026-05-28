@@ -5,6 +5,7 @@ import {
 } from "@broadly/db";
 import type { CalibrationState } from "@/lib/calibration";
 import { isCalibrationComplete } from "@/lib/calibration";
+import { buildAnalysisSnapshotBasis, type AnalysisSnapshotBasis } from "@/lib/analysis-snapshot";
 import { deriveOutcomeId } from "./outcome-id";
 
 const BLOOM_LEVELS = new Set([
@@ -127,6 +128,8 @@ export type ResourceFitReadResult =
   | {
       readonly ok: true;
       readonly status: "pending" | "computed" | "failed";
+      readonly outcomeId: string;
+      readonly isFallbackStale: boolean;
       readonly projectionVersion: number;
       readonly outcome: {
         readonly label: string;
@@ -134,28 +137,50 @@ export type ResourceFitReadResult =
         readonly rationale: string;
       };
       readonly calibrationSnapshot: Record<string, string>;
+      readonly analysisSnapshot: {
+        readonly basis: AnalysisSnapshotBasis;
+      };
       readonly fitOutput: Record<string, unknown> | null;
       readonly failureMessage: string | null;
       readonly computedAt: string | null;
       readonly updatedAt: string;
     };
 
+export interface ResourceFitReadOptions {
+  readonly allowStaleFallback?: boolean;
+}
+
 export async function readResourceFitProjection(
   store: ResourceFitProjectionStore,
   workspaceId: string,
   resourceId: string,
   outcomeId: string,
+  options: ResourceFitReadOptions = {},
 ): Promise<ResourceFitReadResult> {
-  const row = await store.loadByKey(workspaceId, resourceId, outcomeId);
+  let row = await store.loadByKey(workspaceId, resourceId, outcomeId);
+  let isFallbackStale = false;
+  if (!row && options.allowStaleFallback === true) {
+    row = await store.loadLatestByResource(workspaceId, resourceId);
+    isFallbackStale = row !== null;
+  }
   if (!row) {
     return { ok: true, status: "missing" };
   }
+  const calibrationSnapshot = row.calibrationSnapshot as unknown as Record<string, string>;
   return {
     ok: true,
     status: row.status,
+    outcomeId: row.outcomeId,
+    isFallbackStale,
     projectionVersion: row.projectionVersion,
     outcome: row.outcome,
-    calibrationSnapshot: row.calibrationSnapshot as unknown as Record<string, string>,
+    calibrationSnapshot,
+    analysisSnapshot: {
+      basis: buildAnalysisSnapshotBasis({
+        outcome: row.outcome,
+        calibration: row.calibrationSnapshot,
+      }),
+    },
     fitOutput: row.fitOutput,
     failureMessage: row.failureMessage,
     computedAt: row.computedAt,

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { AuthContext } from "@broadly/domain";
 import type { BroadlyDatabase } from "./postgres-learning-resource-import-store.js";
 import * as schema from "./schema.js";
@@ -109,6 +109,11 @@ export interface ResourceFitProjectionStore {
     workspaceId: string,
     resourceId: string,
     outcomeId: string,
+  ): Promise<ResourceFitProjectionRow | null>;
+
+  loadLatestByResource(
+    workspaceId: string,
+    resourceId: string,
   ): Promise<ResourceFitProjectionRow | null>;
 }
 
@@ -386,6 +391,25 @@ export class DrizzleResourceFitProjectionStore implements ResourceFitProjectionS
     if (!rows[0]) return null;
     return rowToRecord(rows[0]);
   }
+
+  async loadLatestByResource(
+    workspaceId: string,
+    resourceId: string,
+  ): Promise<ResourceFitProjectionRow | null> {
+    const rows = await this.db
+      .select()
+      .from(schema.resourceFitProjections)
+      .where(
+        and(
+          eq(schema.resourceFitProjections.workspaceId, workspaceId),
+          eq(schema.resourceFitProjections.resourceId, resourceId),
+        ),
+      )
+      .orderBy(desc(schema.resourceFitProjections.updatedAt))
+      .limit(1);
+    if (!rows[0]) return null;
+    return rowToRecord(rows[0]);
+  }
 }
 
 export interface InMemoryFitOutboxRecord {
@@ -402,6 +426,14 @@ export class InMemoryResourceFitProjectionStore implements ResourceFitProjection
 
   async loadByKey(workspaceId: string, resourceId: string, outcomeId: string) {
     return this.rows.get(key(workspaceId, resourceId, outcomeId)) ?? null;
+  }
+
+  async loadLatestByResource(workspaceId: string, resourceId: string) {
+    return (
+      [...this.rows.values()]
+        .filter((row) => row.workspaceId === workspaceId && row.resourceId === resourceId)
+        .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))[0] ?? null
+    );
   }
 
   async initPending(

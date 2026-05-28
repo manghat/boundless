@@ -144,4 +144,24 @@ describe("InMemoryResourceFitProjectionStore", () => {
     expect(first!.projectionVersion).toBe(1);
     expect(second!.projectionVersion).toBe(1);
   });
+
+  it("loads the latest row for a resource so stale guidance can remain visible after refinement", async () => {
+    const store = new InMemoryResourceFitProjectionStore();
+    await store.initPending(ctx, resourceId, outcomeId, outcomeSnapshot, calibration, now(0));
+    await store.markComputed(ctx, resourceId, outcomeId, fitOutput, now(1));
+
+    const laterOutcomeId = "later00000000000";
+    await store.initPending(
+      ctx,
+      resourceId,
+      laterOutcomeId,
+      { ...outcomeSnapshot, label: "Apply Big-O in code review" },
+      calibration,
+      now(2),
+    );
+
+    const latest = await store.loadLatestByResource(ctx.workspaceId, resourceId);
+    expect(latest?.outcomeId).toBe(laterOutcomeId);
+    expect(latest?.outcome.label).toBe("Apply Big-O in code review");
+  });
 });
