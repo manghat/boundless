@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
+import { Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -64,11 +65,15 @@ export function ResourceFitPanel({
   isStale,
   onRecompute,
   isRecomputing,
+  onJumpToSegment,
 }: {
   fit: ResourceFitOutput;
   isStale: boolean;
   onRecompute: () => void;
   isRecomputing: boolean;
+  /** When provided, recommended and partial segments render a jump-to-segment
+   * action that seeks the embedded player to the segment start. */
+  onJumpToSegment?: (startSeconds: number) => void;
 }) {
   const [skipExpanded, setSkipExpanded] = useState(false);
   const { wholeResourceFit, segments, topRecommendedSegmentIndexes, coverageGaps } = fit;
@@ -138,12 +143,20 @@ export function ResourceFitPanel({
                 <li
                   key={idx}
                   className="desk-panel-muted p-3"
+                  data-testid="recommended-segment"
+                  data-segment-start={seg.startSeconds}
+                  data-segment-fit="high"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-muted-foreground">
                       {formatTimestamp(seg.startSeconds)}–{formatTimestamp(seg.endSeconds)}
                     </span>
-                    <ConfidenceChip confidence={seg.confidence} />
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-900 text-[10px]">
+                        High fit
+                      </Badge>
+                      <ConfidenceChip confidence={seg.confidence} />
+                    </div>
                   </div>
                   <p className="mt-1 text-sm font-medium">{seg.summary}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -152,6 +165,20 @@ export function ResourceFitPanel({
                     </span>{" "}
                     {seg.tieToOutcome}
                   </p>
+                  {onJumpToSegment && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-2 h-7 gap-1.5 text-xs"
+                      onClick={() => onJumpToSegment(seg.startSeconds)}
+                      data-testid="jump-to-segment"
+                      aria-label={`Jump to segment at ${formatTimestamp(seg.startSeconds)}`}
+                    >
+                      <Play className="size-3" aria-hidden="true" />
+                      Jump to {formatTimestamp(seg.startSeconds)}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -169,16 +196,24 @@ export function ResourceFitPanel({
                 <li
                   key={i}
                   className="rounded-md border border-amber-200 bg-amber-50/60 p-3"
+                  data-testid="partial-segment"
+                  data-segment-start={seg.startSeconds}
+                  data-segment-fit="partial"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-muted-foreground">
                       {formatTimestamp(seg.startSeconds)}–{formatTimestamp(seg.endSeconds)}
                     </span>
-                    <ConfidenceChip confidence={seg.confidence} />
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="border-amber-200 bg-amber-100 text-amber-900 text-[10px]">
+                        Partial fit
+                      </Badge>
+                      <ConfidenceChip confidence={seg.confidence} />
+                    </div>
                   </div>
                   <p className="mt-1 text-sm font-medium">{seg.summary}</p>
                   {seg.watchNote && (
-                    <p className="mt-1 text-xs text-foreground/80">
+                    <p className="mt-1 text-xs text-foreground/80" data-testid="partial-segment-caveat">
                       <span className="font-medium">What to take away:</span>{" "}
                       {seg.watchNote}
                     </p>
@@ -189,6 +224,20 @@ export function ResourceFitPanel({
                     </span>{" "}
                     {seg.tieToOutcome}
                   </p>
+                  {onJumpToSegment && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mt-2 h-7 gap-1.5 text-xs"
+                      onClick={() => onJumpToSegment(seg.startSeconds)}
+                      data-testid="jump-to-segment"
+                      aria-label={`Jump to segment at ${formatTimestamp(seg.startSeconds)}`}
+                    >
+                      <Play className="size-3" aria-hidden="true" />
+                      Jump to {formatTimestamp(seg.startSeconds)}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

@@ -9,6 +9,11 @@ import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
 import { ResourceFitPanel } from "@/components/resource-fit-panel";
 import { LearningQueuePanel } from "@/components/learning-queue-panel";
+import {
+  EmbeddedYouTubePlayer,
+  ResourcePlaybackUnavailable,
+  type YouTubePlayerHandle,
+} from "@/components/embedded-youtube-player";
 import { EvidenceDesignPanel } from "@/components/evidence-design-panel";
 import { LearningGapsPanel } from "@/components/learning-gaps-panel";
 import { EvidenceAssessmentPanel } from "@/components/evidence-assessment-panel";
@@ -115,7 +120,14 @@ export function ResourceWorkbench({
   onOpenedOutcomeKnown,
   suppressOpenedNavigation = false,
 }: ResourceWorkbenchProps) {
-  const { metadata, transcript, transcriptAvailable, provenance, freshness } = resource;
+  const { metadata, transcriptAvailable, provenance, freshness } = resource;
+  const playerRef = useRef<YouTubePlayerHandle>(null);
+  const videoId = metadata.videoId.trim();
+  const canPlayVideo = provenance.source === "youtube" && videoId.length > 0;
+  const seekToSegment = useMemo<((s: number) => void) | undefined>(() => {
+    if (!canPlayVideo) return undefined;
+    return (seconds: number) => playerRef.current?.seekTo(seconds);
+  }, [canPlayVideo]);
 
   const [candidatesState, setCandidatesState] = useState<
     | { kind: "loading" }
@@ -686,8 +698,11 @@ export function ResourceWorkbench({
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span>
                 Transcript:{" "}
-                <span className={transcriptAvailable ? "text-foreground" : "text-destructive"}>
-                  {transcriptAvailable ? `${transcript?.length ?? 0} segments` : "Not available"}
+                <span
+                  className={transcriptAvailable ? "text-foreground" : "text-destructive"}
+                  data-testid="transcript-evidence-status"
+                >
+                  {transcriptAvailable ? "Cached as evidence" : "Not available"}
                 </span>
               </span>
               <span>·</span>
@@ -696,26 +711,20 @@ export function ResourceWorkbench({
               <span>via {provenance.metadataSource === "youtube-data-api" ? "YouTube API" : "oEmbed"}</span>
             </div>
 
-            {transcript && transcript.length > 0 && (
-              <>
-                <Separator />
-                <div className="desk-panel-muted space-y-3 p-4">
-                  <h2 className="text-sm font-semibold">Transcript Preview</h2>
-                  <p className="text-muted-foreground text-xs">
-                    First 5 segments. Full transcript cached for Learning Map analysis.
-                  </p>
-                  <ul className="space-y-2">
-                    {transcript.slice(0, 5).map((seg, i) => (
-                      <li key={i} className="flex gap-3 text-sm">
-                        <span className="text-muted-foreground font-mono text-xs w-12 shrink-0 pt-0.5">
-                          {formatDuration(Math.floor(seg.startSeconds))}
-                        </span>
-                        <span>{seg.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </>
+            {canPlayVideo ? (
+              <EmbeddedYouTubePlayer
+                ref={playerRef}
+                videoId={videoId}
+                title={metadata.title}
+              />
+            ) : (
+              <ResourcePlaybackUnavailable
+                reason={
+                  provenance.source !== "youtube"
+                    ? "This resource type doesn't have an embedded player yet. The Recommended Segments below still apply."
+                    : "We couldn't load the video id for this resource. The Recommended Segments below still apply."
+                }
+              />
             )}
 
             <Separator />
@@ -761,6 +770,7 @@ export function ResourceWorkbench({
                     }}
                     onStart={startFit}
                     resourceId={resourceId}
+                    onJumpToSegment={seekToSegment}
                   />
                 </WorkbenchStep>
               </>
@@ -860,6 +870,7 @@ function FitSection({
   currentOutcome,
   onStart,
   resourceId,
+  onJumpToSegment,
 }: {
   fitState:
     | { kind: "idle" }
@@ -871,6 +882,7 @@ function FitSection({
   currentOutcome: { label: string; bloomLevel: string; rationale: string };
   onStart: () => void;
   resourceId: string;
+  onJumpToSegment?: (startSeconds: number) => void;
 }) {
   const visibleComputedFit =
     fitState.kind === "computed"
@@ -887,6 +899,7 @@ function FitSection({
         currentOutcome={currentOutcome}
         onStart={onStart}
         resourceId={resourceId}
+        onJumpToSegment={onJumpToSegment}
       />
     );
   }
@@ -967,12 +980,14 @@ function ComputedFitSection({
   currentOutcome,
   onStart,
   resourceId,
+  onJumpToSegment,
 }: {
   fitState: ComputedFitSectionState;
   currentCalibration: CalibrationState;
   currentOutcome: { label: string; bloomLevel: string; rationale: string };
   onStart: () => void;
   resourceId: string;
+  onJumpToSegment?: (startSeconds: number) => void;
 }) {
   const snapshotBasis =
     fitState.analysisSnapshot?.basis ??
@@ -1017,6 +1032,7 @@ function ComputedFitSection({
         isStale={isStale}
         onRecompute={onStart}
         isRecomputing={fitState.isRefreshing ?? false}
+        onJumpToSegment={onJumpToSegment}
       />
       {fitState.refreshFailureMessage && (
         <div
