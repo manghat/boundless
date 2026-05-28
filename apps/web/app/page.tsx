@@ -21,6 +21,10 @@ import {
   getAnalysisSnapshotStaleness,
   type AnalysisSnapshotBasis,
 } from "@/lib/analysis-snapshot";
+import {
+  applyProjectionUpdateVersion,
+  subscribeToProjectionUpdates,
+} from "@/lib/projection-updates";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import { buildEvidenceDesign, buildEvidenceQueueItems } from "@/lib/evidence-design";
 import type { IngestedResource } from "@/lib/ingest";
@@ -51,6 +55,14 @@ function formatDuration(seconds: number | null): string {
 function formatDate(iso: string | null): string {
   if (!iso) return "";
   return new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+}
+
+function outcomeCandidatesProjectionKey(resourceId: string): string {
+  return `outcome-candidates:${resourceId}`;
+}
+
+function resourceFitProjectionKey(resourceId: string, outcomeId: string): string {
+  return `resource-fit:${resourceId}:${outcomeId}`;
 }
 
 type PageState =
@@ -96,6 +108,7 @@ type ResourceFitProjectionResponse =
       analysisSnapshot: { basis: AnalysisSnapshotBasis };
       fitOutput: ResourceFitOutput | null;
       failureMessage: string | null;
+      updatedAt: string;
     }
   | { ok: false; kind: string; message?: string };
 
@@ -465,6 +478,11 @@ function ResourceView({
           return;
         }
 
+        projectionVersionsRef.current.set(
+          outcomeCandidatesProjectionKey(resourceId),
+          data.projectionVersion,
+        );
+
         if (data.status === "generated" && data.candidates) {
           setCandidatesState({
             kind: "generated",
@@ -501,10 +519,23 @@ function ResourceView({
       }
     }
 
+    const subscription = subscribeToProjectionUpdates({
+      url: `/api/projection-updates/stream?resourceId=${encodeURIComponent(resourceId)}`,
+      onUpdate(update) {
+        if (update.projection !== "outcome-candidates") return;
+        if (update.resourceId !== resourceId) return;
+        if (applyProjectionUpdateVersion(projectionVersionsRef.current, update)) {
+          void poll();
+        }
+      },
+      onUnavailable() {},
+    });
+
     poll();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      subscription.close();
     };
   }, [resourceId]);
 
@@ -539,6 +570,7 @@ function ResourceView({
   >(null);
   const autoResumedFitRef = useRef(false);
   const calibrationWriteKeyRef = useRef<string | null>(null);
+  const projectionVersionsRef = useRef(new Map<string, number>());
 
   useEffect(() => {
     let cancelled = false;
@@ -710,6 +742,12 @@ function ResourceView({
           );
           return;
         }
+        if (data.status !== "missing") {
+          projectionVersionsRef.current.set(
+            resourceFitProjectionKey(resourceId, data.outcomeId),
+            data.projectionVersion,
+          );
+        }
         if (data.status === "computed" && data.fitOutput) {
           setFitState({
             kind: "computed",
@@ -749,10 +787,23 @@ function ResourceView({
       }
     }
 
+    const subscription = subscribeToProjectionUpdates({
+      url: `/api/projection-updates/stream?resourceId=${encodeURIComponent(resourceId)}&outcomeId=${encodeURIComponent(outcomeId)}`,
+      onUpdate(update) {
+        if (update.projection !== "resource-fit") return;
+        if (update.resourceId !== resourceId || update.outcomeId !== outcomeId) return;
+        if (applyProjectionUpdateVersion(projectionVersionsRef.current, update)) {
+          void poll();
+        }
+      },
+      onUnavailable() {},
+    });
+
     poll();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      subscription.close();
     };
   }, [fitState.kind === "pending" ? fitState.outcomeId : null, resourceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -882,6 +933,10 @@ function ResourceView({
       .then((r) => r.json())
       .then((data: ResourceFitProjectionResponse) => {
         if (!data?.ok || data.status === "missing") return;
+        projectionVersionsRef.current.set(
+          resourceFitProjectionKey(resourceId, data.outcomeId),
+          data.projectionVersion,
+        );
         if (data.status === "computed" && data.fitOutput) {
           setFitState({
             kind: "computed",
