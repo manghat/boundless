@@ -3,7 +3,9 @@ import { ProgressState as ProgressStates } from "@broadly/domain";
 import type {
   EvidenceAssessmentOutput,
   ProgressUpdateProposal,
+  RepairActivity,
   RubricPreviewItem,
+  SuspectedMisconception,
 } from "@broadly/ai-tasks";
 
 export type EvidenceCoverageScope = "broad-outcome" | "narrow-concept" | "insufficient";
@@ -70,6 +72,9 @@ export function assessSubmittedEvidence({
     rubricResults.length,
   );
 
+  const suspectedMisconceptions = deriveSuspectedMisconceptions(submittedText);
+  const repairActivities = deriveRepairActivities(suspectedMisconceptions);
+
   return {
     kind,
     submittedText,
@@ -78,8 +83,8 @@ export function assessSubmittedEvidence({
       scope,
       rationale: buildCoverageRationale(scope, primaryOutcomeLabel),
     },
-    suspectedMisconceptions: [],
-    repairActivities: [],
+    suspectedMisconceptions,
+    repairActivities,
     rubricResults,
     resourceCoverage: {
       state: "seen",
@@ -95,6 +100,50 @@ export function assessSubmittedEvidence({
     },
     ...(progressUpdateProposal ? { progressUpdateProposal } : {}),
   };
+}
+
+function deriveSuspectedMisconceptions(submittedText: string): SuspectedMisconception[] {
+  const normalized = submittedText.toLowerCase();
+  const suspects: SuspectedMisconception[] = [];
+
+  if (
+    /\bo\(n log n\)/.test(normalized) &&
+    /(theta|Θ)/i.test(submittedText) &&
+    !/\b(upper bound|lower bound|tight bound)\b/.test(normalized)
+  ) {
+    suspects.push({
+      description:
+        "Treats O(n log n) and Θ(n log n) as interchangeable without separating upper bound from tight bound.",
+      recommendedClarification:
+        "Is merge sort also Ω(n log n)? If yes, what changes about whether O or Θ fits better here?",
+    });
+  }
+
+  if (
+    /\b(big-?o|o\(n\))/i.test(submittedText) &&
+    /(always|never|guaranteed)\b/.test(normalized) &&
+    !/(worst case|average case|best case)/.test(normalized)
+  ) {
+    suspects.push({
+      description:
+        "Reads Big-O as one fixed behavior without naming the case (worst, average, best).",
+      recommendedClarification:
+        "Which case are you bounding here, and would the bound change for the other cases?",
+    });
+  }
+
+  return suspects;
+}
+
+function deriveRepairActivities(
+  suspects: readonly SuspectedMisconception[],
+): RepairActivity[] {
+  if (suspects.length === 0) return [];
+  return suspects.map((suspect): RepairActivity => ({
+    label: `Reframe: ${suspect.description.split(/[.!?]/)[0]!.trim()}`,
+    rationale:
+      "A short, constructive activity that turns the suspected mistake into a clearer model the learner builds themselves.",
+  }));
 }
 
 function satisfiesRubricItem(item: RubricPreviewItem, normalizedText: string): boolean {

@@ -11,6 +11,22 @@ export function isValidProgressState(value: unknown): value is ProgressState {
   return Object.values(ProgressState).includes(value as ProgressState);
 }
 
+export const MisconceptionState = {
+  ReadyToExplore: "ready-to-explore",
+  InMotion: "in-motion",
+  Reframed: "reframed",
+  Resolved: "resolved",
+} as const;
+
+export type MisconceptionState =
+  (typeof MisconceptionState)[keyof typeof MisconceptionState];
+
+export function isValidMisconceptionState(
+  value: unknown,
+): value is MisconceptionState {
+  return Object.values(MisconceptionState).includes(value as MisconceptionState);
+}
+
 export const LearningGapKind = {
   Prerequisite: "prerequisite",
   Coverage: "coverage",
