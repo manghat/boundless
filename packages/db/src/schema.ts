@@ -8,6 +8,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const learningEvents = pgTable(
@@ -168,6 +169,79 @@ export const learnerIntentProjections = pgTable(
     index("learner_intent_projections_workspace_updated_at_idx").on(
       table.workspaceId,
       table.updatedAt,
+    ),
+  ],
+);
+
+// Durable opened Learning Outcome identity. Minted server-side on the
+// learner's first SelectPrimaryOutcome (or RefineOutcome) and reused on
+// subsequent selections of the same outcome candidate. Label/refinedLabel
+// can change without affecting opened_outcome_id, so downstream models
+// (Resource Attachments, evidence, progress) anchor here rather than on
+// the per-resource candidate hash.
+export const openedLearningOutcomes = pgTable(
+  "opened_learning_outcomes",
+  {
+    workspaceId: text("workspace_id").notNull(),
+    openedOutcomeId: text("opened_outcome_id").notNull(),
+    learnerId: text("learner_id").notNull(),
+    selectedOutcomeId: text("selected_outcome_id").notNull(),
+    label: text("label").notNull(),
+    bloomLevel: text("bloom_level").notNull(),
+    rationale: text("rationale").notNull(),
+    refinedLabel: text("refined_label"),
+    openedAt: timestamp("opened_at", { withTimezone: true, mode: "string" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.openedOutcomeId],
+      name: "opened_learning_outcomes_pk",
+    }),
+    uniqueIndex("opened_learning_outcomes_learner_selected_uq").on(
+      table.workspaceId,
+      table.learnerId,
+      table.selectedOutcomeId,
+    ),
+    index("opened_learning_outcomes_workspace_updated_at_idx").on(
+      table.workspaceId,
+      table.updatedAt,
+    ),
+  ],
+);
+
+// Resource Attachment: pins a Learning Resource to an opened outcome.
+// Primary key enforces "at most one attachment per resource per opened
+// outcome". State carries readiness/analysis status so the UI can show
+// the resource before downstream analyses (fit, gaps) have completed.
+export const resourceAttachments = pgTable(
+  "resource_attachments",
+  {
+    workspaceId: text("workspace_id").notNull(),
+    openedOutcomeId: text("opened_outcome_id").notNull(),
+    resourceId: text("resource_id").notNull(),
+    learnerId: text("learner_id").notNull(),
+    state: text("state").notNull(),
+    failureMessage: text("failure_message"),
+    attachedAt: timestamp("attached_at", { withTimezone: true, mode: "string" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .default(sql`now()`),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.workspaceId, table.openedOutcomeId, table.resourceId],
+      name: "resource_attachments_pk",
+    }),
+    index("resource_attachments_workspace_updated_at_idx").on(
+      table.workspaceId,
+      table.updatedAt,
+    ),
+    index("resource_attachments_outcome_idx").on(
+      table.workspaceId,
+      table.openedOutcomeId,
     ),
   ],
 );
