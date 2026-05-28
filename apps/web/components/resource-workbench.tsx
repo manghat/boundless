@@ -19,9 +19,22 @@ import {
   getAnalysisSnapshotStaleness,
   type AnalysisSnapshotBasis,
 } from "@/lib/analysis-snapshot";
+import {
+  applyProjectionUpdateVersion,
+  subscribeToProjectionUpdates,
+} from "@/lib/projection-updates";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
 import { buildEvidenceDesign, buildEvidenceQueueItems } from "@/lib/evidence-design";
 import type { IngestedResource } from "@/lib/ingest";
+
+function outcomeCandidatesProjectionKey(resourceId: string): string {
+  return `outcome-candidates:${resourceId}`;
+}
+
+function resourceFitProjectionKey(resourceId: string, outcomeId: string): string {
+  return `resource-fit:${resourceId}:${outcomeId}`;
+}
+
 import {
   buildOutcomeSelectionModel,
   buildOutcomeSelectionState,
@@ -144,6 +157,11 @@ export function ResourceWorkbench({
           return;
         }
 
+        projectionVersionsRef.current.set(
+          outcomeCandidatesProjectionKey(resourceId),
+          data.projectionVersion,
+        );
+
         if (data.status === "generated" && data.candidates) {
           setCandidatesState({
             kind: "generated",
@@ -179,10 +197,23 @@ export function ResourceWorkbench({
       }
     }
 
+    const subscription = subscribeToProjectionUpdates({
+      url: `/api/projection-updates/stream?resourceId=${encodeURIComponent(resourceId)}`,
+      onUpdate(update) {
+        if (update.projection !== "outcome-candidates") return;
+        if (update.resourceId !== resourceId) return;
+        if (applyProjectionUpdateVersion(projectionVersionsRef.current, update)) {
+          void poll();
+        }
+      },
+      onUnavailable() {},
+    });
+
     poll();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      subscription.close();
     };
   }, [resourceId]);
 
@@ -200,6 +231,7 @@ export function ResourceWorkbench({
   );
   const [refinedPrimaryLabel, setRefinedPrimaryLabel] = useState("");
   const [calibration, setCalibration] = useState<CalibrationState>(EMPTY_CALIBRATION);
+  const projectionVersionsRef = useRef(new Map<string, number>());
 
   const [hydratedIntent, setHydratedIntent] = useState<
     | null
@@ -379,6 +411,12 @@ export function ResourceWorkbench({
           );
           return;
         }
+        if (data.status !== "missing") {
+          projectionVersionsRef.current.set(
+            resourceFitProjectionKey(resourceId, data.outcomeId),
+            data.projectionVersion,
+          );
+        }
         if (data.status === "computed" && data.fitOutput) {
           setFitState({
             kind: "computed",
@@ -418,10 +456,23 @@ export function ResourceWorkbench({
       }
     }
 
+    const subscription = subscribeToProjectionUpdates({
+      url: `/api/projection-updates/stream?resourceId=${encodeURIComponent(resourceId)}&outcomeId=${encodeURIComponent(outcomeId)}`,
+      onUpdate(update) {
+        if (update.projection !== "resource-fit") return;
+        if (update.resourceId !== resourceId || update.outcomeId !== outcomeId) return;
+        if (applyProjectionUpdateVersion(projectionVersionsRef.current, update)) {
+          void poll();
+        }
+      },
+      onUnavailable() {},
+    });
+
     poll();
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      subscription.close();
     };
   }, [fitState.kind === "pending" ? fitState.outcomeId : null, resourceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -554,6 +605,10 @@ export function ResourceWorkbench({
       .then((r) => r.json())
       .then((data: ResourceFitProjectionResponse) => {
         if (!data?.ok || data.status === "missing") return;
+        projectionVersionsRef.current.set(
+          resourceFitProjectionKey(resourceId, data.outcomeId),
+          data.projectionVersion,
+        );
         if (data.status === "computed" && data.fitOutput) {
           setFitState({
             kind: "computed",
