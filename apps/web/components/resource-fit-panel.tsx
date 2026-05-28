@@ -89,7 +89,7 @@ export function ResourceFitPanel({
         >
           <div className="flex items-start justify-between gap-3">
             <p className="leading-snug">
-              Your calibration has changed since this fit was computed.
+              This fit was generated from earlier outcome or calibration context.
             </p>
             <Button
               size="sm"
@@ -98,7 +98,7 @@ export function ResourceFitPanel({
               disabled={isRecomputing}
               className="h-7"
             >
-              {isRecomputing ? "Recomputing…" : "Recompute"}
+              {isRecomputing ? "Refreshing…" : "Refresh this resource"}
             </Button>
           </div>
         </div>

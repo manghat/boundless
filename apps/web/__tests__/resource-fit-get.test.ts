@@ -85,4 +85,44 @@ describe("readResourceFitProjection", () => {
     );
     expect(result).toEqual({ ok: true, status: "missing" });
   });
+
+  it("can return the latest resource fit as a stale fallback when the requested outcome has no row", async () => {
+    const store = new InMemoryResourceFitProjectionStore();
+    await store.initPending(
+      ctx,
+      resourceId,
+      "older-outcome",
+      outcomeSnapshot,
+      calibration,
+      new Date("2026-05-27T12:00:00Z"),
+    );
+    await store.markComputed(
+      ctx,
+      resourceId,
+      "older-outcome",
+      { wholeResourceFit: { verdict: "high" } },
+      new Date("2026-05-27T12:00:01Z"),
+    );
+
+    const result = await readResourceFitProjection(
+      store,
+      "ws_test",
+      resourceId,
+      "current-outcome",
+      { allowStaleFallback: true },
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      status: ResourceFitProjectionStatus.Computed,
+      outcomeId: "older-outcome",
+      isFallbackStale: true,
+      analysisSnapshot: {
+        basis: {
+          outcome: outcomeSnapshot,
+          calibration,
+        },
+      },
+    });
+  });
 });

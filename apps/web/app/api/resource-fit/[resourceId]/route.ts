@@ -42,6 +42,7 @@ export async function GET(
     auth.ctx.workspaceId,
     decoded,
     outcomeId,
+    { allowStaleFallback: req.nextUrl.searchParams.get("allowStaleFallback") === "true" },
   );
   return NextResponse.json(result);
 }
