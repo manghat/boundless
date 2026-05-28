@@ -1238,6 +1238,8 @@ function FitSection({
     );
   }
 
+  if (fitState.kind !== "failed") return null;
+
   return (
     <div className="space-y-2">
       <h2 className="text-lg font-semibold">Resource Fit</h2>
