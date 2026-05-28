@@ -1,0 +1,1058 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ClipboardList, Compass, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
+import { LearnerCalibration } from "@/components/learner-calibration";
+import { ResourceFitPanel } from "@/components/resource-fit-panel";
+import { LearningQueuePanel } from "@/components/learning-queue-panel";
+import { EvidenceDesignPanel } from "@/components/evidence-design-panel";
+import { LearningGapsPanel } from "@/components/learning-gaps-panel";
+import { EvidenceAssessmentPanel } from "@/components/evidence-assessment-panel";
+import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
+import {
+  buildAnalysisSnapshotBasis,
+  formatSnapshotBasisSummary,
+  getAnalysisSnapshotStaleness,
+  type AnalysisSnapshotBasis,
+} from "@/lib/analysis-snapshot";
+import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
+import { buildEvidenceDesign, buildEvidenceQueueItems } from "@/lib/evidence-design";
+import type { IngestedResource } from "@/lib/ingest";
+import {
+  buildOutcomeSelectionModel,
+  buildOutcomeSelectionState,
+  saveSecondaryOutcomes,
+  selectPrimaryOutcome,
+} from "@/lib/outcome-selection";
+import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
+import {
+  evidenceDesignFixture,
+  type BloomLevel,
+  type OutcomeCandidateGenerationOutput,
+  type ResourceFitOutput,
+} from "@broadly/ai-tasks";
+
+function formatDuration(seconds: number | null): string {
+  if (seconds === null) return "Unknown duration";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  const s = seconds % 60;
+  return s === 0 ? `${m}m` : `${m}m ${s}s`;
+}
+
+function formatDate(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+}
+
+type CandidatesResponse =
+  | { ok: true; status: "missing" }
+  | {
+      ok: true;
+      status: "pending" | "generated" | "failed";
+      projectionVersion: number;
+      candidates: OutcomeCandidateGenerationOutput | null;
+      failureMessage: string | null;
+      generatedAt: string | null;
+      updatedAt: string;
+    }
+  | { ok: false; kind: string };
+
+type ResourceFitProjectionResponse =
+  | { ok: true; status: "missing" }
+  | {
+      ok: true;
+      status: "pending" | "computed" | "failed";
+      outcomeId: string;
+      isFallbackStale: boolean;
+      projectionVersion: number;
+      outcome: { label: string; bloomLevel: string; rationale: string };
+      calibrationSnapshot: CalibrationState;
+      analysisSnapshot: { basis: AnalysisSnapshotBasis };
+      fitOutput: ResourceFitOutput | null;
+      failureMessage: string | null;
+    }
+  | { ok: false; kind: string; message?: string };
+
+export interface ResourceWorkbenchProps {
+  resource: IngestedResource;
+  resourceId: string;
+  resumed: boolean;
+  /** Optional back-link target. When omitted, the back link is hidden. */
+  onReset?: () => void;
+  /** Fired when outcome selection succeeds and the opened-outcome id is known.
+   * The owning page can use this to route the learner to
+   * /outcomes/[openedOutcomeId]/resources/[resourceId]. */
+  onOpenedOutcomeKnown?: (openedOutcomeId: string) => void;
+  /** Set to true on the outcome route itself so the workbench won't try to
+   * re-redirect into a route it's already at. */
+  suppressOpenedNavigation?: boolean;
+}
+
+export function ResourceWorkbench({
+  resource,
+  resourceId,
+  resumed,
+  onReset,
+  onOpenedOutcomeKnown,
+  suppressOpenedNavigation = false,
+}: ResourceWorkbenchProps) {
+  const { metadata, transcript, transcriptAvailable, provenance, freshness } = resource;
+
+  const [candidatesState, setCandidatesState] = useState<
+    | { kind: "loading" }
+    | { kind: "pending" }
+    | { kind: "generated"; data: OutcomeCandidateGenerationOutput; projectionVersion: number }
+    | { kind: "failed"; message: string; data: OutcomeCandidateGenerationOutput | null }
+  >({ kind: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const maxAttempts = 60;
+
+    async function poll() {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const res = await fetch(`/api/outcome-candidates/${encodeURIComponent(resourceId)}`);
+        const data = (await res.json()) as CandidatesResponse;
+
+        if (cancelled) return;
+
+        if (!data.ok) {
+          setCandidatesState({ kind: "failed", message: data.kind, data: null });
+          return;
+        }
+
+        if (data.status === "missing") {
+          if (attempts < maxAttempts) {
+            timer = setTimeout(poll, 2000);
+          } else {
+            setCandidatesState({
+              kind: "failed",
+              message: "Outcome generation did not start within the expected time.",
+              data: null,
+            });
+          }
+          return;
+        }
+
+        if (data.status === "generated" && data.candidates) {
+          setCandidatesState({
+            kind: "generated",
+            data: data.candidates,
+            projectionVersion: data.projectionVersion,
+          });
+          return;
+        }
+
+        if (data.status === "failed") {
+          setCandidatesState({
+            kind: "failed",
+            message: data.failureMessage ?? "Outcome generation failed.",
+            data: data.candidates,
+          });
+          return;
+        }
+
+        if (attempts < maxAttempts) {
+          setCandidatesState({ kind: "pending" });
+          timer = setTimeout(poll, 2000);
+        } else {
+          setCandidatesState({
+            kind: "failed",
+            message: "Outcome generation is taking longer than expected. Check the worker logs.",
+            data: null,
+          });
+        }
+      } catch {
+        if (!cancelled && attempts < maxAttempts) {
+          timer = setTimeout(poll, 4000);
+        }
+      }
+    }
+
+    poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [resourceId]);
+
+  const activeCandidates: OutcomeCandidateGenerationOutput =
+    candidatesState.kind === "generated"
+      ? candidatesState.data
+      : candidatesState.kind === "failed" && candidatesState.data
+        ? candidatesState.data
+        : demoOutcomeCandidateGeneration;
+
+  const outcomeModel = useMemo(() => buildOutcomeSelectionModel(activeCandidates), [activeCandidates]);
+
+  const [outcomeSelection, setOutcomeSelection] = useState(() =>
+    buildOutcomeSelectionState(outcomeModel)
+  );
+  const [refinedPrimaryLabel, setRefinedPrimaryLabel] = useState("");
+  const [calibration, setCalibration] = useState<CalibrationState>(EMPTY_CALIBRATION);
+
+  const [hydratedIntent, setHydratedIntent] = useState<
+    | null
+    | {
+        outcome: { candidateId: string; refinedLabel: string | null } | null;
+        secondaryCandidateIds: string[];
+        calibration: CalibrationState | null;
+      }
+  >(null);
+  const autoResumedFitRef = useRef(false);
+  const calibrationWriteKeyRef = useRef<string | null>(null);
+  const openedOutcomeNotifiedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    autoResumedFitRef.current = false;
+    calibrationWriteKeyRef.current = null;
+    openedOutcomeNotifiedRef.current = null;
+    setHydratedIntent(null);
+    fetch(`/api/learner-intent/${encodeURIComponent(resourceId)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.ok && data.status === "found" && data.projection) {
+          const p = data.projection;
+          setHydratedIntent({
+            outcome: p.outcome
+              ? {
+                  candidateId: p.outcome.outcomeId,
+                  refinedLabel: p.outcome.refinedLabel ?? null,
+                }
+              : null,
+            secondaryCandidateIds: Array.isArray(p.secondaryOutcomeIds)
+              ? (p.secondaryOutcomeIds as string[])
+              : [],
+            calibration: p.calibration
+              ? {
+                  familiarity: p.calibration.familiarity,
+                  intendedUse: p.calibration.intendedUse,
+                  preferredPath: p.calibration.preferredPath,
+                  priorApplication: p.calibration.priorApplication,
+                }
+              : null,
+          });
+          if (p.calibration) {
+            calibrationWriteKeyRef.current = JSON.stringify({
+              familiarity: p.calibration.familiarity,
+              intendedUse: p.calibration.intendedUse,
+              preferredPath: p.calibration.preferredPath,
+              priorApplication: p.calibration.priorApplication,
+            });
+          }
+        } else {
+          setHydratedIntent({ outcome: null, secondaryCandidateIds: [], calibration: null });
+        }
+      })
+      .catch(() => {
+        if (!cancelled)
+          setHydratedIntent({ outcome: null, secondaryCandidateIds: [], calibration: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resourceId]);
+
+  useEffect(() => {
+    if (hydratedIntent?.calibration) {
+      setCalibration(hydratedIntent.calibration);
+    }
+  }, [hydratedIntent]);
+
+  type FitState =
+    | { kind: "idle" }
+    | { kind: "starting" }
+    | { kind: "pending"; outcomeId: string; previousComputed?: ComputedFitState }
+    | ComputedFitState
+    | { kind: "failed"; message: string };
+  type ComputedFitState = {
+    kind: "computed";
+    outcomeId: string;
+    outcomeSnapshot: { label: string; bloomLevel: string; rationale: string };
+    analysisSnapshot: { basis: AnalysisSnapshotBasis };
+    isFallbackStale: boolean;
+    fit: ResourceFitOutput;
+    calibrationSnapshot: CalibrationState;
+    projectionVersion: number;
+    isRefreshing?: boolean;
+    refreshFailureMessage?: string;
+  };
+  const [fitState, setFitState] = useState<FitState>({ kind: "idle" });
+
+  const primaryOutcome = outcomeSelection.primaryOutcome;
+  const calibrationComplete = isCalibrationComplete(calibration);
+
+  useEffect(() => {
+    setFitState({ kind: "idle" });
+  }, [resourceId]);
+
+  async function startFit() {
+    if (!primaryOutcome || !calibrationComplete) return;
+    const previousComputed = fitState.kind === "computed" ? fitState : undefined;
+    const primaryCandidate = outcomeSelection.candidates.find(
+      (c) => c.id === primaryOutcome.candidateId,
+    );
+    const rationale = primaryCandidate?.rationale ?? "";
+    setFitState(
+      previousComputed
+        ? { ...previousComputed, isRefreshing: true, refreshFailureMessage: undefined }
+        : { kind: "starting" },
+    );
+    try {
+      const body = {
+        resourceId,
+        outcome: {
+          label: primaryOutcome.label,
+          bloomLevel: primaryOutcome.bloomLevel,
+          rationale,
+        },
+        calibration,
+      };
+      const res = await fetch("/api/resource-fit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json()) as
+        | { ok: true; status: "pending" | "computed" | "failed"; outcomeId: string; projectionVersion: number; cacheHit: boolean }
+        | { ok: false; kind: string; message: string };
+      if (!data.ok) {
+        setFitState(
+          previousComputed
+            ? {
+                ...previousComputed,
+                isRefreshing: false,
+                refreshFailureMessage: data.message,
+              }
+            : { kind: "failed", message: data.message },
+        );
+        return;
+      }
+      setFitState({ kind: "pending", outcomeId: data.outcomeId, previousComputed });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Network error";
+      setFitState(
+        previousComputed
+          ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+          : { kind: "failed", message },
+      );
+    }
+  }
+
+  useEffect(() => {
+    if (fitState.kind !== "pending") return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const maxAttempts = 60;
+    const outcomeId = fitState.outcomeId;
+    const previousComputed = fitState.previousComputed;
+
+    async function poll() {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const res = await fetch(
+          `/api/resource-fit/${encodeURIComponent(resourceId)}?outcomeId=${encodeURIComponent(outcomeId)}`,
+        );
+        const data = (await res.json()) as ResourceFitProjectionResponse;
+        if (cancelled) return;
+
+        if (!data.ok) {
+          const message = data.message ?? data.kind;
+          setFitState(
+            previousComputed
+              ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+              : { kind: "failed", message },
+          );
+          return;
+        }
+        if (data.status === "computed" && data.fitOutput) {
+          setFitState({
+            kind: "computed",
+            outcomeId: data.outcomeId,
+            outcomeSnapshot: data.outcome,
+            analysisSnapshot: data.analysisSnapshot,
+            isFallbackStale: data.isFallbackStale,
+            fit: data.fitOutput,
+            calibrationSnapshot: data.calibrationSnapshot,
+            projectionVersion: data.projectionVersion,
+          });
+          return;
+        }
+        if (data.status === "failed") {
+          const message = data.failureMessage ?? "Fit computation failed.";
+          setFitState(
+            previousComputed
+              ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+              : { kind: "failed", message },
+          );
+          return;
+        }
+        if (attempts < maxAttempts) {
+          timer = setTimeout(poll, 2000);
+        } else {
+          const message = "Fit computation is taking longer than expected.";
+          setFitState(
+            previousComputed
+              ? { ...previousComputed, isRefreshing: false, refreshFailureMessage: message }
+              : { kind: "failed", message },
+          );
+        }
+      } catch {
+        if (!cancelled && attempts < maxAttempts) {
+          timer = setTimeout(poll, 4000);
+        }
+      }
+    }
+
+    poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [fitState.kind === "pending" ? fitState.outcomeId : null, resourceId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const baseState = buildOutcomeSelectionState(outcomeModel);
+    const persistedCandidateId = hydratedIntent?.outcome?.candidateId;
+    if (persistedCandidateId) {
+      const match = baseState.candidates.find((c) => c.id === persistedCandidateId);
+      if (match) {
+        const refined = hydratedIntent?.outcome?.refinedLabel ?? "";
+        const validSecondaryIds = (hydratedIntent?.secondaryCandidateIds ?? []).filter(
+          (id) =>
+            id !== match.id && baseState.candidates.some((c) => c.id === id),
+        );
+        const next = selectPrimaryOutcome(baseState, match.id, validSecondaryIds, {
+          refinedLabel: refined,
+        });
+        setOutcomeSelection(next);
+        setRefinedPrimaryLabel(next.primaryOutcome?.label ?? "");
+        return;
+      }
+    }
+    setOutcomeSelection(baseState);
+    setRefinedPrimaryLabel("");
+  }, [outcomeModel, hydratedIntent]);
+
+  function persistOutcomeSelection(
+    candidateId: string,
+    refinedLabel: string,
+    secondaryIds: string[],
+  ) {
+    const candidate = outcomeSelection.candidates.find((c) => c.id === candidateId);
+    if (!candidate) return;
+    const trimmedRefined = refinedLabel.trim();
+    fetch("/api/learner-intent/outcome", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        resourceId,
+        outcomeId: candidate.id,
+        label: trimmedRefined || candidate.label,
+        bloomLevel: candidate.bloomLevel,
+        rationale: candidate.rationale,
+        refinedLabel: trimmedRefined ? trimmedRefined : null,
+        secondaryOutcomeIds: secondaryIds,
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (suppressOpenedNavigation) return;
+        if (!onOpenedOutcomeKnown) return;
+        const openedId: unknown = data?.opened?.openedOutcomeId;
+        if (typeof openedId !== "string") return;
+        if (openedOutcomeNotifiedRef.current === openedId) return;
+        openedOutcomeNotifiedRef.current = openedId;
+        onOpenedOutcomeKnown(openedId);
+      })
+      .catch(() => {});
+  }
+
+  function handleSelectPrimary(candidateId: string) {
+    const secondaryIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
+    const nextSelection = selectPrimaryOutcome(outcomeSelection, candidateId, secondaryIds);
+    setOutcomeSelection(nextSelection);
+    setRefinedPrimaryLabel(nextSelection.primaryOutcome?.label ?? "");
+    persistOutcomeSelection(
+      candidateId,
+      "",
+      nextSelection.secondaryOutcomes.map((o) => o.candidateId),
+    );
+  }
+
+  function handleToggleSecondary(candidateId: string) {
+    const currentIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
+    const nextIds = currentIds.includes(candidateId)
+      ? currentIds.filter((id) => id !== candidateId)
+      : [...currentIds, candidateId];
+
+    const nextSelection = saveSecondaryOutcomes(outcomeSelection, nextIds);
+    setOutcomeSelection(nextSelection);
+    if (nextSelection.primaryOutcome) {
+      persistOutcomeSelection(
+        nextSelection.primaryOutcome.candidateId,
+        refinedPrimaryLabel,
+        nextSelection.secondaryOutcomes.map((o) => o.candidateId),
+      );
+    }
+  }
+
+  function handleRefinedLabelChange(label: string) {
+    setRefinedPrimaryLabel(label);
+    if (!outcomeSelection.primaryOutcome) return;
+
+    const secondaryIds = outcomeSelection.secondaryOutcomes.map((outcome) => outcome.candidateId);
+    setOutcomeSelection(
+      selectPrimaryOutcome(outcomeSelection, outcomeSelection.primaryOutcome.candidateId, secondaryIds, {
+        refinedLabel: label,
+      })
+    );
+    persistOutcomeSelection(
+      outcomeSelection.primaryOutcome.candidateId,
+      label,
+      secondaryIds,
+    );
+  }
+
+  useEffect(() => {
+    if (!hydratedIntent) return;
+    if (!isCalibrationComplete(calibration)) return;
+    const key = JSON.stringify(calibration);
+    if (calibrationWriteKeyRef.current === key) return;
+    calibrationWriteKeyRef.current = key;
+    fetch("/api/learner-intent/calibration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resourceId, ...calibration }),
+    }).catch(() => {});
+  }, [calibration, hydratedIntent, resourceId]);
+
+  useEffect(() => {
+    if (autoResumedFitRef.current) return;
+    if (!hydratedIntent) return;
+    if (!primaryOutcome || !calibrationComplete) return;
+    if (fitState.kind !== "idle") return;
+    autoResumedFitRef.current = true;
+    const outcomeId = deriveOutcomeId(primaryOutcome.label, primaryOutcome.bloomLevel);
+    fetch(
+      `/api/resource-fit/${encodeURIComponent(resourceId)}?outcomeId=${encodeURIComponent(outcomeId)}&allowStaleFallback=true`,
+    )
+      .then((r) => r.json())
+      .then((data: ResourceFitProjectionResponse) => {
+        if (!data?.ok || data.status === "missing") return;
+        if (data.status === "computed" && data.fitOutput) {
+          setFitState({
+            kind: "computed",
+            outcomeId: data.outcomeId,
+            outcomeSnapshot: data.outcome,
+            analysisSnapshot: data.analysisSnapshot,
+            isFallbackStale: data.isFallbackStale,
+            fit: data.fitOutput,
+            calibrationSnapshot: data.calibrationSnapshot,
+            projectionVersion: data.projectionVersion,
+          });
+        } else if (data.status === "pending") {
+          setFitState({ kind: "pending", outcomeId });
+        }
+      })
+      .catch(() => {});
+  }, [hydratedIntent, primaryOutcome, calibrationComplete, fitState.kind, resourceId]);
+
+  return (
+    <main className="desk-shell">
+      <div className="desk-page space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {onReset ? (
+            <button
+              onClick={onReset}
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-1 text-sm transition-colors"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Import another
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2">
+            {freshness.isStale && (
+              <Badge variant="outline" className="text-xs">
+                Stale
+              </Badge>
+            )}
+            {resumed ? (
+              <Badge
+                variant="secondary"
+                data-testid="resumed-badge"
+                title="Resumed from your library — no reprocessing needed"
+              >
+                Already imported · resumed
+              </Badge>
+            ) : (
+              <Badge variant="secondary">Imported</Badge>
+            )}
+          </div>
+        </div>
+
+        <section className="desk-panel overflow-hidden" aria-labelledby="resource-title">
+          <div className="grid border-b border-border/70 bg-muted/35 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:p-6">
+            <div className="space-y-3">
+              <div className="desk-kicker flex items-center gap-2">
+                <ClipboardList className="size-4" aria-hidden="true" />
+                Imported learning resource
+              </div>
+              <div className="space-y-2">
+                <h1 id="resource-title" className="max-w-3xl text-2xl font-semibold leading-tight">
+                  {metadata.title}
+                </h1>
+                <p className="text-muted-foreground text-sm">
+                  {metadata.channelName}
+                  {metadata.durationSeconds !== null && ` · ${formatDuration(metadata.durationSeconds)}`}
+                  {metadata.publishedAt && ` · ${formatDate(metadata.publishedAt)}`}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-7 p-5 sm:p-6">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span>
+                Transcript:{" "}
+                <span className={transcriptAvailable ? "text-foreground" : "text-destructive"}>
+                  {transcriptAvailable ? `${transcript?.length ?? 0} segments` : "Not available"}
+                </span>
+              </span>
+              <span>·</span>
+              <span>Fetched {new Date(provenance.fetchedAt).toLocaleTimeString()}</span>
+              <span>·</span>
+              <span>via {provenance.metadataSource === "youtube-data-api" ? "YouTube API" : "oEmbed"}</span>
+            </div>
+
+            {transcript && transcript.length > 0 && (
+              <>
+                <Separator />
+                <div className="desk-panel-muted space-y-3 p-4">
+                  <h2 className="text-sm font-semibold">Transcript Preview</h2>
+                  <p className="text-muted-foreground text-xs">
+                    First 5 segments. Full transcript cached for Learning Map analysis.
+                  </p>
+                  <ul className="space-y-2">
+                    {transcript.slice(0, 5).map((seg, i) => (
+                      <li key={i} className="flex gap-3 text-sm">
+                        <span className="text-muted-foreground font-mono text-xs w-12 shrink-0 pt-0.5">
+                          {formatDuration(Math.floor(seg.startSeconds))}
+                        </span>
+                        <span>{seg.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
+            )}
+
+            <Separator />
+            <CandidatesStatus state={candidatesState} />
+            <WorkbenchStep number="01" title="Shape the outcome">
+              <OutcomeSelectionPanel
+                model={outcomeModel}
+                selection={outcomeSelection}
+                refinedLabel={refinedPrimaryLabel}
+                onSelectPrimary={handleSelectPrimary}
+                onToggleSecondary={handleToggleSecondary}
+                onRefinedLabelChange={handleRefinedLabelChange}
+              />
+            </WorkbenchStep>
+
+            {outcomeSelection.primaryOutcome && (
+              <>
+                <Separator />
+                <WorkbenchStep number="02" title="Make it personal">
+                  <LearnerCalibration
+                    state={calibration}
+                    onChange={setCalibration}
+                    primaryOutcomeLabel={outcomeSelection.primaryOutcome.label}
+                  />
+                </WorkbenchStep>
+              </>
+            )}
+
+            {primaryOutcome && calibrationComplete && (
+              <>
+                <Separator />
+                <WorkbenchStep number="03" title="Check the fit">
+                  <FitSection
+                    fitState={fitState}
+                    currentCalibration={calibration}
+                    currentOutcome={{
+                      label: primaryOutcome.label,
+                      bloomLevel: primaryOutcome.bloomLevel,
+                      rationale:
+                        outcomeSelection.candidates.find(
+                          (c) => c.id === primaryOutcome.candidateId,
+                        )?.rationale ?? "",
+                    }}
+                    onStart={startFit}
+                    resourceId={resourceId}
+                  />
+                </WorkbenchStep>
+              </>
+            )}
+          </div>
+        </section>
+
+        <p className="text-muted-foreground text-center text-xs">
+          Resource cached locally · Learning Map analysis coming next
+        </p>
+      </div>
+    </main>
+  );
+}
+
+function WorkbenchStep({
+  number,
+  title,
+  children,
+}: {
+  number: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="grid gap-4 md:grid-cols-[5.5rem_minmax(0,1fr)]">
+      <div className="flex items-center gap-2 md:block">
+        <div className="text-primary font-mono text-sm font-semibold">{number}</div>
+        <div className="desk-kicker md:mt-2">{title}</div>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+function CandidatesStatus({
+  state,
+}: {
+  state:
+    | { kind: "loading" }
+    | { kind: "pending" }
+    | { kind: "generated"; data: OutcomeCandidateGenerationOutput; projectionVersion: number }
+    | { kind: "failed"; message: string; data: OutcomeCandidateGenerationOutput | null };
+}) {
+  if (state.kind === "generated") {
+    return (
+      <div
+        aria-live="polite"
+        data-testid="candidates-status-generated"
+        className="desk-panel-muted flex items-center gap-2 p-3 text-xs"
+      >
+        <Badge variant="secondary" className="text-[10px]">
+          Generated
+        </Badge>
+        <span className="text-muted-foreground">
+          Outcomes tailored to this resource · projection v{state.projectionVersion}
+        </span>
+      </div>
+    );
+  }
+
+  if (state.kind === "failed") {
+    return (
+      <div
+        aria-live="polite"
+        data-testid="candidates-status-failed"
+        className="rounded-md border border-destructive/60 bg-destructive/5 p-3 text-xs"
+      >
+        <p className="text-destructive font-medium">Outcome generation hit a snag</p>
+        <p className="text-muted-foreground mt-1">
+          {state.data
+            ? "Showing the last set we generated for this resource. Try again later for a refreshed list."
+            : "Showing placeholder outcomes while we retry generation in the background."}
+        </p>
+        <p className="text-muted-foreground/70 mt-1 truncate">{state.message}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-live="polite"
+      data-testid="candidates-status-pending"
+      className="desk-panel-muted flex items-center gap-2 p-3 text-xs"
+    >
+      <span className="bg-primary inline-block size-2 animate-pulse rounded-full" />
+      <span className="text-muted-foreground">
+        Generating outcome candidates from this resource… (placeholders shown below)
+      </span>
+    </div>
+  );
+}
+
+function FitSection({
+  fitState,
+  currentCalibration,
+  currentOutcome,
+  onStart,
+  resourceId,
+}: {
+  fitState:
+    | { kind: "idle" }
+    | { kind: "starting" }
+    | { kind: "pending"; outcomeId: string; previousComputed?: ComputedFitSectionState }
+    | ComputedFitSectionState
+    | { kind: "failed"; message: string };
+  currentCalibration: CalibrationState;
+  currentOutcome: { label: string; bloomLevel: string; rationale: string };
+  onStart: () => void;
+  resourceId: string;
+}) {
+  const visibleComputedFit =
+    fitState.kind === "computed"
+      ? fitState
+      : fitState.kind === "pending" && fitState.previousComputed
+        ? { ...fitState.previousComputed, isRefreshing: true }
+        : null;
+
+  if (visibleComputedFit) {
+    return (
+      <ComputedFitSection
+        fitState={visibleComputedFit}
+        currentCalibration={currentCalibration}
+        currentOutcome={currentOutcome}
+        onStart={onStart}
+        resourceId={resourceId}
+      />
+    );
+  }
+
+  if (fitState.kind === "idle") {
+    return (
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold">Resource Fit</h2>
+          <p className="text-sm text-muted-foreground">
+            See whether this resource is worth your time for your selected outcome.
+          </p>
+        </div>
+        <Button onClick={onStart} className="h-10 gap-2">
+          <Compass className="size-4" aria-hidden="true" />
+          See how this fits
+        </Button>
+      </div>
+    );
+  }
+
+  if (fitState.kind === "starting" || fitState.kind === "pending") {
+    return (
+      <div
+        aria-live="polite"
+        data-testid="resource-fit-pending"
+        className="space-y-2"
+      >
+        <h2 className="text-lg font-semibold">Resource Fit</h2>
+        <div className="desk-panel-muted flex items-center gap-2 p-3 text-sm">
+          <span className="bg-primary inline-block size-2 animate-pulse rounded-full" />
+          <span className="text-muted-foreground">
+            Reading the resource for your outcome…
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (fitState.kind !== "failed") return null;
+
+  return (
+    <div className="space-y-2">
+      <h2 className="text-lg font-semibold">Resource Fit</h2>
+      <div className="rounded-md border border-destructive/60 bg-destructive/5 p-3 text-sm">
+        <p className="font-medium text-destructive">Could not compute fit</p>
+        <p className="mt-1 text-muted-foreground">{fitState.message}</p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2 h-8 gap-2"
+          onClick={onStart}
+        >
+          <RefreshCw className="size-3.5" aria-hidden="true" />
+          Try again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type ComputedFitSectionState = {
+  kind: "computed";
+  outcomeId: string;
+  outcomeSnapshot: { label: string; bloomLevel: string; rationale: string };
+  analysisSnapshot: { basis: AnalysisSnapshotBasis };
+  isFallbackStale: boolean;
+  fit: ResourceFitOutput;
+  calibrationSnapshot: CalibrationState;
+  projectionVersion: number;
+  isRefreshing?: boolean;
+  refreshFailureMessage?: string;
+};
+
+function ComputedFitSection({
+  fitState,
+  currentCalibration,
+  currentOutcome,
+  onStart,
+  resourceId,
+}: {
+  fitState: ComputedFitSectionState;
+  currentCalibration: CalibrationState;
+  currentOutcome: { label: string; bloomLevel: string; rationale: string };
+  onStart: () => void;
+  resourceId: string;
+}) {
+  const snapshotBasis =
+    fitState.analysisSnapshot?.basis ??
+    buildAnalysisSnapshotBasis({
+      outcome: fitState.outcomeSnapshot,
+      calibration: fitState.calibrationSnapshot,
+    });
+  const snapshotStaleness = getAnalysisSnapshotStaleness(snapshotBasis, {
+    outcome: currentOutcome,
+    calibration: currentCalibration,
+  });
+  const staleReasons = Array.from(
+    new Set([
+      ...(fitState.isFallbackStale ? (["outcome"] as const) : []),
+      ...snapshotStaleness.reasons,
+    ]),
+  );
+  const isStale = fitState.isFallbackStale || snapshotStaleness.isStale;
+  const snapshotOutcomeLabel = snapshotBasis.outcome.label;
+  const snapshotBloomLevel = snapshotBasis.outcome.bloomLevel as BloomLevel;
+  const evidenceDesign = buildEvidenceDesign({
+    primaryOutcomeLabel: snapshotOutcomeLabel,
+    bloomLevel: snapshotBloomLevel,
+    fit: fitState.fit,
+  });
+  const evidenceItems = buildEvidenceQueueItems({
+    resourceId,
+    design: evidenceDesign,
+  });
+
+  return (
+    <div className="space-y-6">
+      <AnalysisSnapshotNotice
+        basis={snapshotBasis}
+        isStale={isStale}
+        reasons={staleReasons}
+        isRefreshing={fitState.isRefreshing ?? false}
+        onRefresh={onStart}
+      />
+      <ResourceFitPanel
+        fit={fitState.fit}
+        isStale={isStale}
+        onRecompute={onStart}
+        isRecomputing={fitState.isRefreshing ?? false}
+      />
+      {fitState.refreshFailureMessage && (
+        <div
+          role="status"
+          className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm"
+        >
+          <p className="font-medium text-destructive">Refresh did not complete</p>
+          <p className="mt-1 text-muted-foreground">
+            Keeping the prior guidance visible. {fitState.refreshFailureMessage}
+          </p>
+        </div>
+      )}
+      <Separator />
+      <LearningQueuePanel
+        resourceId={resourceId}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+        fit={fitState.fit}
+        extraItems={evidenceItems}
+      />
+      <Separator />
+      <EvidenceDesignPanel
+        design={evidenceDesign}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+      />
+      <Separator />
+      <LearningGapsPanel
+        resourceId={resourceId}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+        fit={fitState.fit}
+        calibration={fitState.calibrationSnapshot}
+      />
+      <Separator />
+      <EvidenceAssessmentPanel
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+        evidenceDesign={evidenceDesignFixture}
+      />
+    </div>
+  );
+}
+
+function AnalysisSnapshotNotice({
+  basis,
+  isStale,
+  reasons,
+  isRefreshing,
+  onRefresh,
+}: {
+  basis: AnalysisSnapshotBasis;
+  isStale: boolean;
+  reasons: readonly string[];
+  isRefreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const uniqueReasons = Array.from(new Set(reasons));
+  const reasonText =
+    uniqueReasons.length > 0
+      ? ` Current ${uniqueReasons.join(" and ")} differs from this snapshot.`
+      : "";
+
+  return (
+    <div
+      data-testid="analysis-snapshot-basis"
+      className={
+        isStale
+          ? "rounded-md border border-chart-3/60 bg-chart-3/10 p-3 text-sm"
+          : "desk-panel-muted p-3 text-sm"
+      }
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="font-medium">
+            {isStale ? "Earlier analysis snapshot" : "Analysis snapshot basis"}
+          </p>
+          <p className="text-muted-foreground leading-6">
+            {formatSnapshotBasisSummary(basis)}
+            {reasonText}
+          </p>
+        </div>
+        {isStale && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-2"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            {isRefreshing ? "Refreshing…" : "Refresh this resource"}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
