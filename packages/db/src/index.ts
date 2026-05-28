@@ -69,3 +69,15 @@ export type {
   ResourceFitRequestEnvelope,
   InMemoryFitOutboxRecord,
 } from "./resource-fit-projection-store.js";
+export {
+  diffProjectionUpdates,
+  DrizzleProjectionUpdateStore,
+  InMemoryProjectionUpdateStore,
+  projectionSnapshotKey,
+} from "./projection-update-store.js";
+export type {
+  ProjectionUpdateFilter,
+  ProjectionUpdateKind,
+  ProjectionUpdateStore,
+  ProjectionVersionSnapshot,
+} from "./projection-update-store.js";
