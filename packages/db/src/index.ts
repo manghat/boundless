@@ -55,6 +55,8 @@ export type {
   OutcomeSnapshotInput,
   OpenOrResumeInput,
   OpenOrResumeResult,
+  LearnerOpenedOutcomeSummary,
+  AttachResourceResult,
 } from "./opened-outcome-store.js";
 export {
   ResourceFitProjectionStatus,

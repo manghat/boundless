@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Compass, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Compass, Layers, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { ResourceWorkbench } from "@/components/resource-workbench";
 import type { IngestedResource } from "@/lib/ingest";
 import { isValidYouTubeUrl } from "@/lib/youtube";
+import type {
+  LearnerOpenedOutcomeSummary,
+} from "@broadly/db";
 
 function formatDate(iso: string | null): string {
   if (!iso) return "";
@@ -40,6 +44,9 @@ export default function Home() {
   const [state, setState] = useState<PageState>({ stage: "idle" });
   const [library, setLibrary] = useState<LibraryItem[] | null>(null);
   const [resumingId, setResumingId] = useState<string | null>(null);
+  const [activeOutcomes, setActiveOutcomes] = useState<
+    LearnerOpenedOutcomeSummary[] | null
+  >(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,7 +66,24 @@ export default function Home() {
         if (!cancelled) setLibrary([]);
       }
     }
+    async function loadActiveOutcomes() {
+      try {
+        const res = await fetch("/api/opened-outcomes");
+        if (!res.ok) {
+          if (!cancelled) setActiveOutcomes([]);
+          return;
+        }
+        const data = (await res.json()) as
+          | { ok: true; items: LearnerOpenedOutcomeSummary[] }
+          | { ok: false };
+        if (cancelled) return;
+        setActiveOutcomes(data.ok ? [...data.items] : []);
+      } catch {
+        if (!cancelled) setActiveOutcomes([]);
+      }
+    }
     loadLibrary();
+    loadActiveOutcomes();
     return () => {
       cancelled = true;
     };
@@ -142,16 +166,17 @@ export default function Home() {
 
   if (state.stage === "done") {
     return (
-      <ResourceWorkbench
+      <PostImportView
         resource={state.resource}
         resourceId={state.resourceId}
         resumed={state.resumed}
+        activeOutcomes={activeOutcomes ?? []}
         onReset={handleReset}
-        onOpenedOutcomeKnown={(openedOutcomeId) => {
+        onNavigateToOutcomeResource={(openedOutcomeId, resourceId) =>
           router.push(
-            `/outcomes/${encodeURIComponent(openedOutcomeId)}/resources/${encodeURIComponent(state.resourceId)}`,
-          );
-        }}
+            `/outcomes/${encodeURIComponent(openedOutcomeId)}/resources/${encodeURIComponent(resourceId)}`,
+          )
+        }
       />
     );
   }
@@ -161,6 +186,7 @@ export default function Home() {
   }
 
   const hasLibrary = library !== null && library.length > 0;
+  const hasActiveOutcomes = (activeOutcomes ?? []).length > 0;
 
   return (
     <main className="desk-shell flex items-center">
@@ -172,26 +198,46 @@ export default function Home() {
               Broadly Learning
             </div>
             <div className="max-w-2xl space-y-4">
-              <h1 className="text-4xl font-semibold leading-[1.03] tracking-normal sm:text-5xl">
-                Start a learning map that feels alive.
-              </h1>
-              <p className="text-muted-foreground max-w-[68ch] text-base leading-7">
-                Paste a resource and Broadly turns it into outcome candidates, calibration prompts, and a candid fit check for the learner you are today.
-              </p>
+              {hasActiveOutcomes ? (
+                <>
+                  <h1 className="text-4xl font-semibold leading-[1.03] tracking-normal sm:text-5xl">
+                    Pick up an outcome you're learning toward.
+                  </h1>
+                  <p className="text-muted-foreground max-w-[68ch] text-base leading-7">
+                    Your active Learning Outcomes lead. Recent resources stay nearby, and a fresh import starts a new outcome — or you can attach what you import to an outcome you already opened.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-4xl font-semibold leading-[1.03] tracking-normal sm:text-5xl">
+                    Start a learning map that feels alive.
+                  </h1>
+                  <p className="text-muted-foreground max-w-[68ch] text-base leading-7">
+                    Paste a resource and Broadly turns it into outcome candidates, calibration prompts, and a candid fit check for the learner you are today.
+                  </p>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <MapStep index="1" title="Paste a resource" body="Bring in a YouTube learning resource with a transcript." />
-            <MapStep index="2" title="Outcome map" body="Choose and refine the capability you want this resource to serve." />
-            <MapStep index="3" title="Fit check" body="See what is worth using, what to skip, and what remains uncovered." />
-          </div>
+          {hasActiveOutcomes && (
+            <ActiveOutcomesSection outcomes={activeOutcomes!} />
+          )}
+
+          {!hasActiveOutcomes && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <MapStep index="1" title="Paste a resource" body="Bring in a YouTube learning resource with a transcript." />
+              <MapStep index="2" title="Outcome map" body="Choose and refine the capability you want this resource to serve." />
+              <MapStep index="3" title="Fit check" body="See what is worth using, what to skip, and what remains uncovered." />
+            </div>
+          )}
 
           {hasLibrary && (
             <LibrarySection
               items={library!}
               onResume={handleResume}
               resumingId={resumingId}
+              isSecondary={hasActiveOutcomes}
             />
           )}
         </section>
@@ -203,9 +249,13 @@ export default function Home() {
                 <Compass className="size-5" aria-hidden="true" />
               </div>
               <div className="space-y-1">
-                <h2 id="import-title" className="text-xl font-semibold">Start from a resource</h2>
+                <h2 id="import-title" className="text-xl font-semibold">
+                  {hasActiveOutcomes ? "Import a new resource" : "Start from a resource"}
+                </h2>
                 <p className="text-muted-foreground text-sm leading-6">
-                  A transcript lets the map stay grounded in the resource, not generic advice.
+                  {hasActiveOutcomes
+                    ? "Start a new outcome from this resource, or attach it to an outcome you already opened after import."
+                    : "A transcript lets the map stay grounded in the resource, not generic advice."}
                 </p>
               </div>
             </div>
@@ -256,6 +306,66 @@ export default function Home() {
   );
 }
 
+function ActiveOutcomesSection({
+  outcomes,
+}: {
+  outcomes: readonly LearnerOpenedOutcomeSummary[];
+}) {
+  return (
+    <section aria-labelledby="active-outcomes-heading" className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <h2
+          id="active-outcomes-heading"
+          className="text-base font-semibold flex items-center gap-2"
+        >
+          <Layers className="size-4" aria-hidden="true" />
+          Continue your outcomes
+        </h2>
+        <span className="text-muted-foreground text-xs">
+          {outcomes.length} {outcomes.length === 1 ? "outcome" : "outcomes"}
+        </span>
+      </div>
+      <ul
+        className="grid gap-3 sm:grid-cols-2"
+        data-testid="active-outcomes-list"
+      >
+        {outcomes.map((summary) => {
+          const displayLabel = summary.opened.refinedLabel ?? summary.opened.label;
+          return (
+            <li key={summary.opened.openedOutcomeId}>
+              <Link
+                href={`/outcomes/${encodeURIComponent(summary.opened.openedOutcomeId)}`}
+                className="desk-panel hover:bg-muted/30 focus-visible:ring-ring/40 group block h-full space-y-2 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2"
+                data-testid="active-outcome-card"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-medium leading-snug">{displayLabel}</p>
+                  <Badge variant="outline" className="shrink-0 text-[10px] uppercase tracking-wide">
+                    {summary.opened.bloomLevel}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground line-clamp-2 text-xs leading-5">
+                  {summary.opened.rationale}
+                </p>
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+                  <span>
+                    {summary.attachmentCount === 0
+                      ? "No resources yet"
+                      : `${summary.attachmentCount} ${summary.attachmentCount === 1 ? "resource" : "resources"}`}
+                  </span>
+                  {summary.latestAttachmentAt && (
+                    <span>Latest {formatDate(summary.latestAttachmentAt)}</span>
+                  )}
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function MapStep({ index, title, body }: { index: string; title: string; body: string }) {
   return (
     <article className="map-step">
@@ -272,16 +382,18 @@ function LibrarySection({
   items,
   onResume,
   resumingId,
+  isSecondary,
 }: {
   items: LibraryItem[];
   onResume: (resourceId: string) => void;
   resumingId: string | null;
+  isSecondary: boolean;
 }) {
   return (
     <section aria-labelledby="library-heading" className="desk-panel p-4">
       <div className="flex items-baseline justify-between">
         <h2 id="library-heading" className="text-base font-semibold">
-          Pick up where you left off
+          {isSecondary ? "Recent learning resources" : "Pick up where you left off"}
         </h2>
         <span className="text-muted-foreground text-xs">
           {items.length} {items.length === 1 ? "resource" : "resources"}
@@ -346,6 +458,142 @@ function OutcomeStatusBadge({
     );
   }
   return null;
+}
+
+function PostImportView({
+  resource,
+  resourceId,
+  resumed,
+  activeOutcomes,
+  onReset,
+  onNavigateToOutcomeResource,
+}: {
+  resource: IngestedResource;
+  resourceId: string;
+  resumed: boolean;
+  activeOutcomes: readonly LearnerOpenedOutcomeSummary[];
+  onReset: () => void;
+  onNavigateToOutcomeResource: (openedOutcomeId: string, resourceId: string) => void;
+}) {
+  const [attachState, setAttachState] = useState<
+    { kind: "idle" } | { kind: "attaching"; id: string } | { kind: "error"; message: string }
+  >({ kind: "idle" });
+
+  async function attachToExisting(openedOutcomeId: string) {
+    setAttachState({ kind: "attaching", id: openedOutcomeId });
+    try {
+      const res = await fetch(
+        `/api/opened-outcomes/${encodeURIComponent(openedOutcomeId)}/attach`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resourceId }),
+        },
+      );
+      const data = (await res.json()) as
+        | { ok: true; opened: { openedOutcomeId: string } }
+        | { ok: false; kind: string; message?: string };
+      if (!data.ok) {
+        setAttachState({
+          kind: "error",
+          message: data.message ?? "Could not attach this resource to that outcome.",
+        });
+        return;
+      }
+      onNavigateToOutcomeResource(data.opened.openedOutcomeId, resourceId);
+    } catch {
+      setAttachState({
+        kind: "error",
+        message: "Network error while attaching. Please try again.",
+      });
+    }
+  }
+
+  return (
+    <>
+      {activeOutcomes.length > 0 && (
+        <AttachToExistingBanner
+          outcomes={activeOutcomes}
+          attachState={attachState}
+          onAttach={attachToExisting}
+        />
+      )}
+      <ResourceWorkbench
+        resource={resource}
+        resourceId={resourceId}
+        resumed={resumed}
+        onReset={onReset}
+        onOpenedOutcomeKnown={(openedOutcomeId) =>
+          onNavigateToOutcomeResource(openedOutcomeId, resourceId)
+        }
+      />
+    </>
+  );
+}
+
+function AttachToExistingBanner({
+  outcomes,
+  attachState,
+  onAttach,
+}: {
+  outcomes: readonly LearnerOpenedOutcomeSummary[];
+  attachState:
+    | { kind: "idle" }
+    | { kind: "attaching"; id: string }
+    | { kind: "error"; message: string };
+  onAttach: (openedOutcomeId: string) => void;
+}) {
+  return (
+    <div
+      className="desk-shell pt-6"
+      aria-labelledby="attach-banner-title"
+      data-testid="attach-to-existing-banner"
+    >
+      <div className="desk-page">
+        <section className="desk-panel space-y-3 p-4">
+          <div className="space-y-1">
+            <h2
+              id="attach-banner-title"
+              className="text-sm font-semibold flex items-center gap-2"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Attach this resource to an existing outcome
+            </h2>
+            <p className="text-muted-foreground text-xs leading-5">
+              Or keep going below to start a fresh outcome from this resource.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-2" data-testid="attach-target-list">
+            {outcomes.map((summary) => {
+              const isAttaching =
+                attachState.kind === "attaching" &&
+                attachState.id === summary.opened.openedOutcomeId;
+              const displayLabel =
+                summary.opened.refinedLabel ?? summary.opened.label;
+              return (
+                <li key={summary.opened.openedOutcomeId}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => onAttach(summary.opened.openedOutcomeId)}
+                    disabled={attachState.kind === "attaching"}
+                    data-testid="attach-target-button"
+                  >
+                    {isAttaching ? "Attaching…" : displayLabel}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+          {attachState.kind === "error" && (
+            <p className="text-destructive text-xs">{attachState.message}</p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
 }
 
 function ErrorView({

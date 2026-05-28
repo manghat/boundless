@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { AuthContext, OpenedLearningOutcome, ResourceAttachment } from "@broadly/domain";
 import { ResourceAttachmentState } from "@broadly/domain";
 import type { BroadlyDatabase } from "./postgres-learning-resource-import-store.js";
@@ -22,6 +22,17 @@ export interface OpenOrResumeResult {
   readonly attachment: ResourceAttachment | null;
 }
 
+export interface LearnerOpenedOutcomeSummary {
+  readonly opened: OpenedLearningOutcome;
+  readonly attachmentCount: number;
+  readonly latestAttachmentAt: string | null;
+}
+
+export interface AttachResourceResult {
+  readonly attachment: ResourceAttachment;
+  readonly created: boolean;
+}
+
 export interface OpenedOutcomeStore {
   openOrResume(
     ctx: AuthContext,
@@ -39,6 +50,18 @@ export interface OpenedOutcomeStore {
     workspaceId: string,
     openedOutcomeId: string,
   ): Promise<readonly ResourceAttachment[]>;
+
+  listForLearner(
+    workspaceId: string,
+    learnerId: string,
+  ): Promise<readonly LearnerOpenedOutcomeSummary[]>;
+
+  attachResource(
+    ctx: AuthContext,
+    openedOutcomeId: string,
+    resourceId: string,
+    now: Date,
+  ): Promise<AttachResourceResult | null>;
 }
 
 function rowToOpened(
@@ -281,6 +304,124 @@ export class DrizzleOpenedOutcomeStore implements OpenedOutcomeStore {
       .orderBy(desc(schema.resourceAttachments.attachedAt));
     return rows.map(rowToAttachment);
   }
+
+  async listForLearner(
+    workspaceId: string,
+    learnerId: string,
+  ): Promise<readonly LearnerOpenedOutcomeSummary[]> {
+    const rows = await this.db
+      .select({
+        opened: schema.openedLearningOutcomes,
+        attachmentCount: sql<number>`count(${schema.resourceAttachments.resourceId})::int`,
+        latestAttachmentAt: sql<string | null>`max(${schema.resourceAttachments.attachedAt})`,
+      })
+      .from(schema.openedLearningOutcomes)
+      .leftJoin(
+        schema.resourceAttachments,
+        and(
+          eq(
+            schema.resourceAttachments.workspaceId,
+            schema.openedLearningOutcomes.workspaceId,
+          ),
+          eq(
+            schema.resourceAttachments.openedOutcomeId,
+            schema.openedLearningOutcomes.openedOutcomeId,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.openedLearningOutcomes.workspaceId, workspaceId),
+          eq(schema.openedLearningOutcomes.learnerId, learnerId),
+        ),
+      )
+      .groupBy(
+        schema.openedLearningOutcomes.workspaceId,
+        schema.openedLearningOutcomes.openedOutcomeId,
+      )
+      .orderBy(desc(schema.openedLearningOutcomes.updatedAt));
+    return rows.map((r) => ({
+      opened: rowToOpened(r.opened),
+      attachmentCount: r.attachmentCount ?? 0,
+      latestAttachmentAt: r.latestAttachmentAt,
+    }));
+  }
+
+  async attachResource(
+    ctx: AuthContext,
+    openedOutcomeId: string,
+    resourceId: string,
+    now: Date,
+  ): Promise<AttachResourceResult | null> {
+    const nowIso = now.toISOString();
+    return this.db.transaction(async (tx) => {
+      const ownerRows = await tx
+        .select()
+        .from(schema.openedLearningOutcomes)
+        .where(
+          and(
+            eq(schema.openedLearningOutcomes.workspaceId, ctx.workspaceId),
+            eq(schema.openedLearningOutcomes.openedOutcomeId, openedOutcomeId),
+            eq(schema.openedLearningOutcomes.learnerId, ctx.learnerId),
+          ),
+        )
+        .limit(1);
+      if (!ownerRows[0]) return null;
+
+      const existing = await tx
+        .select()
+        .from(schema.resourceAttachments)
+        .where(
+          and(
+            eq(schema.resourceAttachments.workspaceId, ctx.workspaceId),
+            eq(schema.resourceAttachments.openedOutcomeId, openedOutcomeId),
+            eq(schema.resourceAttachments.resourceId, resourceId),
+          ),
+        )
+        .limit(1);
+      if (existing[0]) {
+        return { attachment: rowToAttachment(existing[0]), created: false };
+      }
+
+      await tx.insert(schema.resourceAttachments).values({
+        workspaceId: ctx.workspaceId,
+        openedOutcomeId,
+        resourceId,
+        learnerId: ctx.learnerId,
+        state: ResourceAttachmentState.PendingAnalysis,
+        attachedAt: nowIso,
+        updatedAt: nowIso,
+      });
+      await tx.insert(schema.learningEvents).values({
+        eventId: crypto.randomUUID(),
+        name: "LearningResourceAttached",
+        workspaceId: ctx.workspaceId,
+        learnerId: ctx.learnerId,
+        sessionId: ctx.sessionId,
+        actorType: ctx.actorType,
+        aggregateId: openedOutcomeId,
+        occurredAt: nowIso,
+        payload: {
+          openedOutcomeId,
+          resourceId,
+          state: ResourceAttachmentState.PendingAnalysis,
+        },
+      });
+      return {
+        attachment: {
+          workspaceId: ctx.workspaceId,
+          openedOutcomeId,
+          resourceId,
+          learnerId: ctx.learnerId,
+          state: ResourceAttachmentState.PendingAnalysis,
+          failureMessage: null,
+          attachedAt: nowIso,
+          updatedAt: nowIso,
+        },
+        created: true,
+      };
+    });
+  }
 }
 
 interface InMemoryOpenedRow {
@@ -380,6 +521,67 @@ export class InMemoryOpenedOutcomeStore implements OpenedOutcomeStore {
     return Array.from(entry.attachments.values()).sort((a, b) =>
       a.attachedAt < b.attachedAt ? 1 : -1,
     );
+  }
+
+  async listForLearner(
+    workspaceId: string,
+    learnerId: string,
+  ): Promise<readonly LearnerOpenedOutcomeSummary[]> {
+    const summaries: LearnerOpenedOutcomeSummary[] = [];
+    for (const entry of this.byId.values()) {
+      if (
+        entry.opened.workspaceId !== workspaceId ||
+        entry.opened.learnerId !== learnerId
+      ) {
+        continue;
+      }
+      const attachments = Array.from(entry.attachments.values());
+      const latestAttachmentAt = attachments.reduce<string | null>(
+        (acc, a) => (acc === null || a.attachedAt > acc ? a.attachedAt : acc),
+        null,
+      );
+      summaries.push({
+        opened: entry.opened,
+        attachmentCount: attachments.length,
+        latestAttachmentAt,
+      });
+    }
+    return summaries.sort((a, b) =>
+      a.opened.updatedAt < b.opened.updatedAt ? 1 : -1,
+    );
+  }
+
+  async attachResource(
+    ctx: AuthContext,
+    openedOutcomeId: string,
+    resourceId: string,
+    now: Date,
+  ): Promise<AttachResourceResult | null> {
+    const entry = this.byId.get(key(ctx.workspaceId, openedOutcomeId));
+    if (
+      !entry ||
+      entry.opened.workspaceId !== ctx.workspaceId ||
+      entry.opened.learnerId !== ctx.learnerId
+    ) {
+      return null;
+    }
+    const existing = entry.attachments.get(resourceId);
+    if (existing) {
+      return { attachment: existing, created: false };
+    }
+    const nowIso = now.toISOString();
+    const attachment: ResourceAttachment = {
+      workspaceId: ctx.workspaceId,
+      openedOutcomeId,
+      resourceId,
+      learnerId: ctx.learnerId,
+      state: ResourceAttachmentState.PendingAnalysis,
+      failureMessage: null,
+      attachedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    entry.attachments.set(resourceId, attachment);
+    return { attachment, created: true };
   }
 
   private findByLearnerAndSelected(
