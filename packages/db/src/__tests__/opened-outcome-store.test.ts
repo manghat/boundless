@@ -155,6 +155,31 @@ describe("InMemoryOpenedOutcomeStore", () => {
     expect(a.opened.openedOutcomeId).not.toBe(b.opened.openedOutcomeId);
   });
 
+  it("loads by learner and selected outcome id", async () => {
+    const store = new InMemoryOpenedOutcomeStore();
+    const opened = await store.openOrResume(
+      ctxA,
+      { snapshot: baseSnapshot, startingResourceId: "youtube:abc" },
+      t0,
+      () => "oo_1",
+    );
+
+    const loaded = await store.loadBySelectedOutcomeId(
+      ctxA.workspaceId,
+      ctxA.learnerId,
+      baseSnapshot.selectedOutcomeId,
+    );
+
+    expect(loaded?.openedOutcomeId).toBe(opened.opened.openedOutcomeId);
+    expect(
+      await store.loadBySelectedOutcomeId(
+        ctxA.workspaceId,
+        ctxOtherLearner.learnerId,
+        baseSnapshot.selectedOutcomeId,
+      ),
+    ).toBeNull();
+  });
+
   it("does not attach when startingResourceId is null", async () => {
     const store = new InMemoryOpenedOutcomeStore();
     const { opened, attachment } = await store.openOrResume(

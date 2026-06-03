@@ -46,6 +46,12 @@ export interface OpenedOutcomeStore {
     openedOutcomeId: string,
   ): Promise<OpenedLearningOutcome | null>;
 
+  loadBySelectedOutcomeId(
+    workspaceId: string,
+    learnerId: string,
+    selectedOutcomeId: string,
+  ): Promise<OpenedLearningOutcome | null>;
+
   listAttachments(
     workspaceId: string,
     openedOutcomeId: string,
@@ -288,6 +294,25 @@ export class DrizzleOpenedOutcomeStore implements OpenedOutcomeStore {
     return rows[0] ? rowToOpened(rows[0]) : null;
   }
 
+  async loadBySelectedOutcomeId(
+    workspaceId: string,
+    learnerId: string,
+    selectedOutcomeId: string,
+  ): Promise<OpenedLearningOutcome | null> {
+    const rows = await this.db
+      .select()
+      .from(schema.openedLearningOutcomes)
+      .where(
+        and(
+          eq(schema.openedLearningOutcomes.workspaceId, workspaceId),
+          eq(schema.openedLearningOutcomes.learnerId, learnerId),
+          eq(schema.openedLearningOutcomes.selectedOutcomeId, selectedOutcomeId),
+        ),
+      )
+      .limit(1);
+    return rows[0] ? rowToOpened(rows[0]) : null;
+  }
+
   async listAttachments(
     workspaceId: string,
     openedOutcomeId: string,
@@ -510,6 +535,21 @@ export class InMemoryOpenedOutcomeStore implements OpenedOutcomeStore {
     openedOutcomeId: string,
   ): Promise<OpenedLearningOutcome | null> {
     return this.byId.get(key(workspaceId, openedOutcomeId))?.opened ?? null;
+  }
+
+  async loadBySelectedOutcomeId(
+    workspaceId: string,
+    learnerId: string,
+    selectedOutcomeId: string,
+  ): Promise<OpenedLearningOutcome | null> {
+    return (
+      [...this.byId.values()].find(
+        ({ opened }) =>
+          opened.workspaceId === workspaceId &&
+          opened.learnerId === learnerId &&
+          opened.selectedOutcomeId === selectedOutcomeId,
+      )?.opened ?? null
+    );
   }
 
   async listAttachments(

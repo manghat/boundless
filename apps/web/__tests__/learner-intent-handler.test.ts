@@ -7,6 +7,7 @@ import {
 import {
   handleRecordCalibration,
   handleRecordOutcomeSelection,
+  resolveOpenedOutcomeForLearnerIntent,
 } from "@/lib/learner-intent/handler";
 
 const ctx = {
@@ -150,6 +151,62 @@ describe("handleRecordOutcomeSelection", () => {
       ctx.learnerId,
     );
     expect(loaded?.outcome?.outcomeId).toBe("supported-0");
+  });
+
+  it("resolves the opened outcome route target for a hydrated learner intent", async () => {
+    const store = new InMemoryLearnerIntentProjectionStore();
+    const opened = new InMemoryOpenedOutcomeStore();
+    const result = await handleRecordOutcomeSelection(
+      ctx,
+      store,
+      now,
+      validOutcomeBody,
+      opened,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const projection = await store.loadByResource(
+      ctx.workspaceId,
+      "youtube:abc",
+      ctx.learnerId,
+    );
+    expect(projection).not.toBeNull();
+
+    const routeTarget = await resolveOpenedOutcomeForLearnerIntent(
+      ctx,
+      opened,
+      projection!,
+    );
+
+    expect(routeTarget?.opened.openedOutcomeId).toBe(result.opened?.openedOutcomeId);
+    expect(routeTarget?.attachment.resourceId).toBe("youtube:abc");
+  });
+
+  it("does not resolve a route target when the opened outcome lacks this resource attachment", async () => {
+    const store = new InMemoryLearnerIntentProjectionStore();
+    const opened = new InMemoryOpenedOutcomeStore();
+    await handleRecordOutcomeSelection(
+      ctx,
+      store,
+      now,
+      { ...validOutcomeBody, resourceId: "youtube:other" },
+      opened,
+    );
+    await handleRecordOutcomeSelection(ctx, store, now, validOutcomeBody);
+    const projection = await store.loadByResource(
+      ctx.workspaceId,
+      "youtube:abc",
+      ctx.learnerId,
+    );
+    expect(projection).not.toBeNull();
+
+    const routeTarget = await resolveOpenedOutcomeForLearnerIntent(
+      ctx,
+      opened,
+      projection!,
+    );
+
+    expect(routeTarget).toBeNull();
   });
 
   it("accepts a refinedLabel string", async () => {
