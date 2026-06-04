@@ -54,6 +54,9 @@ import {
   buildOutcomeSelectionState,
   saveSecondaryOutcomes,
   selectPrimaryOutcome,
+  type OutcomeSelectionCandidate,
+  type OutcomeSelectionModel,
+  type OutcomeSelectionState,
 } from "@/lib/outcome-selection";
 import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
 import type {
@@ -688,7 +691,7 @@ export function ResourceWorkbench({
     />
   );
 
-  const outcomeSelectionView = (
+  const fullOutcomeSelectionPanel = (
     <OutcomeSelectionPanel
       model={outcomeModel}
       selection={outcomeSelection}
@@ -696,6 +699,18 @@ export function ResourceWorkbench({
       onSelectPrimary={handleSelectPrimary}
       onToggleSecondary={handleToggleSecondary}
       onRefinedLabelChange={handleRefinedLabelChange}
+    />
+  );
+
+  const outcomeSelectionView = (
+    <FirstOpenedOutcomePreview
+      model={outcomeModel}
+      selection={outcomeSelection}
+      refinedLabel={refinedPrimaryLabel}
+      onSelectPrimary={handleSelectPrimary}
+      onToggleSecondary={handleToggleSecondary}
+      onRefinedLabelChange={handleRefinedLabelChange}
+      fullOutcomeSelection={fullOutcomeSelectionPanel}
     />
   );
 
@@ -829,6 +844,148 @@ function CandidatesStatus({
         Generating outcome candidates from this resource… (placeholders shown below)
       </span>
     </div>
+  );
+}
+
+const CANDIDATE_STATUS_LABEL: Record<OutcomeSelectionCandidate["status"], string> = {
+  supported: "Supported",
+  partial: "Partial",
+  extension: "Extension",
+};
+
+function FirstOpenedOutcomePreview({
+  model,
+  selection,
+  refinedLabel,
+  onSelectPrimary,
+  onToggleSecondary,
+  onRefinedLabelChange,
+  fullOutcomeSelection,
+}: {
+  model: OutcomeSelectionModel;
+  selection: OutcomeSelectionState;
+  refinedLabel: string;
+  onSelectPrimary: (candidateId: string) => void;
+  onToggleSecondary: (candidateId: string) => void;
+  onRefinedLabelChange: (label: string) => void;
+  fullOutcomeSelection: React.ReactNode;
+}) {
+  const allCandidates = model.groups.flatMap((group) => group.candidates);
+  const strongestCandidates = allCandidates
+    .filter((candidate) => candidate.status === "supported" || candidate.status === "partial")
+    .slice(0, 3);
+  const previewCandidates =
+    strongestCandidates.length > 0 ? strongestCandidates : allCandidates.slice(0, 3);
+  const primaryCandidateId = selection.primaryOutcome?.candidateId ?? null;
+  const secondaryCandidateIds = new Set(
+    selection.secondaryOutcomes.map((outcome) => outcome.candidateId),
+  );
+
+  return (
+    <section className="space-y-4" aria-labelledby="first-opened-candidate-preview">
+      <div className="space-y-1">
+        <h3 id="first-opened-candidate-preview" className="text-base font-semibold">
+          Strongest candidates
+        </h3>
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          Start with the best-supported outcomes, or compare the full candidate set.
+        </p>
+      </div>
+
+      <div className="space-y-2">
+        {previewCandidates.map((candidate) => {
+          const isPrimary = primaryCandidateId === candidate.id;
+          const isSecondary = secondaryCandidateIds.has(candidate.id);
+
+          return (
+            <article
+              key={candidate.id}
+              className={
+                isPrimary
+                  ? "relative rounded-lg border-2 border-primary bg-primary/5 p-3 shadow-sm ring-1 ring-primary/30"
+                  : isSecondary
+                    ? "desk-panel-muted border-foreground/15 p-3"
+                    : "desk-panel-muted p-3"
+              }
+            >
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Badge variant={candidate.status === "supported" ? "secondary" : "outline"}>
+                      {CANDIDATE_STATUS_LABEL[candidate.status]}
+                    </Badge>
+                    {isPrimary && (
+                      <Badge className="bg-primary text-primary-foreground hover:bg-primary">
+                        Primary
+                      </Badge>
+                    )}
+                    {isSecondary && !isPrimary && (
+                      <Badge variant="outline" className="text-foreground/80">
+                        Also tracking
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label
+                      className={`flex items-center gap-1 text-xs ${
+                        isPrimary ? "text-muted-foreground/50" : "text-muted-foreground"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSecondary}
+                        onChange={() => onToggleSecondary(candidate.id)}
+                        disabled={isPrimary}
+                      />
+                      Also track
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => onSelectPrimary(candidate.id)}
+                      aria-pressed={isPrimary}
+                      className={
+                        isPrimary
+                          ? "bg-primary text-primary-foreground rounded-md border border-primary px-2.5 py-1 text-xs font-semibold shadow-sm"
+                          : "border-input bg-background hover:bg-accent hover:text-accent-foreground text-foreground rounded-md border px-2 py-1 text-xs font-medium transition-colors"
+                      }
+                    >
+                      {isPrimary ? "Primary" : "Choose"}
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold leading-snug">{candidate.label}</h4>
+                  <p className="text-muted-foreground text-xs leading-5">
+                    {candidate.rationale}
+                  </p>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {selection.primaryOutcome && (
+        <div className="desk-panel-muted space-y-2 p-3">
+          <label htmlFor="first-opened-primary-outcome-refinement" className="text-sm font-medium">
+            Refine Primary Learning Outcome
+          </label>
+          <textarea
+            id="first-opened-primary-outcome-refinement"
+            value={refinedLabel}
+            onChange={(event) => onRefinedLabelChange(event.target.value)}
+            className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+          />
+        </div>
+      )}
+
+      <details className="desk-panel-muted p-3">
+        <summary className="cursor-pointer text-sm font-medium">
+          Compare all outcomes
+        </summary>
+        <div className="mt-3">{fullOutcomeSelection}</div>
+      </details>
+    </section>
   );
 }
 

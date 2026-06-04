@@ -117,4 +117,15 @@ describe("ResourceFitPanel rendering", () => {
     expect(html).not.toContain('data-testid="resource-fit-verdict"');
     expect(html).not.toContain("Resource Fit");
   });
+
+  it("keeps coverage gaps out of the primary segment-focused list", () => {
+    const html = render(
+      createElement(ResourceSegmentList, {
+        fit: resourceFitHighFitFixture,
+      }),
+    );
+
+    expect(html).not.toContain('data-testid="resource-fit-gaps"');
+    expect(html).not.toContain("Practice problems with feedback");
+  });
 });

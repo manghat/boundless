@@ -45,21 +45,6 @@ function ConfidenceChip({ confidence }: { confidence: "low" | "medium" | "high" 
   );
 }
 
-function SeverityDot({ severity }: { severity: "minor" | "moderate" | "significant" }) {
-  const color =
-    severity === "significant"
-      ? "bg-orange-500"
-      : severity === "moderate"
-        ? "bg-amber-400"
-        : "bg-muted-foreground/50";
-  return (
-    <span
-      aria-label={`${severity} gap`}
-      className={`inline-block size-2 rounded-full ${color}`}
-    />
-  );
-}
-
 export function ResourceFitPanel({
   fit,
   isStale,
@@ -140,7 +125,7 @@ export function ResourceSegmentList({
   onJumpToSegment?: (startSeconds: number) => void;
 }) {
   const [skipExpanded, setSkipExpanded] = useState(false);
-  const { segments, topRecommendedSegmentIndexes, coverageGaps } = fit;
+  const { segments, topRecommendedSegmentIndexes } = fit;
   const recommended = topRecommendedSegmentIndexes
     .map((i) => ({ seg: segments[i], idx: i }))
     .filter((x): x is { seg: NonNullable<typeof x.seg>; idx: number } => Boolean(x.seg));
@@ -299,27 +284,6 @@ export function ResourceSegmentList({
                 ))}
               </ul>
             )}
-          </div>
-        </>
-      )}
-
-      {coverageGaps.length > 0 && (
-        <>
-          <Separator />
-          <div className="space-y-2" data-testid="resource-fit-gaps">
-            <h3 className="desk-kicker">
-              After this resource, you&apos;ll still need to learn
-            </h3>
-            <ul className="space-y-1.5">
-              {coverageGaps.map((gap, i) => (
-                <li key={i} className="flex items-start gap-2 text-sm">
-                  <span className="pt-1.5">
-                    <SeverityDot severity={gap.severity} />
-                  </span>
-                  <span>{gap.description}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </>
       )}
