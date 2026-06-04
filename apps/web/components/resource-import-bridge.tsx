@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,10 @@ export function ResourceImportBridge({
   onBack?: () => void;
 }) {
   const router = useRouter();
+  // When the server-rendered route doesn't pass a back handler (function props
+  // aren't serializable across the server boundary), fall back to navigating
+  // home so the workbench reset control keeps working.
+  const handleBack = onBack ?? (() => router.push("/"));
   const [attachState, setAttachState] = useState<
     { kind: "idle" } | { kind: "attaching"; id: string } | { kind: "error"; message: string }
   >({ kind: "idle" });
@@ -75,7 +79,7 @@ export function ResourceImportBridge({
         resource={resource}
         resourceId={resourceId}
         resumed={resumed}
-        onReset={onBack}
+        onReset={handleBack}
         onOpenedOutcomeKnown={navigateToOutcomeResource}
       />
     </>
