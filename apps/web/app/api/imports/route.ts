@@ -19,30 +19,26 @@ export async function GET(req: NextRequest) {
 
   const entries = await libraryStore.listByWorkspace(auth.ctx.workspaceId);
 
-  // Best-effort: enrich each entry with outcome-candidate status so the UI
-  // can show a "Generated / Pending / Failed" badge without a second roundtrip.
-  const items = await Promise.all(
-    entries.map(async (entry) => {
-      let outcomeStatus: string | null = null;
-      if (outcomeStore) {
-        const row = await outcomeStore.loadByResourceId(
-          auth.ctx.workspaceId,
-          entry.resourceId,
-        );
-        outcomeStatus = row?.status ?? null;
-      }
-      return {
-        resourceId: entry.resourceId,
-        title: entry.title,
-        url: entry.url,
-        channelName: entry.channelName,
-        transcriptAvailable: entry.transcriptAvailable,
-        importedAt: entry.importedAt,
-        updatedAt: entry.updatedAt,
-        outcomeStatus,
-      };
-    }),
-  );
+  // Enrich each entry with outcome-candidate status via a single batch lookup
+  // so the UI can show a "Generated / Pending / Failed" badge without issuing
+  // one projection read per resource (no N+1).
+  const statuses = outcomeStore
+    ? await outcomeStore.loadStatusesByResourceIds(
+        auth.ctx.workspaceId,
+        entries.map((entry) => entry.resourceId),
+      )
+    : new Map<string, string>();
+
+  const items = entries.map((entry) => ({
+    resourceId: entry.resourceId,
+    title: entry.title,
+    url: entry.url,
+    channelName: entry.channelName,
+    transcriptAvailable: entry.transcriptAvailable,
+    importedAt: entry.importedAt,
+    updatedAt: entry.updatedAt,
+    outcomeStatus: statuses.get(entry.resourceId) ?? null,
+  }));
 
   return NextResponse.json({ ok: true, items });
 }

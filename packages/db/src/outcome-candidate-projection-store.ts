@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { AuthContext } from "@broadly/domain";
 import {
   createNeonDatabase,
@@ -59,6 +59,17 @@ export interface OutcomeCandidateProjectionStore {
     workspaceId: string,
     resourceId: string,
   ): Promise<OutcomeCandidateProjectionRow | null>;
+
+  /**
+   * Batch status lookup for a learner's recent library. Returns a map keyed by
+   * resourceId so a list view can render outcome-candidate badges without
+   * issuing one projection read per resource (no N+1). Resources without a
+   * projection are omitted from the map.
+   */
+  loadStatusesByResourceIds(
+    workspaceId: string,
+    resourceIds: readonly string[],
+  ): Promise<ReadonlyMap<string, OutcomeCandidateProjectionStatus>>;
 }
 
 export class DrizzleOutcomeCandidateProjectionStore implements OutcomeCandidateProjectionStore {
@@ -237,6 +248,32 @@ export class DrizzleOutcomeCandidateProjectionStore implements OutcomeCandidateP
     if (!rows[0]) return null;
     return rowToRecord(rows[0]);
   }
+
+  async loadStatusesByResourceIds(
+    workspaceId: string,
+    resourceIds: readonly string[],
+  ): Promise<ReadonlyMap<string, OutcomeCandidateProjectionStatus>> {
+    const result = new Map<string, OutcomeCandidateProjectionStatus>();
+    if (resourceIds.length === 0) return result;
+
+    const rows = await this.db
+      .select({
+        resourceId: schema.outcomeCandidateProjections.resourceId,
+        status: schema.outcomeCandidateProjections.status,
+      })
+      .from(schema.outcomeCandidateProjections)
+      .where(
+        and(
+          eq(schema.outcomeCandidateProjections.workspaceId, workspaceId),
+          inArray(schema.outcomeCandidateProjections.resourceId, [...resourceIds]),
+        ),
+      );
+
+    for (const row of rows) {
+      result.set(row.resourceId, row.status as OutcomeCandidateProjectionStatus);
+    }
+    return result;
+  }
 }
 
 export function createOutcomeCandidateProjectionStore(
@@ -291,6 +328,18 @@ export class InMemoryOutcomeCandidateProjectionStore
 
   async loadByResourceId(workspaceId: string, resourceId: string) {
     return this.rows.get(key(workspaceId, resourceId)) ?? null;
+  }
+
+  async loadStatusesByResourceIds(
+    workspaceId: string,
+    resourceIds: readonly string[],
+  ): Promise<ReadonlyMap<string, OutcomeCandidateProjectionStatus>> {
+    const result = new Map<string, OutcomeCandidateProjectionStatus>();
+    for (const resourceId of resourceIds) {
+      const row = this.rows.get(key(workspaceId, resourceId));
+      if (row) result.set(resourceId, row.status);
+    }
+    return result;
   }
 
   snapshot(): readonly OutcomeCandidateProjectionRow[] {

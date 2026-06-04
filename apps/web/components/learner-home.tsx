@@ -1,0 +1,265 @@
+import React from "react";
+import Link from "next/link";
+import { CheckCircle2, Compass, Layers, Sparkles } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ResourceImportForm } from "@/components/resource-import-form";
+import type { LearnerOpenedOutcomeSummary } from "@broadly/db";
+import type { LearnerHomeData, RecentLibraryItem } from "@/lib/learner-home/home";
+
+function formatDate(iso: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/**
+ * Server-rendered Learner Home. Active outcomes and recent resources arrive in
+ * the initial route payload; only the import panel is a client island. Empty
+ * states distinguish "no active outcomes" from "no recent resources" (a
+ * recoverable data-loading failure is handled by the route error boundary).
+ */
+export function LearnerHome({ data }: { data: LearnerHomeData }) {
+  const { activeOutcomes, recentResources } = data;
+  const hasActiveOutcomes = activeOutcomes.length > 0;
+  const hasLibrary = recentResources.length > 0;
+
+  return (
+    <main className="desk-shell flex items-center">
+      <div className="desk-page grid items-center gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]">
+        <section className="space-y-8">
+          <div className="space-y-4">
+            <div className="desk-kicker flex items-center gap-2">
+              <Sparkles className="size-4" aria-hidden="true" />
+              Broadly Learning
+            </div>
+            <div className="max-w-2xl space-y-4">
+              {hasActiveOutcomes ? (
+                <>
+                  <h1 className="text-4xl font-semibold leading-[1.03] tracking-normal sm:text-5xl">
+                    Pick up an outcome you&apos;re learning toward.
+                  </h1>
+                  <p className="text-muted-foreground max-w-[68ch] text-base leading-7">
+                    Your active Learning Outcomes lead. Recent resources stay nearby, and a fresh import starts a new outcome — or you can attach what you import to an outcome you already opened.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-4xl font-semibold leading-[1.03] tracking-normal sm:text-5xl">
+                    Start a learning map that feels alive.
+                  </h1>
+                  <p className="text-muted-foreground max-w-[68ch] text-base leading-7">
+                    Paste a resource and Broadly turns it into outcome candidates, calibration prompts, and a candid fit check for the learner you are today.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {hasActiveOutcomes ? (
+            <ActiveOutcomesSection outcomes={activeOutcomes} />
+          ) : (
+            <div
+              className="grid gap-3 sm:grid-cols-3"
+              data-testid="home-no-active-outcomes"
+            >
+              <MapStep index="1" title="Paste a resource" body="Bring in a YouTube learning resource with a transcript." />
+              <MapStep index="2" title="Outcome map" body="Choose and refine the capability you want this resource to serve." />
+              <MapStep index="3" title="Fit check" body="See what is worth using, what to skip, and what remains uncovered." />
+            </div>
+          )}
+
+          {hasLibrary ? (
+            <LibrarySection items={recentResources} isSecondary={hasActiveOutcomes} />
+          ) : (
+            <p
+              className="text-muted-foreground text-sm"
+              data-testid="home-no-recent-resources"
+            >
+              No recent learning resources yet. Import one to start your first Learning Map.
+            </p>
+          )}
+        </section>
+
+        <section className="desk-panel p-5 sm:p-6" aria-labelledby="import-title">
+          <div className="space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="bg-primary text-primary-foreground grid size-10 shrink-0 place-items-center rounded-lg">
+                <Compass className="size-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2 id="import-title" className="text-xl font-semibold">
+                  {hasActiveOutcomes ? "Import a new resource" : "Start from a resource"}
+                </h2>
+                <p className="text-muted-foreground text-sm leading-6">
+                  {hasActiveOutcomes
+                    ? "Start a new outcome from this resource, or attach it to an outcome you already opened after import."
+                    : "A transcript lets the map stay grounded in the resource, not generic advice."}
+                </p>
+              </div>
+            </div>
+
+            <ResourceImportForm hasLibrary={hasLibrary} />
+
+            <div className="desk-panel-muted space-y-3 p-4">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p className="text-sm leading-6">
+                  Supports youtube.com and youtu.be links. A transcript is required to build a Learning Map.
+                </p>
+              </div>
+              <div className="desk-rule" />
+              <p className="text-muted-foreground text-xs leading-5">
+                Broadly keeps learner meaning in view: outcomes first, fit second, next actions only when they make sense.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function ActiveOutcomesSection({
+  outcomes,
+}: {
+  outcomes: readonly LearnerOpenedOutcomeSummary[];
+}) {
+  return (
+    <section aria-labelledby="active-outcomes-heading" className="space-y-3">
+      <div className="flex items-baseline justify-between">
+        <h2
+          id="active-outcomes-heading"
+          className="text-base font-semibold flex items-center gap-2"
+        >
+          <Layers className="size-4" aria-hidden="true" />
+          Continue your outcomes
+        </h2>
+        <span className="text-muted-foreground text-xs">
+          {outcomes.length} {outcomes.length === 1 ? "outcome" : "outcomes"}
+        </span>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2" data-testid="active-outcomes-list">
+        {outcomes.map((summary) => {
+          const displayLabel = summary.opened.refinedLabel ?? summary.opened.label;
+          return (
+            <li key={summary.opened.openedOutcomeId}>
+              <Link
+                href={`/outcomes/${encodeURIComponent(summary.opened.openedOutcomeId)}`}
+                className="desk-panel hover:bg-muted/30 focus-visible:ring-ring/40 group block h-full space-y-2 p-4 transition-colors focus-visible:outline-none focus-visible:ring-2"
+                data-testid="active-outcome-card"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-medium leading-snug">{displayLabel}</p>
+                  <Badge variant="outline" className="shrink-0 text-[10px] uppercase tracking-wide">
+                    {summary.opened.bloomLevel}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground line-clamp-2 text-xs leading-5">
+                  {summary.opened.rationale}
+                </p>
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+                  <span>
+                    {summary.attachmentCount === 0
+                      ? "No resources yet"
+                      : `${summary.attachmentCount} ${summary.attachmentCount === 1 ? "resource" : "resources"}`}
+                  </span>
+                  {summary.latestAttachmentAt && (
+                    <span>Latest {formatDate(summary.latestAttachmentAt)}</span>
+                  )}
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function MapStep({ index, title, body }: { index: string; title: string; body: string }) {
+  return (
+    <article className="map-step">
+      <span className="map-step-index">{index}</span>
+      <div className="space-y-1">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="text-muted-foreground text-xs leading-5">{body}</p>
+      </div>
+    </article>
+  );
+}
+
+function LibrarySection({
+  items,
+  isSecondary,
+}: {
+  items: readonly RecentLibraryItem[];
+  isSecondary: boolean;
+}) {
+  return (
+    <section aria-labelledby="library-heading" className="desk-panel p-4">
+      <div className="flex items-baseline justify-between">
+        <h2 id="library-heading" className="text-base font-semibold">
+          {isSecondary ? "Recent learning resources" : "Pick up where you left off"}
+        </h2>
+        <span className="text-muted-foreground text-xs">
+          {items.length} {items.length === 1 ? "resource" : "resources"}
+        </span>
+      </div>
+      <ul className="mt-3 space-y-2" data-testid="library-list">
+        {items.map((item) => (
+          <li key={item.resourceId}>
+            <Link
+              href={`/resources/${encodeURIComponent(item.resourceId)}?resumed=1`}
+              data-testid="library-item"
+              className="desk-panel-muted hover:bg-muted/80 focus-visible:ring-ring/40 group block w-full p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="truncate text-sm font-medium">{item.title}</p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {item.channelName} · imported {formatDate(item.importedAt)}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <OutcomeStatusBadge status={item.outcomeStatus} />
+                </div>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function OutcomeStatusBadge({
+  status,
+}: {
+  status: RecentLibraryItem["outcomeStatus"];
+}) {
+  if (status === "generated") {
+    return (
+      <Badge variant="secondary" className="text-[10px]">
+        Outcomes ready
+      </Badge>
+    );
+  }
+  if (status === "pending") {
+    return (
+      <Badge variant="outline" className="text-[10px]">
+        Generating…
+      </Badge>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <Badge variant="outline" className="text-destructive text-[10px]">
+        Needs retry
+      </Badge>
+    );
+  }
+  return null;
+}
