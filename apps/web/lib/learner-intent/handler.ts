@@ -22,6 +22,33 @@ export type LearnerIntentResult =
   | LearnerIntentSuccess
   | { ok: false; kind: "invalid-body"; message: string };
 
+export async function resolveOpenedOutcomeForLearnerIntent(
+  ctx: AuthContext,
+  openedOutcomeStore: OpenedOutcomeStore,
+  projection: LearnerIntentProjectionRow,
+): Promise<{
+  opened: OpenedLearningOutcome;
+  attachment: ResourceAttachment;
+} | null> {
+  if (!projection.outcome) return null;
+
+  const opened = await openedOutcomeStore.loadBySelectedOutcomeId(
+    ctx.workspaceId,
+    ctx.learnerId,
+    projection.outcome.outcomeId,
+  );
+  if (!opened) return null;
+
+  const attachments = await openedOutcomeStore.listAttachments(
+    ctx.workspaceId,
+    opened.openedOutcomeId,
+  );
+  const attachment = attachments.find((a) => a.resourceId === projection.resourceId);
+  if (!attachment) return null;
+
+  return { opened, attachment };
+}
+
 export async function handleRecordOutcomeSelection(
   ctx: AuthContext,
   store: LearnerIntentProjectionStore,

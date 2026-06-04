@@ -3,12 +3,11 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Compass, Layers, Plus, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Compass, Layers, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ResourceWorkbench } from "@/components/resource-workbench";
 import type { IngestedResource } from "@/lib/ingest";
 import { isValidYouTubeUrl } from "@/lib/youtube";
 import type {
@@ -23,7 +22,6 @@ function formatDate(iso: string | null): string {
 type PageState =
   | { stage: "idle" }
   | { stage: "submitting" }
-  | { stage: "done"; resource: IngestedResource; resourceId: string; resumed: boolean }
   | { stage: "error"; kind: string; message: string };
 
 type LibraryItem = {
@@ -113,12 +111,10 @@ export default function Home() {
         | { ok: false; kind: string; message: string };
 
       if (data.ok) {
-        setState({
-          stage: "done",
-          resource: data.resource,
-          resourceId: data.resourceId,
-          resumed: data.resumed === true,
-        });
+        const resumedParam = data.resumed === true ? "1" : "0";
+        router.push(
+          `/resources/${encodeURIComponent(data.resourceId)}?resumed=${resumedParam}`,
+        );
       } else {
         setState({ stage: "error", kind: data.kind, message: data.message });
       }
@@ -133,52 +129,13 @@ export default function Home() {
 
   async function handleResume(resourceId: string) {
     setResumingId(resourceId);
-    try {
-      const res = await fetch(`/api/imports/${encodeURIComponent(resourceId)}`);
-      const data = (await res.json()) as
-        | { ok: true; resource: IngestedResource; resourceId: string }
-        | { ok: false; kind: string };
-      if (data.ok) {
-        setState({ stage: "done", resource: data.resource, resourceId: data.resourceId, resumed: true });
-      } else {
-        setState({
-          stage: "error",
-          kind: data.kind,
-          message: "We couldn't open that saved resource. Try importing it again.",
-        });
-      }
-    } catch {
-      setState({
-        stage: "error",
-        kind: "network",
-        message: "Something went wrong loading that saved resource. Please try again.",
-      });
-    } finally {
-      setResumingId(null);
-    }
+    router.push(`/resources/${encodeURIComponent(resourceId)}?resumed=1`);
   }
 
   function handleReset() {
     setState({ stage: "idle" });
     setUrl("");
     setValidationError("");
-  }
-
-  if (state.stage === "done") {
-    return (
-      <PostImportView
-        resource={state.resource}
-        resourceId={state.resourceId}
-        resumed={state.resumed}
-        activeOutcomes={activeOutcomes ?? []}
-        onReset={handleReset}
-        onNavigateToOutcomeResource={(openedOutcomeId, resourceId) =>
-          router.push(
-            `/outcomes/${encodeURIComponent(openedOutcomeId)}/resources/${encodeURIComponent(resourceId)}`,
-          )
-        }
-      />
-    );
   }
 
   if (state.stage === "error") {
@@ -458,142 +415,6 @@ function OutcomeStatusBadge({
     );
   }
   return null;
-}
-
-function PostImportView({
-  resource,
-  resourceId,
-  resumed,
-  activeOutcomes,
-  onReset,
-  onNavigateToOutcomeResource,
-}: {
-  resource: IngestedResource;
-  resourceId: string;
-  resumed: boolean;
-  activeOutcomes: readonly LearnerOpenedOutcomeSummary[];
-  onReset: () => void;
-  onNavigateToOutcomeResource: (openedOutcomeId: string, resourceId: string) => void;
-}) {
-  const [attachState, setAttachState] = useState<
-    { kind: "idle" } | { kind: "attaching"; id: string } | { kind: "error"; message: string }
-  >({ kind: "idle" });
-
-  async function attachToExisting(openedOutcomeId: string) {
-    setAttachState({ kind: "attaching", id: openedOutcomeId });
-    try {
-      const res = await fetch(
-        `/api/opened-outcomes/${encodeURIComponent(openedOutcomeId)}/attach`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ resourceId }),
-        },
-      );
-      const data = (await res.json()) as
-        | { ok: true; opened: { openedOutcomeId: string } }
-        | { ok: false; kind: string; message?: string };
-      if (!data.ok) {
-        setAttachState({
-          kind: "error",
-          message: data.message ?? "Could not attach this resource to that outcome.",
-        });
-        return;
-      }
-      onNavigateToOutcomeResource(data.opened.openedOutcomeId, resourceId);
-    } catch {
-      setAttachState({
-        kind: "error",
-        message: "Network error while attaching. Please try again.",
-      });
-    }
-  }
-
-  return (
-    <>
-      {activeOutcomes.length > 0 && (
-        <AttachToExistingBanner
-          outcomes={activeOutcomes}
-          attachState={attachState}
-          onAttach={attachToExisting}
-        />
-      )}
-      <ResourceWorkbench
-        resource={resource}
-        resourceId={resourceId}
-        resumed={resumed}
-        onReset={onReset}
-        onOpenedOutcomeKnown={(openedOutcomeId) =>
-          onNavigateToOutcomeResource(openedOutcomeId, resourceId)
-        }
-      />
-    </>
-  );
-}
-
-function AttachToExistingBanner({
-  outcomes,
-  attachState,
-  onAttach,
-}: {
-  outcomes: readonly LearnerOpenedOutcomeSummary[];
-  attachState:
-    | { kind: "idle" }
-    | { kind: "attaching"; id: string }
-    | { kind: "error"; message: string };
-  onAttach: (openedOutcomeId: string) => void;
-}) {
-  return (
-    <div
-      className="desk-shell pt-6"
-      aria-labelledby="attach-banner-title"
-      data-testid="attach-to-existing-banner"
-    >
-      <div className="desk-page">
-        <section className="desk-panel space-y-3 p-4">
-          <div className="space-y-1">
-            <h2
-              id="attach-banner-title"
-              className="text-sm font-semibold flex items-center gap-2"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Attach this resource to an existing outcome
-            </h2>
-            <p className="text-muted-foreground text-xs leading-5">
-              Or keep going below to start a fresh outcome from this resource.
-            </p>
-          </div>
-          <ul className="flex flex-wrap gap-2" data-testid="attach-target-list">
-            {outcomes.map((summary) => {
-              const isAttaching =
-                attachState.kind === "attaching" &&
-                attachState.id === summary.opened.openedOutcomeId;
-              const displayLabel =
-                summary.opened.refinedLabel ?? summary.opened.label;
-              return (
-                <li key={summary.opened.openedOutcomeId}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs"
-                    onClick={() => onAttach(summary.opened.openedOutcomeId)}
-                    disabled={attachState.kind === "attaching"}
-                    data-testid="attach-target-button"
-                  >
-                    {isAttaching ? "Attaching…" : displayLabel}
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-          {attachState.kind === "error" && (
-            <p className="text-destructive text-xs">{attachState.message}</p>
-          )}
-        </section>
-      </div>
-    </div>
-  );
 }
 
 function ErrorView({

@@ -296,6 +296,18 @@ export function ResourceWorkbench({
               priorApplication: p.calibration.priorApplication,
             });
           }
+          if (!suppressOpenedNavigation && onOpenedOutcomeKnown) {
+            const openedOutcomeId: unknown = data.opened?.openedOutcomeId;
+            const attachedResourceId: unknown = data.attachment?.resourceId;
+            if (
+              typeof openedOutcomeId === "string" &&
+              attachedResourceId === resourceId &&
+              openedOutcomeNotifiedRef.current !== openedOutcomeId
+            ) {
+              openedOutcomeNotifiedRef.current = openedOutcomeId;
+              onOpenedOutcomeKnown(openedOutcomeId);
+            }
+          }
         } else {
           setHydratedIntent({ outcome: null, secondaryCandidateIds: [], calibration: null });
         }
