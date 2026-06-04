@@ -58,6 +58,7 @@ import {
   type OutcomeSelectionModel,
   type OutcomeSelectionState,
 } from "@/lib/outcome-selection";
+import { selectFirstOpenedPreviewCandidates } from "@/lib/resource-preview-candidates";
 import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
 import type {
   BloomLevel,
@@ -760,19 +761,20 @@ export function ResourceWorkbench({
     );
   }
 
+  const fitControlState: FitControlState | null =
+    fitState.kind === "idle" ||
+    fitState.kind === "starting" ||
+    fitState.kind === "failed"
+      ? fitState
+      : fitState.kind === "pending" && !fitState.previousComputed
+        ? { kind: "pending", outcomeId: fitState.outcomeId }
+        : null;
+
   const fitControl =
-    primaryOutcome && calibrationComplete ? (
+    primaryOutcome && calibrationComplete && fitControlState ? (
       <FitSection
-        fitState={fitState}
-        currentCalibration={calibration}
-        currentOutcome={currentOutcome ?? {
-          label: primaryOutcome.label,
-          bloomLevel: primaryOutcome.bloomLevel,
-          rationale: "",
-        }}
+        fitState={fitControlState}
         onStart={startFit}
-        resourceId={resourceId}
-        onJumpToSegment={seekToSegment}
       />
     ) : null;
 
@@ -852,29 +854,6 @@ const CANDIDATE_STATUS_LABEL: Record<OutcomeSelectionCandidate["status"], string
   partial: "Partial",
   extension: "Extension",
 };
-
-const CANDIDATE_STATUS_RANK: Record<OutcomeSelectionCandidate["status"], number> = {
-  supported: 0,
-  partial: 1,
-  extension: 2,
-};
-
-export function selectFirstOpenedPreviewCandidates(
-  model: OutcomeSelectionModel,
-  limit = 3,
-): OutcomeSelectionCandidate[] {
-  return model.groups
-    .flatMap((group) => group.candidates)
-    .map((candidate, index) => ({ candidate, index }))
-    .sort(
-      (a, b) =>
-        CANDIDATE_STATUS_RANK[a.candidate.status] -
-          CANDIDATE_STATUS_RANK[b.candidate.status] ||
-        a.index - b.index,
-    )
-    .slice(0, limit)
-    .map(({ candidate }) => candidate);
-}
 
 function FirstOpenedOutcomePreview({
   model,
@@ -1007,46 +986,19 @@ function FirstOpenedOutcomePreview({
   );
 }
 
+type FitControlState =
+  | { kind: "idle" }
+  | { kind: "starting" }
+  | { kind: "pending"; outcomeId: string }
+  | { kind: "failed"; message: string };
+
 function FitSection({
   fitState,
-  currentCalibration,
-  currentOutcome,
   onStart,
-  resourceId,
-  onJumpToSegment,
 }: {
-  fitState:
-    | { kind: "idle" }
-    | { kind: "starting" }
-    | { kind: "pending"; outcomeId: string; previousComputed?: ComputedFitSectionState }
-    | ComputedFitSectionState
-    | { kind: "failed"; message: string };
-  currentCalibration: CalibrationState;
-  currentOutcome: { label: string; bloomLevel: string; rationale: string };
+  fitState: FitControlState;
   onStart: () => void;
-  resourceId: string;
-  onJumpToSegment?: (startSeconds: number) => void;
 }) {
-  const visibleComputedFit =
-    fitState.kind === "computed"
-      ? fitState
-      : fitState.kind === "pending" && fitState.previousComputed
-        ? { ...fitState.previousComputed, isRefreshing: true }
-        : null;
-
-  if (visibleComputedFit) {
-    return (
-      <ComputedFitSection
-        fitState={visibleComputedFit}
-        currentCalibration={currentCalibration}
-        currentOutcome={currentOutcome}
-        onStart={onStart}
-        resourceId={resourceId}
-        onJumpToSegment={onJumpToSegment}
-      />
-    );
-  }
-
   if (fitState.kind === "idle") {
     return (
       <div className="space-y-3">
@@ -1254,102 +1206,6 @@ function ComputedFitWatchPlan({
       secondaryAnalysis={secondaryAnalysis}
       onImportAnother={onImportAnother}
     />
-  );
-}
-
-function ComputedFitSection({
-  fitState,
-  currentCalibration,
-  currentOutcome,
-  onStart,
-  resourceId,
-  onJumpToSegment,
-}: {
-  fitState: ComputedFitSectionState;
-  currentCalibration: CalibrationState;
-  currentOutcome: { label: string; bloomLevel: string; rationale: string };
-  onStart: () => void;
-  resourceId: string;
-  onJumpToSegment?: (startSeconds: number) => void;
-}) {
-  const snapshotBasis =
-    fitState.analysisSnapshot?.basis ??
-    buildAnalysisSnapshotBasis({
-      outcome: fitState.outcomeSnapshot,
-      calibration: fitState.calibrationSnapshot,
-    });
-  const snapshotStaleness = getAnalysisSnapshotStaleness(snapshotBasis, {
-    outcome: currentOutcome,
-    calibration: currentCalibration,
-  });
-  const staleReasons = Array.from(
-    new Set([
-      ...(fitState.isFallbackStale ? (["outcome"] as const) : []),
-      ...snapshotStaleness.reasons,
-    ]),
-  );
-  const isStale = fitState.isFallbackStale || snapshotStaleness.isStale;
-  const snapshotOutcomeLabel = snapshotBasis.outcome.label;
-  const snapshotBloomLevel = snapshotBasis.outcome.bloomLevel as BloomLevel;
-  const evidenceDesign = buildEvidenceDesign({
-    primaryOutcomeLabel: snapshotOutcomeLabel,
-    bloomLevel: snapshotBloomLevel,
-    fit: fitState.fit,
-  });
-  const evidenceItems = buildEvidenceQueueItems({
-    resourceId,
-    design: evidenceDesign,
-  });
-
-  return (
-    <div className="space-y-6">
-      <AnalysisSnapshotNotice
-        basis={snapshotBasis}
-        isStale={isStale}
-        reasons={staleReasons}
-        isRefreshing={fitState.isRefreshing ?? false}
-        onRefresh={onStart}
-      />
-      <ResourceSegmentList
-        fit={fitState.fit}
-        onJumpToSegment={onJumpToSegment}
-      />
-      {fitState.refreshFailureMessage && (
-        <div
-          role="status"
-          className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm"
-        >
-          <p className="font-medium text-destructive">Refresh did not complete</p>
-          <p className="mt-1 text-muted-foreground">
-            Keeping the prior guidance visible. {fitState.refreshFailureMessage}
-          </p>
-        </div>
-      )}
-      <Separator />
-      <LearningQueuePanel
-        resourceId={resourceId}
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-        fit={fitState.fit}
-        extraItems={evidenceItems}
-      />
-      <Separator />
-      <EvidenceDesignPanel
-        design={evidenceDesign}
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-      />
-      <Separator />
-      <LearningGapsPanel
-        resourceId={resourceId}
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-        fit={fitState.fit}
-        calibration={fitState.calibrationSnapshot}
-      />
-      <Separator />
-      <EvidenceAssessmentPanel
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-        evidenceDesign={evidenceDesign}
-      />
-    </div>
   );
 }
 

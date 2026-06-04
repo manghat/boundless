@@ -6,7 +6,7 @@ import {
   FitReadyResourceLayout,
   type ResourceSummary,
 } from "@/components/resource-watch-plan-layout";
-import { selectFirstOpenedPreviewCandidates } from "@/components/resource-workbench";
+import { selectFirstOpenedPreviewCandidates } from "@/lib/resource-preview-candidates";
 
 const resource: ResourceSummary = {
   title: "Hermes Desktop Quickstart",
