@@ -47,11 +47,10 @@ import {
   selectPrimaryOutcome,
 } from "@/lib/outcome-selection";
 import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
-import {
-  evidenceDesignFixture,
-  type BloomLevel,
-  type OutcomeCandidateGenerationOutput,
-  type ResourceFitOutput,
+import type {
+  BloomLevel,
+  OutcomeCandidateGenerationOutput,
+  ResourceFitOutput,
 } from "@broadly/ai-tasks";
 
 function formatDuration(seconds: number | null): string {
@@ -1079,7 +1078,7 @@ function ComputedFitSection({
       <Separator />
       <EvidenceAssessmentPanel
         primaryOutcomeLabel={snapshotOutcomeLabel}
-        evidenceDesign={evidenceDesignFixture}
+        evidenceDesign={evidenceDesign}
       />
     </div>
   );
