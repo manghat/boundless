@@ -36,6 +36,16 @@ describe("Resource watch plan layouts", () => {
     expect(html).toContain("Choose the objective for this resource");
     expect(html).toContain("Outcome Candidates");
     expect(html).toContain("Resource details");
+
+    const mainStart = html.indexOf('data-testid="first-opened-main"');
+    const setupRailStart = html.indexOf('data-testid="first-opened-setup-rail"');
+    expect(mainStart).toBeGreaterThan(-1);
+    expect(setupRailStart).toBeGreaterThan(mainStart);
+    expect(html.indexOf("Resource details")).toBeLessThan(setupRailStart);
+    expect(html.indexOf("Choose the objective for this resource")).toBeGreaterThan(setupRailStart);
+    expect(html.indexOf("Outcome Candidates")).toBeGreaterThan(setupRailStart);
+    expect(html.indexOf("Candidate picker")).toBeGreaterThan(setupRailStart);
+    expect(html.indexOf("Learner calibration")).toBeGreaterThan(setupRailStart);
   });
 
   it("renders the fit-ready resource state with action, outcome, recommendations, and review details", () => {
@@ -57,5 +67,15 @@ describe("Resource watch plan layouts", () => {
     expect(html).toContain("Download and install the Hermes desktop application");
     expect(html).toContain("Recommended segments");
     expect(html).toContain("Review details");
+
+    const reviewDetailsStart = html.indexOf('data-testid="review-details"');
+    const reviewDetailsEnd = html.indexOf("</details>", reviewDetailsStart);
+    const reviewDetails = html.slice(reviewDetailsStart, reviewDetailsEnd);
+    const reviewDetailsTag = html.match(/<details data-testid="review-details"[^>]*>/);
+    expect(reviewDetailsTag?.[0]).toContain("<details");
+    expect(reviewDetailsTag?.[0]).not.toContain("open");
+    expect(reviewDetails).toContain("<summary");
+    expect(reviewDetails).toContain("Review details");
+    expect(reviewDetails).toContain("Secondary analysis");
   });
 });

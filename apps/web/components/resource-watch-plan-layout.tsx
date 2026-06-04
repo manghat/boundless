@@ -65,28 +65,16 @@ export function FirstOpenedResourceLayout({
           <ResourceTitle resource={resource} />
 
           <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_20rem] sm:p-6">
-            <div className="min-w-0 space-y-6">
+            <div className="min-w-0 space-y-6" data-testid="first-opened-main">
               {player}
-              <div className="desk-rule" />
-              {candidatesStatus}
-              <section className="space-y-3" aria-labelledby="watch-plan-objective">
-                <div className="flex items-center gap-2">
-                  <Compass className="text-primary size-4" aria-hidden="true" />
-                  <h2 id="watch-plan-objective" className="text-lg font-semibold">
-                    Outcome Candidates
-                  </h2>
-                </div>
-                {outcomeSelection}
-              </section>
-              <section className="space-y-3" aria-labelledby="watch-plan-calibration">
-                <h2 id="watch-plan-calibration" className="desk-kicker">
-                  Make it personal
-                </h2>
-                {calibration}
-              </section>
+              <ResourceDetails resource={resource} />
             </div>
 
-            <aside className="space-y-4" aria-label="Resource setup">
+            <aside
+              className="space-y-4"
+              aria-label="Resource setup"
+              data-testid="first-opened-setup-rail"
+            >
               <div className="desk-panel-muted space-y-3 p-4">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="text-primary size-4" aria-hidden="true" />
@@ -97,7 +85,25 @@ export function FirstOpenedResourceLayout({
                   the video into a focused watch plan.
                 </p>
               </div>
-              <ResourceDetails resource={resource} />
+              {candidatesStatus}
+              <section className="space-y-3" aria-labelledby="watch-plan-objective">
+                <div className="flex items-center gap-2">
+                  <Compass className="text-primary size-4" aria-hidden="true" />
+                  <h2 id="watch-plan-objective" className="text-lg font-semibold">
+                    Outcome Candidates
+                  </h2>
+                </div>
+                {outcomeSelection}
+              </section>
+              <section
+                className="desk-panel-muted space-y-3 p-4"
+                aria-labelledby="watch-plan-calibration"
+              >
+                <h2 id="watch-plan-calibration" className="desk-kicker">
+                  Compact setup
+                </h2>
+                {calibration}
+              </section>
             </aside>
           </div>
         </section>
@@ -188,7 +194,7 @@ export function FitReadyResourceLayout({
                     {refreshFailure}
                   </div>
                 )}
-                <details className="desk-panel-muted p-4">
+                <details data-testid="review-details" className="desk-panel-muted p-4">
                   <summary className="cursor-pointer text-sm font-medium">
                     Review details
                   </summary>
