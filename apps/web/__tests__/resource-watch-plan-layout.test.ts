@@ -29,6 +29,7 @@ describe("Resource watch plan layouts", () => {
         candidatesStatus: createElement("div", null, "Outcome Candidates generated"),
         outcomeSelection: createElement("div", null, "Candidate picker"),
         calibration: createElement("div", null, "Learner calibration"),
+        fitControl: createElement("div", null, "See how this fits"),
       }),
     );
 
@@ -46,6 +47,7 @@ describe("Resource watch plan layouts", () => {
     expect(html.indexOf("Outcome Candidates")).toBeGreaterThan(setupRailStart);
     expect(html.indexOf("Candidate picker")).toBeGreaterThan(setupRailStart);
     expect(html.indexOf("Learner calibration")).toBeGreaterThan(setupRailStart);
+    expect(html.indexOf("See how this fits")).toBeGreaterThan(setupRailStart);
   });
 
   it("renders the fit-ready resource state with action, outcome, recommendations, and review details", () => {

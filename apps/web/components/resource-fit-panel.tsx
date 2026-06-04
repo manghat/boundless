@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { ResourceFitOutput } from "@broadly/ai-tasks";
 
-function formatTimestamp(seconds: number): string {
+export function formatTimestamp(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-const VERDICT_LABEL: Record<ResourceFitOutput["wholeResourceFit"]["verdict"], string> = {
+export const VERDICT_LABEL: Record<ResourceFitOutput["wholeResourceFit"]["verdict"], string> = {
   high: "High fit",
   partial: "Partial fit",
   low: "Low fit",
@@ -75,13 +75,7 @@ export function ResourceFitPanel({
    * action that seeks the embedded player to the segment start. */
   onJumpToSegment?: (startSeconds: number) => void;
 }) {
-  const [skipExpanded, setSkipExpanded] = useState(false);
-  const { wholeResourceFit, segments, topRecommendedSegmentIndexes, coverageGaps } = fit;
-  const recommended = topRecommendedSegmentIndexes
-    .map((i) => ({ seg: segments[i], idx: i }))
-    .filter((x): x is { seg: NonNullable<typeof x.seg>; idx: number } => Boolean(x.seg));
-  const partial = segments.filter((s) => s.fit === "partial");
-  const skipped = segments.filter((s) => s.fit === "skip");
+  const { wholeResourceFit } = fit;
 
   return (
     <section className="space-y-4" aria-labelledby="resource-fit-title">
@@ -131,6 +125,30 @@ export function ResourceFitPanel({
         )}
       </div>
 
+      <ResourceSegmentList fit={fit} onJumpToSegment={onJumpToSegment} />
+    </section>
+  );
+}
+
+export function ResourceSegmentList({
+  fit,
+  onJumpToSegment,
+}: {
+  fit: ResourceFitOutput;
+  /** When provided, recommended and partial segments render a jump-to-segment
+   * action that seeks the embedded player to the segment start. */
+  onJumpToSegment?: (startSeconds: number) => void;
+}) {
+  const [skipExpanded, setSkipExpanded] = useState(false);
+  const { segments, topRecommendedSegmentIndexes, coverageGaps } = fit;
+  const recommended = topRecommendedSegmentIndexes
+    .map((i) => ({ seg: segments[i], idx: i }))
+    .filter((x): x is { seg: NonNullable<typeof x.seg>; idx: number } => Boolean(x.seg));
+  const partial = segments.filter((s) => s.fit === "partial");
+  const skipped = segments.filter((s) => s.fit === "skip");
+
+  return (
+    <>
       {recommended.length > 0 && (
         <>
           <Separator />
@@ -305,6 +323,6 @@ export function ResourceFitPanel({
           </div>
         </>
       )}
-    </section>
+    </>
   );
 }

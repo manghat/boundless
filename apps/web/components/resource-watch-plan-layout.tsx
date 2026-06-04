@@ -30,6 +30,7 @@ type FirstOpenedResourceLayoutProps = {
   candidatesStatus: ReactNode;
   outcomeSelection: ReactNode;
   calibration: ReactNode;
+  fitControl?: ReactNode;
   onImportAnother?: () => void;
 };
 
@@ -54,6 +55,7 @@ export function FirstOpenedResourceLayout({
   candidatesStatus,
   outcomeSelection,
   calibration,
+  fitControl,
   onImportAnother,
 }: FirstOpenedResourceLayoutProps) {
   return (
@@ -104,6 +106,14 @@ export function FirstOpenedResourceLayout({
                 </h2>
                 {calibration}
               </section>
+              {fitControl && (
+                <section
+                  className="desk-panel-muted space-y-3 p-4"
+                  aria-label="Resource fit action"
+                >
+                  {fitControl}
+                </section>
+              )}
             </aside>
           </div>
         </section>

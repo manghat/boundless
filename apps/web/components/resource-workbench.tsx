@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ClipboardList, Compass, RefreshCw } from "lucide-react";
+import { Compass, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
-import { ResourceFitPanel } from "@/components/resource-fit-panel";
+import {
+  formatTimestamp,
+  ResourceSegmentList,
+  VERDICT_LABEL,
+} from "@/components/resource-fit-panel";
 import { LearningQueuePanel } from "@/components/learning-queue-panel";
 import {
   EmbeddedYouTubePlayer,
@@ -17,6 +21,11 @@ import {
 import { EvidenceDesignPanel } from "@/components/evidence-design-panel";
 import { LearningGapsPanel } from "@/components/learning-gaps-panel";
 import { EvidenceAssessmentPanel } from "@/components/evidence-assessment-panel";
+import {
+  FirstOpenedResourceLayout,
+  FitReadyResourceLayout,
+  type ResourceSummary,
+} from "@/components/resource-watch-plan-layout";
 import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
 import {
   buildAnalysisSnapshotBasis,
@@ -650,170 +659,118 @@ export function ResourceWorkbench({
       .catch(() => {});
   }, [hydratedIntent, primaryOutcome, calibrationComplete, fitState.kind, resourceId]);
 
-  return (
-    <main className="desk-shell">
-      <div className="desk-page space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {onReset ? (
-            <button
-              onClick={onReset}
-              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-1 text-sm transition-colors"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              Import another
-            </button>
-          ) : (
-            <span />
-          )}
-          <div className="flex items-center gap-2">
-            {freshness.isStale && (
-              <Badge variant="outline" className="text-xs">
-                Stale
-              </Badge>
-            )}
-            {resumed ? (
-              <Badge
-                variant="secondary"
-                data-testid="resumed-badge"
-                title="Resumed from your library — no reprocessing needed"
-              >
-                Already imported · resumed
-              </Badge>
-            ) : (
-              <Badge variant="secondary">Imported</Badge>
-            )}
-          </div>
-        </div>
+  const resourceSummary: ResourceSummary = {
+    title: metadata.title,
+    channelName: metadata.channelName,
+    durationLabel: formatDuration(metadata.durationSeconds),
+    publishedLabel: metadata.publishedAt ? formatDate(metadata.publishedAt) : "Unknown publish date",
+    transcriptAvailable,
+    fetchedAtLabel: new Date(provenance.fetchedAt).toLocaleTimeString(),
+    metadataSourceLabel:
+      provenance.metadataSource === "youtube-data-api" ? "YouTube API" : "oEmbed",
+    stale: freshness.isStale,
+    resumed,
+  };
 
-        <section className="desk-panel overflow-hidden" aria-labelledby="resource-title">
-          <div className="grid border-b border-border/70 bg-muted/35 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:p-6">
-            <div className="space-y-3">
-              <div className="desk-kicker flex items-center gap-2">
-                <ClipboardList className="size-4" aria-hidden="true" />
-                Imported learning resource
-              </div>
-              <div className="space-y-2">
-                <h1 id="resource-title" className="max-w-3xl text-2xl font-semibold leading-tight">
-                  {metadata.title}
-                </h1>
-                <p className="text-muted-foreground text-sm">
-                  {metadata.channelName}
-                  {metadata.durationSeconds !== null && ` · ${formatDuration(metadata.durationSeconds)}`}
-                  {metadata.publishedAt && ` · ${formatDate(metadata.publishedAt)}`}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-7 p-5 sm:p-6">
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span>
-                Transcript:{" "}
-                <span
-                  className={transcriptAvailable ? "text-foreground" : "text-destructive"}
-                  data-testid="transcript-evidence-status"
-                >
-                  {transcriptAvailable ? "Cached as evidence" : "Not available"}
-                </span>
-              </span>
-              <span>·</span>
-              <span>Fetched {new Date(provenance.fetchedAt).toLocaleTimeString()}</span>
-              <span>·</span>
-              <span>via {provenance.metadataSource === "youtube-data-api" ? "YouTube API" : "oEmbed"}</span>
-            </div>
-
-            {canPlayVideo ? (
-              <EmbeddedYouTubePlayer
-                ref={playerRef}
-                videoId={videoId}
-                title={metadata.title}
-              />
-            ) : (
-              <ResourcePlaybackUnavailable
-                reason={
-                  provenance.source !== "youtube"
-                    ? "This resource type doesn't have an embedded player yet. The Recommended Segments below still apply."
-                    : "We couldn't load the video id for this resource. The Recommended Segments below still apply."
-                }
-              />
-            )}
-
-            <Separator />
-            <CandidatesStatus state={candidatesState} />
-            <WorkbenchStep number="01" title="Shape the outcome">
-              <OutcomeSelectionPanel
-                model={outcomeModel}
-                selection={outcomeSelection}
-                refinedLabel={refinedPrimaryLabel}
-                onSelectPrimary={handleSelectPrimary}
-                onToggleSecondary={handleToggleSecondary}
-                onRefinedLabelChange={handleRefinedLabelChange}
-              />
-            </WorkbenchStep>
-
-            {outcomeSelection.primaryOutcome && (
-              <>
-                <Separator />
-                <WorkbenchStep number="02" title="Make it personal">
-                  <LearnerCalibration
-                    state={calibration}
-                    onChange={setCalibration}
-                    primaryOutcomeLabel={outcomeSelection.primaryOutcome.label}
-                  />
-                </WorkbenchStep>
-              </>
-            )}
-
-            {primaryOutcome && calibrationComplete && (
-              <>
-                <Separator />
-                <WorkbenchStep number="03" title="Check the fit">
-                  <FitSection
-                    fitState={fitState}
-                    currentCalibration={calibration}
-                    currentOutcome={{
-                      label: primaryOutcome.label,
-                      bloomLevel: primaryOutcome.bloomLevel,
-                      rationale:
-                        outcomeSelection.candidates.find(
-                          (c) => c.id === primaryOutcome.candidateId,
-                        )?.rationale ?? "",
-                    }}
-                    onStart={startFit}
-                    resourceId={resourceId}
-                    onJumpToSegment={seekToSegment}
-                  />
-                </WorkbenchStep>
-              </>
-            )}
-          </div>
-        </section>
-
-        <p className="text-muted-foreground text-center text-xs">
-          Resource cached locally · Learning Map analysis coming next
-        </p>
-      </div>
-    </main>
+  const player = canPlayVideo ? (
+    <EmbeddedYouTubePlayer
+      ref={playerRef}
+      videoId={videoId}
+      title={metadata.title}
+    />
+  ) : (
+    <ResourcePlaybackUnavailable
+      reason={
+        provenance.source !== "youtube"
+          ? "This resource type doesn't have an embedded player yet. The Recommended Segments below still apply."
+          : "We couldn't load the video id for this resource. The Recommended Segments below still apply."
+      }
+    />
   );
-}
 
-function WorkbenchStep({
-  number,
-  title,
-  children,
-}: {
-  number: string;
-  title: string;
-  children: React.ReactNode;
-}) {
+  const outcomeSelectionView = (
+    <OutcomeSelectionPanel
+      model={outcomeModel}
+      selection={outcomeSelection}
+      refinedLabel={refinedPrimaryLabel}
+      onSelectPrimary={handleSelectPrimary}
+      onToggleSecondary={handleToggleSecondary}
+      onRefinedLabelChange={handleRefinedLabelChange}
+    />
+  );
+
+  const calibrationView = primaryOutcome ? (
+    <LearnerCalibration
+      state={calibration}
+      onChange={setCalibration}
+      primaryOutcomeLabel={primaryOutcome.label}
+    />
+  ) : (
+    <p className="text-muted-foreground text-sm leading-relaxed">
+      Choose an outcome first, then tune this plan to your familiarity and intended use.
+    </p>
+  );
+
+  const currentOutcome = primaryOutcome
+    ? {
+        label: primaryOutcome.label,
+        bloomLevel: primaryOutcome.bloomLevel,
+        rationale:
+          outcomeSelection.candidates.find(
+            (c) => c.id === primaryOutcome.candidateId,
+          )?.rationale ?? "",
+      }
+    : null;
+
+  const visibleComputedFit: ComputedFitSectionState | null =
+    fitState.kind === "computed"
+      ? fitState
+      : fitState.kind === "pending" && fitState.previousComputed
+        ? { ...fitState.previousComputed, isRefreshing: true }
+        : null;
+
+  if (visibleComputedFit && currentOutcome) {
+    return (
+      <ComputedFitWatchPlan
+        fitState={visibleComputedFit}
+        currentCalibration={calibration}
+        currentOutcome={currentOutcome}
+        onStart={startFit}
+        resourceId={resourceId}
+        onJumpToSegment={seekToSegment}
+        resource={resourceSummary}
+        player={player}
+        onImportAnother={onReset}
+      />
+    );
+  }
+
+  const fitControl =
+    primaryOutcome && calibrationComplete ? (
+      <FitSection
+        fitState={fitState}
+        currentCalibration={calibration}
+        currentOutcome={currentOutcome ?? {
+          label: primaryOutcome.label,
+          bloomLevel: primaryOutcome.bloomLevel,
+          rationale: "",
+        }}
+        onStart={startFit}
+        resourceId={resourceId}
+        onJumpToSegment={seekToSegment}
+      />
+    ) : null;
+
   return (
-    <section className="grid gap-4 md:grid-cols-[5.5rem_minmax(0,1fr)]">
-      <div className="flex items-center gap-2 md:block">
-        <div className="text-primary font-mono text-sm font-semibold">{number}</div>
-        <div className="desk-kicker md:mt-2">{title}</div>
-      </div>
-      <div className="min-w-0">{children}</div>
-    </section>
+    <FirstOpenedResourceLayout
+      resource={resourceSummary}
+      player={player}
+      candidatesStatus={<CandidatesStatus state={candidatesState} />}
+      outcomeSelection={outcomeSelectionView}
+      calibration={calibrationView}
+      fitControl={fitControl}
+      onImportAnother={onReset}
+    />
   );
 }
 
@@ -985,6 +942,146 @@ type ComputedFitSectionState = {
   refreshFailureMessage?: string;
 };
 
+function ComputedFitWatchPlan({
+  fitState,
+  currentCalibration,
+  currentOutcome,
+  onStart,
+  resourceId,
+  onJumpToSegment,
+  resource,
+  player,
+  onImportAnother,
+}: {
+  fitState: ComputedFitSectionState;
+  currentCalibration: CalibrationState;
+  currentOutcome: { label: string; bloomLevel: string; rationale: string };
+  onStart: () => void;
+  resourceId: string;
+  onJumpToSegment?: (startSeconds: number) => void;
+  resource: ResourceSummary;
+  player: React.ReactNode;
+  onImportAnother?: () => void;
+}) {
+  const snapshotBasis =
+    fitState.analysisSnapshot?.basis ??
+    buildAnalysisSnapshotBasis({
+      outcome: fitState.outcomeSnapshot,
+      calibration: fitState.calibrationSnapshot,
+    });
+  const snapshotStaleness = getAnalysisSnapshotStaleness(snapshotBasis, {
+    outcome: currentOutcome,
+    calibration: currentCalibration,
+  });
+  const staleReasons = Array.from(
+    new Set([
+      ...(fitState.isFallbackStale ? (["outcome"] as const) : []),
+      ...snapshotStaleness.reasons,
+    ]),
+  );
+  const isStale = fitState.isFallbackStale || snapshotStaleness.isStale;
+  const snapshotOutcomeLabel = snapshotBasis.outcome.label;
+  const snapshotBloomLevel = snapshotBasis.outcome.bloomLevel as BloomLevel;
+  const evidenceDesign = buildEvidenceDesign({
+    primaryOutcomeLabel: snapshotOutcomeLabel,
+    bloomLevel: snapshotBloomLevel,
+    fit: fitState.fit,
+  });
+  const evidenceItems = buildEvidenceQueueItems({
+    resourceId,
+    design: evidenceDesign,
+  });
+  const firstRecommendedSegment = fitState.fit.topRecommendedSegmentIndexes
+    .map((index) => fitState.fit.segments[index])
+    .find((segment) => Boolean(segment));
+  const firstSegmentStartLabel = firstRecommendedSegment
+    ? formatTimestamp(firstRecommendedSegment.startSeconds)
+    : undefined;
+
+  const secondaryAnalysis = (
+    <>
+      <AnalysisSnapshotNotice
+        basis={snapshotBasis}
+        isStale={isStale}
+        reasons={staleReasons}
+        isRefreshing={fitState.isRefreshing ?? false}
+        onRefresh={onStart}
+      />
+      {fitState.refreshFailureMessage && (
+        <>
+          <Separator />
+          <div
+            role="status"
+            className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm"
+          >
+            <p className="font-medium text-destructive">Refresh did not complete</p>
+            <p className="mt-1 text-muted-foreground">
+              Keeping the prior guidance visible. {fitState.refreshFailureMessage}
+            </p>
+          </div>
+        </>
+      )}
+      <Separator />
+      <LearningQueuePanel
+        resourceId={resourceId}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+        fit={fitState.fit}
+        extraItems={evidenceItems}
+      />
+      <Separator />
+      <EvidenceDesignPanel
+        design={evidenceDesign}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+      />
+      <Separator />
+      <LearningGapsPanel
+        resourceId={resourceId}
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+        fit={fitState.fit}
+        calibration={fitState.calibrationSnapshot}
+      />
+      <Separator />
+      <EvidenceAssessmentPanel
+        primaryOutcomeLabel={snapshotOutcomeLabel}
+        evidenceDesign={evidenceDesign}
+      />
+    </>
+  );
+
+  return (
+    <FitReadyResourceLayout
+      resource={resource}
+      outcomeLabel={snapshotOutcomeLabel}
+      watchValueLabel={VERDICT_LABEL[fitState.fit.wholeResourceFit.verdict]}
+      firstSegmentStartLabel={firstSegmentStartLabel}
+      onStartWatching={
+        firstRecommendedSegment && onJumpToSegment
+          ? () => onJumpToSegment(firstRecommendedSegment.startSeconds)
+          : undefined
+      }
+      player={player}
+      segmentList={
+        <ResourceSegmentList
+          fit={fitState.fit}
+          onJumpToSegment={onJumpToSegment}
+        />
+      }
+      whyWorthTime={
+        <>
+          <p>{fitState.fit.wholeResourceFit.rationale}</p>
+          {fitState.fit.wholeResourceFit.salvageNote && (
+            <p className="mt-2">
+              {fitState.fit.wholeResourceFit.salvageNote}
+            </p>
+          )}
+        </>
+      }
+      secondaryAnalysis={secondaryAnalysis}
+      onImportAnother={onImportAnother}
+    />
+  );
+}
+
 function ComputedFitSection({
   fitState,
   currentCalibration,
@@ -1038,11 +1135,8 @@ function ComputedFitSection({
         isRefreshing={fitState.isRefreshing ?? false}
         onRefresh={onStart}
       />
-      <ResourceFitPanel
+      <ResourceSegmentList
         fit={fitState.fit}
-        isStale={isStale}
-        onRecompute={onStart}
-        isRecomputing={fitState.isRefreshing ?? false}
         onJumpToSegment={onJumpToSegment}
       />
       {fitState.refreshFailureMessage && (
