@@ -853,6 +853,29 @@ const CANDIDATE_STATUS_LABEL: Record<OutcomeSelectionCandidate["status"], string
   extension: "Extension",
 };
 
+const CANDIDATE_STATUS_RANK: Record<OutcomeSelectionCandidate["status"], number> = {
+  supported: 0,
+  partial: 1,
+  extension: 2,
+};
+
+export function selectFirstOpenedPreviewCandidates(
+  model: OutcomeSelectionModel,
+  limit = 3,
+): OutcomeSelectionCandidate[] {
+  return model.groups
+    .flatMap((group) => group.candidates)
+    .map((candidate, index) => ({ candidate, index }))
+    .sort(
+      (a, b) =>
+        CANDIDATE_STATUS_RANK[a.candidate.status] -
+          CANDIDATE_STATUS_RANK[b.candidate.status] ||
+        a.index - b.index,
+    )
+    .slice(0, limit)
+    .map(({ candidate }) => candidate);
+}
+
 function FirstOpenedOutcomePreview({
   model,
   selection,
@@ -870,12 +893,7 @@ function FirstOpenedOutcomePreview({
   onRefinedLabelChange: (label: string) => void;
   fullOutcomeSelection: React.ReactNode;
 }) {
-  const allCandidates = model.groups.flatMap((group) => group.candidates);
-  const strongestCandidates = allCandidates
-    .filter((candidate) => candidate.status === "supported" || candidate.status === "partial")
-    .slice(0, 3);
-  const previewCandidates =
-    strongestCandidates.length > 0 ? strongestCandidates : allCandidates.slice(0, 3);
+  const previewCandidates = selectFirstOpenedPreviewCandidates(model);
   const primaryCandidateId = selection.primaryOutcome?.candidateId ?? null;
   const secondaryCandidateIds = new Set(
     selection.secondaryOutcomes.map((outcome) => outcome.candidateId),

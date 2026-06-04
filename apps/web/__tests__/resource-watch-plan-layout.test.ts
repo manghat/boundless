@@ -6,6 +6,7 @@ import {
   FitReadyResourceLayout,
   type ResourceSummary,
 } from "@/components/resource-watch-plan-layout";
+import { selectFirstOpenedPreviewCandidates } from "@/components/resource-workbench";
 
 const resource: ResourceSummary = {
   title: "Hermes Desktop Quickstart",
@@ -20,6 +21,42 @@ const resource: ResourceSummary = {
 };
 
 describe("Resource watch plan layouts", () => {
+  it("ranks first-opened preview candidates by strength before slicing", () => {
+    const preview = selectFirstOpenedPreviewCandidates({
+      groups: [
+        {
+          bloomLevel: "understand",
+          candidates: [
+            {
+              id: "partial-earlier",
+              label: "Earlier partial candidate",
+              bloomLevel: "understand",
+              status: "partial",
+              rationale: "Appears first in grouped display order.",
+            },
+          ],
+        },
+        {
+          bloomLevel: "apply",
+          candidates: [
+            {
+              id: "supported-later",
+              label: "Later supported candidate",
+              bloomLevel: "apply",
+              status: "supported",
+              rationale: "Appears later but is stronger.",
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(preview.map((candidate) => candidate.id)).toEqual([
+      "supported-later",
+      "partial-earlier",
+    ]);
+  });
+
   it("renders the first-opened resource state with player, setup rail, candidates, and details", () => {
     const html = renderToStaticMarkup(
       createElement(FirstOpenedResourceLayout, {
