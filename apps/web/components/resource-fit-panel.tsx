@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import type { ResourceFitOutput } from "@broadly/ai-tasks";
 
-function formatTimestamp(seconds: number): string {
+export function formatTimestamp(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-const VERDICT_LABEL: Record<ResourceFitOutput["wholeResourceFit"]["verdict"], string> = {
+export const VERDICT_LABEL: Record<ResourceFitOutput["wholeResourceFit"]["verdict"], string> = {
   high: "High fit",
   partial: "Partial fit",
   low: "Low fit",
@@ -45,21 +45,6 @@ function ConfidenceChip({ confidence }: { confidence: "low" | "medium" | "high" 
   );
 }
 
-function SeverityDot({ severity }: { severity: "minor" | "moderate" | "significant" }) {
-  const color =
-    severity === "significant"
-      ? "bg-orange-500"
-      : severity === "moderate"
-        ? "bg-amber-400"
-        : "bg-muted-foreground/50";
-  return (
-    <span
-      aria-label={`${severity} gap`}
-      className={`inline-block size-2 rounded-full ${color}`}
-    />
-  );
-}
-
 export function ResourceFitPanel({
   fit,
   isStale,
@@ -75,13 +60,7 @@ export function ResourceFitPanel({
    * action that seeks the embedded player to the segment start. */
   onJumpToSegment?: (startSeconds: number) => void;
 }) {
-  const [skipExpanded, setSkipExpanded] = useState(false);
-  const { wholeResourceFit, segments, topRecommendedSegmentIndexes, coverageGaps } = fit;
-  const recommended = topRecommendedSegmentIndexes
-    .map((i) => ({ seg: segments[i], idx: i }))
-    .filter((x): x is { seg: NonNullable<typeof x.seg>; idx: number } => Boolean(x.seg));
-  const partial = segments.filter((s) => s.fit === "partial");
-  const skipped = segments.filter((s) => s.fit === "skip");
+  const { wholeResourceFit } = fit;
 
   return (
     <section className="space-y-4" aria-labelledby="resource-fit-title">
@@ -131,6 +110,30 @@ export function ResourceFitPanel({
         )}
       </div>
 
+      <ResourceSegmentList fit={fit} onJumpToSegment={onJumpToSegment} />
+    </section>
+  );
+}
+
+export function ResourceSegmentList({
+  fit,
+  onJumpToSegment,
+}: {
+  fit: ResourceFitOutput;
+  /** When provided, recommended and partial segments render a jump-to-segment
+   * action that seeks the embedded player to the segment start. */
+  onJumpToSegment?: (startSeconds: number) => void;
+}) {
+  const [skipExpanded, setSkipExpanded] = useState(false);
+  const { segments, topRecommendedSegmentIndexes } = fit;
+  const recommended = topRecommendedSegmentIndexes
+    .map((i) => ({ seg: segments[i], idx: i }))
+    .filter((x): x is { seg: NonNullable<typeof x.seg>; idx: number } => Boolean(x.seg));
+  const partial = segments.filter((s) => s.fit === "partial");
+  const skipped = segments.filter((s) => s.fit === "skip");
+
+  return (
+    <>
       {recommended.length > 0 && (
         <>
           <Separator />
@@ -284,27 +287,6 @@ export function ResourceFitPanel({
           </div>
         </>
       )}
-
-      {coverageGaps.length > 0 && (
-        <>
-          <Separator />
-          <div className="space-y-2" data-testid="resource-fit-gaps">
-            <h3 className="desk-kicker">
-              After this resource, you&apos;ll still need to learn
-            </h3>
-            <ul className="space-y-1.5">
-              {coverageGaps.map((gap, i) => (
-                <li key={i} className="flex items-start gap-2 text-sm">
-                  <span className="pt-1.5">
-                    <SeverityDot severity={gap.severity} />
-                  </span>
-                  <span>{gap.description}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </>
-      )}
-    </section>
+    </>
   );
 }

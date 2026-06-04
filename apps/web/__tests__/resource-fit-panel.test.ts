@@ -5,7 +5,10 @@ import {
   resourceFitHighFitFixture,
   resourceFitPartialFitFixture,
 } from "@broadly/ai-tasks";
-import { ResourceFitPanel } from "@/components/resource-fit-panel";
+import {
+  ResourceFitPanel,
+  ResourceSegmentList,
+} from "@/components/resource-fit-panel";
 
 function render(html: React.ReactElement): string {
   return renderToStaticMarkup(html);
@@ -98,5 +101,31 @@ describe("ResourceFitPanel rendering", () => {
     // Collapsed by default: the skip rationale text shouldn't be in the
     // initial server render.
     expect(html).not.toContain("60-second sponsor break");
+  });
+
+  it("renders a segment-focused list without duplicating the fit verdict summary", () => {
+    const html = render(
+      createElement(ResourceSegmentList, {
+        fit: resourceFitPartialFitFixture,
+        onJumpToSegment: () => {},
+      }),
+    );
+
+    expect(html).toContain('data-testid="resource-fit-recommended"');
+    expect(html).toContain('data-testid="resource-fit-partial"');
+    expect(html).toContain('data-testid="jump-to-segment"');
+    expect(html).not.toContain('data-testid="resource-fit-verdict"');
+    expect(html).not.toContain("Resource Fit");
+  });
+
+  it("keeps coverage gaps out of the primary segment-focused list", () => {
+    const html = render(
+      createElement(ResourceSegmentList, {
+        fit: resourceFitHighFitFixture,
+      }),
+    );
+
+    expect(html).not.toContain('data-testid="resource-fit-gaps"');
+    expect(html).not.toContain("Practice problems with feedback");
   });
 });
