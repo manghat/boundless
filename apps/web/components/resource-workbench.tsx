@@ -1,36 +1,36 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ClipboardList, Compass, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { OutcomeSelectionPanel } from "@/components/outcome-selection-panel";
 import { LearnerCalibration } from "@/components/learner-calibration";
-import { ResourceFitPanel } from "@/components/resource-fit-panel";
-import { LearningQueuePanel } from "@/components/learning-queue-panel";
 import {
   EmbeddedYouTubePlayer,
   ResourcePlaybackUnavailable,
   type YouTubePlayerHandle,
 } from "@/components/embedded-youtube-player";
-import { EvidenceDesignPanel } from "@/components/evidence-design-panel";
-import { LearningGapsPanel } from "@/components/learning-gaps-panel";
-import { EvidenceAssessmentPanel } from "@/components/evidence-assessment-panel";
+import type { ComputedFitSectionState } from "@/components/computed-fit-section";
 import { EMPTY_CALIBRATION, isCalibrationComplete, type CalibrationState } from "@/lib/calibration";
-import {
-  buildAnalysisSnapshotBasis,
-  formatSnapshotBasisSummary,
-  getAnalysisSnapshotStaleness,
-  type AnalysisSnapshotBasis,
-} from "@/lib/analysis-snapshot";
+import type { AnalysisSnapshotBasis } from "@/lib/analysis-snapshot";
 import {
   applyProjectionUpdateVersion,
   subscribeToProjectionUpdates,
 } from "@/lib/projection-updates";
 import { demoOutcomeCandidateGeneration } from "@/lib/demo-outcome-candidates";
-import { buildEvidenceDesign, buildEvidenceQueueItems } from "@/lib/evidence-design";
 import type { IngestedResource } from "@/lib/ingest";
+
+// Later-stage workbench panels (Resource Fit details, Learning Queue, evidence
+// design, learning gaps, evidence assessment) are deferred to a lazily-loaded
+// chunk so they stay out of the initial workbench bundle. They only mount once
+// Resource Fit results are available (#76).
+const ComputedFitSection = lazy(() =>
+  import("@/components/computed-fit-section").then((m) => ({
+    default: m.ComputedFitSection,
+  })),
+);
 
 function outcomeCandidatesProjectionKey(resourceId: string): string {
   return `outcome-candidates:${resourceId}`;
@@ -47,11 +47,9 @@ import {
   selectPrimaryOutcome,
 } from "@/lib/outcome-selection";
 import { deriveOutcomeId } from "@/lib/resource-fit/outcome-id";
-import {
-  evidenceDesignFixture,
-  type BloomLevel,
-  type OutcomeCandidateGenerationOutput,
-  type ResourceFitOutput,
+import type {
+  OutcomeCandidateGenerationOutput,
+  ResourceFitOutput,
 } from "@broadly/ai-tasks";
 
 function formatDuration(seconds: number | null): string {
@@ -905,14 +903,16 @@ function FitSection({
 
   if (visibleComputedFit) {
     return (
-      <ComputedFitSection
-        fitState={visibleComputedFit}
-        currentCalibration={currentCalibration}
-        currentOutcome={currentOutcome}
-        onStart={onStart}
-        resourceId={resourceId}
-        onJumpToSegment={onJumpToSegment}
-      />
+      <Suspense fallback={<FitPanelsFallback />}>
+        <ComputedFitSection
+          fitState={visibleComputedFit}
+          currentCalibration={currentCalibration}
+          currentOutcome={currentOutcome}
+          onStart={onStart}
+          resourceId={resourceId}
+          onJumpToSegment={onJumpToSegment}
+        />
+      </Suspense>
     );
   }
 
@@ -973,169 +973,23 @@ function FitSection({
   );
 }
 
-type ComputedFitSectionState = {
-  kind: "computed";
-  outcomeId: string;
-  outcomeSnapshot: { label: string; bloomLevel: string; rationale: string };
-  analysisSnapshot: { basis: AnalysisSnapshotBasis };
-  isFallbackStale: boolean;
-  fit: ResourceFitOutput;
-  calibrationSnapshot: CalibrationState;
-  projectionVersion: number;
-  isRefreshing?: boolean;
-  refreshFailureMessage?: string;
-};
-
-function ComputedFitSection({
-  fitState,
-  currentCalibration,
-  currentOutcome,
-  onStart,
-  resourceId,
-  onJumpToSegment,
-}: {
-  fitState: ComputedFitSectionState;
-  currentCalibration: CalibrationState;
-  currentOutcome: { label: string; bloomLevel: string; rationale: string };
-  onStart: () => void;
-  resourceId: string;
-  onJumpToSegment?: (startSeconds: number) => void;
-}) {
-  const snapshotBasis =
-    fitState.analysisSnapshot?.basis ??
-    buildAnalysisSnapshotBasis({
-      outcome: fitState.outcomeSnapshot,
-      calibration: fitState.calibrationSnapshot,
-    });
-  const snapshotStaleness = getAnalysisSnapshotStaleness(snapshotBasis, {
-    outcome: currentOutcome,
-    calibration: currentCalibration,
-  });
-  const staleReasons = Array.from(
-    new Set([
-      ...(fitState.isFallbackStale ? (["outcome"] as const) : []),
-      ...snapshotStaleness.reasons,
-    ]),
-  );
-  const isStale = fitState.isFallbackStale || snapshotStaleness.isStale;
-  const snapshotOutcomeLabel = snapshotBasis.outcome.label;
-  const snapshotBloomLevel = snapshotBasis.outcome.bloomLevel as BloomLevel;
-  const evidenceDesign = buildEvidenceDesign({
-    primaryOutcomeLabel: snapshotOutcomeLabel,
-    bloomLevel: snapshotBloomLevel,
-    fit: fitState.fit,
-  });
-  const evidenceItems = buildEvidenceQueueItems({
-    resourceId,
-    design: evidenceDesign,
-  });
-
-  return (
-    <div className="space-y-6">
-      <AnalysisSnapshotNotice
-        basis={snapshotBasis}
-        isStale={isStale}
-        reasons={staleReasons}
-        isRefreshing={fitState.isRefreshing ?? false}
-        onRefresh={onStart}
-      />
-      <ResourceFitPanel
-        fit={fitState.fit}
-        isStale={isStale}
-        onRecompute={onStart}
-        isRecomputing={fitState.isRefreshing ?? false}
-        onJumpToSegment={onJumpToSegment}
-      />
-      {fitState.refreshFailureMessage && (
-        <div
-          role="status"
-          className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm"
-        >
-          <p className="font-medium text-destructive">Refresh did not complete</p>
-          <p className="mt-1 text-muted-foreground">
-            Keeping the prior guidance visible. {fitState.refreshFailureMessage}
-          </p>
-        </div>
-      )}
-      <Separator />
-      <LearningQueuePanel
-        resourceId={resourceId}
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-        fit={fitState.fit}
-        extraItems={evidenceItems}
-      />
-      <Separator />
-      <EvidenceDesignPanel
-        design={evidenceDesign}
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-      />
-      <Separator />
-      <LearningGapsPanel
-        resourceId={resourceId}
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-        fit={fitState.fit}
-        calibration={fitState.calibrationSnapshot}
-      />
-      <Separator />
-      <EvidenceAssessmentPanel
-        primaryOutcomeLabel={snapshotOutcomeLabel}
-        evidenceDesign={evidenceDesignFixture}
-      />
-    </div>
-  );
-}
-
-function AnalysisSnapshotNotice({
-  basis,
-  isStale,
-  reasons,
-  isRefreshing,
-  onRefresh,
-}: {
-  basis: AnalysisSnapshotBasis;
-  isStale: boolean;
-  reasons: readonly string[];
-  isRefreshing: boolean;
-  onRefresh: () => void;
-}) {
-  const uniqueReasons = Array.from(new Set(reasons));
-  const reasonText =
-    uniqueReasons.length > 0
-      ? ` Current ${uniqueReasons.join(" and ")} differs from this snapshot.`
-      : "";
-
+/**
+ * Stable fallback shown while the deferred Resource Fit / downstream panels
+ * chunk loads. Keeps the layout from collapsing during the lazy import.
+ */
+function FitPanelsFallback() {
   return (
     <div
-      data-testid="analysis-snapshot-basis"
-      className={
-        isStale
-          ? "rounded-md border border-chart-3/60 bg-chart-3/10 p-3 text-sm"
-          : "desk-panel-muted p-3 text-sm"
-      }
+      aria-live="polite"
+      data-testid="fit-panels-loading"
+      className="space-y-3"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="font-medium">
-            {isStale ? "Earlier analysis snapshot" : "Analysis snapshot basis"}
-          </p>
-          <p className="text-muted-foreground leading-6">
-            {formatSnapshotBasisSummary(basis)}
-            {reasonText}
-          </p>
-        </div>
-        {isStale && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 gap-2"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-          >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            {isRefreshing ? "Refreshing…" : "Refresh this resource"}
-          </Button>
-        )}
+      <h2 className="text-lg font-semibold">Resource Fit</h2>
+      <div className="desk-panel-muted flex items-center gap-2 p-3 text-sm">
+        <span className="bg-primary inline-block size-2 animate-pulse rounded-full" />
+        <span className="text-muted-foreground">Preparing your fit results…</span>
       </div>
     </div>
   );
 }
+
