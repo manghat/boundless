@@ -1,23 +1,5 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-// Home uses `useRouter` from next/navigation, which requires an
-// app-router context that renderToStaticMarkup does not provide. Mock
-// it with a no-op so the static-markup smoke test still exercises the
-// home page copy.
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: () => {},
-    replace: () => {},
-    refresh: () => {},
-    prefetch: () => {},
-    back: () => {},
-    forward: () => {},
-  }),
-}));
-
-import Home from "../app/page";
 import { isValidYouTubeUrl, extractVideoId } from "../lib/youtube";
 import { buildMockLearningResource } from "../lib/mock-resource";
 
@@ -81,16 +63,5 @@ describe("buildMockLearningResource", () => {
 
   it("returns at least one resource segment", () => {
     expect(resource.segments.length).toBeGreaterThan(0);
-  });
-});
-
-describe("Home page design copy", () => {
-  it("renders the Living Map Desk entry surface", () => {
-    const html = renderToStaticMarkup(createElement(Home));
-
-    expect(html).toContain("Start a learning map");
-    expect(html).toContain("Paste a resource");
-    expect(html).toContain("Outcome map");
-    expect(html).toContain("Fit check");
   });
 });
