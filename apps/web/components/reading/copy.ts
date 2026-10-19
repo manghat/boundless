@@ -26,6 +26,14 @@ export const SEGMENT_KIND: Record<SegmentKind, { label: string; tone: SegmentTon
   outro: { label: "Wrap-up", tone: "frame" },
 };
 
+/**
+ * Safe lookup. While the understanding streams in, `kind` can be a partial
+ * string ("demon…") or, from a future model, a kind we don't know yet.
+ */
+export function segmentKind(kind: string | null | undefined): { label: string; tone: SegmentTone } | undefined {
+  return kind && Object.hasOwn(SEGMENT_KIND, kind) ? SEGMENT_KIND[kind as SegmentKind] : undefined;
+}
+
 export const TONE_LABEL: Record<SegmentTone, string> = {
   teach: "Explanation",
   show: "Shown on screen",

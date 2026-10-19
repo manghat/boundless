@@ -4,7 +4,7 @@ import { Eye, Play } from "lucide-react";
 import type { SegmentKind } from "@/lib/learning/schemas";
 import { formatTime } from "@/lib/learning/map";
 import { cn } from "@/lib/cn";
-import { SEGMENT_KIND, TONE_LABEL, type SegmentTone } from "./copy";
+import { segmentKind, TONE_LABEL, type SegmentTone } from "./copy";
 
 export type PartialSegment =
   | {
@@ -81,8 +81,8 @@ export function SegmentRibbon({
   const total = Math.max(knownDuration ?? 0, maxEnd, 1);
   const activeIdx = hover ?? pinned;
   const active = ready.find((s) => s.i === activeIdx) ?? null;
-  const demos = ready.filter((s) => s.kind && SEGMENT_KIND[s.kind].tone === "show").length;
-  const tonesPresent = Array.from(new Set(ready.map((s) => (s.kind ? SEGMENT_KIND[s.kind].tone : "teach")))) as SegmentTone[];
+  const demos = ready.filter((s) => segmentKind(s.kind)?.tone === "show").length;
+  const tonesPresent = Array.from(new Set(ready.map((s) => (segmentKind(s.kind)?.tone ?? "teach")))) as SegmentTone[];
 
   const toggle = (i: number) => setPinned((cur) => (cur === i ? null : i));
 
@@ -106,7 +106,7 @@ export function SegmentRibbon({
         ) : (
           <div className="relative h-11">
             {ready.map((s, n) => {
-              const tone = s.kind ? SEGMENT_KIND[s.kind].tone : "teach";
+              const tone = segmentKind(s.kind)?.tone ?? "teach";
               const left = (s.start / total) * 100;
               const width = Math.max(((s.end - s.start) / total) * 100, 0.4);
               const isActive = activeIdx === s.i;
@@ -132,7 +132,7 @@ export function SegmentRibbon({
                     }}
                     tabIndex={rove === n ? 0 : -1}
                     aria-pressed={pinned === s.i}
-                    aria-label={`${formatTime(s.start)} to ${formatTime(s.end)}: ${s.title ?? "Next stretch"}${s.kind ? `, ${SEGMENT_KIND[s.kind].label}` : ""}`}
+                    aria-label={`${formatTime(s.start)} to ${formatTime(s.end)}: ${s.title ?? "Next stretch"}${segmentKind(s.kind) ? `, ${segmentKind(s.kind)!.label}` : ""}`}
                     onMouseEnter={() => setHover(s.i)}
                     onMouseLeave={() => setHover((h) => (h === s.i ? null : h))}
                     onFocus={() => {
@@ -187,15 +187,15 @@ export function SegmentRibbon({
               <span className="eyebrow">
                 {formatTime(active.start)} – {formatTime(active.end)} · {minutes(active.end - active.start)}
               </span>
-              {active.kind && (
+              {segmentKind(active.kind) && (
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
-                    SEGMENT_KIND[active.kind].tone === "show" ? "bg-ember-wash text-ember-deep" : "bg-paper-deep text-ink-soft",
+                    segmentKind(active.kind)?.tone === "show" ? "bg-ember-wash text-ember-deep" : "bg-paper-deep text-ink-soft",
                   )}
                 >
-                  {SEGMENT_KIND[active.kind].tone === "show" && <Play className="size-2.5 fill-current" aria-hidden />}
-                  {SEGMENT_KIND[active.kind].label}
+                  {segmentKind(active.kind)?.tone === "show" && <Play className="size-2.5 fill-current" aria-hidden />}
+                  {segmentKind(active.kind)?.label}
                 </span>
               )}
             </p>
@@ -258,7 +258,7 @@ export function SegmentRibbon({
                 <span className="pt-0.5 font-mono text-xs text-ink-faint">{formatTime(s.start)}</span>
                 <span>
                   <span className="text-[0.9375rem] font-medium">{s.title}</span>
-                  {s.kind && <span className="ml-2 text-xs text-ink-faint">{SEGMENT_KIND[s.kind].label}</span>}
+                  {segmentKind(s.kind) && <span className="ml-2 text-xs text-ink-faint">{segmentKind(s.kind)!.label}</span>}
                   {s.summary && <span className="mt-0.5 block text-sm leading-relaxed text-ink-soft">{s.summary}</span>}
                 </span>
               </li>

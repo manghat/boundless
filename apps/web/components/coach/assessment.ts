@@ -4,7 +4,7 @@
  * exactly what the server will later honour.
  */
 import type { DeepPartial } from "ai";
-import type { EvidenceAssessment, MapProgress, ProgressState } from "@/lib/learning/schemas";
+import { progressState, type EvidenceAssessment, type MapProgress, type ProgressState } from "@/lib/learning/schemas";
 
 /** An assessment as it arrives from a stream: every field may still be missing. */
 export type PartialAssessment = DeepPartial<EvidenceAssessment>;
@@ -63,7 +63,9 @@ export function normalizeAssessment<T extends PartialAssessment>(input: T, known
 export function completeProposals(assessment: PartialAssessment | undefined): (ProgressUpdate & { reason: string })[] {
   const out: (ProgressUpdate & { reason: string })[] = [];
   for (const u of assessment?.proposedUpdates ?? []) {
-    if (u?.nodeId && u.to && typeof u.reason === "string") out.push({ nodeId: u.nodeId, to: u.to, reason: u.reason });
+    // Validate `to` strictly: a half-streamed value ("demonstr…") must not pass.
+    const to = progressState.safeParse(u?.to);
+    if (u?.nodeId && to.success && typeof u.reason === "string") out.push({ nodeId: u.nodeId, to: to.data, reason: u.reason });
   }
   return out;
 }

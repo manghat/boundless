@@ -215,7 +215,9 @@ export function ConceptConstellation({
             const b = pos[e.to];
             if (!a || !b) return null;
             const dim = related ? !(related.has(e.from) && related.has(e.to) && (e.from === activeId || e.to === activeId)) : false;
-            const style = EDGE_STYLE[e.type];
+            // Mid-stream an edge type can be half-written ("prereq…"): wait for it.
+            const style = Object.hasOwn(EDGE_STYLE, e.type) ? EDGE_STYLE[e.type] : undefined;
+            if (!style) return null;
             let { x: x2, y: y2 } = b;
             if (e.type === "prerequisite") {
               const dx = b.x - a.x;
@@ -255,7 +257,7 @@ export function ConceptConstellation({
                 tabIndex={0}
                 role="button"
                 aria-pressed={pinned === n.id}
-                aria-label={`${n.label}${n.role ? `, ${ROLE_WORD[n.role]}` : ""}`}
+                aria-label={`${n.label}${n.role && Object.hasOwn(ROLE_WORD, n.role) ? `, ${ROLE_WORD[n.role]}` : ""}`}
                 className="cursor-pointer outline-none"
                 onMouseEnter={() => setHover(n.id)}
                 onMouseLeave={() => setHover((h) => (h === n.id ? null : h))}
@@ -321,7 +323,7 @@ export function ConceptConstellation({
           <div className="max-w-xl">
             <p className="flex flex-wrap items-baseline gap-x-3">
               <span className="display text-xl font-medium">{active.label}</span>
-              {active.role && <span className="eyebrow">{ROLE_WORD[active.role]}</span>}
+              {active.role && Object.hasOwn(ROLE_WORD, active.role) && <span className="eyebrow">{ROLE_WORD[active.role]}</span>}
             </p>
             {active.description && <p className="mt-1 text-[0.9375rem] leading-relaxed text-ink-soft">{active.description}</p>}
           </div>
