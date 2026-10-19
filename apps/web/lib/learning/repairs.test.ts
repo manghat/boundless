@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import type { EvidenceAssessment, ResourceSegment } from "./schemas";
+import { MAX_REPAIRS_PER_READ, recheckClears, repairQueueItems, repairsToCreate, teachingSegment, withRepairsFirst, type TeachingSource } from "./repairs";
+
+const seg = (start: number, end: number, conceptIds: string[]): ResourceSegment => ({
+  start,
+  end,
+  title: `${start}-${end}`,
+  summary: "",
+  kind: "concept",
+  conceptIds,
+  onScreen: null,
+});
+
+const assessment = (over: Partial<EvidenceAssessment> = {}): EvidenceAssessment => ({
+  headline: "h",
+  demonstrated: [],
+  rubric: [],
+  misconceptions: [],
+  proposedUpdates: [],
+  nextStep: "n",
+  ...over,
+});
+
+const m = (nodeId: string | null, belief = "b", repair = "r") => ({ nodeId, belief, repair });
+
+describe("repairsToCreate", () => {
+  it("keeps one open repair per node", () => {
+    const out = repairsToCreate([m("a"), m("a", "other"), m("b")], [{ nodeId: "b", belief: "old" }]);
+    expect(out.map((x) => x.nodeId)).toEqual(["a"]);
+  });
+
+  it("dedupes nodeless repairs by belief, ignoring case and spacing", () => {
+    const out = repairsToCreate([m(null, "Weights  are fixed"), m(null, "weights are fixed"), m(null, "Bias is optional")], [{ nodeId: null, belief: "bias is optional" }]);
+    expect(out.map((x) => x.belief)).toEqual(["Weights  are fixed"]);
+  });
+
+  it("drops empty entries and caps how many one read creates", () => {
+    expect(repairsToCreate([m("a", " "), m("b", "x", "")], [])).toEqual([]);
+    const many = ["a", "b", "c", "d", "e"].map((id) => m(id));
+    expect(repairsToCreate(many, [])).toHaveLength(MAX_REPAIRS_PER_READ);
+  });
+});
+
+describe("recheckClears", () => {
+  it("clears a node repair only when the node is shown solidly", () => {
+    const shown = (strength: "emerging" | "solid" | "strong", nodeId = "a") => assessment({ demonstrated: [{ nodeId, strength, quote: "q" }] });
+    expect(recheckClears({ nodeId: "a" }, shown("solid"))).toBe(true);
+    expect(recheckClears({ nodeId: "a" }, shown("strong"))).toBe(true);
+    expect(recheckClears({ nodeId: "a" }, shown("emerging"))).toBe(false);
+    expect(recheckClears({ nodeId: "a" }, shown("strong", "b"))).toBe(false);
+  });
+
+  it("clears a nodeless repair when something is shown and nothing new is suspected", () => {
+    const shown = assessment({ rubric: [{ criterion: "c", status: "shown", note: "n" }] });
+    expect(recheckClears({ nodeId: null }, shown)).toBe(true);
+    expect(recheckClears({ nodeId: null }, { ...shown, misconceptions: [m(null)] })).toBe(false);
+    expect(recheckClears({ nodeId: null }, assessment())).toBe(false);
+  });
+});
+
+describe("teachingSegment", () => {
+  const sources: TeachingSource[] = [
+    {
+      attachmentId: "att-1",
+      resourceTitle: "One",
+      plan: { segments: [{ index: 0, fit: "useful" }, { index: 1, fit: "skip" }, { index: 2, fit: "core" }] },
+      segments: [seg(0, 60, ["a"]), seg(60, 120, ["a"]), seg(120, 240, ["a", "b", "c"])],
+    },
+    {
+      attachmentId: "att-2",
+      resourceTitle: "Two",
+      plan: { segments: [{ index: 0, fit: "core" }, { index: 1, fit: "core" }] },
+      segments: [seg(0, 90, ["a", "b"]), seg(90, 200, ["z"])],
+    },
+  ];
+
+  it("prefers core, then the most focused segment, never a skip", () => {
+    expect(teachingSegment("a", sources)).toMatchObject({ attachmentId: "att-2", index: 0, resourceTitle: "Two" });
+  });
+
+  it("falls back to useful segments when nothing core teaches it", () => {
+    const onlyUseful = [{ ...sources[0]!, plan: { segments: [{ index: 0, fit: "useful" as const }, { index: 1, fit: "skip" as const }] } }];
+    expect(teachingSegment("a", onlyUseful)).toMatchObject({ attachmentId: "att-1", index: 0 });
+  });
+
+  it("breaks ties by attachment then timeline order", () => {
+    const twin = { ...sources[1]!, attachmentId: "att-3" };
+    expect(teachingSegment("b", [sources[1]!, twin])?.attachmentId).toBe("att-2");
+    const sameRes: TeachingSource = { attachmentId: "x", resourceTitle: "X", plan: { segments: [{ index: 0, fit: "core" }, { index: 1, fit: "core" }] }, segments: [seg(0, 1, ["q"]), seg(1, 2, ["q"])] };
+    expect(teachingSegment("q", [sameRes])?.index).toBe(0);
+  });
+
+  it("is null without a node, a plan, or a teaching segment", () => {
+    expect(teachingSegment(null, sources)).toBeNull();
+    expect(teachingSegment("a", [{ ...sources[0]!, plan: null }])).toBeNull();
+    expect(teachingSegment("nowhere", sources)).toBeNull();
+  });
+});
+
+describe("repairQueueItems", () => {
+  const repair = { id: "rep_1", nodeId: "a", activity: "Sketch the forward pass for one pixel." };
+
+  it("looks at the teaching segment first, then a two-minute re-check through the repair id", () => {
+    const items = repairQueueItems(repair, "Activations", { attachmentId: "att-1", resourceTitle: "One", index: 2, segment: seg(120, 240, ["a"]) });
+    expect(items.map((i) => [i.step, i.kind])).toEqual([
+      ["look", "repair"],
+      ["recheck", "repair"],
+    ]);
+    expect(items[0]).toMatchObject({ segmentIndex: 2, minutes: 2, why: repair.activity, attachmentId: "att-1", challengeId: null });
+    expect(items[1]).toMatchObject({ challengeId: "rep_1", minutes: 2, segmentIndex: null, nodeIds: ["a"] });
+    expect(items[0]!.title).toContain("Activations");
+  });
+
+  it("is just the re-check (carrying the activity) when nothing attached teaches the idea", () => {
+    const items = repairQueueItems({ ...repair, nodeId: null }, null, null);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ step: "recheck", attachmentId: null, nodeIds: [] });
+    expect(items[0]!.why).toContain(repair.activity);
+    expect(items[0]!.title).toContain("this idea");
+  });
+
+  it("never phrases a repair as being wrong", () => {
+    const text = repairQueueItems(repair, "Activations", null)
+      .flatMap((i) => [i.title, i.why])
+      .join(" ");
+    expect(text).not.toMatch(/wrong|mistake|incorrect|misconception/i);
+  });
+});
+
+describe("withRepairsFirst", () => {
+  it("puts open repair steps ahead of the plan's own steps, keeping both orders", () => {
+    expect(withRepairsFirst(["r1:look", "r1:recheck", "r2:recheck"], ["p1", "p2"])).toEqual(["r1:look", "r1:recheck", "r2:recheck", "p1", "p2"]);
+    expect(withRepairsFirst([], ["p1"])).toEqual(["p1"]);
+  });
+});

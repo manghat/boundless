@@ -22,6 +22,8 @@ import type {
   OutcomeCandidate,
   OutcomePlan,
   ResourceCandidate,
+  RepairClearedBy,
+  RepairStatus,
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
 
@@ -264,6 +266,32 @@ export const resourceCandidates = broadly.table(
   (t) => [index("resource_candidates_outcome_gap").on(t.outcomeId, t.gapId)],
 );
 
+/**
+ * Repair Activities: suspected misconceptions the learner accepted alongside an
+ * Evidence Assessment, kept open until a re-check shows the node or the learner
+ * says they've cleared it up.
+ */
+export const repairs = broadly.table(
+  "repairs",
+  {
+    id: text("id").primaryKey(),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    evidenceId: text("evidence_id").references(() => evidence.id, { onDelete: "set null" }),
+    nodeId: text("node_id"),
+    /** The suspected belief, stated neutrally. Never shown as "you were wrong". */
+    belief: text("belief").notNull(),
+    /** The positive activity that would revise it. */
+    activity: text("activity").notNull(),
+    status: text("status").$type<RepairStatus>().notNull().default("open"),
+    clearedBy: text("cleared_by").$type<RepairClearedBy>(),
+    clearedAt: timestamp("cleared_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("repairs_outcome").on(t.outcomeId, t.status)],
+);
+
 /** A plain learning event log: durable facts for history and future insight. */
 export const learningEvents = broadly.table(
   "learning_events",
@@ -287,3 +315,4 @@ export type Evidence = typeof evidence.$inferSelect;
 export type ConceptLedgerRow = typeof conceptLedger.$inferSelect;
 export type GapFind = typeof gapFinds.$inferSelect;
 export type ResourceCandidateRow = typeof resourceCandidates.$inferSelect;
+export type Repair = typeof repairs.$inferSelect;

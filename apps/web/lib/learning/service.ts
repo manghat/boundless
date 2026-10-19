@@ -8,20 +8,37 @@ import {
   gapFinds,
   learningEvents,
   outcomes,
+  repairs,
   resourceCandidates,
   resources,
   type Attachment,
   type ConceptLedgerRow,
   type GapFind,
   type Outcome,
+  type Repair,
   type Resource,
 } from "@/lib/db";
 import { newId } from "@/lib/id";
-import type { AttachmentFocus, Calibration, CandidateStatus, LearningGap, MapProgress, OutcomeCandidate, OutcomePlan, ProgressState, ResourceCandidate, ResourceUnderstanding } from "./schemas";
+import type {
+  AttachmentFocus,
+  Calibration,
+  CandidateStatus,
+  ChallengeSource,
+  EvidenceAssessment,
+  LearningGap,
+  MapProgress,
+  OutcomeCandidate,
+  OutcomePlan,
+  ProgressState,
+  RepairClearedBy,
+  ResourceCandidate,
+  ResourceUnderstanding,
+} from "./schemas";
 import { canFind, gapTargetHash } from "./finder";
 import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, type LedgerEntry, type LedgerOffer } from "./ledger";
 import { focusPlan } from "./focus";
 import { addCoverage, mergeMaps } from "./map";
+import { recheckClears, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
 
@@ -152,15 +169,17 @@ export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) 
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(eq(attachments.outcomeId, outcomeId))
     .orderBy(attachments.createdAt);
-  const [ev, ledger] = await Promise.all([
+  const [ev, ledger, openRepairs] = await Promise.all([
     db.query.evidence.findMany({ where: eq(evidence.outcomeId, outcomeId), orderBy: desc(evidence.createdAt) }),
     listLedger(learnerId),
+    listOpenRepairs(outcomeId),
   ]);
   return {
     outcome,
     attachments: atts.map((r) => ({ ...r.attachments, resource: r.resources })) as AttachmentWithResource[],
     evidence: ev,
     ledger,
+    repairs: openRepairs,
   };
 }
 
@@ -442,7 +461,7 @@ export async function dismissCandidate(learnerId: string, candidateId: string) {
 
 export async function saveEvidence(
   learnerId: string,
-  input: { id?: string; outcomeId: string; attachmentId: string | null; challengeId: string; challengeSource: import("./schemas").ChallengeSource; messages: { role: "coach" | "learner"; text: string }[]; assessment: import("./schemas").EvidenceAssessment },
+  input: { id?: string; outcomeId: string; attachmentId: string | null; challengeId: string; challengeSource: ChallengeSource; messages: { role: "coach" | "learner"; text: string }[]; assessment: EvidenceAssessment },
 ) {
   await getOutcome(learnerId, input.outcomeId);
   const { id: givenId, ...rest } = input;
@@ -553,4 +572,72 @@ export async function listLedger(learnerId: string, conceptIds?: string[]): Prom
     .orderBy(desc(conceptLedger.reachedAt))
     .limit(200);
   return rows.map((r) => ({ ...toLedgerEntry(r.entry), outcomeLabel: r.outcomeLabel }));
+}
+
+// ---------------------------------------------------------------------------
+// Repair Activities
+// ---------------------------------------------------------------------------
+
+/** Callers have already proven the outcome is the learner's. Oldest first, so the queue stays stable. */
+async function listOpenRepairs(outcomeId: string) {
+  return db.query.repairs.findMany({ where: and(eq(repairs.outcomeId, outcomeId), eq(repairs.status, "open")), orderBy: repairs.createdAt });
+}
+
+export async function getRepair(learnerId: string, repairId: string): Promise<{ repair: Repair; outcome: Outcome }> {
+  const [row] = await db
+    .select()
+    .from(repairs)
+    .innerJoin(outcomes, eq(outcomes.id, repairs.outcomeId))
+    .where(and(eq(repairs.id, repairId), eq(outcomes.learnerId, learnerId)));
+  if (!row) throw new LearningError("We couldn't find that repair.", 404);
+  return { repair: row.repairs, outcome: row.outcomes };
+}
+
+async function clearRepairRow(learnerId: string, repair: Repair, by: RepairClearedBy, evidenceId?: string) {
+  const [row] = await db
+    .update(repairs)
+    .set({ status: "cleared", clearedBy: by, clearedAt: new Date() })
+    .where(and(eq(repairs.id, repair.id), eq(repairs.status, "open")))
+    .returning({ id: repairs.id });
+  if (row) await recordEvent(learnerId, "RepairCleared", { repairId: repair.id, nodeId: repair.nodeId, by, evidenceId: evidenceId ?? null }, repair.outcomeId);
+  return Boolean(row);
+}
+
+/** "I've cleared this up": the learner's word is enough. */
+export async function clearRepair(learnerId: string, repairId: string) {
+  const { repair } = await getRepair(learnerId, repairId);
+  await clearRepairRow(learnerId, repair, "learner");
+}
+
+/**
+ * After the learner accepts a read: a re-check that shows its node clears its
+ * repair, and suspected misconceptions become new repairs (one per node).
+ */
+export async function settleRepairs(
+  learnerId: string,
+  input: { outcomeId: string; evidenceId: string; challengeId: string | null; source: ChallengeSource; assessment: EvidenceAssessment },
+) {
+  const open = await listOpenRepairs(input.outcomeId);
+
+  let cleared: string | null = null;
+  const rechecked = input.source === "repair" ? open.find((r) => r.id === input.challengeId) : undefined;
+  if (rechecked && recheckClears(rechecked, input.assessment) && (await clearRepairRow(learnerId, rechecked, "recheck", input.evidenceId))) {
+    cleared = rechecked.id;
+  }
+
+  const fresh = repairsToCreate(input.assessment.misconceptions, open).map((m) => ({
+    id: newId("rep"),
+    outcomeId: input.outcomeId,
+    evidenceId: input.evidenceId,
+    nodeId: m.nodeId,
+    belief: m.belief.trim(),
+    activity: m.repair.trim(),
+  }));
+  if (fresh.length) {
+    await db.insert(repairs).values(fresh);
+    for (const r of fresh) {
+      await recordEvent(learnerId, "RepairCreated", { repairId: r.id, nodeId: r.nodeId, evidenceId: input.evidenceId }, input.outcomeId);
+    }
+  }
+  return { cleared, created: fresh.map((r) => r.id) };
 }

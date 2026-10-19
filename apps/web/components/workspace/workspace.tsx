@@ -15,7 +15,8 @@ import { CoachPanel } from "@/components/coach/coach-panel";
 import { carryOverOffer } from "@/lib/learning/ledger";
 import { coveringAttachment, gapKey } from "@/lib/learning/focus";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
-import type { Challenge, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
+import { repairQueueItems, teachingSegment, withRepairsFirst } from "@/lib/learning/repairs";
+import type { Challenge, ChallengeSource, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
 import { GapsSection, type PocketEntry, type PocketGap } from "./gaps-section";
 import { MapPanel } from "./map-panel";
@@ -243,7 +244,46 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     [pockets, liveMap.nodes],
   );
 
-  const queue = useMemo<QueueEntry[]>(() => {
+  // Open repairs lead the queue: a look at the segment that best teaches the idea, then a re-check.
+  const [clearedRepairs, setClearedRepairs] = useState<string[]>([]);
+  const repairQueue = useMemo<QueueEntry[]>(() => {
+    const sources = entries.map((e) => ({
+      attachmentId: e.attachment.id,
+      resourceTitle: e.attachment.resource.title,
+      plan: { segments: e.view.segments },
+      segments: e.attachment.resource.segments,
+    }));
+    return data.repairs
+      .filter((r) => !clearedRepairs.includes(r.id))
+      .flatMap((repair) => {
+        const label = repair.nodeId ? (liveMap.nodes.find((n) => n.id === repair.nodeId)?.label ?? null) : null;
+        const teaching = teachingSegment(repair.nodeId, sources);
+        return repairQueueItems(repair, label, teaching).map((item): QueueEntry => ({
+          key: item.id,
+          item,
+          attachmentId: item.attachmentId,
+          resourceTitle: teaching?.resourceTitle ?? null,
+          done: false,
+          action:
+            item.step === "look" && teaching
+              ? { type: "watch", href: `/o/${outcome.id}/watch/${teaching.attachmentId}?t=${Math.round(teaching.segment.start)}` }
+              : { type: "challenge", challenge: repair.recheck, attachmentId: item.attachmentId, source: "repair" },
+          repairId: item.step === "recheck" ? repair.id : undefined,
+        }));
+      });
+  }, [data.repairs, clearedRepairs, entries, liveMap.nodes, outcome.id]);
+
+  const clearRepair = useCallback(
+    async (repairId: string) => {
+      setClearedRepairs((ids) => [...ids, repairId]);
+      const res = await fetch(`/api/repairs/${repairId}/clear`, { method: "POST" }).catch(() => null);
+      if (!res?.ok) setClearedRepairs((ids) => ids.filter((id) => id !== repairId));
+      router.refresh();
+    },
+    [router],
+  );
+
+  const planQueue = useMemo<QueueEntry[]>(() => {
     const gapKeys = new Set(gaps.map((g) => g.key));
     const assessed = evidence.map((e) => ({ challengeId: e.challengeId, assessed: Boolean(e.assessment) }));
     return entries.flatMap((e) =>
@@ -271,6 +311,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
       }),
     );
   }, [entries, gaps, challengeById, evidence, outcome.id]);
+  const queue = useMemo(() => withRepairsFirst(repairQueue, planQueue), [repairQueue, planQueue]);
 
   const evidenceRows = useMemo<EvidenceRow[]>(
     () =>
@@ -322,7 +363,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressSig]);
 
-  const [coach, setCoach] = useState<{ challenge: Challenge; attachmentId: string } | null>(null);
+  const [coach, setCoach] = useState<{ challenge: Challenge; attachmentId: string | null; source: ChallengeSource } | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const onCoachOpenChange = useCallback(
     (open: boolean) => {
@@ -339,8 +380,8 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     },
     [reduce],
   );
-  const openChallenge = useCallback((challenge: Challenge, attachmentId: string) => {
-    setCoach({ challenge, attachmentId });
+  const openChallenge = useCallback((challenge: Challenge, attachmentId: string | null, source: ChallengeSource = "plan") => {
+    setCoach({ challenge, attachmentId, source });
     setCoachOpen(true);
   }, []);
 
@@ -534,6 +575,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
                   onHighlight={setHover}
                   onOpenChallenge={openChallenge}
                   onFocusGap={focusGap}
+                  onClearRepair={(id) => void clearRepair(id)}
                 />
               </div>
             ) : tab === "gaps" ? (
@@ -571,11 +613,12 @@ export function Workspace({ data }: { data: WorkspaceData }) {
 
       {coach ? (
         <CoachPanel
-          key={coach.challenge.id}
+          key={`${coach.source}:${coach.challenge.id}`}
           outcomeId={outcome.id}
           outcomeLabel={label}
           attachmentId={coach.attachmentId}
           challenge={coach.challenge}
+          source={coach.source}
           nodes={liveMap.nodes}
           nodeStates={states}
           open={coachOpen}

@@ -1,7 +1,9 @@
 import "server-only";
 import type { Attachment, Outcome, Resource } from "@/lib/db";
+import { recheckChallenge, recheckGuidance } from "@/lib/ai/prompts";
+import { teachingSegment, teachingSourcesOf } from "@/lib/learning/repairs";
 import type { Challenge, ChallengeSource, MapNode } from "@/lib/learning/schemas";
-import { getAttachment, getOutcomeWorkspace, LearningError, type AttachmentWithResource } from "@/lib/learning/service";
+import { getAttachment, getOutcomeWorkspace, getRepair, LearningError, type AttachmentWithResource } from "@/lib/learning/service";
 
 /**
  * Everything the coach and the evidence reader know about a challenge is loaded
@@ -18,6 +20,8 @@ export type ChallengeContext = {
   resource: Resource | null;
   challenge: Challenge;
   nodes: MapNode[];
+  /** Private guidance for the coach and the evidence reader (e.g. what a re-check is probing). */
+  guidance?: string | null;
 };
 
 export type ChallengeRequest = {
@@ -63,6 +67,24 @@ const fromPlan: Resolver = async (learnerId, input) => {
   return { outcome: workspace.outcome, ...found, nodes: workspace.outcome.mapNodes };
 };
 
+/** A Repair Activity's re-check: the challenge id is the repair id. */
+const fromRepair: Resolver = async (learnerId, input) => {
+  const { repair } = await getRepair(learnerId, input.challengeId).catch((err) => {
+    throw err instanceof LearningError && err.status === 404 ? notFound() : err;
+  });
+  if (repair.outcomeId !== input.outcomeId) throw notFound();
+  const workspace = await getOutcomeWorkspace(learnerId, input.outcomeId);
+  const nodes = workspace.outcome.mapNodes;
+  const node = repair.nodeId ? (nodes.find((n) => n.id === repair.nodeId) ?? null) : null;
+  // The coach gets the resource that best teaches the idea, when there is one.
+  const teaching = teachingSegment(repair.nodeId, teachingSourcesOf(workspace.attachments));
+  const att = teaching ? workspace.attachments.find((a) => a.id === teaching.attachmentId) : undefined;
+  const base = { outcome: workspace.outcome, challenge: recheckChallenge(repair, node), nodes, guidance: recheckGuidance(repair.belief) };
+  if (!att) return { ...base, attachment: null, resource: null };
+  const { resource, ...attachment } = att;
+  return { ...base, attachment, resource };
+};
+
 /** Sources whose storage hasn't landed yet resolve to an honest "not found". */
 const unavailable: Resolver = async () => {
   throw notFound();
@@ -71,7 +93,7 @@ const unavailable: Resolver = async () => {
 const resolvers: Record<ChallengeSource, Resolver> = {
   plan: fromPlan,
   "follow-up": unavailable,
-  repair: unavailable,
+  repair: fromRepair,
 };
 
 export async function loadChallengeContext(learnerId: string, input: ChallengeRequest): Promise<ChallengeContext> {

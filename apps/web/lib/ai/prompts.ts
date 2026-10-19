@@ -131,7 +131,7 @@ ${VOICE}
 `.trim();
 }
 
-export const COACH_PROMPT_VERSION = "2.1.0";
+export const COACH_PROMPT_VERSION = "2.2.0";
 
 export function coachSystemPrompt(input: {
   outcomeLabel: string;
@@ -139,6 +139,8 @@ export function coachSystemPrompt(input: {
   nodes: MapNode[];
   resourceTitle: string | null;
   segmentContext: string | null;
+  /** Private guidance from the challenge's source (e.g. a re-check). Never quoted to the learner. */
+  guidance?: string | null;
 }) {
   const nodes = input.nodes
     .filter((n) => input.challenge.nodeIds.includes(n.id))
@@ -155,7 +157,7 @@ Concepts in play:
 ${nodes || "- (see challenge)"}
 ${input.resourceTitle ? `Resource they used: ${input.resourceTitle}` : ""}
 ${input.segmentContext ? `Where they are in it: ${input.segmentContext}` : ""}
-
+${input.guidance ? `\nAbout this conversation (for you only):\n${input.guidance}\n` : ""}
 How to coach:
 - Keep turns short: 1-3 sentences. One question at a time.
 - Draw out THEIR thinking. Ask for an example, a "why", or a what-if. Do not lecture or give the answer.
@@ -168,13 +170,14 @@ ${VOICE}
 `.trim();
 }
 
-export const ASSESS_PROMPT_VERSION = "2.0.0";
+export const ASSESS_PROMPT_VERSION = "2.1.0";
 
 export function assessPrompt(input: {
   outcomeLabel: string;
   challenge: Challenge;
   nodes: MapNode[];
   transcript: string;
+  guidance?: string | null;
 }) {
   return `
 You are Broadly's evidence reader. Read this Evidence Conversation and give the learner a reasoned, specific read of what they showed. This is not a grade.
@@ -186,6 +189,7 @@ ${input.challenge.rubric.map((r) => `- ${r}`).join("\n")}
 Map nodes (use these exact ids):
 ${input.nodes.map((n) => `- ${n.id}: ${n.label} — ${n.description}`).join("\n")}
 
+${input.guidance ? `About this conversation:\n${input.guidance}\n` : ""}
 Conversation:
 ${input.transcript}
 
@@ -257,6 +261,40 @@ Judge it honestly:
 - confidence: 'tentative' when you could only skim the relevant part.
 
 ${VOICE}
+`.trim();
+}
+
+export const RECHECK_PROMPT_VERSION = "1.0.0";
+
+/**
+ * The two-minute re-check of a Repair Activity: one short explain-back on the
+ * node being revised. Built from the repair itself, so it is stable across
+ * visits and needs no generation step.
+ */
+export function recheckChallenge(repair: { id: string; nodeId: string | null }, node: Pick<MapNode, "label" | "description"> | null): Challenge {
+  const idea = node?.label ?? "the idea you've been revising";
+  return {
+    id: repair.id,
+    kind: "explain-back",
+    title: node ? `A fresh take on ${node.label}` : "A fresh take on the idea",
+    prompt: `In two or three sentences, explain ${idea} the way you understand it now — then give one quick example of it at work.`,
+    payoff: `You'll hear your refreshed picture of ${idea} hold up in your own words.`,
+    nodeIds: repair.nodeId ? [repair.nodeId] : [],
+    rubric: [
+      `Explains ${idea} in their own words`,
+      "Grounds it in one concrete example",
+      node ? `Connects it to what it means here: ${node.description}` : "Says why it works that way, not just what happens",
+    ],
+  };
+}
+
+/** What the coach and the evidence reader know about a re-check that the learner doesn't need to be told. */
+export function recheckGuidance(belief: string) {
+  return `
+This is a short re-check (about two minutes, two or three exchanges). An earlier conversation suggested the learner might have been thinking: "${belief}"
+- Never say they were wrong, and never quote that idea back to them. They are revising an idea, not being corrected.
+- Invite a fresh explanation, then ask one question that would show whether that earlier idea still holds.
+- Mark the node demonstrated only if their own words now show it clearly. List the misconception again only if their words still point to it.
 `.trim();
 }
 

@@ -94,6 +94,18 @@ describe("AssessmentView renders every stage of a stream", () => {
     expect(html).toContain("See it on the map");
   });
 
+  it("a read with only suspected misconceptions can still be accepted, into the queue", () => {
+    const html = view({ assessment: { ...full, proposedUpdates: [] }, proposals: [] });
+    expect(html).toContain("Add to my next steps");
+    expect(html).toContain("goes to the top of your Next up");
+    expect(html).not.toContain("Keep talking it through");
+  });
+
+  it("a re-check that clears its repair says so", () => {
+    const html = view({ assessment: full, accepted: [{ nodeId: nodes[1]!.id, to: "demonstrated" }], repairCleared: true });
+    expect(html).toContain("cleared up");
+  });
+
   it("failure and stopped states recover gracefully", () => {
     expect(view({ phase: "failed", error: "Something got in the way." })).toContain("Try the read again");
     expect(view({ phase: "failed", error: null })).toContain("Stopped there.");

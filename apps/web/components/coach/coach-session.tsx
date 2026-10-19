@@ -92,6 +92,7 @@ export function CoachSession(props: Props) {
   const [assessedCount, setAssessedCount] = useState<number | null>(null);
   const [decisions, setDecisions] = useState<Record<string, boolean>>({});
   const [accepted, setAccepted] = useState<ProgressUpdate[] | null>(null);
+  const [repairCleared, setRepairCleared] = useState(false);
   const [alreadyDecided, setAlreadyDecided] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
@@ -218,6 +219,7 @@ export function CoachSession(props: Props) {
     setPhase("reading");
     setAssessError(null);
     setAccepted(null);
+    setRepairCleared(false);
     setAlreadyDecided(false);
     setDecisions({});
     setAcceptError(null);
@@ -261,13 +263,13 @@ export function CoachSession(props: Props) {
       } else if (!res.ok) {
         setAcceptError(await readError(res, "I couldn't move your map just now. Nothing changed — try again."));
       } else {
-        const data = (await res.json()) as { accepted?: ProgressUpdate[] };
+        const data = (await res.json()) as { accepted?: ProgressUpdate[]; repairs?: { cleared: string | null; created: string[] } | null };
         const applied = data.accepted ?? updates;
         setAccepted(applied);
-        if (applied.length) {
-          onProgressAccepted?.(applied);
-          router.refresh();
-        }
+        setRepairCleared(Boolean(data.repairs?.cleared));
+        if (applied.length) onProgressAccepted?.(applied);
+        // Repairs reorder the queue even when the map stays as it is.
+        if (applied.length || data.repairs?.cleared || data.repairs?.created.length) router.refresh();
       }
     } catch {
       setAcceptError("The connection dropped before I could move your map. Nothing changed — try again.");
@@ -288,6 +290,7 @@ export function CoachSession(props: Props) {
     setEvidenceId(null);
     setAssessedCount(null);
     setAccepted(null);
+    setRepairCleared(false);
     setAlreadyDecided(false);
     setView("chat");
   }
@@ -357,6 +360,7 @@ export function CoachSession(props: Props) {
           acceptError={acceptError}
           accepted={accepted}
           alreadyDecided={alreadyDecided}
+          repairCleared={repairCleared}
           onAccept={() => void accept()}
           onRetryAssess={() => void startAssess()}
           onRetrySave={() => void resolveEvidence(run.current)}

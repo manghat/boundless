@@ -31,6 +31,8 @@ type Props = {
   accepted: ProgressUpdate[] | null;
   /** A previous visit already settled this read, so there's nothing left to ask. */
   alreadyDecided: boolean;
+  /** Accepting this re-check cleared the repair it came from. */
+  repairCleared?: boolean;
   onAccept: () => void;
   onRetryAssess: () => void;
   onRetrySave: () => void;
@@ -52,6 +54,8 @@ export function AssessmentView(props: Props) {
   const misconceptions = (assessment?.misconceptions ?? []).filter((m) => m?.belief);
   const chosen = proposals.filter((p) => decisions[p.nodeId] !== false);
   const decided = accepted !== null || alreadyDecided;
+  // Suspected misconceptions become Repair Activities when the learner accepts the read.
+  const hasRepairs = done && misconceptions.length > 0;
   const headline = assessment?.headline;
 
   // When the learner decides, bring the moment into view.
@@ -166,6 +170,9 @@ export function AssessmentView(props: Props) {
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-ink-soft">
                     Not mistakes — places where your words sketch a slightly different picture than the video drew.
+                    {accepted === null
+                      ? " When you’re done here, each one goes to the top of your Next up: a quick look, then a two-minute re-check."
+                      : " They’re at the top of your Next up now."}
                   </p>
                   <ul className="mt-5 space-y-6">
                     {misconceptions.map((m, i) => (
@@ -231,7 +238,7 @@ export function AssessmentView(props: Props) {
                       </ul>
                     </Section>
                   ) : (
-                    <GrowthMoment accepted={accepted} labelOf={labelOf} />
+                    <GrowthMoment accepted={accepted} labelOf={labelOf} repairCleared={props.repairCleared ?? false} />
                   )}
                 </div>
               )}
@@ -258,6 +265,7 @@ export function AssessmentView(props: Props) {
         save={save}
         decided={decided}
         hasProposals={proposals.length > 0}
+        hasRepairs={hasRepairs}
         chosenCount={chosen.length}
         accepting={accepting}
         acceptError={acceptError}
@@ -347,7 +355,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: () =
 }
 
 /** The earned moment: the map moved because the learner said so. */
-function GrowthMoment({ accepted, labelOf }: { accepted: ProgressUpdate[]; labelOf: (id: string) => string }) {
+function GrowthMoment({ accepted, labelOf, repairCleared }: { accepted: ProgressUpdate[]; labelOf: (id: string) => string; repairCleared: boolean }) {
   const none = accepted.length === 0;
   return (
     <section aria-labelledby="growth" role="status">
@@ -358,6 +366,9 @@ function GrowthMoment({ accepted, labelOf }: { accepted: ProgressUpdate[]; label
       <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">
         {none ? "No pressure — the read is saved, and you can come back to it any time." : "Your words, your call. Here’s what moved:"}
       </p>
+      {repairCleared && (
+        <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink">That idea’s cleared up — it’s off your Next up.</p>
+      )}
       {!none && (
         <ul className="mt-5 space-y-3.5">
           {accepted.map((u, i) => (
@@ -380,6 +391,7 @@ function Actions({
   save,
   decided,
   hasProposals,
+  hasRepairs,
   chosenCount,
   accepting,
   acceptError,
@@ -394,6 +406,7 @@ function Actions({
   save: SaveState;
   decided: boolean;
   hasProposals: boolean;
+  hasRepairs: boolean;
   chosenCount: number;
   accepting: boolean;
   acceptError: string | null;
@@ -444,7 +457,7 @@ function Actions({
     );
   }
 
-  if (!hasProposals) {
+  if (!hasProposals && !hasRepairs) {
     return (
       <div className={cn(shell, "flex items-center gap-2")}>
         <Button onClick={onBack} className="flex-1">
@@ -480,7 +493,13 @@ function Actions({
       )}
       <div className="flex items-center gap-2">
         <Button onClick={onAccept} disabled={save !== "saved" || accepting} className="flex-1">
-          {accepting ? "Moving your map…" : chosenCount > 0 ? `Add ${chosenCount} to my map` : "Keep my map as it is"}
+          {accepting
+            ? "Moving your map…"
+            : chosenCount > 0
+              ? `Add ${chosenCount} to my map`
+              : hasProposals
+                ? "Keep my map as it is"
+                : "Add to my next steps"}
         </Button>
         <Button variant="ghost" onClick={onBack}>
           Keep talking

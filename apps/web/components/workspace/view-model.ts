@@ -1,3 +1,4 @@
+import { recheckChallenge } from "@/lib/ai/prompts";
 import type { getOutcomeWorkspace } from "@/lib/learning/service";
 import type { WorkspaceData, WorkspaceFind } from "./types";
 
@@ -45,5 +46,11 @@ export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = []): Worksp
     })),
     ledger: ws.ledger.filter((l) => l.state === "demonstrated" && l.outcomeId !== outcome.id),
     finds,
+    repairs: ws.repairs.map((r) => ({
+      id: r.id,
+      nodeId: r.nodeId,
+      activity: r.activity,
+      recheck: recheckChallenge(r, outcome.mapNodes.find((n) => n.id === r.nodeId) ?? null),
+    })),
   };
 }

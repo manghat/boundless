@@ -61,6 +61,7 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
     evidence: [],
     ledger: [],
     finds: [],
+    repairs: [],
   };
 }
 
@@ -73,6 +74,29 @@ describe("Workspace (server render)", () => {
     for (const tab of ["Plan", "Gaps", "Evidence", "Sources"]) expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}<`));
     expect(html).toMatch(/aria-selected="true"[^>]*>Plan</);
     expect(html).not.toContain("This plan was made for your earlier wording");
+  });
+
+  it("leads the queue with an open repair: the best teaching segment, then a re-check the learner can settle", () => {
+    const d = data();
+    const node = samplePlan.map.nodes.find((n) => n.id === "activation-bias")!;
+    d.repairs = [
+      {
+        id: "rep_1",
+        nodeId: node.id,
+        activity: "Nudge only the bias and watch what moves.",
+        recheck: { id: "rep_1", kind: "explain-back", title: "A fresh take", prompt: "p", payoff: "y", nodeIds: [node.id], rubric: [] },
+      },
+    ];
+    const html = renderToString(createElement(Workspace, { data: d }));
+    const look = html.indexOf(esc(`Take another look at ${node.label}`));
+    const recheck = html.indexOf(esc(`Put ${node.label} in your own words`));
+    const plan = html.indexOf(esc(samplePlan.queue[0]!.title));
+    expect(look).toBeGreaterThan(-1);
+    expect(look).toBeLessThan(recheck);
+    expect(recheck).toBeLessThan(plan);
+    // The core segment that teaches the bias most directly.
+    expect(html).toContain(`/o/out_1/watch/att_1?t=${sampleUnderstanding.segments[4]!.start}`);
+    expect(html).toContain("cleared this up");
   });
 
   it("offers a refresh when the plan was made for earlier wording", () => {
