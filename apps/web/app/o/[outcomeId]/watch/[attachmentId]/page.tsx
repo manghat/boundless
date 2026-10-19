@@ -68,6 +68,7 @@ export default async function StudyPage({
       plan: attachment.plan,
       coverage: attachment.coverage,
       planStale: attachment.planForLabel !== null && attachment.planForLabel !== outcome.label,
+      focus: attachment.focus?.window ?? null,
     },
     resource: {
       id: resource.id,

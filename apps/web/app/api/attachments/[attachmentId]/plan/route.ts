@@ -43,6 +43,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
         understanding,
         existingMap: { nodes: outcome.mapNodes, edges: outcome.mapEdges },
         ledgerConcepts,
+        focus: attachment.focus,
       }),
     });
     return {

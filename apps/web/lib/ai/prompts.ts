@@ -1,5 +1,6 @@
 import "server-only";
 import type {
+  AttachmentFocus,
   Calibration,
   Challenge,
   MapEdge,
@@ -41,7 +42,7 @@ ${VOICE}
 `.trim();
 }
 
-export const PLAN_PROMPT_VERSION = "2.2.0";
+export const PLAN_PROMPT_VERSION = "2.3.0";
 
 const FAMILIARITY: Record<Calibration["familiarity"], string> = {
   new: "brand new to this",
@@ -69,8 +70,10 @@ export function planPrompt(input: {
   existingMap: { nodes: MapNode[]; edges: MapEdge[] };
   /** Concepts from the learner's Concept Ledger (other outcomes), not already on this map. */
   ledgerConcepts: { id: string; label: string }[];
+  /** Set when the learner attached this from a Resource Candidate to close one gap. */
+  focus?: AttachmentFocus | null;
 }) {
-  const { understanding: u } = input;
+  const { understanding: u, focus } = input;
   const segments = u.segments
     .map(
       (s, i) =>
@@ -88,6 +91,16 @@ export function planPrompt(input: {
         .map((c) => `- ${c.id}: ${c.label}`)
         .join("\n")}\n`
     : "";
+  const focused = focus
+    ? `
+FOCUS: The learner added this resource to close one gap on their map, and only for one stretch of it.
+Gap: ${focus.gap.title} — what would close it: ${focus.gap.closureTarget}${focus.gap.nodeId ? `\nThe gap's map node is "${focus.gap.nodeId}". Include it with that exact id and mark its coverage honestly: 'covered' if the stretch closes it, 'partial' if it gets close.` : ""}
+The stretch: ${fmt(focus.window.start)}–${fmt(focus.window.end)}.
+- Segments outside the stretch are 'skip' by default, with an honest reason ("outside the part you came for"). Keep one only if the stretch can't be followed without it, and say why.
+- The queue leads with watching the stretch, then turns it into something the learner does.
+- Judge fit on the stretch, not the whole video. Only raise gaps that matter for the outcome; don't list what the rest of the video happens to skip.
+`
+    : "";
 
   return `
 You are Broadly's learning planner. A learner has chosen an outcome and attached a resource. Build their plan.
@@ -103,7 +116,7 @@ ${concepts}
 
 Segments:
 ${segments}
-${existing}${ledger}
+${existing}${ledger}${focused}
 Produce:
 - fit: a candid verdict on how much of this resource serves THIS outcome for THIS learner. Calibration is self-reported, not evidence; use it to shape advice, not to judge.
 - segments: one entry per segment above, in order. 'core' = watch closely; 'useful' = worth it with a specific caveat; 'skip' = safe to skip for this outcome (say why, e.g. "you already use this daily").

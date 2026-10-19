@@ -17,9 +17,10 @@ import {
   type Resource,
 } from "@/lib/db";
 import { newId } from "@/lib/id";
-import type { Calibration, CandidateStatus, LearningGap, MapProgress, OutcomeCandidate, OutcomePlan, ProgressState, ResourceCandidate, ResourceUnderstanding } from "./schemas";
+import type { AttachmentFocus, Calibration, CandidateStatus, LearningGap, MapProgress, OutcomeCandidate, OutcomePlan, ProgressState, ResourceCandidate, ResourceUnderstanding } from "./schemas";
 import { canFind, gapTargetHash } from "./finder";
 import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, type LedgerEntry, type LedgerOffer } from "./ledger";
+import { focusPlan } from "./focus";
 import { addCoverage, mergeMaps } from "./map";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
@@ -230,8 +231,9 @@ export async function detachResource(learnerId: string, attachmentId: string) {
 }
 
 /** Persist a generated plan and evolve the outcome's map with it. */
-export async function savePlan(learnerId: string, attachmentId: string, plan: OutcomePlan) {
-  const { outcome } = await getAttachment(learnerId, attachmentId);
+export async function savePlan(learnerId: string, attachmentId: string, generated: OutcomePlan) {
+  const { attachment, outcome, resource } = await getAttachment(learnerId, attachmentId);
+  const plan = attachment.focus ? focusPlan(generated, resource.understanding?.segments ?? [], attachment.focus) : generated;
   const merged = mergeMaps({ nodes: outcome.mapNodes, edges: outcome.mapEdges }, plan.map);
   await db.transaction(async (tx) => {
     await tx.update(attachments).set({ plan, planForLabel: outcome.label }).where(eq(attachments.id, attachmentId));
@@ -261,35 +263,41 @@ export async function recordPlayback(learnerId: string, attachmentId: string, ra
 // Gap-Closing Finder
 // ---------------------------------------------------------------------------
 
-/** One gap from the outcome's plans, plus what the finder must not offer again. */
-export async function getFinderGap(learnerId: string, outcomeId: string, gapId: string) {
-  const outcome = await getOutcome(learnerId, outcomeId);
-  const rows = await db
-    .select({ plan: attachments.plan, externalId: resources.externalId })
-    .from(attachments)
-    .innerJoin(resources, eq(resources.id, attachments.resourceId))
-    .where(eq(attachments.outcomeId, outcomeId))
-    .orderBy(attachments.createdAt);
-  const gap = rows.flatMap((r) => r.plan?.gaps ?? []).find((g) => g.id === gapId);
+/**
+ * One gap from one attachment's plan, plus what the finder must not offer
+ * again. Gap ids are only unique within a plan, so the attachment is part of
+ * the gap's identity.
+ */
+export async function getFinderGap(learnerId: string, attachmentId: string, gapId: string) {
+  const { attachment, outcome } = await getAttachment(learnerId, attachmentId);
+  const gap = attachment.plan?.gaps.find((g) => g.id === gapId);
   if (!gap) throw new LearningError("That gap isn't on this outcome any more.", 404);
   if (!canFind(gap)) throw new LearningError("This gap is best closed by a challenge, not another resource.", 409);
-  const dismissed = await db
-    .select({ externalId: resourceCandidates.externalId })
-    .from(resourceCandidates)
-    .where(and(eq(resourceCandidates.outcomeId, outcomeId), eq(resourceCandidates.gapId, gapId), eq(resourceCandidates.status, "dismissed")));
+  const [attached, dismissed] = await Promise.all([
+    db
+      .select({ externalId: resources.externalId })
+      .from(attachments)
+      .innerJoin(resources, eq(resources.id, attachments.resourceId))
+      .where(eq(attachments.outcomeId, outcome.id)),
+    db
+      .select({ externalId: resourceCandidates.externalId })
+      .from(resourceCandidates)
+      .where(and(eq(resourceCandidates.attachmentId, attachmentId), eq(resourceCandidates.gapId, gapId), eq(resourceCandidates.status, "dismissed"))),
+  ]);
   return {
     outcome,
     gap: gap as LearningGap & { resourceCriteria: string },
     hash: gapTargetHash(gap),
-    avoid: [...new Set([...rows.map((r) => r.externalId), ...dismissed.map((d) => d.externalId)])],
+    avoid: [...new Set([...attached.map((r) => r.externalId), ...dismissed.map((d) => d.externalId)])],
   };
 }
 
 export type StoredCandidate = ResourceCandidate & { status: CandidateStatus };
-export type GapFindView = { gapId: string; gapTargetHash: string; searchedFor: string[]; createdAt: string; candidates: StoredCandidate[] };
+export type GapFindView = { attachmentId: string; gapId: string; gapTargetHash: string; searchedFor: string[]; createdAt: string; candidates: StoredCandidate[] };
 
-function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status: CandidateStatus }[]): GapFindView {
+function viewOfFind(find: GapFind & { attachmentId: string }, rows: { candidate: ResourceCandidate; status: CandidateStatus }[]): GapFindView {
   return {
+    attachmentId: find.attachmentId,
     gapId: find.gapId,
     gapTargetHash: find.gapTargetHash,
     searchedFor: find.searchedFor,
@@ -301,27 +309,29 @@ function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status:
 /** The most recent finder run for each gap of an outcome, with its candidates. */
 export async function listGapFinds(learnerId: string, outcomeId: string): Promise<GapFindView[]> {
   await getOutcome(learnerId, outcomeId);
-  const finds = await db.query.gapFinds.findMany({ where: eq(gapFinds.outcomeId, outcomeId), orderBy: desc(gapFinds.createdAt) });
-  const latest = finds.filter((f, i) => finds.findIndex((x) => x.gapId === f.gapId) === i);
+  const rows = await db.query.gapFinds.findMany({ where: eq(gapFinds.outcomeId, outcomeId), orderBy: desc(gapFinds.createdAt) });
+  // Runs from before gaps were scoped by attachment can't be matched to a gap.
+  const finds = rows.filter((f): f is GapFind & { attachmentId: string } => f.attachmentId !== null);
+  const latest = finds.filter((f, i) => finds.findIndex((x) => x.attachmentId === f.attachmentId && x.gapId === f.gapId) === i);
   if (!latest.length) return [];
-  const rows = await db.query.resourceCandidates.findMany({
+  const candidates = await db.query.resourceCandidates.findMany({
     where: inArray(resourceCandidates.findId, latest.map((f) => f.id)),
     orderBy: resourceCandidates.createdAt,
   });
-  return latest.map((f) => viewOfFind(f, rows.filter((r) => r.findId === f.id)));
+  return latest.map((f) => viewOfFind(f, candidates.filter((r) => r.findId === f.id)));
 }
 
 /** The latest run for a gap, only if it was made for the gap's current target. */
-export async function getFreshFind(learnerId: string, outcomeId: string, gapId: string, hash: string): Promise<GapFindView | null> {
+export async function getFreshFind(learnerId: string, outcomeId: string, attachmentId: string, gapId: string, hash: string): Promise<GapFindView | null> {
   const finds = await listGapFinds(learnerId, outcomeId);
-  const find = finds.find((f) => f.gapId === gapId);
+  const find = finds.find((f) => f.attachmentId === attachmentId && f.gapId === gapId);
   return find && find.gapTargetHash === hash ? find : null;
 }
 
 /** Persist a finished run — even an empty one, so the pocket can say so without searching again. */
 export async function saveGapFind(
   learnerId: string,
-  input: { outcomeId: string; gapId: string; gapTargetHash: string; searchedFor: string[]; checked: number; model: string; candidates: ResourceCandidate[] },
+  input: { outcomeId: string; attachmentId: string; gapId: string; gapTargetHash: string; searchedFor: string[]; checked: number; model: string; candidates: ResourceCandidate[] },
 ) {
   await getOutcome(learnerId, input.outcomeId);
   const findId = newId("find");
@@ -329,6 +339,7 @@ export async function saveGapFind(
     await tx.insert(gapFinds).values({
       id: findId,
       outcomeId: input.outcomeId,
+      attachmentId: input.attachmentId,
       gapId: input.gapId,
       gapTargetHash: input.gapTargetHash,
       searchedFor: input.searchedFor,
@@ -341,6 +352,7 @@ export async function saveGapFind(
           id: c.id,
           findId,
           outcomeId: input.outcomeId,
+          attachmentId: input.attachmentId,
           gapId: input.gapId,
           gapTargetHash: input.gapTargetHash,
           externalId: c.resource.externalId,
@@ -353,6 +365,7 @@ export async function saveGapFind(
     learnerId,
     "ResourceCandidatesFound",
     {
+      attachmentId: input.attachmentId,
       gapId: input.gapId,
       searches: input.searchedFor.length,
       checked: input.checked,
@@ -362,6 +375,65 @@ export async function saveGapFind(
     },
     input.outcomeId,
   );
+}
+
+async function getCandidate(learnerId: string, candidateId: string) {
+  const [row] = await db
+    .select({ candidate: resourceCandidates, outcomeId: outcomes.id })
+    .from(resourceCandidates)
+    .innerJoin(outcomes, eq(outcomes.id, resourceCandidates.outcomeId))
+    .where(and(eq(resourceCandidates.id, candidateId), eq(outcomes.learnerId, learnerId)));
+  if (!row) throw new LearningError("That suggestion isn't here any more.", 404);
+  return row;
+}
+
+/**
+ * Attach a Resource Candidate: import its video (or reuse it), attach it to
+ * the outcome with a focus on the gap and window it was found for, and mark
+ * the candidate attached. The plan then streams in the workspace as usual.
+ */
+export async function attachCandidate(learnerId: string, candidateId: string) {
+  const { candidate: row, outcomeId } = await getCandidate(learnerId, candidateId);
+  if (!row.attachmentId) throw new LearningError("This suggestion was found for an older plan. Look again for this gap.", 409);
+  const { attachment: source } = await getAttachment(learnerId, row.attachmentId);
+  const gap = source.plan?.gaps.find((g) => g.id === row.gapId);
+  if (!gap) throw new LearningError("That gap isn't on this outcome any more.", 404);
+
+  const resource = await importResource(learnerId, row.candidate.resource.url);
+  const focus: AttachmentFocus = {
+    sourceAttachmentId: row.attachmentId,
+    gapId: row.gapId,
+    candidateId: row.id,
+    gap: { title: gap.title, closureTarget: gap.closureTarget, nodeId: gap.nodeId },
+    window: row.candidate.window,
+  };
+  const existing = await db.query.attachments.findFirst({
+    where: and(eq(attachments.outcomeId, outcomeId), eq(attachments.resourceId, resource.id)),
+  });
+  const attachment = await db.transaction(async (tx) => {
+    let att = existing;
+    if (!att) {
+      [att] = await tx.insert(attachments).values({ id: newId("att"), outcomeId, resourceId: resource.id, focus }).returning();
+    } else if (!att.focus && !att.plan) {
+      [att] = await tx.update(attachments).set({ focus }).where(eq(attachments.id, att.id)).returning();
+    }
+    await tx.update(resourceCandidates).set({ status: "attached" }).where(eq(resourceCandidates.id, row.id));
+    return att!;
+  });
+  await recordEvent(
+    learnerId,
+    "ResourceCandidateAttached",
+    { candidateId: row.id, resourceId: resource.id, attachmentId: attachment.id, sourceAttachmentId: row.attachmentId, gapId: row.gapId, window: row.candidate.window, reused: Boolean(existing) },
+    outcomeId,
+  );
+  return attachment;
+}
+
+/** "Not for me": the candidate is set aside and never offered again for this gap. */
+export async function dismissCandidate(learnerId: string, candidateId: string) {
+  const { candidate: row, outcomeId } = await getCandidate(learnerId, candidateId);
+  await db.update(resourceCandidates).set({ status: "dismissed" }).where(eq(resourceCandidates.id, row.id));
+  await recordEvent(learnerId, "ResourceCandidateDismissed", { candidateId: row.id, attachmentId: row.attachmentId, gapId: row.gapId, externalId: row.externalId }, outcomeId);
 }
 
 // ---------------------------------------------------------------------------

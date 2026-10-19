@@ -10,7 +10,8 @@ import { FIT_COPY, isDemonstration, kindLabel, spanWords, timeRange, watchedWord
  * The fit ribbon: the whole video as a strip you can read at a glance.
  * Colour AND pattern say how much a stretch is worth to you (solid = core,
  * stripes = useful, dots = skippable); ◆ marks things you need to see, not
- * just hear; the strip beneath fills in as you watch.
+ * just hear; a bracket marks the window a focused attachment was added for;
+ * the strip beneath fills in as you watch.
  */
 
 const FIT_BASE: Record<SegmentFit, string> = {
@@ -39,6 +40,7 @@ export function FitRibbon({
   coverage,
   currentIndex,
   playing,
+  focus,
   onSeek,
   className,
 }: {
@@ -49,6 +51,8 @@ export function FitRibbon({
   coverage: CoverageRanges;
   currentIndex: number;
   playing: boolean;
+  /** The window this resource was added for, when it came from a Resource Candidate. */
+  focus?: { start: number; end: number } | null;
   onSeek: (seconds: number) => void;
   className?: string;
 }) {
@@ -206,6 +210,20 @@ export function FitRibbon({
           </div>
         </div>
 
+        {/* The window this was added for: a bracket under the stretch that closes the gap. */}
+        {focus && (
+          <div className="relative mt-1 h-1.5">
+            <span className="sr-only">
+              You added this for {formatTime(focus.start)} to {formatTime(focus.end)}.
+            </span>
+            <span
+              aria-hidden
+              className="absolute inset-y-0 rounded-b-[3px] border-x-2 border-b-2 border-living"
+              style={{ left: pct(focus.start), width: `${(Math.max(0, Math.min(focus.end, span) - focus.start) / span) * 100}%` }}
+            />
+          </div>
+        )}
+
         {/* Watched */}
         <div className="relative mt-2 h-1.5 overflow-hidden rounded-full bg-rule-soft" aria-hidden>
           {coverage.map(([a, b], i) => (
@@ -231,6 +249,11 @@ export function FitRibbon({
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2 rotate-45 rounded-[1.5px] bg-ink" /> Shown on screen
         </span>
+        {focus && (
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="h-1.5 w-4 rounded-b-[3px] border-x-2 border-b-2 border-living" /> What you added it for
+          </span>
+        )}
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-1.5 w-4 rounded-full bg-living-bright" /> Watched
         </span>

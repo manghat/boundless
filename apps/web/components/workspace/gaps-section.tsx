@@ -2,13 +2,16 @@
 /**
  * Gaps, kindly: Exploration Pockets. What the resources you've added won't
  * give you, what would close it, and a one-paste way to go and find it.
+ * A pocket closed by an attached Resource Candidate says so, and points at
+ * the window worth watching.
  */
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, Compass, Plus } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, Compass, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { canFind } from "@/lib/learning/finder";
+import { canFind, clock } from "@/lib/learning/finder";
 import type { Challenge } from "@/lib/learning/schemas";
 import { AddResourceForm } from "./add-resource";
 import { CandidateFinder } from "./candidate-finder";
@@ -16,12 +19,17 @@ import { GAP_TYPE_WORDS, type GapView } from "./derive";
 import type { WorkspaceFind } from "./types";
 import { SectionHeader, SkeletonLines } from "./ui";
 
+/** A gap as the pockets know it: named by the plan that raised it, since gap ids are only unique within one plan. */
+export type PocketGap = GapView & { attachmentId: string; key: string };
+
 export type PocketEntry = {
-  gap: GapView;
+  gap: PocketGap;
   /** The node this gap blocks has since been demonstrated. */
   shown: boolean;
   nodeLabel: string | null;
   challenge: { challenge: Challenge; attachmentId: string } | null;
+  /** A resource the learner attached to close this gap, and the window worth watching. */
+  coveredBy: { attachmentId: string; title: string; window: { start: number; end: number }; planned: boolean } | null;
 };
 
 export function GapsSection({
@@ -51,7 +59,8 @@ export function GapsSection({
 }) {
   const [adding, setAdding] = useState<string | null>(null);
   const reduce = useReducedMotion();
-  const open = pockets.filter((p) => !p.shown);
+  const open = pockets.filter((p) => !p.shown && !p.coveredBy);
+  const covered = pockets.filter((p) => !p.shown && p.coveredBy);
   const closed = pockets.filter((p) => p.shown);
 
   return (
@@ -84,14 +93,14 @@ export function GapsSection({
           )
         ) : (
           <ul className="space-y-2.5">
-            {[...open, ...closed].map((p) => {
+            {[...open, ...covered, ...closed].map((p) => {
               const g = p.gap;
-              const isAdding = adding === g.id;
-              const focused = focusedGapId === g.id;
+              const isAdding = adding === g.key;
+              const focused = focusedGapId === g.key;
               return (
                 <li
-                  key={g.id}
-                  id={`gap-${g.id}`}
+                  key={g.key}
+                  id={`gap-${g.key}`}
                   onMouseEnter={() => g.nodeId && onHighlight([g.nodeId])}
                   onMouseLeave={() => onHighlight([])}
                   className={cn("scroll-mt-28 rounded-lg border border-dashed border-dusk/40 bg-dusk-wash/30 p-3.5 transition-colors duration-500", focused && "bg-dusk-wash", p.shown && "opacity-75")}
@@ -99,14 +108,14 @@ export function GapsSection({
                   <div className="grid gap-3">
                     <div>
                       <p className="flex items-center gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-dusk">
-                        {p.shown ? (
+                        {p.shown || p.coveredBy ? (
                           <Check className="size-3.5" aria-hidden />
                         ) : (
                           <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
                             <circle cx="8" cy="8" r="5.6" fill="none" strokeWidth="1.5" strokeDasharray="2.8 2.4" className="stroke-current" />
                           </svg>
                         )}
-                        {p.shown ? "You’ve shown this" : g.type ? GAP_TYPE_WORDS[g.type] : "A gap"}
+                        {p.shown ? "You’ve shown this" : p.coveredBy ? "Something to close it" : g.type ? GAP_TYPE_WORDS[g.type] : "A gap"}
                       </p>
                       <h3 className="display mt-1 text-[1rem] leading-snug">{g.title}</h3>
                       {g.description ? <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{g.description}</p> : null}
@@ -121,7 +130,24 @@ export function GapsSection({
                       ) : null}
                     </div>
 
-                    {!p.shown ? (
+                    {!p.shown && p.coveredBy ? (
+                      <div className="rounded-md bg-paper-raised/60 px-3 py-2.5">
+                        <p className="text-[0.8125rem] leading-relaxed text-ink">
+                          You added <span className="font-medium">{p.coveredBy.title}</span> for this.{" "}
+                          {p.coveredBy.planned ? "The part that closes it leads your queue." : "Broadly is planning it around the part that matters."}
+                        </p>
+                        {p.coveredBy.planned ? (
+                          <Link
+                            href={`/o/${outcomeId}/watch/${p.coveredBy.attachmentId}?t=${Math.round(p.coveredBy.window.start)}`}
+                            className="mt-1.5 inline-flex items-center gap-1 rounded-md text-[0.75rem] font-medium text-living underline-offset-4 hover:underline"
+                          >
+                            Watch {clock(p.coveredBy.window.start)}–{clock(p.coveredBy.window.end)} <ArrowRight className="size-3" aria-hidden />
+                          </Link>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {!p.shown && !p.coveredBy ? (
                       <div className="space-y-2.5">
                         {g.closureTarget ? (
                           <div>
@@ -137,14 +163,14 @@ export function GapsSection({
                         ) : null}
                         {canFind(g) && !working ? (
                           <CandidateFinder
-                            outcomeId={outcomeId}
-                            gap={g as GapView & { closureTarget: string; resourceCriteria: string }}
-                            saved={finds.find((f) => f.gapId === g.id)}
+                            gap={g as PocketGap & { closureTarget: string; resourceCriteria: string }}
+                            saved={finds.find((f) => f.attachmentId === g.attachmentId && f.gapId === g.id)}
+                            onAttached={onAttached}
                           />
                         ) : null}
                         <div className="flex flex-wrap gap-1.5">
                           {g.resourceCriteria ? (
-                            <Button size="sm" variant={isAdding ? "ghost" : "secondary"} onClick={() => setAdding(isAdding ? null : g.id)} aria-expanded={isAdding}>
+                            <Button size="sm" variant={isAdding ? "ghost" : "secondary"} onClick={() => setAdding(isAdding ? null : g.key)} aria-expanded={isAdding}>
                               <Plus className={cn("size-3.5 transition-transform duration-300", isAdding && "rotate-45")} aria-hidden />
                               {isAdding ? "Not now" : canFind(g) ? "Paste a link instead" : "Add a resource for this"}
                             </Button>
