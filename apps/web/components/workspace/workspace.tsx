@@ -345,7 +345,10 @@ export function Workspace({ data }: { data: WorkspaceData }) {
       setTab("gaps");
       setFocusedGap(gapId);
       // Let the Gaps tab render before scrolling to the pocket.
-      setTimeout(() => document.getElementById(`gap-${gapId}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }), 60);
+      setTimeout(() => {
+        document.getElementById(`gap-${gapId}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        panelRef.current?.focus({ preventScroll: true });
+      }, 60);
       setTimeout(() => setFocusedGap((cur) => (cur === gapId ? null : cur)), 2600);
     },
     [reduce],
@@ -438,7 +441,18 @@ export function Workspace({ data }: { data: WorkspaceData }) {
         </div>
 
         <aside aria-label="About this outcome" className="flex min-h-0 flex-col border-t border-rule-soft lg:border-t-0 lg:border-l">
-          <div role="tablist" aria-label="Workspace panels" className="sticky top-12 z-10 flex shrink-0 gap-1 border-b border-rule-soft bg-paper/95 px-3 lg:static">
+          <div
+            role="tablist"
+            aria-label="Workspace panels"
+            onKeyDown={(e) => {
+              const at = tabs.findIndex((t) => t.key === tab);
+              const to =
+                e.key === "ArrowRight" ? (at + 1) % tabs.length : e.key === "ArrowLeft" ? (at - 1 + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
+              if (to < 0) return;
+              e.preventDefault();
+              setTab(tabs[to]!.key);
+              document.getElementById(`tab-${tabs[to]!.key}`)?.focus();
+            }} className="sticky top-12 z-10 flex shrink-0 gap-1 border-b border-rule-soft bg-paper/95 px-3 lg:static">
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -447,6 +461,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
                 id={`tab-${t.key}`}
                 aria-selected={tab === t.key}
                 aria-controls="workspace-panel"
+                tabIndex={tab === t.key ? 0 : -1}
                 onClick={() => setTab(t.key)}
                 className={cn(
                   "relative inline-flex h-10 items-center gap-1.5 px-2 text-[0.8125rem] transition-colors",
@@ -460,7 +475,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
             ))}
           </div>
 
-          <div ref={panelRef} id="workspace-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 px-4 py-4 sm:px-5 lg:overflow-y-auto">
+          <div ref={panelRef} id="workspace-panel" role="tabpanel" tabIndex={-1} aria-labelledby={`tab-${tab}`} className="outline-none min-h-0 flex-1 px-4 py-4 sm:px-5 lg:overflow-y-auto">
             {selectedNode ? (
               <NodeInspector
                 node={selectedNode}

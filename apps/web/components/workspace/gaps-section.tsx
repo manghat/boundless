@@ -93,7 +93,7 @@ export function GapsSection({
                 >
                   <div className="grid gap-3">
                     <div>
-                      <p className="flex items-center gap-1.5 font-mono text-[0.5625rem] uppercase tracking-[0.14em] text-dusk">
+                      <p className="flex items-center gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-dusk">
                         {p.shown ? (
                           <Check className="size-3.5" aria-hidden />
                         ) : (

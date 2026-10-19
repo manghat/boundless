@@ -187,7 +187,7 @@ function Row({
         <Icon className="size-3" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-ink-faint">
+        <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-ink-faint">
           {lead ? <span className="text-living">Start here</span> : null}
           {lead ? <span aria-hidden>·</span> : null}
           <span>{QUEUE_KIND_WORDS[item.kind]}</span>

@@ -195,81 +195,81 @@ export function ReadingRoom({ resource, existing }: { resource: ReadingResource;
   return (
     <div className="lg:grid lg:h-[calc(100dvh-3rem)] lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
       <div className="min-w-0 lg:overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-10 px-4 pt-6 pb-10 sm:px-6">
-        <Masthead
-          title={resource.title}
-          author={resource.author}
-          thumbnail={thumb}
-          url={resource.url}
-          lengthLabel={length}
-          mode={mastMode}
-          steps={steps}
-          longWait={longWait}
-        />
-
-        {existing}
-
-        {showSections && (
-          <section aria-label="What Broadly saw" className="max-w-2xl">
-            {hasShape ? (
-              <>
-                <p className="display text-[clamp(1.125rem,2vw,1.3125rem)] leading-snug font-medium text-balance">
-                  <span className="display-italic">{oneLiner.text}</span>
-                  {oneLiner.typing && <span className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.12em] animate-pulse bg-living" aria-hidden />}
-                </p>
-                {summary.text && <p className="mt-3 text-[0.875rem] leading-relaxed text-ink-soft">{summary.text}</p>}
-                {(object?.level || object?.style) && (
-                  <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-ink-soft">
-                    {object.level && <span className="rounded-md border border-rule-soft px-2 py-0.5 capitalize">{object.level}</span>}
-                    {object.style && <span className="rounded-md border border-rule-soft px-2 py-0.5">{object.style}</span>}
-                  </p>
-                )}
-              </>
-            ) : streaming ? (
-              <div aria-hidden className="space-y-2.5">
-                <span className="block h-6 w-[92%] rounded-md bg-paper-deep/70 shimmer" />
-                <span className="block h-6 w-[64%] rounded-md bg-paper-deep/70 shimmer" />
-                <span className="mt-4 block h-3 w-[80%] rounded bg-paper-deep/50 shimmer" />
-              </div>
-            ) : null}
-          </section>
-        )}
-
-        {showSections && (
-          <motion.section {...rise} aria-labelledby="ideas-heading">
-            <SectionHead
-              id="ideas-heading"
-              label="The ideas"
-              title="What it’s made of"
-              meta={concepts.length > 0 ? `${concepts.length}${streaming ? " so far" : ""}` : undefined}
-              className="mb-3"
-            />
-            <ConceptConstellation concepts={concepts} relations={relations} streaming={streaming} />
-          </motion.section>
-        )}
-
-        {showSections && (
-          <motion.section {...rise} aria-labelledby="shape-heading">
-            <SectionHead
-              id="shape-heading"
-              label="The timeline"
-              title="How it unfolds"
-              meta={segments.length > 0 ? `${segments.length} stretches` : undefined}
-            />
-            <SegmentRibbon segments={segments} conceptLabels={conceptLabels} knownDuration={resource.durationSeconds} streaming={streaming} />
-          </motion.section>
-        )}
-
-        {failed && (
-          <FailurePanel
-            message={friendlyStreamError(error)}
-            hasPartial={hasShape || concepts.length > 0}
-            onRetry={retry}
-            retrying={false}
+        <div className="mx-auto max-w-3xl space-y-10 px-4 pt-6 pb-10 sm:px-6">
+          <Masthead
+            title={resource.title}
+            author={resource.author}
+            thumbnail={thumb}
+            url={resource.url}
+            lengthLabel={length}
+            mode={mastMode}
+            steps={steps}
+            longWait={longWait}
           />
-        )}
 
-      </div>
+          {existing}
+
+          {showSections && (
+            <section aria-label="What Broadly saw" className="max-w-2xl">
+              {hasShape ? (
+                <>
+                  <p className="display text-[clamp(1.125rem,2vw,1.3125rem)] leading-snug font-medium text-balance">
+                    <span className="display-italic">{oneLiner.text}</span>
+                    {oneLiner.typing && <span className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.12em] animate-pulse bg-living" aria-hidden />}
+                  </p>
+                  {summary.text && <p className="mt-3 text-[0.875rem] leading-relaxed text-ink-soft">{summary.text}</p>}
+                  {(object?.level || object?.style) && (
+                    <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-ink-soft">
+                      {object.level && <span className="rounded-md border border-rule-soft px-2 py-0.5 capitalize">{object.level}</span>}
+                      {object.style && <span className="rounded-md border border-rule-soft px-2 py-0.5">{object.style}</span>}
+                    </p>
+                  )}
+                </>
+              ) : streaming ? (
+                <div aria-hidden className="space-y-2.5">
+                  <span className="block h-6 w-[92%] rounded-md bg-paper-deep/70 shimmer" />
+                  <span className="block h-6 w-[64%] rounded-md bg-paper-deep/70 shimmer" />
+                  <span className="mt-4 block h-3 w-[80%] rounded bg-paper-deep/50 shimmer" />
+                </div>
+              ) : null}
+            </section>
+          )}
+
+          {showSections && (
+            <motion.section {...rise} aria-labelledby="ideas-heading">
+              <SectionHead
+                id="ideas-heading"
+                label="The ideas"
+                title="What it’s made of"
+                meta={concepts.length > 0 ? `${concepts.length}${streaming ? " so far" : ""}` : undefined}
+                className="mb-3"
+              />
+              <ConceptConstellation concepts={concepts} relations={relations} streaming={streaming} />
+            </motion.section>
+          )}
+
+          {showSections && (
+            <motion.section {...rise} aria-labelledby="shape-heading">
+              <SectionHead
+                id="shape-heading"
+                label="The timeline"
+                title="How it unfolds"
+                meta={segments.length > 0 ? `${segments.length} stretches` : undefined}
+              />
+              <SegmentRibbon segments={segments} conceptLabels={conceptLabels} knownDuration={resource.durationSeconds} streaming={streaming} />
+            </motion.section>
+          )}
+
+          {failed && (
+            <FailurePanel
+              message={friendlyStreamError(error)}
+              hasPartial={hasShape || concepts.length > 0}
+              onRetry={retry}
+              retrying={false}
+            />
+          )}
+
+        </div>
       </div>
 
       <aside aria-label="Choose your outcome" className="flex min-h-0 flex-col border-t border-rule-soft lg:border-t-0 lg:border-l">

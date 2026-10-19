@@ -3,7 +3,8 @@ import { cn } from "@/lib/cn";
 /**
  * The one section header used everywhere: a ledger line (mono label, hairline,
  * quiet meta), then a small serif title and an optional lede. Sections are
- * told apart by rules and rhythm, not by size.
+ * told apart by rules and rhythm, not by size. `id` lands on the title, or on
+ * the label when there is no title, so aria-labelledby always resolves.
  */
 export function SectionHead({
   id,
@@ -23,7 +24,9 @@ export function SectionHead({
   return (
     <div className={className}>
       <div className="flex items-center gap-3">
-        <p className="eyebrow shrink-0">{label}</p>
+        <p id={title ? undefined : id} className="eyebrow shrink-0">
+          {label}
+        </p>
         <span aria-hidden className="h-px min-w-6 flex-1 bg-rule-soft" />
         {meta ? <div className="shrink-0 font-mono text-[0.6875rem] text-ink-faint">{meta}</div> : null}
       </div>

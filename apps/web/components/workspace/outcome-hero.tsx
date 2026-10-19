@@ -188,7 +188,7 @@ export function OutcomeHero({
             onClick={begin}
             aria-label="Refine in your words"
             title="Refine in your words"
-            className="mt-1 grid size-6 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-paper-sunk hover:text-ink"
+            className="relative mt-1 grid size-6 shrink-0 place-items-center rounded-md text-ink-faint after:absolute after:-inset-1.5 after:content-[''] transition-colors hover:bg-paper-sunk hover:text-ink"
           >
             <Pencil className="size-3" aria-hidden />
           </button>

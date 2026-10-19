@@ -64,13 +64,13 @@ export function EvidenceSection({
             <ul className="mt-1 divide-y divide-rule-soft">
               {challenges.map(({ challenge, attachmentId, attempts }) => (
                 <li key={challenge.id} className="py-3.5">
-                  <p className="font-mono text-[0.5625rem] uppercase tracking-[0.14em] text-ink-faint">
+                  <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-ink-faint">
                     {CHALLENGE_KIND_WORDS[challenge.kind]}
                     {attempts > 0 ? <span className="text-living"> · tried {attempts === 1 ? "once" : `${attempts} times`}</span> : null}
                   </p>
                   <p className="display mt-1 text-[1rem] leading-snug">{challenge.title}</p>
                   <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{challenge.payoff}</p>
-                  <Button size="sm" variant={attempts > 0 ? "secondary" : "primary"} className="mt-2.5" onClick={() => onOpenChallenge(challenge, attachmentId)}>
+                  <Button size={attempts > 0 ? "sm" : "md"} variant={attempts > 0 ? "secondary" : "primary"} className="mt-2.5" onClick={() => onOpenChallenge(challenge, attachmentId)}>
                     {attempts > 0 ? "Try it again" : "Start the conversation"}
                     <ArrowRight className="size-3.5" aria-hidden />
                   </Button>
@@ -119,7 +119,7 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
         className={cn("group flex w-full items-start gap-3 rounded-xl text-left", a && "cursor-pointer")}
       >
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-ink-faint">
+          <span className="flex flex-wrap items-center gap-x-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-ink-faint">
             <LocalDate iso={row.createdAt} />
             {row.challengeTitle ? (
               <>

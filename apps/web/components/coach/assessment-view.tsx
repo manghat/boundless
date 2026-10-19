@@ -160,7 +160,7 @@ export function AssessmentView(props: Props) {
               )}
 
               {misconceptions.length > 0 && (
-                <section className="-mx-5 bg-dusk-wash/70 px-5 py-6" aria-labelledby="second-look">
+                <section className="-mx-5 bg-dusk-wash/70 px-5 py-4" aria-labelledby="second-look">
                   <h3 id="second-look" className="eyebrow !text-dusk">
                     Worth a second look
                   </h3>

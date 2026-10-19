@@ -5,9 +5,14 @@ import { ConstellationSketch } from "@/components/workspace/ui";
 export default function Loading() {
   const bar = "relative overflow-hidden rounded bg-paper-deep/70";
   return (
-    <>
+    <div className="lg:pl-56">
+      <div aria-hidden className="fixed inset-y-0 left-0 hidden w-56 border-r border-rule-soft bg-paper-sunk/50 lg:block">
+        <div className="flex h-12 items-center px-4">
+          <Wordmark />
+        </div>
+      </div>
       <header className="h-12 border-b border-rule-soft">
-        <div className="flex h-full items-center px-4 sm:px-6">
+        <div className="flex h-full items-center px-4 sm:px-6 lg:hidden">
           <Wordmark />
         </div>
       </header>
@@ -51,6 +56,6 @@ export default function Loading() {
           </div>
         </div>
       </main>
-    </>
+    </div>
   );
 }

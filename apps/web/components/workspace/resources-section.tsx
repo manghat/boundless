@@ -125,7 +125,7 @@ function ResourceRow({
           <img src={r.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
         ) : null}
         {r.durationSeconds ? (
-          <span className="absolute bottom-1 right-1 rounded-sm bg-ink/80 px-1 font-mono text-[0.5625rem] text-paper">{formatTime(r.durationSeconds)}</span>
+          <span className="absolute bottom-1 right-1 rounded-sm bg-ink/80 px-1 font-mono text-[0.625rem] text-paper">{formatTime(r.durationSeconds)}</span>
         ) : null}
       </div>
 
@@ -182,7 +182,7 @@ function ResourceRow({
         {hasPlan ? (
           <Link
             href={`/o/${outcomeId}/watch/${attachment.id}${resumeAt ? `?t=${resumeAt}` : ""}`}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-control)] bg-ink px-2.5 text-[0.75rem] font-medium text-paper transition-[transform,background] duration-200 hover:bg-ink/85 active:scale-[0.98]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] bg-ink px-3 text-[0.8125rem] font-medium text-paper transition-[transform,background] duration-200 hover:bg-ink/85 active:scale-[0.98]"
           >
             {resumeAt ? `Continue at ${formatTime(resumeAt)}` : view.segments.length ? "Start watching" : "Open"}
             <ArrowUpRight className="size-3.5" aria-hidden />

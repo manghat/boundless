@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { Wordmark } from "@/components/ui/brand";
 import { thumbnailFor } from "@/components/desk/format";
 import { AppHeader } from "./app-header";
+import { MobileNav } from "./mobile-nav";
 import { loadNav } from "./nav-data";
 
 export type ShellActive = { kind: "desk" } | { kind: "outcome"; id: string } | { kind: "resource"; id: string };
@@ -27,6 +28,80 @@ export async function AppShell({
 }) {
   const { outcomes, resources } = await loadNav(learner.id);
 
+  const nav = (
+    <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2 pt-2 pb-4 text-[0.8125rem]">
+      <Link
+        href="/"
+        aria-current={active.kind === "desk" ? "page" : undefined}
+        className={cn(navItem, active.kind === "desk" && navActive)}
+      >
+        <House className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
+        Desk
+      </Link>
+
+      <div>
+        <p className="eyebrow px-2 pb-1.5">Maps</p>
+        {outcomes.length === 0 ? (
+          <p className="px-2 text-[0.75rem] leading-snug text-ink-faint">Your maps will gather here.</p>
+        ) : (
+          <ul className="space-y-px">
+            {outcomes.map((o) => {
+              const isActive = active.kind === "outcome" && active.id === o.id;
+              return (
+                <li key={o.id}>
+                  <Link
+                    href={`/o/${o.id}`}
+                    aria-current={isActive ? "page" : undefined}
+                    title={o.label}
+                    className={cn(navItem, "items-start", isActive && navActive)}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-[0.3rem] size-2 shrink-0 rounded-full border-[1.5px]",
+                        o.demonstrated ? "border-living bg-living" : o.nodeCount ? "border-living bg-living-wash" : "border-ink-faint",
+                      )}
+                    />
+                    <span className="line-clamp-2 leading-snug">{o.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {resources.length > 0 ? (
+        <div>
+          <p className="eyebrow px-2 pb-1.5">Recently read</p>
+          <ul className="space-y-px">
+            {resources.map((r) => {
+              const isActive = active.kind === "resource" && active.id === r.id;
+              return (
+                <li key={r.id}>
+                  <Link
+                    href={`/read/${r.id}`}
+                    aria-current={isActive ? "page" : undefined}
+                    title={r.title}
+                    className={cn(navItem, isActive && navActive)}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={r.thumbnailUrl ?? thumbnailFor(r.externalId)}
+                      alt=""
+                      className="aspect-video w-6 shrink-0 rounded-[3px] object-cover ring-1 ring-rule-soft"
+                    />
+                    <span className="truncate text-ink-soft">{r.title}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </nav>
+  );
+
   return (
     <div className="lg:pl-56">
       <aside
@@ -37,80 +112,10 @@ export async function AppShell({
           <Wordmark />
         </div>
 
-        <nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2 pt-2 pb-4 text-[0.8125rem]">
-          <Link
-            href="/"
-            aria-current={active.kind === "desk" ? "page" : undefined}
-            className={cn(navItem, active.kind === "desk" && navActive)}
-          >
-            <House className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
-            Desk
-          </Link>
-
-          <div>
-            <p className="eyebrow px-2 pb-1.5">Maps</p>
-            {outcomes.length === 0 ? (
-              <p className="px-2 text-[0.75rem] leading-snug text-ink-faint">Your maps will gather here.</p>
-            ) : (
-              <ul className="space-y-px">
-                {outcomes.map((o) => {
-                  const isActive = active.kind === "outcome" && active.id === o.id;
-                  return (
-                    <li key={o.id}>
-                      <Link
-                        href={`/o/${o.id}`}
-                        aria-current={isActive ? "page" : undefined}
-                        title={o.label}
-                        className={cn(navItem, "items-start", isActive && navActive)}
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "mt-[0.3rem] size-2 shrink-0 rounded-full border-[1.5px]",
-                            o.demonstrated ? "border-living bg-living" : o.nodeCount ? "border-living bg-living-wash" : "border-ink-faint",
-                          )}
-                        />
-                        <span className="line-clamp-2 leading-snug">{o.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-
-          {resources.length > 0 ? (
-            <div>
-              <p className="eyebrow px-2 pb-1.5">Recently read</p>
-              <ul className="space-y-px">
-                {resources.map((r) => {
-                  const isActive = active.kind === "resource" && active.id === r.id;
-                  return (
-                    <li key={r.id}>
-                      <Link
-                        href={`/read/${r.id}`}
-                        aria-current={isActive ? "page" : undefined}
-                        title={r.title}
-                        className={cn(navItem, isActive && navActive)}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={r.thumbnailUrl ?? thumbnailFor(r.externalId)}
-                          alt=""
-                          className="aspect-video w-6 shrink-0 rounded-[3px] object-cover ring-1 ring-rule-soft"
-                        />
-                        <span className="truncate text-ink-soft">{r.title}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
-        </nav>
+        {nav}
       </aside>
 
-      <AppHeader learner={learner} withSidebar>
+      <AppHeader learner={learner} withSidebar menu={<MobileNav>{nav}</MobileNav>}>
         {bar}
       </AppHeader>
       {children}

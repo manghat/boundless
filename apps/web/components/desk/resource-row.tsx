@@ -24,7 +24,7 @@ export function ResourceRow({ resource, mapCount, index }: { resource: Resource;
             className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
           />
           {length && (
-            <span className="absolute right-1 bottom-1 rounded-sm bg-ink/80 px-1 font-mono text-[0.5625rem] text-paper">{length}</span>
+            <span className="absolute right-1 bottom-1 rounded-sm bg-ink/80 px-1 font-mono text-[0.625rem] text-paper">{length}</span>
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

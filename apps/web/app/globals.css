@@ -27,7 +27,7 @@
   /* Ink */
   --color-ink: oklch(0.235 0.018 55);
   --color-ink-soft: oklch(0.42 0.018 58);
-  --color-ink-faint: oklch(0.58 0.016 62);
+  --color-ink-faint: oklch(0.52 0.016 62);
   --color-rule: oklch(0.875 0.016 76);
   --color-rule-soft: oklch(0.92 0.013 80);
 

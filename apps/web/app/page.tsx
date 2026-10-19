@@ -27,8 +27,10 @@ export default async function HomePage() {
 
   const shelf = resources.length > 0 && (
     <section aria-labelledby="recent-heading">
+      <h2 id="recent-heading" className="sr-only">
+        Your shelf
+      </h2>
       <SectionHead
-        id="recent-heading"
         label="Your shelf"
         meta={resources.length > 8 ? `8 of ${resources.length}` : `${resources.length}`}
         lede={outcomes.length === 0 ? "Open one to choose what you want to be able to do — that’s when your first map begins." : undefined}
@@ -49,7 +51,7 @@ export default async function HomePage() {
           <DeskConstellation className="pointer-events-none absolute -top-4 right-0 hidden w-[12rem] opacity-40 xl:block" />
           <div className="relative max-w-2xl">
             <p className="eyebrow">{firstName ? `${firstName}’s desk` : "Your desk"}</p>
-            <h1 id="desk-heading" className="display mt-2 text-[clamp(1.5rem,3vw,1.875rem)] font-medium">
+            <h1 id="desk-heading" className="display mt-2 text-[clamp(1.375rem,2.6vw,1.5rem)] font-medium">
               Paste something you’re <span className="display-italic text-living">learning from.</span>
             </h1>
             {!returning && (
@@ -69,7 +71,10 @@ export default async function HomePage() {
             <div className="min-w-0 space-y-10">
               {outcomes.length > 0 ? (
                 <section aria-labelledby="maps-heading">
-                  <SectionHead id="maps-heading" label="Your maps" meta={outcomes.length === 1 ? "1 map" : `${outcomes.length} maps`} className="mb-3" />
+                  <h2 id="maps-heading" className="sr-only">
+                    Your maps
+                  </h2>
+                  <SectionHead label="Your maps" meta={outcomes.length === 1 ? "1 map" : `${outcomes.length} maps`} className="mb-3" />
                   <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {outcomes.map((o, i) => (
                       <OutcomeTile key={o.id} outcome={o} index={i} />
@@ -83,7 +88,7 @@ export default async function HomePage() {
             <aside className="min-w-0 space-y-10" aria-label="More to read">
               {outcomes.length > 0 && shelf}
               <section aria-labelledby="samples-heading">
-                <SectionHead id="samples-heading" label="Try one" className="mb-1" />
+                <SectionHead label="Try one" className="mb-1" />
                 <h2 id="samples-heading" className="sr-only">
                   Looking for something to read?
                 </h2>

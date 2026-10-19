@@ -71,7 +71,7 @@ export function NodeInspector({
                 type="button"
                 onClick={onClear}
                 aria-label="Close idea details"
-                className="-mr-1 -mt-0.5 grid size-6 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-paper-sunk hover:text-ink"
+                className="relative -mr-1 -mt-0.5 grid size-6 shrink-0 place-items-center rounded-md text-ink-faint after:absolute after:-inset-1.5 after:content-[''] transition-colors hover:bg-paper-sunk hover:text-ink"
               >
                 <X className="size-3.5" aria-hidden />
               </button>
