@@ -1,0 +1,96 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { sampleUnderstanding, samplePlan, sampleVideoId } from "@/lib/learning/fixtures";
+import type { WorkspaceData } from "./types";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => createElement("a", { href, ...rest }, children),
+}));
+vi.mock("@/components/coach/coach-panel", () => ({ CoachPanel: () => null }));
+vi.mock("@/components/map/living-map", () => ({
+  LivingMap: ({ nodes }: { nodes: { id: string }[] }) => createElement("div", { "data-testid": "map" }, `${nodes.length} nodes`),
+}));
+
+const { Workspace } = await import("./workspace");
+
+/** React escapes apostrophes in server HTML. */
+const esc = (text: string) => text.replaceAll("'", "&#x27;");
+
+function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, label = "Explain how a neural network reads a digit"): WorkspaceData {
+  return {
+    outcome: {
+      id: "out_1",
+      label,
+      origin: {
+        id: "explain-forward-pass",
+        label: "Explain how a neural network turns pixels into a digit guess",
+        bloom: "understand",
+        support: "supported",
+        payoff: "You'll be able to explain the forward pass to a friend.",
+        rationale: "The video does exactly this.",
+      },
+      calibration: { familiarity: "new", intent: "curious", path: "hands-on" },
+      nodes: samplePlan.map.nodes,
+      edges: samplePlan.map.edges,
+      progress: {},
+      createdAt: "2026-10-01T10:00:00.000Z",
+    },
+    attachments: [
+      {
+        id: "att_1",
+        resource: {
+          id: "res_1",
+          title: "But what is a neural network?",
+          author: "3Blue1Brown",
+          thumbnailUrl: `https://i.ytimg.com/vi/${sampleVideoId}/hqdefault.jpg`,
+          durationSeconds: 1100,
+          understood: true,
+          oneLiner: sampleUnderstanding.oneLiner,
+          segments: sampleUnderstanding.segments,
+        },
+        plan: samplePlan,
+        planForLabel: label,
+        coverage: [[0, 200]],
+        lastPositionSeconds: 120,
+        ...overrides,
+      },
+    ],
+    evidence: [],
+  };
+}
+
+describe("Workspace (server render)", () => {
+  it("renders a planned outcome: label, fit headline, queue, gaps, resources, evidence", () => {
+    const html = renderToString(createElement(Workspace, { data: data() }));
+    expect(html).toContain("Explain how a neural network reads a digit");
+    expect(html).toContain(esc(samplePlan.fit.headline));
+    expect(html).toContain(esc(samplePlan.queue[0]!.title));
+    expect(html).toContain(esc(samplePlan.gaps[0]!.title));
+    expect(html).toContain("But what is a neural network?");
+    expect(html).toContain(esc(samplePlan.challenges[0]!.title));
+    expect(html).toContain("Continue at 2:00");
+    expect(html).not.toContain("This plan was made for your earlier wording");
+  });
+
+  it("offers a refresh when the plan was made for earlier wording", () => {
+    const html = renderToString(createElement(Workspace, { data: data({ planForLabel: "An older sentence" }) }));
+    expect(html).toContain("This plan was made for your earlier wording");
+    expect(html).toContain("Refresh for your new wording");
+  });
+
+  it("shows a calm waiting state while a plan is yet to stream", () => {
+    const html = renderToString(createElement(Workspace, { data: data({ plan: null, planForLabel: null }) }));
+    expect(html).toContain("Judging the fit");
+    expect(html).not.toContain(esc(samplePlan.fit.headline));
+  });
+
+  it("renders an outcome with nothing attached", () => {
+    const d = data();
+    d.attachments = [];
+    const html = renderToString(createElement(Workspace, { data: d }));
+    expect(html).toContain("Nothing attached");
+    expect(html).toContain("Add another resource");
+  });
+});

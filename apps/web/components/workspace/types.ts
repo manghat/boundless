@@ -1,0 +1,79 @@
+import type {
+  Calibration,
+  CoverageRanges,
+  EvidenceAssessment,
+  MapEdge,
+  MapNode,
+  MapProgress,
+  OutcomeCandidate,
+  OutcomePlan,
+  ResourceSegment,
+} from "@/lib/learning/schemas";
+import type { PlanView } from "./derive";
+import type { RunInfo } from "./plan-runner";
+
+/**
+ * The serialisable shape the server hands to the Outcome Workspace.
+ * It is deliberately slimmer than the database rows: no full understanding
+ * documents, no chat transcripts.
+ */
+
+export type WorkspaceResource = {
+  id: string;
+  title: string;
+  author: string | null;
+  thumbnailUrl: string | null;
+  durationSeconds: number | null;
+  /** Whether Broadly has already watched this resource. If not, the workspace reads it before planning. */
+  understood: boolean;
+  oneLiner: string | null;
+  segments: ResourceSegment[];
+};
+
+export type WorkspaceAttachment = {
+  id: string;
+  resource: WorkspaceResource;
+  plan: OutcomePlan | null;
+  planForLabel: string | null;
+  coverage: CoverageRanges;
+  lastPositionSeconds: number;
+};
+
+export type WorkspaceEvidence = {
+  id: string;
+  attachmentId: string | null;
+  challengeId: string | null;
+  assessment: EvidenceAssessment | null;
+  acceptedAt: string | null;
+  createdAt: string;
+};
+
+export type WorkspaceData = {
+  outcome: {
+    id: string;
+    label: string;
+    origin: OutcomeCandidate | null;
+    calibration: Calibration;
+    nodes: MapNode[];
+    edges: MapEdge[];
+    progress: MapProgress;
+    createdAt: string;
+  };
+  attachments: WorkspaceAttachment[];
+  evidence: WorkspaceEvidence[];
+};
+
+// ---------------------------------------------------------------------------
+// Client-side composites (attachment + what is streaming for it right now)
+// ---------------------------------------------------------------------------
+
+export type AttachmentEntry = {
+  attachment: WorkspaceAttachment;
+  /** Saved plan merged with whatever is streaming — safe to render at any moment. */
+  view: PlanView;
+  run?: RunInfo;
+  /** The plan was made for earlier wording of the outcome. */
+  stale: boolean;
+  /** 0..1 of the worthwhile segments the learner has seen. Rendered as a ring and a phrase. */
+  seen: number;
+};

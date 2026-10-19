@@ -1,120 +1,50 @@
-# Broadly Learning
+# Broadly
 
-Broadly Learning is an event-driven learning workflow platform designed to help self-directed learners turn learning resources into evolving, outcome-centered **Learning Maps**. 
+**Turn anything you're learning from into a living map of what you can do.**
 
-Rather than pushing learners through rigid, pre-defined course paths or using gamified, streak-driven mechanics, Broadly respects learner agency. It provides warm, encouraging, and candid evidence-based guidance to help learners realize custom learning outcomes and understand resource-fit.
+Paste a YouTube video and say what you want to be able to *do*. Broadly watches the video with you in mind — what's said *and* what's shown on screen — tells you candidly which parts are worth your time, draws a living map of the capability you're building, and helps you show yourself you've got it through a short coached conversation. Progress only moves when you accept it. No grades, no streaks.
 
----
+See [`docs/VISION.md`](docs/VISION.md) for the full product and experience, and [`GLOSSARY.md`](GLOSSARY.md) for the domain language.
 
-## 🏗️ Architecture & Topology
+## The loop
 
-Broadly is built as a TypeScript monorepo managed with **Bun Workspaces**. The runtime architecture separation is designed to keep the user experience fast and responsive while ensuring background workflows are durable and robust.
+1. **Desk** — paste a resource, or pick up an outcome you're working on.
+2. **Reading Room** — watch Broadly understand the video live: concepts bloom, segments lay down on a timeline, outcome candidates rise in. Pick one, put it in your own words, answer three quick questions.
+3. **Outcome Workspace** — a candid fit verdict, a living concept map of your outcome, a short queue of what to do next, and the gaps this resource won't close.
+4. **Study View** — the video with a fit ribbon (core / useful / skip), guidance that follows the playhead, skip-ahead prompts, and your coverage filling in.
+5. **Evidence Conversation** — a coach draws out your own thinking on a challenge, then gives a specific, quote-grounded read of what you showed. Accept the map updates you agree with and watch your map grow.
 
-```text
-Learner Browser
-  │ (React 19 / Next.js)
-  ▼
-Next.js Web App [apps/web] (Port 3000)
-  ├── Serves UI & routes commands/queries
-  ├── Resolves authentication (Better Auth)
-  └── Triggers workflows & reads versioned database projections
-  │
-  ├──► PostgreSQL (Neon / Local)
-  │      └── Operational database (Events, Projections, Outbox, Task Runs)
-  │
-Next.js Web / Workflows
-  ▼
-Bun Background Workers [apps/worker]
-  ├── Claims transactional outbox messages
-  ├── Orchestrates learning workflows asynchronously
-  ├── Executes structured AI tasks (Gemini 3 Flash)
-  └── Exports OpenTelemetry traces to Phoenix
-```
+## Stack
 
-### Monorepo Structure
+| | |
+|---|---|
+| App | Next.js 16 (App Router), React 19, Tailwind CSS 4, motion, d3-force |
+| AI | AI SDK 7 streaming typed objects; Gemini (native YouTube video understanding) |
+| Data | Postgres (Neon) in schema `broadly`, Drizzle ORM + reviewed migrations |
+| Auth | Better Auth — instant guest sessions, Google to keep your maps |
+| Tooling | Bun, TypeScript (strict), Vitest |
 
-*   **`apps/`**
-    *   [`web`](./apps/web) — Next.js front-end application, React 19 components, API endpoints, and authentication.
-    *   [`worker`](./apps/worker) — Background worker executing outbox-claimed learning workflows and ontology enrichment.
-*   **`packages/`**
-    *   [`domain`](./packages/domain) — **The Sacred Core**. Pure business logic types, commands, events, and states. *Zero database, framework, or AI provider dependencies.*
-    *   [`db`](./packages/db) — Neon/Postgres typed database client using Drizzle ORM, database schema definitions, and migrations.
-    *   [`workflows`](./packages/workflows) — Durable workflow orchestrator and state machine step definitions.
-    *   [`ai-tasks`](./packages/ai-tasks) — Versioned AI prompts, structured schemas, eval fixtures, and the Vercel AI SDK task runner adapter.
-    *   [`observability`](./packages/observability) — OpenTelemetry tracing and Phoenix export configuration.
-    *   [`evals`](./packages/evals) — Test suites, quality evals, and regression checks.
-    *   [`ui`](./packages/ui) — Shared UI library component boundary.
+The shared contract between AI, database and UI is [`apps/web/lib/learning/schemas.ts`](apps/web/lib/learning/schemas.ts). Prompts — Broadly's voice — are versioned in [`apps/web/lib/ai/prompts.ts`](apps/web/lib/ai/prompts.ts).
 
----
-
-## 🛠️ Getting Started
-
-### 1. Prerequisites
-
-Make sure you have [Bun](https://bun.sh/) installed:
-```bash
-# Verify bun version (monorepo packageManager specifies bun@1.2.0)
-bun --version
-```
-
-### 2. Environment Variables
-
-1.  Copy the example environment file at the root:
-    ```bash
-    cp .env.example .env
-    ```
-2.  Open the newly created `.env` file and configure:
-    *   `DATABASE_URL`: Connection string to your Postgres instance (e.g., Neon).
-    *   `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: Credentials for Google OAuth.
-    *   `BETTER_AUTH_SECRET`: Generate a random secret (e.g., `openssl rand -base64 32`).
-    *   `BETTER_AUTH_URL`: `http://localhost:3000` (for local development).
-3.  Next.js requires local access to auth variables. Ensure `.env.local` exists in `apps/web/` pointing to/containing the same keys:
-    ```bash
-    cp .env.example apps/web/.env.local
-    ```
-
-### 3. Database Setup & Migrations
-
-All database schema migrations are managed through Drizzle and drizzle-kit under `@broadly/db`. Run migrations to initialize or update your database schema:
+## Run it
 
 ```bash
-# Apply pending schema migrations
-bun run --filter @broadly/db db:migrate
+bun install
+cp apps/web/.env.example apps/web/.env.local   # fill in values
+cd apps/web
+bun run db:migrate                             # creates schema `broadly`
+bun run dev                                    # http://localhost:3100
 ```
 
-*Note: The migration script automatically reads environment variables from the root `.env` file.*
+Environment:
 
----
+- `DATABASE_URL` — Postgres connection string.
+- `GEMINI_API_KEY` — Google AI Studio key. Optional overrides: `BROADLY_MODEL_UNDERSTAND`, `BROADLY_MODEL_REASON`, `BROADLY_MODEL_COACH`.
+- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (`http://localhost:3100`).
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — for "Keep my maps". Add `http://localhost:3100/api/auth/callback/google` as an authorized redirect URI. Guest mode works without it.
 
-## 🚀 Running the Development Servers
+Checks: `bun run typecheck` and `bun run test` from the repo root.
 
-To run the application locally, you will need to start both the Next.js web application and the background Bun worker. Run these commands in separate terminal panes/tabs:
+## History
 
-### 1. Start the Web Server (Next.js client + API)
-```bash
-bun --filter @broadly/web dev
-```
-The web app will be accessible at [http://localhost:3000](http://localhost:3000).
-
-### 2. Start the Background Worker (durable workflows)
-```bash
-bun --filter @broadly/worker dev
-```
-The worker will run in watch-mode and auto-reload as you change code across packages or apps.
-
----
-
-## 🧪 Testing & Verification
-
-Ensure everything builds and tests pass cleanly:
-
-```bash
-# Typecheck all workspaces
-bun typecheck
-
-# Run the test suite
-bun test
-```
-
-> [!NOTE]
-> Some tests require active or mocked environment variables (like auth configuration or database URLs). For local testing, ensure your `.env` contains valid credentials or mocks where expected.
+v1 (an event-sourced, worker-based architecture) lives in git history; its ADRs and specs are archived in [`docs/archive/v1/`](docs/archive/v1/) for reference.

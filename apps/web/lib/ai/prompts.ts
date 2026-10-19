@@ -21,13 +21,13 @@ Broadly's voice: a sharp, warm friend who has already watched the thing and resp
 - Plain language. Short sentences. Second person.
 `.trim();
 
-export const UNDERSTAND_PROMPT_VERSION = "2.0.0";
+export const UNDERSTAND_PROMPT_VERSION = "2.1.0";
 
-export function understandPrompt(meta: { title: string; author: string | null }) {
+export function understandPrompt(meta: { title: string; author: string | null; durationSeconds: number | null }) {
   return `
 You are Broadly's resource reader. Watch this video closely — both what is said and what is shown on screen — and map what it can teach.
 
-Video title: ${meta.title}${meta.author ? `\nCreator: ${meta.author}` : ""}
+Video title: ${meta.title}${meta.author ? `\nCreator: ${meta.author}` : ""}${meta.durationSeconds ? `\nLength: ${fmt(meta.durationSeconds)} = ${meta.durationSeconds} seconds total.` : ""}
 
 Produce:
 1. A vivid one-liner and a short summary.
@@ -35,13 +35,13 @@ Produce:
 3. Contiguous segments covering the whole video with accurate timestamps. Mark demonstrations and worked examples precisely — these are the moments where watching matters more than listening. Note what is on screen when the visuals carry meaning.
 4. Outcome candidates: capabilities a learner could realistically gain. Mark 'extension' when the video alone cannot get them there.
 
-Timestamps must match the actual video. Be faithful: do not invent content that is not in the video.
+Timestamps are TOTAL SECONDS from the start, as plain numbers: 2:05 is 125 (not 205), 18:27 is 1107 (not 1827). Segments run from 0 to the end of the video and never exceed its length. Timestamps must match the actual video. Be faithful: do not invent content that is not in the video.
 
 ${VOICE}
 `.trim();
 }
 
-export const PLAN_PROMPT_VERSION = "2.0.0";
+export const PLAN_PROMPT_VERSION = "2.1.0";
 
 const FAMILIARITY: Record<Calibration["familiarity"], string> = {
   new: "brand new to this",
@@ -104,6 +104,8 @@ Produce:
 - gaps: what the learner still needs that this resource will not give them. Typed. Specific closure targets.
 - queue: an ordered sequence of next actions. Interleave watching with reflecting or creating — learning sticks when the learner produces something. Reference segments by index and challenges by id.
 - challenges: 2-3 evidence challenges, achievable and worth doing, increasing in Bloom level. Never homework-flavoured.
+
+In every learner-facing string, refer to moments by timestamp or what happens there ("the 4:10 winding demo"), never by segment index or number — learners never see those. Use the segmentIndex fields for references.
 
 ${VOICE}
 `.trim();

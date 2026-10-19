@@ -1,10 +1,38 @@
 "use client";
 /**
- * CONTRACT STUB — owned by the Living Map agent, who replaces the body.
- * The props interface is shared: other slices code against it. Do not
- * change existing prop names/semantics; adding optional props is fine.
+ * The Living Map — Broadly's heart.
+ *
+ * An organic, force-laid concept graph: the goal at the centre, what comes
+ * before gathered one side, what lies beyond the other, core ideas wrapped
+ * around the heart. Progress fills each node; coverage rings its edge (a
+ * dashed dusk ring means no resource covers it yet). The whole thing drifts
+ * almost imperceptibly, and when the learner's progress changes it grows.
+ *
+ * Variants
+ *   full — interactive hero: hover / focus / tap for detail, arrow keys to travel
+ *   mini — a still thumbnail of the same map (see mini-map.tsx)
+ *
+ * Structure
+ *   layout.ts         deterministic d3-force layout (pure, tested)
+ *   motion-engine.ts  one rAF loop moving nodes + edges by attribute (no React renders)
+ *   node-visual.tsx   a node's concentric rings and fill
+ *   map-detail-card   the "tell me about this node" card
+ *   map-legend        the key
  */
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
+import { cn } from "@/lib/cn";
+import { cleanMap } from "./map-data";
+import { computeLayout, type Layout } from "./layout";
+import { MapMotion, type EdgeEls } from "./motion-engine";
+import { round1 } from "./geometry";
+import { NodeVisual } from "./node-visual";
+import { MapDefs, arrowId, glowId, zoneId } from "./map-defs";
+import { MapDetailCard, connectionsFor } from "./map-detail-card";
+import { MapLegend } from "./map-legend";
+import { MiniMap } from "./mini-map";
+import { EDGE_STYLE, nodeAriaLabel, ROLE_COPY, STATE_COPY } from "./visual-language";
 
 export type LivingMapProps = {
   nodes: MapNode[];
@@ -22,16 +50,596 @@ export type LivingMapProps = {
   selectedId?: string | null;
   onSelect?: (nodeId: string | null) => void;
   className?: string;
+  /** Extra content for the bottom of a node's detail card, e.g. the segments that teach it. */
+  detailExtra?: (node: MapNode) => React.ReactNode;
+  /** Show the key beneath the map. Defaults to true for the full variant. */
+  legend?: boolean;
+  /** Overrides the accessible name of the map. */
+  ariaLabel?: string;
 };
 
-export function LivingMap({ nodes, variant = "full", className }: LivingMapProps) {
+export function LivingMap(props: LivingMapProps) {
+  return props.variant === "mini" ? <MiniMap {...props} /> : <FullMap {...props} />;
+}
+
+// ---------------------------------------------------------------------------
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const DOCK_BREAKPOINT = 640;
+const CARD_W = 316;
+
+function heightFor(w: number) {
+  if (w < 480) return Math.round(Math.min(600, Math.max(440, w * 1.42)));
+  if (w < 760) return Math.round(w * 0.84);
+  return Math.round(Math.min(660, Math.max(440, w * 0.52)));
+}
+
+function FullMap({
+  nodes,
+  edges,
+  states,
+  highlight,
+  celebrate,
+  gapNodeIds,
+  selectedId,
+  onSelect,
+  className,
+  detailExtra,
+  legend = true,
+  ariaLabel,
+}: LivingMapProps) {
+  const reduced = useReducedMotion() ?? false;
+  const gid = useId().replace(/:/g, "");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const nodeElsRef = useRef(new Map<string, SVGGElement>());
+  const [engine] = useState(() => new MapMotion());
+
+  const map = useMemo(() => cleanMap(nodes, edges), [nodes, edges]);
+  const lit = useMemo(() => new Set(highlight ?? []), [highlight]);
+  const burst = useMemo(() => new Set(celebrate ?? []), [celebrate]);
+  const gaps = useMemo(() => new Set(gapNodeIds ?? []), [gapNodeIds]);
+  const isGap = useCallback((n: MapNode) => gaps.has(n.id) || n.coverage === "not-covered", [gaps]);
+
+  // --- size ---------------------------------------------------------------
+  const hasNodes = map.nodes.length > 0;
+  const [width, setWidth] = useState<number | null>(null);
+  useIsoLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.floor(el.getBoundingClientRect().width / 8) * 8;
+      if (w > 0) setWidth((prev) => (prev === w ? prev : w));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasNodes]);
+  const height = width ? heightFor(width) : 440;
+  const docked = (width ?? 1000) < DOCK_BREAKPOINT;
+
+  // --- layout (derived during render so the first paint is already laid out) ---
+  const layoutKey = width ? `${width}x${height}|${map.signature}` : null;
+  const [laid, setLaid] = useState<{ key: string; layout: Layout } | null>(null);
+  let layout = laid?.layout ?? null;
+  if (width && layoutKey && laid?.key !== layoutKey) {
+    layout = computeLayout({
+      nodes: map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label })),
+      edges: map.edges,
+      width,
+      height,
+      previous: laid?.layout.normalized,
+    });
+    setLaid({ key: layoutKey, layout });
+  }
+
+  // --- motion -------------------------------------------------------------
+  const firstLayout = useRef(true);
+  useIsoLayoutEffect(() => {
+    if (!layout) return;
+    engine.reduced = reduced;
+    engine.setLayout(layout, map.edges, firstLayout.current || reduced);
+    firstLayout.current = false;
+  }, [engine, layout, map.edges, reduced]);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => engine.setVisible(!!entry?.isIntersecting && !document.hidden), { threshold: 0 });
+    io.observe(el);
+    const onVis = () => engine.setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [engine, hasNodes]);
+  useEffect(() => () => engine.destroy(), [engine]);
+
+  // --- selection, hover, focus ------------------------------------------
+  const [innerSel, setInnerSel] = useState<string | null>(null);
+  const selected = selectedId !== undefined ? selectedId : innerSel;
+  const select = useCallback(
+    (id: string | null) => {
+      if (selectedId === undefined) setInnerSel(id);
+      onSelect?.(id);
+    },
+    [selectedId, onSelect],
+  );
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [focusVisible, setFocusVisible] = useState(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const clearLeave = () => clearTimeout(leaveTimer.current);
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+
+  const activeId = [hoverId, focusId, selected].find((id) => id && map.byId.has(id)) ?? null;
+  const activeNode = activeId ? map.byId.get(activeId) : undefined;
+  const near = activeId ? map.neighbours.get(activeId) : undefined;
+  const pinned = !!activeNode && activeId === selected;
+
+  // stable first-paint positions for nodes
+  const mountPos = useRef(new Map<string, string>());
+  const startTransform = (id: string) => {
+    let t = mountPos.current.get(id);
+    if (!t) {
+      const p = engine.position(id) ?? layout?.nodes.get(id) ?? { x: 0, y: 0 };
+      t = `translate(${round1(p.x)} ${round1(p.y)})`;
+      mountPos.current.set(id, t);
+    }
+    return t;
+  };
+
+  // --- keyboard -----------------------------------------------------------
+  const focusNode = (id: string) => nodeElsRef.current.get(id)?.focus();
+  const travel = (from: string, dx: number, dy: number) => {
+    const here = engine.position(from);
+    if (!here) return;
+    let best: { id: string; score: number } | null = null;
+    for (const n of map.nodes) {
+      if (n.id === from) continue;
+      const p = engine.position(n.id);
+      if (!p) continue;
+      const vx = p.x - here.x;
+      const vy = p.y - here.y;
+      const dist = Math.hypot(vx, vy) || 1;
+      const cos = (vx * dx + vy * dy) / dist;
+      if (cos < 0.45) continue;
+      const score = dist * (2 - cos);
+      if (!best || score < best.score) best = { id: n.id, score };
+    }
+    if (best) focusNode(best.id);
+  };
+  const onNodeKey = (e: React.KeyboardEvent, id: string) => {
+    switch (e.key) {
+      case "Enter":
+      case " ":
+        e.preventDefault();
+        select(selected === id ? null : id);
+        break;
+      case "ArrowRight":
+        e.preventDefault();
+        travel(id, 1, 0);
+        break;
+      case "ArrowLeft":
+        e.preventDefault();
+        travel(id, -1, 0);
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        travel(id, 0, -1);
+        break;
+      case "ArrowDown":
+        e.preventDefault();
+        travel(id, 0, 1);
+        break;
+    }
+  };
+  const onRootKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape" && (selected || hoverId)) {
+      e.stopPropagation();
+      setHoverId(null);
+      select(null);
+    }
+  };
+
+  // --- card placement -----------------------------------------------------
+  const [cardH, setCardH] = useState(280);
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setCardH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeId]);
+  const cardStyle = useMemo<React.CSSProperties | undefined>(() => {
+    if (!layout || !activeId || docked) return undefined;
+    const p = layout.nodes.get(activeId);
+    if (!p) return undefined;
+    const top = Math.min(Math.max(p.y - cardH / 2, 8), Math.max(8, height - cardH - 8));
+    const placeRight = p.x < layout.width * 0.52;
+    return placeRight
+      ? { top, left: Math.min(p.x + p.r + 22, layout.width - CARD_W - 8), width: CARD_W }
+      : { top, right: Math.min(layout.width - p.x + p.r + 22, layout.width - CARD_W - 8), width: CARD_W };
+  }, [layout, activeId, docked, cardH, height]);
+
+  const cardId = `${gid}-card`;
+  const detailNode = activeNode;
+  const card = detailNode ? (
+    <MapDetailCard
+      key={detailNode.id}
+      ref={cardRef}
+      id={cardId}
+      node={detailNode}
+      state={states[detailNode.id] ?? "not-yet"}
+      isGap={isGap(detailNode)}
+      connections={connectionsFor(detailNode.id, map.edges, map.byId)}
+      pinned={pinned}
+      states={states}
+      onClose={() => select(null)}
+      onPick={(id) => {
+        setHoverId(null);
+        select(id);
+        focusNode(id);
+      }}
+      extra={detailExtra?.(detailNode)}
+      onPointerEnter={clearLeave}
+      onPointerLeave={() => {
+        clearLeave();
+        leaveTimer.current = setTimeout(() => setHoverId(null), 140);
+      }}
+      className={docked ? "w-full" : undefined}
+    />
+  ) : null;
+
+  // --- render -------------------------------------------------------------
+  const edgeTypes = useMemo(() => [...new Set(map.edges.map((e) => e.type))], [map.edges]);
+  const hasGap = map.nodes.some((n) => isGap(n));
+  const hasPartial = map.nodes.some((n) => n.coverage === "partial");
+  const hasBefore = map.nodes.some((n) => n.role === "prerequisite");
+  const hasBeyond = map.nodes.some((n) => n.role === "next-level");
+  const goal = map.nodes.find((n) => n.role === "goal");
+
+  const order = useMemo(() => {
+    // draw captions/nodes with the goal on top of the pile
+    return [...map.nodes].sort((a, b) => Number(a.role === "goal") - Number(b.role === "goal"));
+  }, [map.nodes]);
+
+  if (!map.nodes.length) {
+    return (
+      <div className={className} data-variant="full">
+        <EmptyMap reduced={reduced} />
+      </div>
+    );
+  }
+
+  const summary = `${map.nodes.length} ideas on your map`;
+
   return (
-    <div className={className} data-variant={variant}>
-      <ul className="flex flex-wrap gap-2 text-xs text-ink-faint">
-        {nodes.map((n) => (
-          <li key={n.id} className="rounded-full border border-rule px-2 py-0.5">{n.label}</li>
-        ))}
-      </ul>
+    <div className={className} data-variant="full" onKeyDown={onRootKey}>
+      <div
+        ref={wrapRef}
+        className="relative w-full touch-manipulation select-none"
+        style={{ height }}
+      >
+        {!layout || !width ? (
+          <MapSkeleton reduced={reduced} />
+        ) : (
+          <svg
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            role="group"
+            aria-label={ariaLabel ?? `Your learning map. ${summary}. Tab through the ideas, or use the arrow keys.`}
+            className="block overflow-visible"
+            onClick={(e) => {
+              if (!(e.target as Element).closest("[data-node]")) select(null);
+            }}
+          >
+            <MapDefs gid={gid} />
+
+            {/* atmosphere: where you're headed, what came before, what's beyond */}
+            <g aria-hidden pointerEvents="none">
+              {goal && layout.nodes.get(goal.id) && (
+                <ellipse
+                  cx={layout.nodes.get(goal.id)!.x}
+                  cy={layout.nodes.get(goal.id)!.y}
+                  rx={Math.min(width, height) * 0.62}
+                  ry={Math.min(width, height) * 0.5}
+                  fill={`url(#${zoneId(gid, "heart")})`}
+                  opacity={0.75}
+                />
+              )}
+              {hasBefore && (
+                <ellipse
+                  cx={layout.center.x - layout.dir.x * layout.reach * 0.66}
+                  cy={layout.center.y - layout.dir.y * layout.reach * 0.66}
+                  rx={Math.min(width, height) * 0.42}
+                  ry={Math.min(width, height) * 0.3}
+                  fill={`url(#${zoneId(gid, "before")})`}
+                  opacity={0.7}
+                />
+              )}
+              {hasBeyond && (
+                <ellipse
+                  cx={layout.center.x + layout.dir.x * layout.reach * 0.66}
+                  cy={layout.center.y + layout.dir.y * layout.reach * 0.66}
+                  rx={Math.min(width, height) * 0.42}
+                  ry={Math.min(width, height) * 0.3}
+                  fill={`url(#${zoneId(gid, "beyond")})`}
+                  opacity={0.85}
+                />
+              )}
+              {hasBefore && (
+                <text x={14} y={height - 12} className="fill-ink-faint font-mono" style={{ fontSize: 10.5, letterSpacing: "0.14em" }}>
+                  BEFORE
+                </text>
+              )}
+              {hasBeyond && (
+                <text x={width - 14} y={22} textAnchor="end" className="fill-dusk font-mono" style={{ fontSize: 10.5, letterSpacing: "0.14em" }}>
+                  BEYOND
+                </text>
+              )}
+            </g>
+
+            {/* edges */}
+            <g fill="none" aria-hidden>
+              {map.edges.map((e) => {
+                const touches = activeId === e.from || activeId === e.to;
+                const sparks = burst.has(e.from) || burst.has(e.to);
+                return (
+                  <EdgeView
+                    key={e.key}
+                    engine={engine}
+                    edgeKey={e.key}
+                    type={e.type}
+                    gid={gid}
+                    dimmed={!!activeId && !touches}
+                    emphasised={touches}
+                    sparks={sparks && !reduced}
+                  />
+                );
+              })}
+            </g>
+
+            {/* nodes */}
+            {order.map((n) => {
+              const p = layout.nodes.get(n.id);
+              if (!p) return null;
+              const state = states[n.id] ?? "not-yet";
+              const gap = isGap(n);
+              const isActive = activeId === n.id;
+              const related = !activeId || isActive || near?.has(n.id);
+              const dist = Math.hypot(p.x - layout.center.x, p.y - layout.center.y);
+              const delay = reduced ? 0 : Math.min(0.9, (dist / Math.max(1, layout.reach)) * 0.7) + (n.role === "goal" ? 0 : 0.12);
+              const quiet = state === "not-yet" || gap;
+              return (
+                <g
+                  key={n.id}
+                  ref={(el) => {
+                    if (el) nodeElsRef.current.set(n.id, el);
+                    else nodeElsRef.current.delete(n.id);
+                    engine.registerNode(n.id, el);
+                  }}
+                  transform={startTransform(n.id)}
+                  data-node={n.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={nodeAriaLabel(n, state, gap)}
+                  aria-pressed={selected === n.id}
+                  aria-describedby={isActive && detailNode ? cardId : undefined}
+                  className="cursor-pointer outline-none transition-opacity duration-300"
+                  style={{ opacity: related ? 1 : 0.42 }}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== "mouse") return;
+                    clearLeave();
+                    setHoverId(n.id);
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType !== "mouse") return;
+                    clearLeave();
+                    leaveTimer.current = setTimeout(() => setHoverId(null), 140);
+                  }}
+                  onClick={() => select(selected === n.id ? null : n.id)}
+                  onFocus={(e) => {
+                    setFocusId(n.id);
+                    setFocusVisible(e.currentTarget.matches(":focus-visible"));
+                  }}
+                  onBlur={() => {
+                    setFocusId((cur) => (cur === n.id ? null : cur));
+                    setFocusVisible(false);
+                  }}
+                  onKeyDown={(e) => onNodeKey(e, n.id)}
+                >
+                  {/* generous, invisible hit target */}
+                  <circle r={p.r + 12} fill="transparent" />
+                  <NodeVisual
+                    r={p.r}
+                    role={p.role}
+                    state={state}
+                    coverage={n.coverage}
+                    gap={gap}
+                    highlighted={lit.has(n.id)}
+                    celebrating={burst.has(n.id)}
+                    selected={selected === n.id}
+                    active={isActive}
+                    focusRing={focusVisible && focusId === n.id}
+                    animated={!reduced}
+                    glowId={glowId(gid)}
+                    delay={delay}
+                  />
+                  <motion.g
+                    initial={reduced ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.6, delay: delay + 0.25 }}
+                  >
+                    <text
+                      y={p.r + 7 + p.fontSize * 0.86}
+                      textAnchor="middle"
+                      className={cn("pointer-events-none", p.role === "goal" ? "font-display" : "font-sans", quiet ? "fill-ink-soft" : "fill-ink")}
+                      style={{
+                        fontSize: p.fontSize,
+                        fontWeight: p.role === "goal" ? 500 : 480,
+                        fontVariationSettings: p.role === "goal" ? '"SOFT" 60, "WONK" 0' : undefined,
+                        paintOrder: "stroke",
+                        stroke: "var(--color-paper)",
+                        strokeWidth: 4.5,
+                        strokeLinejoin: "round",
+                      }}
+                    >
+                      {p.lines.map((line, i) => (
+                        <tspan key={i} x={0} dy={i === 0 ? 0 : p.lineHeight}>
+                          {line}
+                        </tspan>
+                      ))}
+                    </text>
+                  </motion.g>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+
+        {/* floating card (wide screens) */}
+        {!docked && layout && (
+          <AnimatePresence>
+            {card && cardStyle && (
+              <motion.div
+                key="float"
+                className="absolute z-10"
+                style={cardStyle}
+                initial={reduced ? false : { opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {card}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
+      </div>
+
+      {/* docked card (phones): sits under the map, never over it */}
+      {docked && (
+        <AnimatePresence initial={false}>
+          {card && (
+            <motion.div
+              key="dock"
+              className="mt-3 overflow-hidden"
+              initial={reduced ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="pb-1">{card}</div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
+
+      {legend && <MapLegend showGap={hasGap} showPartial={hasPartial} edgeTypes={edgeTypes} />}
+
+      <p className="sr-only" aria-live="polite">
+        {selected && map.byId.get(selected)
+          ? `${map.byId.get(selected)!.label}. ${ROLE_COPY[map.byId.get(selected)!.role]}. ${STATE_COPY[states[selected] ?? "not-yet"].label}. ${map.byId.get(selected)!.description}`
+          : ""}
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function EdgeView({
+  engine,
+  edgeKey,
+  type,
+  gid,
+  dimmed,
+  emphasised,
+  sparks,
+}: {
+  engine: MapMotion;
+  edgeKey: string;
+  type: keyof typeof EDGE_STYLE;
+  gid: string;
+  dimmed: boolean;
+  emphasised: boolean;
+  sparks: boolean;
+}) {
+  const style = EDGE_STYLE[type];
+  const path = useRef<SVGPathElement>(null);
+  const spark = useRef<SVGPathElement>(null);
+  const label = useRef<SVGGElement>(null);
+
+  useIsoLayoutEffect(() => {
+    const els: EdgeEls = { path: path.current, spark: spark.current, label: label.current };
+    engine.registerEdge(edgeKey, els);
+    return () => engine.registerEdge(edgeKey, null);
+  }, [engine, edgeKey, sparks, emphasised]);
+
+  return (
+    <g className="transition-opacity duration-300" style={{ opacity: dimmed ? 0.22 : 1 }}>
+      <path
+        ref={path}
+        className={style.stroke}
+        strokeWidth={emphasised ? style.width + 0.7 : style.width}
+        strokeDasharray={style.dash}
+        strokeLinecap={style.cap}
+        markerEnd={style.arrow ? `url(#${arrowId(gid, type)})` : undefined}
+        style={{ transition: "stroke-width 0.3s" }}
+      />
+      {sparks && (
+        <motion.path
+          ref={spark}
+          className="stroke-living-bright"
+          strokeWidth={2.6}
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 1 }}
+          animate={{ pathLength: 1, opacity: [1, 1, 0] }}
+          transition={{ duration: 1.3, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        />
+      )}
+      {emphasised && (
+        <g ref={label} pointerEvents="none">
+          <text
+            textAnchor="middle"
+            className="fill-ink-soft font-mono"
+            style={{ fontSize: 9.5, letterSpacing: "0.08em", paintOrder: "stroke", stroke: "var(--color-paper)", strokeWidth: 4, strokeLinejoin: "round" }}
+          >
+            {style.caption}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+}
+
+function MapSkeleton({ reduced }: { reduced: boolean }) {
+  return (
+    <div className="absolute inset-0 grid place-items-center" aria-hidden>
+      <div className={cn("size-16 rounded-full border border-dashed border-ink-faint/50", !reduced && "animate-breathe")} />
+    </div>
+  );
+}
+
+function EmptyMap({ reduced }: { reduced: boolean }) {
+  return (
+    <div className="grid min-h-[22rem] place-items-center rounded-[var(--radius-card)] border border-dashed border-rule px-6 text-center">
+      <div>
+        <svg viewBox="0 0 160 100" className="mx-auto mb-4 h-24 w-auto" aria-hidden>
+          <g fill="none" className="stroke-ink-faint/60" strokeWidth="1.2" strokeDasharray="2 5" strokeLinecap="round">
+            <path d="M34 70 Q52 50 80 48 Q108 46 126 30" />
+          </g>
+          <circle cx="34" cy="70" r="6" fill="none" className="stroke-ink-faint/70" strokeWidth="1.2" strokeDasharray="2 3.5" />
+          <circle cx="126" cy="30" r="7" fill="none" className="stroke-dusk/70" strokeWidth="1.2" strokeDasharray="2 3.5" />
+          <circle cx="80" cy="48" r="12" className={cn("fill-living-wash stroke-living/50", !reduced && "animate-breathe")} strokeWidth="1.4" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
+        </svg>
+        <p className="display text-xl">Your map is waiting for its first idea.</p>
+        <p className="mx-auto mt-1.5 max-w-xs text-sm text-ink-soft">Ideas will appear here, one by one, as Broadly works out what you&rsquo;re building toward.</p>
+      </div>
     </div>
   );
 }

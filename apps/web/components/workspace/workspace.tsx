@@ -1,0 +1,472 @@
+"use client";
+/**
+ * The Outcome Workspace: the learner's outcome, its living map, and
+ * everything interpreted together. Server data arrives as props; anything
+ * Broadly is still working out streams in here and merges into the same view
+ * before the server has even finished saving it.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CoachPanel } from "@/components/coach/coach-panel";
+import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
+import type { Challenge, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
+import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
+import { GapsSection, type PocketEntry } from "./gaps-section";
+import { MapPanel } from "./map-panel";
+import { NextUp, type QueueAction, type QueueEntry } from "./next-up";
+import { NodeInspector } from "./node-inspector";
+import { OutcomeHero } from "./outcome-hero";
+import { PipelineStrip, type StripRun } from "./pipeline-strip";
+import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
+import { ResourcesSection } from "./resources-section";
+import { FitPanel } from "./fit-panel";
+import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView } from "./derive";
+import type { AttachmentEntry, WorkspaceData } from "./types";
+
+function omit<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
+  const next = { ...record };
+  for (const k of keys) delete next[k];
+  return next;
+}
+
+export function Workspace({ data }: { data: WorkspaceData }) {
+  const router = useRouter();
+  const reduce = useReducedMotion();
+  const { outcome, evidence } = data;
+
+  // The learner's wording wins immediately; the server catches up on refresh.
+  const [pendingLabel, setPendingLabel] = useState<string | null>(null);
+  const label = pendingLabel ?? outcome.label;
+  useEffect(() => {
+    if (pendingLabel !== null && pendingLabel === outcome.label) setPendingLabel(null);
+  }, [outcome.label, pendingLabel]);
+
+  const [detached, setDetached] = useState<string[]>([]);
+  const attachments = useMemo(() => data.attachments.filter((a) => !detached.includes(a.id)), [data.attachments, detached]);
+
+  // ---------------------------------------------------------------------
+  // Streaming runs: one pipeline per attachment that needs a plan
+  // ---------------------------------------------------------------------
+
+  const [runs, setRuns] = useState<Record<string, RunInfo>>({});
+  const [refreshing, setRefreshing] = useState<Record<string, number>>({});
+  const [retries, setRetries] = useState<Record<string, number>>({});
+  const [checkNonce, setCheckNonce] = useState(0);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+
+  const jobs = useMemo<RunJob[]>(
+    () =>
+      attachments.flatMap((a) => {
+        const refreshN = refreshing[a.id] ?? 0;
+        if (a.plan && refreshN === 0) return [];
+        return [
+          {
+            key: `${a.id}:${refreshN}:${retries[a.id] ?? 0}`,
+            attachmentId: a.id,
+            resourceId: a.resource.id,
+            needsReading: !a.resource.understood,
+            refresh: Boolean(a.plan),
+          },
+        ];
+      }),
+    [attachments, refreshing, retries],
+  );
+
+  const onUpdate = useCallback((attachmentId: string, info: RunInfo) => {
+    setRuns((prev) => ({ ...prev, [attachmentId]: info }));
+  }, []);
+
+  // Once the server has the plan, the streamed copy has done its job.
+  useEffect(() => {
+    const settled: string[] = [];
+    for (const a of attachments) {
+      if (runs[a.id]?.status !== "saving") continue;
+      const wasRefresh = (refreshing[a.id] ?? 0) > 0;
+      if (a.plan && (!wasRefresh || a.planForLabel === outcome.label)) settled.push(a.id);
+    }
+    if (!settled.length) return;
+    setRuns((prev) => omit(prev, settled));
+    setRefreshing((prev) => omit(prev, settled));
+  }, [attachments, runs, refreshing, outcome.label]);
+
+  // Drop reports from jobs that no longer exist (detached, or planned elsewhere).
+  useEffect(() => {
+    const live = new Set(jobs.map((j) => j.attachmentId));
+    const orphans = Object.keys(runs).filter((id) => !live.has(id));
+    if (orphans.length) setRuns((prev) => omit(prev, orphans));
+  }, [jobs, runs]);
+
+  // Plans are saved server-side after the stream closes: nudge the page until it shows up.
+  const savingCount = Object.values(runs).filter((r) => r.status === "saving").length;
+  useEffect(() => {
+    if (!savingCount) {
+      setUnconfirmed(false);
+      return;
+    }
+    setUnconfirmed(false);
+    router.refresh();
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (tries > 8) {
+        clearInterval(timer);
+        setUnconfirmed(true);
+        return;
+      }
+      router.refresh();
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [savingCount, router, checkNonce]);
+
+  const refreshPlan = useCallback((attachmentId: string) => {
+    setRuns((prev) => omit(prev, [attachmentId]));
+    setRefreshing((prev) => ({ ...prev, [attachmentId]: (prev[attachmentId] ?? 0) + 1 }));
+  }, []);
+  const retryPlan = useCallback((attachmentId: string) => {
+    setRuns((prev) => omit(prev, [attachmentId]));
+    setRetries((prev) => ({ ...prev, [attachmentId]: (prev[attachmentId] ?? 0) + 1 }));
+  }, []);
+
+  // ---------------------------------------------------------------------
+  // Views: saved plan + whatever is streaming, per attachment
+  // ---------------------------------------------------------------------
+
+  const entries = useMemo<AttachmentEntry[]>(
+    () =>
+      attachments.map((a) => {
+        const run = runs[a.id];
+        const view = viewOfPlan({ saved: a.plan, streamed: run?.finalPlan ?? run?.plan, done: Boolean(run?.finalPlan) });
+        const inFlight = run && (run.status === "reading" || run.status === "planning" || run.status === "saving");
+        return {
+          attachment: a,
+          view,
+          run,
+          stale: Boolean(a.plan) && a.planForLabel !== null && a.planForLabel !== label && !inFlight,
+          seen: a.plan ? resourceCoverage(a.plan, a.resource.segments, a.coverage) : 0,
+        };
+      }),
+    [attachments, runs, label],
+  );
+
+  const busy = jobs.some((j) => runs[j.attachmentId]?.status !== "error");
+  const workingRuns = Object.entries(runs).filter(([, r]) => r.status === "reading" || r.status === "planning");
+  const firstWorking = workingRuns[0]?.[1];
+  const stageLabel =
+    firstWorking?.status === "reading"
+      ? "Reading the video"
+      : firstWorking
+        ? (() => {
+            const key = stagesOf(firstWorking.plan, false).find((s) => s.state === "active")?.key;
+            return key ? STAGE_LABELS[key] : null;
+          })()
+        : null;
+
+  // The map: what the server remembers + nodes still streaming in. Keyed by identity so layout stays calm.
+  const rawMap = useMemo(() => {
+    let merged: { nodes: MapNode[]; edges: MapEdge[] } = { nodes: outcome.nodes, edges: outcome.edges };
+    for (const e of entries) {
+      if (e.run) merged = mergeMaps(merged, { nodes: e.view.nodes, edges: e.view.edges });
+    }
+    return merged;
+  }, [entries, outcome.nodes, outcome.edges]);
+  const mapSig = mapSignature(rawMap.nodes, rawMap.edges);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const liveMap = useMemo(() => rawMap, [mapSig]);
+
+  const segmentSig = entries.map((e) => e.view.segments.map((s) => `${s.index}${s.fit}`).join(",")).join("|");
+  const coverageSig = attachments.map((a) => JSON.stringify(a.coverage)).join("|");
+  const states = useMemo<Record<string, ProgressState>>(
+    () =>
+      deriveNodeStates({
+        nodes: liveMap.nodes,
+        progress: outcome.progress,
+        attachments: entries.map((e) => ({
+          // Only `segments` is read by the derivation, so a streaming plan is safe to pass.
+          plan: { segments: e.view.segments.map((s) => ({ index: s.index, fit: s.fit, guidance: s.guidance ?? "" })) } as unknown as OutcomePlan,
+          segments: e.attachment.resource.segments,
+          coverage: e.attachment.coverage,
+        })),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [liveMap, outcome.progress, segmentSig, coverageSig],
+  );
+
+  // Challenges, gaps and the queue, across every attachment.
+  const challenges = useMemo<ChallengeEntry[]>(() => {
+    const seen = new Set<string>();
+    const out: ChallengeEntry[] = [];
+    for (const e of entries) {
+      for (const c of e.view.challenges) {
+        if (seen.has(c.id)) continue;
+        seen.add(c.id);
+        out.push({ challenge: c, attachmentId: e.attachment.id, attempts: evidence.filter((ev) => ev.challengeId === c.id).length });
+      }
+    }
+    return out;
+  }, [entries, evidence]);
+  const challengeById = useMemo(() => new Map(challenges.map((c) => [c.challenge.id, c])), [challenges]);
+
+  const gaps = useMemo<GapView[]>(() => {
+    const seen = new Set<string>();
+    return entries.flatMap((e) => e.view.gaps).filter((g) => (seen.has(g.id) ? false : (seen.add(g.id), true)));
+  }, [entries]);
+
+  const pockets = useMemo<PocketEntry[]>(
+    () =>
+      gaps.map((gap) => {
+        const node = gap.nodeId ? liveMap.nodes.find((n) => n.id === gap.nodeId) : undefined;
+        const match = gap.nodeId ? challenges.find((c) => c.challenge.nodeIds.includes(gap.nodeId!)) : undefined;
+        return {
+          gap,
+          shown: gap.nodeId ? states[gap.nodeId] === "demonstrated" : false,
+          nodeLabel: node?.label ?? null,
+          challenge: match ? { challenge: match.challenge, attachmentId: match.attachmentId } : null,
+        };
+      }),
+    [gaps, liveMap.nodes, challenges, states],
+  );
+  const gapNodeIds = useMemo(
+    () => pockets.filter((p) => !p.shown && p.gap.nodeId && liveMap.nodes.some((n) => n.id === p.gap.nodeId)).map((p) => p.gap.nodeId!),
+    [pockets, liveMap.nodes],
+  );
+
+  const queue = useMemo<QueueEntry[]>(() => {
+    const gapIds = new Set(gaps.map((g) => g.id));
+    const assessed = evidence.map((e) => ({ challengeId: e.challengeId, assessed: Boolean(e.assessment) }));
+    return entries.flatMap((e) =>
+      e.view.queue.map((item) => {
+        const seg = item.segmentIndex !== null ? e.attachment.resource.segments[item.segmentIndex] : undefined;
+        const ch = item.challengeId ? challengeById.get(item.challengeId) : undefined;
+        let action: QueueAction | null = null;
+        if ((item.kind === "reflect" || item.kind === "create") && ch) action = { type: "challenge", challenge: ch.challenge, attachmentId: ch.attachmentId };
+        else if (seg) action = { type: "watch", href: `/o/${outcome.id}/watch/${e.attachment.id}?t=${Math.round(seg.start)}` };
+        else if (ch) action = { type: "challenge", challenge: ch.challenge, attachmentId: ch.attachmentId };
+        else if (item.gapId && gapIds.has(item.gapId)) action = { type: "gap", gapId: item.gapId };
+        return {
+          key: `${e.attachment.id}:${item.id}`,
+          item,
+          attachmentId: e.attachment.id,
+          resourceTitle: e.attachment.resource.title,
+          done: isQueueItemDone(item, {
+            segments: e.attachment.resource.segments,
+            coverage: e.attachment.coverage,
+            lastPositionSeconds: e.attachment.lastPositionSeconds,
+            evidence: assessed,
+          }),
+          action,
+        };
+      }),
+    );
+  }, [entries, gaps, challengeById, evidence, outcome.id]);
+
+  const evidenceRows = useMemo<EvidenceRow[]>(
+    () =>
+      evidence.map((ev) => ({
+        id: ev.id,
+        createdAt: ev.createdAt,
+        challengeTitle: ev.challengeId ? (challengeById.get(ev.challengeId)?.challenge.title ?? null) : null,
+        assessment: ev.assessment,
+        accepted: Boolean(ev.acceptedAt),
+      })),
+    [evidence, challengeById],
+  );
+
+  // ---------------------------------------------------------------------
+  // Interaction: selection, highlight, celebration, coach
+  // ---------------------------------------------------------------------
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedNode = selectedId ? (liveMap.nodes.find((n) => n.id === selectedId) ?? null) : null;
+  const [hover, setHover] = useState<string[]>([]);
+  const highlight = useMemo(() => hover.filter((id) => liveMap.nodes.some((n) => n.id === id)), [hover, liveMap.nodes]);
+  const mapRef = useRef<HTMLDivElement>(null);
+
+  const [celebrate, setCelebrate] = useState<string[]>([]);
+  const progressSig = Object.entries(outcome.progress)
+    .map(([id, p]) => `${id}:${p.state}:${p.updatedAt}`)
+    .join("|");
+  useEffect(() => {
+    const ids = recentlyUpdated(outcome.progress, Date.now());
+    if (!ids.length) return;
+    setCelebrate(ids);
+    const t = setTimeout(() => setCelebrate([]), 7000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressSig]);
+
+  const [coach, setCoach] = useState<{ challenge: Challenge; attachmentId: string } | null>(null);
+  const [coachOpen, setCoachOpen] = useState(false);
+  const openChallenge = useCallback((challenge: Challenge, attachmentId: string) => {
+    setCoach({ challenge, attachmentId });
+    setCoachOpen(true);
+  }, []);
+
+  const [focusedGap, setFocusedGap] = useState<string | null>(null);
+  const focusGap = useCallback(
+    (gapId: string) => {
+      setFocusedGap(gapId);
+      document.getElementById(`gap-${gapId}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+      setTimeout(() => setFocusedGap((cur) => (cur === gapId ? null : cur)), 2600);
+    },
+    [reduce],
+  );
+
+  const selectFromElsewhere = useCallback(
+    (nodeId: string) => {
+      setSelectedId(nodeId);
+      mapRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    },
+    [reduce],
+  );
+
+  const staleEntries = entries.filter((e) => e.stale);
+  const attachedResourceIds = attachments.map((a) => a.resource.id);
+  const stripRuns: StripRun[] = Object.entries(runs).flatMap(([id, run]) => {
+    const a = attachments.find((x) => x.id === id);
+    return a ? [{ attachmentId: id, title: a.resource.title, run }] : [];
+  });
+
+  return (
+    <main className="mx-auto max-w-[88rem] px-5 pb-40 pt-8 sm:px-8 sm:pt-12">
+      {jobs.map((job) => (
+        <PlanRunner key={job.key} job={job} onUpdate={onUpdate} />
+      ))}
+
+      <OutcomeHero
+        outcomeId={outcome.id}
+        label={label}
+        origin={outcome.origin}
+        calibration={outcome.calibration}
+        onRefined={(next) => {
+          setPendingLabel(next);
+          router.refresh();
+        }}
+      />
+
+      <PipelineStrip runs={stripRuns} unconfirmed={unconfirmed} onCheckAgain={() => setCheckNonce((n) => n + 1)} />
+
+      <AnimatePresence initial={false}>
+        {staleEntries.length > 1 && !busy ? (
+          <motion.div
+            key="stale-all"
+            initial={reduce ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[var(--radius-card)] bg-ember-wash px-4 py-3.5">
+              <p className="min-w-0 flex-1 text-sm text-ink">
+                <span className="font-medium">{staleEntries.length} plans were made for your earlier wording.</span> They’re still useful — refresh when you’d like them to reflect your new words.
+              </p>
+              <Button size="sm" variant="secondary" onClick={() => staleEntries.forEach((e) => refreshPlan(e.attachment.id))}>
+                <RefreshCw className="size-3.5" aria-hidden /> Refresh them all
+              </Button>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <div className="mt-10 grid gap-x-14 gap-y-12 sm:mt-12 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div ref={mapRef} className="order-2 scroll-mt-24 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <div className="lg:sticky lg:top-24">
+            <MapPanel
+              map={{
+                nodes: liveMap.nodes,
+                edges: liveMap.edges,
+                states,
+                highlight,
+                celebrate,
+                gapNodeIds,
+                selectedId,
+                onSelect: setSelectedId,
+              }}
+              working={busy}
+              stageLabel={stageLabel}
+              hasAttachments={attachments.length > 0}
+            />
+            <NodeInspector
+              node={selectedNode}
+              state={selectedNode ? (states[selectedNode.id] ?? "not-yet") : "not-yet"}
+              entries={entries}
+              outcomeId={outcome.id}
+              gap={selectedNode ? gaps.find((g) => g.nodeId === selectedNode.id) : undefined}
+              challenges={challenges}
+              onOpenChallenge={openChallenge}
+              onClear={() => setSelectedId(null)}
+            />
+          </div>
+        </div>
+
+        <div className="order-1 lg:order-none lg:col-start-2 lg:row-start-1">
+          <FitPanel entries={entries} outcomeId={outcome.id} onRefresh={refreshPlan} onRetry={retryPlan} onHighlight={setHover} />
+        </div>
+
+        <div className="order-3 lg:order-none lg:col-start-2 lg:row-start-2">
+          <NextUp
+            entries={queue}
+            working={busy}
+            hasAttachments={attachments.length > 0}
+            multi={attachments.length > 1}
+            onHighlight={setHover}
+            onOpenChallenge={openChallenge}
+            onFocusGap={focusGap}
+          />
+        </div>
+      </div>
+
+      <div className="mt-24 sm:mt-32">
+        <GapsSection
+          pockets={pockets}
+          working={busy}
+          hasPlan={entries.some((e) => e.view.fit)}
+          outcomeId={outcome.id}
+          attachedResourceIds={attachedResourceIds}
+          focusedGapId={focusedGap}
+          onAttached={() => router.refresh()}
+          onHighlight={setHover}
+          onSelectNode={selectFromElsewhere}
+          onOpenChallenge={openChallenge}
+        />
+      </div>
+
+      <div className="mt-24 sm:mt-32">
+        <ResourcesSection
+          entries={entries}
+          outcomeId={outcome.id}
+          onAttached={() => router.refresh()}
+          onDetached={(id) => {
+            setDetached((d) => [...d, id]);
+            router.refresh();
+          }}
+          onRefresh={refreshPlan}
+          onRetry={retryPlan}
+        />
+      </div>
+
+      <div className="mt-24 sm:mt-32">
+        <EvidenceSection challenges={challenges} rows={evidenceRows} nodes={liveMap.nodes} working={busy} onOpenChallenge={openChallenge} />
+      </div>
+
+      {coach ? (
+        <CoachPanel
+          key={coach.challenge.id}
+          outcomeId={outcome.id}
+          outcomeLabel={label}
+          attachmentId={coach.attachmentId}
+          challenge={coach.challenge}
+          nodes={liveMap.nodes}
+          open={coachOpen}
+          onOpenChange={setCoachOpen}
+          onProgressAccepted={(updates) => {
+            setCelebrate(updates.map((u) => u.nodeId));
+            setTimeout(() => setCelebrate([]), 7000);
+            router.refresh();
+          }}
+        />
+      ) : null}
+    </main>
+  );
+}

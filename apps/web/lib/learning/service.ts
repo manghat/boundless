@@ -4,6 +4,7 @@ import { attachments, db, evidence, learningEvents, outcomes, resources, type At
 import { newId } from "@/lib/id";
 import type { Calibration, MapProgress, OutcomeCandidate, OutcomePlan, ProgressState, ResourceUnderstanding } from "./schemas";
 import { addCoverage, mergeMaps } from "./map";
+import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
 
 /**
@@ -50,6 +51,7 @@ export async function importResource(learnerId: string, input: string): Promise<
       title: meta.title,
       author: meta.author,
       thumbnailUrl: meta.thumbnailUrl,
+      durationSeconds: meta.durationSeconds,
     })
     .returning();
   await recordEvent(learnerId, "LearningResourceImported", { resourceId: row!.id, provider: "youtube" });
@@ -72,11 +74,13 @@ export async function markUnderstanding(resourceId: string, status: Resource["st
   await db.update(resources).set({ status, ...patch }).where(eq(resources.id, resourceId));
 }
 
-export async function saveUnderstanding(learnerId: string, resourceId: string, understanding: ResourceUnderstanding, model: string) {
+export async function saveUnderstanding(learnerId: string, resourceId: string, raw: ResourceUnderstanding, model: string) {
+  const resource = await getResource(learnerId, resourceId);
+  const understanding = repairUnderstanding(raw, resource.durationSeconds);
   const last = understanding.segments[understanding.segments.length - 1];
   await db
     .update(resources)
-    .set({ status: "ready", understanding, model, error: null, durationSeconds: last ? Math.round(last.end) : null })
+    .set({ status: "ready", understanding, model, error: null, durationSeconds: resource.durationSeconds ?? (last ? Math.round(last.end) : null) })
     .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
   await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
 }
@@ -142,11 +146,14 @@ export async function listOutcomes(learnerId: string) {
   const rows = await db.query.outcomes.findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) });
   if (!rows.length) return [];
   const atts = await db
-    .select({ outcomeId: attachments.outcomeId, resource: resources })
+    .select({ attachment: attachments, resource: resources })
     .from(attachments)
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(inArray(attachments.outcomeId, rows.map((r) => r.id)));
-  return rows.map((o) => ({ ...o, resources: atts.filter((a) => a.outcomeId === o.id).map((a) => a.resource) }));
+  return rows.map((o) => {
+    const mine = atts.filter((a) => a.attachment.outcomeId === o.id);
+    return { ...o, resources: mine.map((a) => a.resource), attachments: mine.map((a) => a.attachment) };
+  });
 }
 
 export async function getAttachment(learnerId: string, attachmentId: string) {
@@ -195,12 +202,13 @@ export async function refineOutcome(learnerId: string, outcomeId: string, label:
   await recordEvent(learnerId, "OutcomeRefined", { from: prev.label, to: label.trim() }, outcomeId);
 }
 
-export async function recordPlayback(learnerId: string, attachmentId: string, range: [number, number], position: number) {
+/** Fold watched ranges (and the resume position) into an attachment in one write. */
+export async function recordPlayback(learnerId: string, attachmentId: string, ranges: [number, number][], position?: number) {
   const { attachment } = await getAttachment(learnerId, attachmentId);
-  const coverage = addCoverage(attachment.coverage, range);
+  const coverage = ranges.reduce(addCoverage, attachment.coverage);
   await db
     .update(attachments)
-    .set({ coverage, lastPositionSeconds: Math.round(position) })
+    .set({ coverage, ...(position !== undefined ? { lastPositionSeconds: Math.round(position) } : {}) })
     .where(eq(attachments.id, attachmentId));
   return coverage;
 }
