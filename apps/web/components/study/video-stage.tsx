@@ -26,7 +26,7 @@ export function VideoStage({
   title: string;
   watchUrl: string;
   onRetry: () => void;
-  /** Offered while inside a skippable stretch. */
+  /** Offered while inside a skippable stretch. Phones get the rail's notice instead, so the pill never covers the player. */
   skip: { label: string; onSkip: () => void; onStay: () => void } | null;
 }) {
   const reduce = useReducedMotion();
@@ -86,7 +86,7 @@ export function VideoStage({
         {skip && status === "ready" && (
           <motion.div
             key="skip"
-            className="absolute right-3 bottom-16 z-10 flex items-center gap-1 rounded-full bg-ink/90 p-1 pl-1.5 text-paper shadow-float sm:right-4 sm:bottom-[4.5rem]"
+            className="absolute right-3 bottom-16 z-10 hidden items-center sm:flex gap-1 rounded-full bg-ink/90 p-1 pl-1.5 text-paper shadow-float sm:right-4 sm:bottom-[4.5rem]"
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}

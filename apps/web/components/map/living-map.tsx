@@ -58,6 +58,8 @@ export type LivingMapProps = {
   ariaLabel?: string;
   /** Full variant only: take the height of the container instead of deriving it from the width. */
   fill?: boolean;
+  /** Full variant only: show the node card over the map. Off when the host shows details elsewhere. */
+  details?: boolean;
 };
 
 export function LivingMap(props: LivingMapProps) {
@@ -90,6 +92,7 @@ function FullMap({
   legend = true,
   ariaLabel,
   fill = false,
+  details = true,
 }: LivingMapProps) {
   const reduced = useReducedMotion() ?? false;
   const gid = useId().replace(/:/g, "");
@@ -277,7 +280,7 @@ function FullMap({
 
   const cardId = `${gid}-card`;
   const detailNode = activeNode;
-  const card = detailNode ? (
+  const card = details && detailNode ? (
     <MapDetailCard
       key={detailNode.id}
       ref={cardRef}

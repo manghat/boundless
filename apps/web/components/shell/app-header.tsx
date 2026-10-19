@@ -21,7 +21,7 @@ export function AppHeader({
     <header className="sticky top-0 z-30 h-12 border-b border-rule-soft bg-paper/85 backdrop-blur-md supports-[backdrop-filter]:bg-paper/75">
       <div className="flex h-full items-center gap-3 px-4 sm:px-6">
         {menu}
-        <span className={cn("shrink-0", withSidebar && "lg:hidden")}>
+        <span className={cn("shrink-0", withSidebar && "lg:hidden", children && !withSidebar && "max-sm:hidden")}>
           <Wordmark />
         </span>
         <div className="min-w-0 flex-1">{children}</div>

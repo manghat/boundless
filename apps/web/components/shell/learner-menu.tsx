@@ -19,7 +19,7 @@ export function LearnerMenu({ learner }: { learner: Learner }) {
         }}
         title="Sign in with Google to keep your maps on any device"
       >
-        <GoogleG /> Keep my maps
+        <GoogleG /> <span className="max-sm:sr-only">Keep my maps</span>
       </Button>
     );
   }

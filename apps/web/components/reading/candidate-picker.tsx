@@ -62,7 +62,7 @@ export function CandidatePicker({
             >
               <label
                 className={cn(
-                  "group/c grid grid-cols-[1rem_1fr] gap-x-2.5 px-2 py-3 transition-colors duration-300",
+                  "group/c relative grid grid-cols-[1rem_1fr] gap-x-2.5 px-2 py-3 transition-colors duration-300",
                   locked ? "cursor-default" : "cursor-pointer hover:bg-paper-sunk/60",
                   selected && "hover:bg-transparent",
                   "has-[:focus-visible]:bg-paper-sunk/60",
@@ -127,7 +127,7 @@ export function CandidatePicker({
           <li className={cn("transition-colors duration-300", selectedId === OWN_WORDS && "bg-living-wash/60")}>
             <label
               className={cn(
-                "grid cursor-pointer grid-cols-[1rem_1fr] gap-x-2.5 px-2 py-3 transition-colors duration-300 hover:bg-paper-sunk/60",
+                "relative grid cursor-pointer grid-cols-[1rem_1fr] gap-x-2.5 px-2 py-3 transition-colors duration-300 hover:bg-paper-sunk/60",
                 selectedId === OWN_WORDS && "hover:bg-transparent",
                 "has-[:focus-visible]:bg-paper-sunk/60",
               )}

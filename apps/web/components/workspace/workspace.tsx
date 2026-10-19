@@ -378,7 +378,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
   ];
 
   return (
-    <main className="flex flex-col lg:h-[calc(100dvh-3rem)]">
+    <main className="flex flex-col lg:h-[calc(100dvh-3rem)] lg:overflow-hidden">
       {jobs.map((job) => (
         <PlanRunner key={job.key} job={job} onUpdate={onUpdate} />
       ))}

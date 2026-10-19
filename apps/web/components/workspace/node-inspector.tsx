@@ -66,6 +66,7 @@ export function NodeInspector({
                   {node.coverage === "not-covered" ? <span>· not covered by anything you’ve added</span> : node.coverage === "partial" ? <span>· partly covered</span> : null}
                 </p>
                 <p className="display mt-1 text-[1rem]">{node.label}</p>
+                {node.description ? <p className="mt-0.5 text-[0.75rem] leading-relaxed text-ink-soft">{node.description}</p> : null}
               </div>
               <button
                 type="button"

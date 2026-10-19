@@ -49,6 +49,7 @@ export function MapPanel({
           <LivingMap
             variant="full"
             fill={fill}
+            details={!fill}
             nodes={map.nodes}
             edges={map.edges}
             states={map.states}

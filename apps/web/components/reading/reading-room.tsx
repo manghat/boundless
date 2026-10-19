@@ -193,7 +193,7 @@ export function ReadingRoom({ resource, existing }: { resource: ReadingResource;
   const rise = reduce ? {} : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const } };
 
   return (
-    <div className="lg:grid lg:h-[calc(100dvh-3rem)] lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
+    <div className="lg:grid lg:h-[calc(100dvh-3rem)] lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
       <div className="min-w-0 lg:overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-10 px-4 pt-6 pb-10 sm:px-6">
           <Masthead
