@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { db, evidence } from "@/lib/db";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
+import { challengeSource } from "@/lib/learning/schemas";
 import { getOutcome, LearningError } from "@/lib/learning/service";
 
 /**
@@ -16,10 +17,16 @@ export const GET = route(async (req: Request) => {
   const outcomeId = url.searchParams.get("outcomeId");
   const challengeId = url.searchParams.get("challengeId");
   if (!outcomeId || !challengeId) throw new LearningError("Missing outcome or challenge.");
+  const source = challengeSource.catch("plan").parse(url.searchParams.get("source") ?? "plan");
   await getOutcome(learner.id, outcomeId);
 
   const row = await db.query.evidence.findFirst({
-    where: and(eq(evidence.outcomeId, outcomeId), eq(evidence.challengeId, challengeId)),
+    where: and(
+      eq(evidence.outcomeId, outcomeId),
+      eq(evidence.challengeId, challengeId),
+      // Rows from before challenge sources existed are plan evidence.
+      source === "plan" ? or(eq(evidence.challengeSource, "plan"), isNull(evidence.challengeSource)) : eq(evidence.challengeSource, source),
+    ),
     orderBy: desc(evidence.createdAt),
   });
   return NextResponse.json(

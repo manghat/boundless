@@ -173,6 +173,10 @@ export const challenge = z.object({
 });
 export type Challenge = z.infer<typeof challenge>;
 
+/** Where a challenge comes from: an Outcome Plan, a Follow-up Challenge, or a Repair Activity re-check. */
+export const challengeSource = z.enum(["plan", "follow-up", "repair"]);
+export type ChallengeSource = z.infer<typeof challengeSource>;
+
 export const outcomePlan = z.object({
   fit: z.object({
     verdict: z.enum(["strong", "partial", "low"]),

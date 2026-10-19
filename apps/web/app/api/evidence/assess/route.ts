@@ -6,7 +6,7 @@ import { newId } from "@/lib/id";
 import { route } from "@/lib/http";
 import { googleOptions, models } from "@/lib/ai/models";
 import { assessPrompt } from "@/lib/ai/prompts";
-import { evidenceAssessment } from "@/lib/learning/schemas";
+import { challengeSource, evidenceAssessment } from "@/lib/learning/schemas";
 import { LearningError, saveEvidence } from "@/lib/learning/service";
 import { normalizeAssessment } from "@/components/coach/assessment";
 import { loadChallengeContext } from "@/app/api/coach/context";
@@ -18,6 +18,7 @@ const body = z.object({
   outcomeId: z.string().min(1).max(64),
   attachmentId: z.string().min(1).max(64).nullish(),
   challengeId: z.string().min(1).max(128),
+  source: challengeSource.nullish(),
   messages: z.array(z.unknown()).max(200),
 });
 
@@ -32,13 +33,14 @@ export const POST = route(async (req: Request) => {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new LearningError("I couldn't read that conversation. Try again in a moment.");
   const { outcomeId, attachmentId, challengeId } = parsed.data;
+  const source = parsed.data.source ?? "plan";
 
   const messages = toEvidenceTurns(parsed.data.messages);
   if (learnerCharCount(messages) < MIN_LEARNER_CHARS) {
     throw new LearningError("Tell me a little more first — even a couple of sentences gives me something real to read.");
   }
 
-  const ctx = await loadChallengeContext(learner.id, { outcomeId, attachmentId, challengeId });
+  const ctx = await loadChallengeContext(learner.id, { outcomeId, attachmentId, challengeId, source });
   const nodeIds = new Set(ctx.nodes.map((n) => n.id));
   const evidenceId = newId("evd");
 
@@ -60,8 +62,9 @@ export const POST = route(async (req: Request) => {
       await saveEvidence(learner.id, {
         id: evidenceId,
         outcomeId,
-        attachmentId: ctx.attachment.id,
+        attachmentId: ctx.attachment?.id ?? null,
         challengeId,
+        challengeSource: source,
         messages,
         assessment,
       });
