@@ -1,0 +1,250 @@
+import "server-only";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { attachments, db, evidence, learningEvents, outcomes, resources, type Attachment, type Outcome, type Resource } from "@/lib/db";
+import { newId } from "@/lib/id";
+import type { Calibration, MapProgress, OutcomeCandidate, OutcomePlan, ProgressState, ResourceUnderstanding } from "./schemas";
+import { addCoverage, mergeMaps } from "./map";
+import { repairUnderstanding } from "./timestamps";
+import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
+
+/**
+ * All learner data access goes through here, always scoped by learnerId.
+ */
+
+export class LearningError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+  }
+}
+
+export async function recordEvent(learnerId: string, type: string, payload: Record<string, unknown> = {}, outcomeId?: string) {
+  await db.insert(learningEvents).values({ id: newId("evt"), learnerId, type, payload, outcomeId: outcomeId ?? null });
+}
+
+// ---------------------------------------------------------------------------
+// Resources
+// ---------------------------------------------------------------------------
+
+export async function importResource(learnerId: string, input: string): Promise<Resource> {
+  const videoId = parseYouTubeId(input);
+  if (!videoId) throw new LearningError("That doesn't look like a YouTube link. Try pasting the full video URL.");
+
+  const existing = await db.query.resources.findFirst({
+    where: and(eq(resources.learnerId, learnerId), eq(resources.provider, "youtube"), eq(resources.externalId, videoId)),
+  });
+  if (existing) return existing;
+
+  const meta = await fetchYouTubeMeta(videoId);
+  if (!meta) throw new LearningError("We couldn't open that video. It may be private or removed.", 404);
+
+  const [row] = await db
+    .insert(resources)
+    .values({
+      id: newId("res"),
+      learnerId,
+      provider: "youtube",
+      externalId: videoId,
+      url: canonicalYouTubeUrl(videoId),
+      title: meta.title,
+      author: meta.author,
+      thumbnailUrl: meta.thumbnailUrl,
+      durationSeconds: meta.durationSeconds,
+    })
+    .returning();
+  await recordEvent(learnerId, "LearningResourceImported", { resourceId: row!.id, provider: "youtube" });
+  return row!;
+}
+
+export async function getResource(learnerId: string, resourceId: string) {
+  const row = await db.query.resources.findFirst({
+    where: and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)),
+  });
+  if (!row) throw new LearningError("Resource not found", 404);
+  return row;
+}
+
+export async function listResources(learnerId: string) {
+  return db.query.resources.findMany({ where: eq(resources.learnerId, learnerId), orderBy: desc(resources.createdAt), limit: 24 });
+}
+
+export async function markUnderstanding(resourceId: string, status: Resource["status"], patch: Partial<Resource> = {}) {
+  await db.update(resources).set({ status, ...patch }).where(eq(resources.id, resourceId));
+}
+
+export async function saveUnderstanding(learnerId: string, resourceId: string, raw: ResourceUnderstanding, model: string) {
+  const resource = await getResource(learnerId, resourceId);
+  const understanding = repairUnderstanding(raw, resource.durationSeconds);
+  const last = understanding.segments[understanding.segments.length - 1];
+  await db
+    .update(resources)
+    .set({ status: "ready", understanding, model, error: null, durationSeconds: resource.durationSeconds ?? (last ? Math.round(last.end) : null) })
+    .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
+  await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
+}
+
+export async function setResourceDuration(learnerId: string, resourceId: string, durationSeconds: number) {
+  await db
+    .update(resources)
+    .set({ durationSeconds: Math.round(durationSeconds) })
+    .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
+}
+
+// ---------------------------------------------------------------------------
+// Outcomes & attachments
+// ---------------------------------------------------------------------------
+
+export async function openOutcome(
+  learnerId: string,
+  input: { resourceId: string; label: string; origin: OutcomeCandidate | null; calibration: Calibration },
+) {
+  await getResource(learnerId, input.resourceId);
+  const outcomeId = newId("out");
+  const attachmentId = newId("att");
+  await db.transaction(async (tx) => {
+    await tx.insert(outcomes).values({
+      id: outcomeId,
+      learnerId,
+      label: input.label.trim(),
+      origin: input.origin,
+      calibration: input.calibration,
+    });
+    await tx.insert(attachments).values({ id: attachmentId, outcomeId, resourceId: input.resourceId });
+  });
+  await recordEvent(learnerId, "PrimaryOutcomeSelected", { label: input.label, fromCandidate: input.origin?.id ?? null, calibration: input.calibration }, outcomeId);
+  return { outcomeId, attachmentId };
+}
+
+export async function getOutcome(learnerId: string, outcomeId: string): Promise<Outcome> {
+  const row = await db.query.outcomes.findFirst({ where: and(eq(outcomes.id, outcomeId), eq(outcomes.learnerId, learnerId)) });
+  if (!row) throw new LearningError("Outcome not found", 404);
+  return row;
+}
+
+export type AttachmentWithResource = Attachment & { resource: Resource };
+
+/** The full Outcome Workspace: outcome, its attachments with resources, and evidence. */
+export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) {
+  const outcome = await getOutcome(learnerId, outcomeId);
+  const atts = await db
+    .select()
+    .from(attachments)
+    .innerJoin(resources, eq(resources.id, attachments.resourceId))
+    .where(eq(attachments.outcomeId, outcomeId))
+    .orderBy(attachments.createdAt);
+  const ev = await db.query.evidence.findMany({ where: eq(evidence.outcomeId, outcomeId), orderBy: desc(evidence.createdAt) });
+  return {
+    outcome,
+    attachments: atts.map((r) => ({ ...r.attachments, resource: r.resources })) as AttachmentWithResource[],
+    evidence: ev,
+  };
+}
+
+export async function listOutcomes(learnerId: string) {
+  const rows = await db.query.outcomes.findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) });
+  if (!rows.length) return [];
+  const atts = await db
+    .select({ attachment: attachments, resource: resources })
+    .from(attachments)
+    .innerJoin(resources, eq(resources.id, attachments.resourceId))
+    .where(inArray(attachments.outcomeId, rows.map((r) => r.id)));
+  return rows.map((o) => {
+    const mine = atts.filter((a) => a.attachment.outcomeId === o.id);
+    return { ...o, resources: mine.map((a) => a.resource), attachments: mine.map((a) => a.attachment) };
+  });
+}
+
+export async function getAttachment(learnerId: string, attachmentId: string) {
+  const [row] = await db
+    .select()
+    .from(attachments)
+    .innerJoin(outcomes, eq(outcomes.id, attachments.outcomeId))
+    .innerJoin(resources, eq(resources.id, attachments.resourceId))
+    .where(and(eq(attachments.id, attachmentId), eq(outcomes.learnerId, learnerId)));
+  if (!row) throw new LearningError("Attachment not found", 404);
+  return { attachment: row.attachments, outcome: row.outcomes, resource: row.resources };
+}
+
+export async function attachResource(learnerId: string, outcomeId: string, resourceId: string) {
+  await getOutcome(learnerId, outcomeId);
+  await getResource(learnerId, resourceId);
+  const existing = await db.query.attachments.findFirst({
+    where: and(eq(attachments.outcomeId, outcomeId), eq(attachments.resourceId, resourceId)),
+  });
+  if (existing) return existing;
+  const [row] = await db.insert(attachments).values({ id: newId("att"), outcomeId, resourceId }).returning();
+  await recordEvent(learnerId, "ResourceAttached", { resourceId }, outcomeId);
+  return row!;
+}
+
+export async function detachResource(learnerId: string, attachmentId: string) {
+  const { outcome } = await getAttachment(learnerId, attachmentId);
+  await db.delete(attachments).where(eq(attachments.id, attachmentId));
+  await recordEvent(learnerId, "ResourceDetached", { attachmentId }, outcome.id);
+}
+
+/** Persist a generated plan and evolve the outcome's map with it. */
+export async function savePlan(learnerId: string, attachmentId: string, plan: OutcomePlan) {
+  const { outcome } = await getAttachment(learnerId, attachmentId);
+  const merged = mergeMaps({ nodes: outcome.mapNodes, edges: outcome.mapEdges }, plan.map);
+  await db.transaction(async (tx) => {
+    await tx.update(attachments).set({ plan, planForLabel: outcome.label }).where(eq(attachments.id, attachmentId));
+    await tx.update(outcomes).set({ mapNodes: merged.nodes, mapEdges: merged.edges }).where(eq(outcomes.id, outcome.id));
+  });
+  await recordEvent(learnerId, "ResourceFitComputed", { attachmentId, verdict: plan.fit.verdict, nodes: merged.nodes.length }, outcome.id);
+}
+
+export async function refineOutcome(learnerId: string, outcomeId: string, label: string) {
+  const prev = await getOutcome(learnerId, outcomeId);
+  await db.update(outcomes).set({ label: label.trim() }).where(eq(outcomes.id, outcomeId));
+  await recordEvent(learnerId, "OutcomeRefined", { from: prev.label, to: label.trim() }, outcomeId);
+}
+
+/** Fold watched ranges (and the resume position) into an attachment in one write. */
+export async function recordPlayback(learnerId: string, attachmentId: string, ranges: [number, number][], position?: number) {
+  const { attachment } = await getAttachment(learnerId, attachmentId);
+  const coverage = ranges.reduce(addCoverage, attachment.coverage);
+  await db
+    .update(attachments)
+    .set({ coverage, ...(position !== undefined ? { lastPositionSeconds: Math.round(position) } : {}) })
+    .where(eq(attachments.id, attachmentId));
+  return coverage;
+}
+
+// ---------------------------------------------------------------------------
+// Evidence
+// ---------------------------------------------------------------------------
+
+export async function saveEvidence(
+  learnerId: string,
+  input: { id?: string; outcomeId: string; attachmentId: string | null; challengeId: string; messages: { role: "coach" | "learner"; text: string }[]; assessment: import("./schemas").EvidenceAssessment },
+) {
+  await getOutcome(learnerId, input.outcomeId);
+  const { id: givenId, ...rest } = input;
+  const id = givenId ?? newId("evd");
+  await db.insert(evidence).values({ id, ...rest });
+  await recordEvent(learnerId, "EvidenceAssessed", { evidenceId: id, challengeId: rest.challengeId, demonstrated: rest.assessment.demonstrated.length }, rest.outcomeId);
+  return id;
+}
+
+/** The learner accepts some proposed map updates. Only their choice moves the map. */
+export async function acceptProgress(learnerId: string, evidenceId: string, updates: { nodeId: string; to: ProgressState }[]) {
+  const ev = await db.query.evidence.findFirst({ where: eq(evidence.id, evidenceId) });
+  if (!ev) throw new LearningError("Evidence not found", 404);
+  const outcome = await getOutcome(learnerId, ev.outcomeId);
+  const now = new Date().toISOString();
+  const progress: MapProgress = { ...outcome.progress };
+  for (const u of updates) {
+    if (!outcome.mapNodes.some((n) => n.id === u.nodeId)) continue;
+    const prev = progress[u.nodeId];
+    progress[u.nodeId] = { state: u.to, evidenceIds: [...new Set([...(prev?.evidenceIds ?? []), evidenceId])], updatedAt: now };
+  }
+  await db.transaction(async (tx) => {
+    await tx.update(outcomes).set({ progress }).where(eq(outcomes.id, outcome.id));
+    await tx.update(evidence).set({ acceptedAt: new Date() }).where(eq(evidence.id, evidenceId));
+  });
+  await recordEvent(learnerId, "ProgressUpdateAccepted", { evidenceId, updates }, outcome.id);
+  return progress;
+}

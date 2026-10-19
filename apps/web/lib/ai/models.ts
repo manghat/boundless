@@ -1,0 +1,28 @@
+import "server-only";
+import { createGoogleGenerativeAI, type GoogleLanguageModelOptions } from "@ai-sdk/google";
+
+/**
+ * One place decides which model does what. Gemini is chosen because it can
+ * watch a YouTube video directly — Broadly sees demonstrations, diagrams and
+ * code on screen, not just a transcript.
+ */
+const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY });
+
+export const MODEL_IDS = {
+  /** Watches the resource. Multimodal, long context. */
+  understand: process.env.BROADLY_MODEL_UNDERSTAND ?? "gemini-3.8-flash",
+  /** Builds the outcome plan and assesses evidence. Reasoning matters. */
+  reason: process.env.BROADLY_MODEL_REASON ?? "gemini-3.8-flash",
+  /** Conversational coach. Latency matters most. */
+  coach: process.env.BROADLY_MODEL_COACH ?? "gemini-3.8-flash",
+} as const;
+
+export const models = {
+  understand: google(MODEL_IDS.understand),
+  reason: google(MODEL_IDS.reason),
+  coach: google(MODEL_IDS.coach),
+};
+
+export function googleOptions(options: GoogleLanguageModelOptions) {
+  return { google: options };
+}

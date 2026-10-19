@@ -1,14 +1,9 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  transpilePackages: ["@broadly/domain", "@broadly/db", "@broadly/workflows"],
-  webpack(config) {
-    config.resolve.extensionAlias = {
-      ...config.resolve.extensionAlias,
-      ".js": [".ts", ".tsx", ".js"],
-    };
-    return config;
+const config: NextConfig = {
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "i.ytimg.com" }],
   },
 };
 
-export default nextConfig;
+export default config;

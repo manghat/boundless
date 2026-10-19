@@ -1,54 +1,40 @@
-import * as React from "react"
-import { Slot } from "radix-ui"
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@/lib/utils"
+import { forwardRef } from "react";
+import { cn } from "@/lib/cn";
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
-        outline:
-          "border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
-        secondary: "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  }
-)
+type Variant = "primary" | "secondary" | "ghost" | "quiet";
+type Size = "sm" | "md" | "lg";
 
-function Button({
-  className,
-  variant,
-  size,
-  asChild = false,
-  ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }) {
-  const Comp = asChild ? Slot.Root : "button"
+const variants: Record<Variant, string> = {
+  primary:
+    "bg-ink text-paper hover:bg-ink/90 shadow-[0_1px_0_oklch(1_0_0/0.15)_inset,0_6px_16px_-8px_oklch(0.2_0.02_50/0.6)] dark:bg-ink dark:text-paper",
+  secondary: "bg-paper-raised text-ink border border-rule hover:border-ink-faint hover:bg-paper-raised",
+  ghost: "text-ink-soft hover:text-ink hover:bg-paper-sunk",
+  quiet: "text-ink-faint hover:text-ink underline-offset-4 hover:underline",
+};
+const sizes: Record<Size, string> = {
+  sm: "h-8 px-3 text-[0.8125rem] gap-1.5",
+  md: "h-10 px-4 text-sm gap-2",
+  lg: "h-12 px-6 text-[0.9375rem] gap-2.5",
+};
+
+export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size };
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "primary", size = "md", className, ...props },
+  ref,
+) {
   return (
-    <Comp
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+    <button
+      ref={ref}
+      className={cn(
+        "inline-flex select-none items-center justify-center rounded-[var(--radius-control)] font-medium whitespace-nowrap",
+        "transition-[background,color,border,box-shadow,transform] duration-200 ease-[var(--ease-out-soft)] active:scale-[0.98]",
+        "disabled:pointer-events-none disabled:opacity-45",
+        variants[variant],
+        sizes[size],
+        className,
+      )}
       {...props}
     />
-  )
-}
-
-export { Button, buttonVariants }
+  );
+});
