@@ -177,6 +177,12 @@ export type Challenge = z.infer<typeof challenge>;
 export const challengeSource = z.enum(["plan", "follow-up", "repair"]);
 export type ChallengeSource = z.infer<typeof challengeSource>;
 
+/** A Follow-up Challenge as generated: the server fills in its id and node. */
+export const transferChallenge = challenge.omit({ id: true, nodeIds: true }).extend({
+  prompt: z.string().describe("The same idea in a new situation the learner hasn't seen, addressed to them, achievable in 5-10 minutes."),
+});
+export type TransferChallenge = z.infer<typeof transferChallenge>;
+
 export const outcomePlan = z.object({
   fit: z.object({
     verdict: z.enum(["strong", "partial", "low"]),
@@ -334,6 +340,10 @@ export const repairStatus = z.enum(["open", "cleared"]);
 export type RepairStatus = z.infer<typeof repairStatus>;
 export const repairClearedBy = z.enum(["recheck", "learner"]);
 export type RepairClearedBy = z.infer<typeof repairClearedBy>;
+
+/** A Follow-up Challenge is scheduled until the learner finishes its conversation. */
+export const followUpStatus = z.enum(["scheduled", "done"]);
+export type FollowUpStatus = z.infer<typeof followUpStatus>;
 
 /** nodeId -> current progress state + the evidence that moved it */
 export const mapProgress = z.record(

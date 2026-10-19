@@ -4,13 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
-import { getOutcomeWorkspace, LearningError, listGapFinds } from "@/lib/learning/service";
+import { getFollowUp, getOutcomeWorkspace, LearningError, listGapFinds } from "@/lib/learning/service";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { Workspace } from "@/components/workspace/workspace";
 import { toWorkspaceData } from "@/components/workspace/view-model";
 
-type Params = { params: Promise<{ outcomeId: string }> };
+type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ followUp?: string | string[] }> };
 
 /** One load per request, shared by the page and its metadata. */
 const load = cache(async (outcomeId: string) => {
@@ -33,11 +33,25 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: label.length > 64 ? `${label.slice(0, 61)}…` : label };
 }
 
-export default async function OutcomePage({ params }: Params) {
+/** A Follow-up Challenge opened from the Desk, if it's this outcome's and still to do. */
+async function openingFollowUp(learnerId: string, outcomeId: string, raw: string | string[] | undefined) {
+  const id = typeof raw === "string" ? raw : null;
+  if (!id) return null;
+  const found = await getFollowUp(learnerId, id).catch((err) => {
+    if (err instanceof LearningError && err.status === 404) return null;
+    throw err;
+  });
+  if (!found || found.followUp.outcomeId !== outcomeId || found.followUp.status !== "scheduled") return null;
+  const node = found.outcome.mapNodes.find((n) => n.id === found.followUp.nodeId);
+  return node ? { id, nodeId: node.id, nodeLabel: node.label } : null;
+}
+
+export default async function OutcomePage({ params, searchParams }: Params) {
   const { outcomeId } = await params;
   const { learner, data } = await load(outcomeId);
   if (!learner) return <GuestGate />;
   if (!data) notFound();
+  const followUp = await openingFollowUp(learner.id, outcomeId, (await searchParams).followUp);
 
   return (
     <AppShell
@@ -58,7 +72,7 @@ export default async function OutcomePage({ params }: Params) {
         </nav>
       }
     >
-      <Workspace data={data} />
+      <Workspace data={data} followUp={followUp} />
     </AppShell>
   );
 }

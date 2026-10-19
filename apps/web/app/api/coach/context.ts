@@ -1,17 +1,17 @@
 import "server-only";
 import type { Attachment, Outcome, Resource } from "@/lib/db";
-import { recheckChallenge, recheckGuidance } from "@/lib/ai/prompts";
+import { followUpGuidance, recheckChallenge, recheckGuidance } from "@/lib/ai/prompts";
 import { teachingSegment, teachingSourcesOf } from "@/lib/learning/repairs";
 import type { Challenge, ChallengeSource, MapNode } from "@/lib/learning/schemas";
-import { getAttachment, getOutcomeWorkspace, getRepair, LearningError, type AttachmentWithResource } from "@/lib/learning/service";
+import { getAttachment, getFollowUp, getOutcomeWorkspace, getRepair, LearningError, type AttachmentWithResource } from "@/lib/learning/service";
 
 /**
  * Everything the coach and the evidence reader know about a challenge is loaded
  * here, server-side, from ids alone. The client only ever says *which* challenge
  * (and what was said) — never what the challenge or the map is.
  *
- * A challenge comes from a source: an attachment's Outcome Plan today, later a
- * Follow-up Challenge or a Repair Activity re-check. Each source resolves to the
+ * A challenge comes from a source: an attachment's Outcome Plan, a Follow-up
+ * Challenge, or a Repair Activity re-check. Each source resolves to the
  * same context; challenges not tied to a resource carry no attachment.
  */
 export type ChallengeContext = {
@@ -85,14 +85,30 @@ const fromRepair: Resolver = async (learnerId, input) => {
   return { ...base, attachment, resource };
 };
 
-/** Sources whose storage hasn't landed yet resolve to an honest "not found". */
-const unavailable: Resolver = async () => {
-  throw notFound();
+/**
+ * A Follow-up Challenge: the challenge id is the follow-up id, and the
+ * challenge is the transfer challenge generated when the learner opened it.
+ * It's a new situation, so it carries no resource.
+ */
+const fromFollowUp: Resolver = async (learnerId, input) => {
+  const { followUp, outcome } = await getFollowUp(learnerId, input.challengeId).catch((err) => {
+    throw err instanceof LearningError && err.status === 404 ? notFound() : err;
+  });
+  if (followUp.outcomeId !== input.outcomeId || !followUp.challenge) throw notFound();
+  const node = outcome.mapNodes.find((n) => n.id === followUp.nodeId);
+  return {
+    outcome,
+    attachment: null,
+    resource: null,
+    challenge: followUp.challenge,
+    nodes: outcome.mapNodes,
+    guidance: followUpGuidance(node?.label ?? "this idea"),
+  };
 };
 
 const resolvers: Record<ChallengeSource, Resolver> = {
   plan: fromPlan,
-  "follow-up": unavailable,
+  "follow-up": fromFollowUp,
   repair: fromRepair,
 };
 

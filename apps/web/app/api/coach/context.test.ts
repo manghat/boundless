@@ -14,6 +14,13 @@ const att = (id: string, challengeIds: string[]) => ({
   plan: { challenges: challengeIds.map(challenge), segments: [{ index: 0, fit: "core" }] } as unknown as OutcomePlan,
 });
 const outcome = { id: "out-1", mapNodes: [{ id: "n1", label: "Activations", description: "What a neuron passes on." }] };
+const followUpRow = (id: string, outcomeId: string, generated: boolean) => ({
+  id,
+  outcomeId,
+  nodeId: "n1",
+  round: 1,
+  challenge: generated ? { ...challenge(id), kind: "apply" as const, nodeIds: ["n1"] } : null,
+});
 const repairRow = (id: string, outcomeId: string, nodeId: string | null) => ({ id, outcomeId, nodeId, belief: "Activations are the weights", activity: "a" });
 
 vi.mock("@/lib/learning/service", () => {
@@ -41,6 +48,15 @@ vi.mock("@/lib/learning/service", () => {
       };
       if (!rows[repairId]) throw new LearningError("We couldn't find that repair.", 404);
       return { repair: rows[repairId], outcome };
+    }),
+    getFollowUp: vi.fn(async (_l: string, followUpId: string) => {
+      const rows: Record<string, ReturnType<typeof followUpRow>> = {
+        fup_ready: followUpRow("fup_ready", "out-1", true),
+        fup_blank: followUpRow("fup_blank", "out-1", false),
+        fup_other: followUpRow("fup_other", "out-2", true),
+      };
+      if (!rows[followUpId]) throw new LearningError("We couldn't find that follow-up.", 404);
+      return { followUp: rows[followUpId], outcome };
     }),
   };
 });
@@ -81,9 +97,21 @@ describe("loadChallengeContext", () => {
   it("is an honest not-found for unknown ids", async () => {
     await expect(loadChallengeContext("l1", { outcomeId: "out-1", challengeId: "missing" })).rejects.toMatchObject({ status: 404 });
   });
+});
 
-  it("is not-found for sources whose storage hasn't landed", async () => {
-    await expect(loadChallengeContext("l1", { outcomeId: "out-1", challengeId: "c1", source: "follow-up" })).rejects.toMatchObject({ status: 404 });
+describe("loadChallengeContext: follow-ups", () => {
+  it("runs the stored transfer challenge with no resource, and private guidance about the node", async () => {
+    const ctx = await loadChallengeContext("l1", { outcomeId: "out-1", challengeId: "fup_ready", source: "follow-up" });
+    expect(ctx.challenge).toMatchObject({ id: "fup_ready", kind: "apply", nodeIds: ["n1"] });
+    expect(ctx.attachment).toBeNull();
+    expect(ctx.resource).toBeNull();
+    expect(ctx.guidance).toContain("Activations");
+  });
+
+  it("is not-found before its challenge is generated, for another outcome's, or an unknown one", async () => {
+    for (const challengeId of ["fup_blank", "fup_other", "fup_missing", "c1"]) {
+      await expect(loadChallengeContext("l1", { outcomeId: "out-1", challengeId, source: "follow-up" })).rejects.toMatchObject({ status: 404 });
+    }
   });
 });
 

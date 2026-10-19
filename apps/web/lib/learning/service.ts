@@ -1,10 +1,11 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import {
   attachments,
   conceptLedger,
   db,
   evidence,
+  followUps,
   gapFinds,
   learningEvents,
   outcomes,
@@ -13,6 +14,7 @@ import {
   resources,
   type Attachment,
   type ConceptLedgerRow,
+  type FollowUp,
   type GapFind,
   type Outcome,
   type Repair,
@@ -23,6 +25,7 @@ import type {
   AttachmentFocus,
   Calibration,
   CandidateStatus,
+  Challenge,
   ChallengeSource,
   EvidenceAssessment,
   LearningGap,
@@ -37,6 +40,7 @@ import type {
 import { canFind, gapTargetHash } from "./finder";
 import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, type LedgerEntry, type LedgerOffer } from "./ledger";
 import { focusPlan } from "./focus";
+import { deskFollowUps, followUpsToSchedule, newlyDemonstrated } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
 import { recheckClears, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
@@ -640,4 +644,112 @@ export async function settleRepairs(
     }
   }
   return { cleared, created: fresh.map((r) => r.id) };
+}
+
+// ---------------------------------------------------------------------------
+// Follow-up Challenges
+// ---------------------------------------------------------------------------
+
+async function scheduleFollowUps(learnerId: string, outcomeId: string, nodeIds: string[], round: number, from: Date) {
+  if (!nodeIds.length) return [];
+  const existing = await db
+    .select({ nodeId: followUps.nodeId, round: followUps.round })
+    .from(followUps)
+    .where(and(eq(followUps.outcomeId, outcomeId), inArray(followUps.nodeId, nodeIds)));
+  const slots = followUpsToSchedule(nodeIds, round, existing, from);
+  if (!slots.length) return [];
+  // The unique (outcome, node, round) index settles any race between two accepts.
+  const rows = await db
+    .insert(followUps)
+    .values(slots.map((f) => ({ id: newId("fup"), learnerId, outcomeId, ...f })))
+    .onConflictDoNothing()
+    .returning({ id: followUps.id, nodeId: followUps.nodeId, round: followUps.round, dueAt: followUps.dueAt });
+  for (const r of rows) {
+    await recordEvent(learnerId, "FollowUpScheduled", { followUpId: r.id, nodeId: r.nodeId, round: r.round, dueAt: r.dueAt.toISOString() }, outcomeId);
+  }
+  return rows.map((r) => r.id);
+}
+
+/**
+ * After the learner accepts a read: nodes it newly demonstrates get their first
+ * follow-up, and finishing a follow-up's conversation earns the next round.
+ */
+export async function settleFollowUps(
+  learnerId: string,
+  input: { outcomeId: string; evidenceId: string; challengeId: string | null; source: ChallengeSource; before: MapProgress; accepted: { nodeId: string; to: ProgressState }[] },
+) {
+  const now = new Date();
+  const scheduled = await scheduleFollowUps(learnerId, input.outcomeId, newlyDemonstrated(input.before, input.accepted), 1, now);
+
+  let completed: string | null = null;
+  if (input.source === "follow-up" && input.challengeId) {
+    const [row] = await db
+      .update(followUps)
+      .set({ status: "done", evidenceId: input.evidenceId, completedAt: now })
+      .where(and(eq(followUps.id, input.challengeId), eq(followUps.learnerId, learnerId), eq(followUps.status, "scheduled")))
+      .returning();
+    if (row) {
+      completed = row.id;
+      await recordEvent(learnerId, "FollowUpCompleted", { followUpId: row.id, nodeId: row.nodeId, round: row.round, evidenceId: input.evidenceId }, row.outcomeId);
+      scheduled.push(...(await scheduleFollowUps(learnerId, row.outcomeId, [row.nodeId], row.round + 1, now)));
+    }
+  }
+  return { scheduled, completed };
+}
+
+export async function getFollowUp(learnerId: string, followUpId: string): Promise<{ followUp: FollowUp; outcome: Outcome }> {
+  const [row] = await db
+    .select()
+    .from(followUps)
+    .innerJoin(outcomes, eq(outcomes.id, followUps.outcomeId))
+    .where(and(eq(followUps.id, followUpId), eq(outcomes.learnerId, learnerId)));
+  if (!row) throw new LearningError("We couldn't find that follow-up.", 404);
+  return { followUp: row.follow_ups, outcome: row.outcomes };
+}
+
+/** Generate-once: the first finished transfer challenge sticks. */
+export async function saveFollowUpChallenge(learnerId: string, followUpId: string, challenge: Challenge) {
+  await db
+    .update(followUps)
+    .set({ challenge })
+    .where(and(eq(followUps.id, followUpId), eq(followUps.learnerId, learnerId), sql`${followUps.challenge} is null`));
+}
+
+/** What the learner showed about a node before, and earlier rounds' challenges, so a new one goes somewhere fresh. */
+export async function followUpBackground(followUp: FollowUp, outcome: Outcome) {
+  const evidenceIds = outcome.progress[followUp.nodeId]?.evidenceIds ?? [];
+  const [shown, earlier] = await Promise.all([
+    evidenceIds.length ? db.query.evidence.findMany({ where: and(eq(evidence.outcomeId, outcome.id), inArray(evidence.id, evidenceIds)) }) : [],
+    db.query.followUps.findMany({ where: and(eq(followUps.outcomeId, outcome.id), eq(followUps.nodeId, followUp.nodeId)), orderBy: asc(followUps.round) }),
+  ]);
+  return {
+    quotes: shown.flatMap((e) => (e.assessment?.demonstrated ?? []).filter((d) => d.nodeId === followUp.nodeId).map((d) => d.quote)).slice(0, 3),
+    earlierPrompts: earlier.flatMap((f) => (f.id !== followUp.id && f.challenge ? [f.challenge.prompt] : [])),
+  };
+}
+
+export type DueFollowUp = { id: string; outcomeId: string; outcomeLabel: string; nodeId: string; nodeLabel: string; round: number };
+
+/** The learner's due follow-ups for the Desk (a gentle few). */
+export async function listDueFollowUps(learnerId: string, now = new Date()): Promise<DueFollowUp[]> {
+  const rows = await db
+    .select({ followUp: followUps, outcomeLabel: outcomes.label, mapNodes: outcomes.mapNodes })
+    .from(followUps)
+    .innerJoin(outcomes, eq(outcomes.id, followUps.outcomeId))
+    .where(and(eq(followUps.learnerId, learnerId), eq(followUps.status, "scheduled"), lte(followUps.dueAt, now), eq(outcomes.learnerId, learnerId)))
+    .orderBy(asc(followUps.dueAt))
+    .limit(12);
+  const views = rows.map((r) => ({
+    ...r.followUp,
+    outcomeLabel: r.outcomeLabel,
+    nodeLabel: r.mapNodes.find((n) => n.id === r.followUp.nodeId)?.label ?? null,
+  }));
+  return deskFollowUps(views, now).map((f) => ({
+    id: f.id,
+    outcomeId: f.outcomeId,
+    outcomeLabel: f.outcomeLabel,
+    nodeId: f.nodeId,
+    nodeLabel: f.nodeLabel!,
+    round: f.round,
+  }));
 }

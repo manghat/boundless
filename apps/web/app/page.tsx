@@ -9,6 +9,8 @@ import { ImportBar } from "@/components/desk/import-bar";
 import { OutcomeTile } from "@/components/desk/outcome-tile";
 import { ResourceRow } from "@/components/desk/resource-row";
 import { SampleVideos } from "@/components/desk/sample-videos";
+import { WorthRevisiting } from "@/components/desk/worth-revisiting";
+import { listDueFollowUps } from "@/lib/learning/service";
 import { SectionHead } from "@/components/ui/section-head";
 
 export const metadata: Metadata = { title: { absolute: "Broadly — your desk" } };
@@ -17,7 +19,7 @@ export default async function HomePage() {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
 
-  const { outcomes, resources } = await loadLibrary(learner.id);
+  const [{ outcomes, resources }, followUps] = await Promise.all([loadLibrary(learner.id), listDueFollowUps(learner.id)]);
   const returning = outcomes.length > 0 || resources.length > 0;
   const firstName = learner.isGuest ? null : learner.name.split(" ")[0];
 
@@ -69,6 +71,7 @@ export default async function HomePage() {
         {returning ? (
           <div className="mt-8 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="min-w-0 space-y-10">
+              <WorthRevisiting followUps={followUps} />
               {outcomes.length > 0 ? (
                 <section aria-labelledby="maps-heading">
                   <h2 id="maps-heading" className="sr-only">
