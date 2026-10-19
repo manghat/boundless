@@ -14,6 +14,7 @@ import { AddResourceForm } from "./add-resource";
 import { coverageWords, friendlyError, STAGE_LABELS, stagesOf } from "./derive";
 import type { AttachmentEntry } from "./types";
 import { CoverageRing, Pulse, SectionHeader } from "./ui";
+import { SectionHead } from "@/components/ui/section-head";
 
 export function ResourcesSection({
   entries,
@@ -36,17 +37,16 @@ export function ResourcesSection({
     <section id="resources" aria-labelledby="resources-title" className="scroll-mt-24">
       <SectionHeader
         id="resources-title"
-        eyebrow="Resources"
         title="What you’re learning from"
         lede="Every resource you add joins the same map. The map evolves; it isn’t replaced."
       />
 
       {entries.length === 0 ? (
-        <p className="mt-6 max-w-xl text-[0.9375rem] leading-relaxed text-ink-soft">
+        <p className="mt-4 text-[0.8125rem] leading-relaxed text-ink-soft">
           Nothing attached right now. Detaching never deletes a video from your desk — paste one below to give this outcome something to work with.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-rule-soft">
+        <ul className="mt-2 divide-y divide-rule-soft">
           {entries.map((entry) => (
             <ResourceRow
               key={entry.attachment.id}
@@ -60,8 +60,8 @@ export function ResourcesSection({
         </ul>
       )}
 
-      <div className="mt-6 max-w-2xl">
-        <p className="mb-2 text-sm font-medium text-ink">Add another resource</p>
+      <div className="mt-5">
+        <SectionHead label="Add another resource" className="mb-2.5" />
         <AddResourceForm outcomeId={outcomeId} attachedResourceIds={attachedIds} onAttached={onAttached} />
       </div>
     </section>
@@ -117,23 +117,23 @@ function ResourceRow({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 py-5 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:gap-x-6"
+      className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 py-3.5"
     >
-      <div className="relative aspect-video self-start overflow-hidden rounded-xl bg-paper-deep ring-1 ring-rule-soft">
+      <div className="relative aspect-video self-start overflow-hidden rounded-md bg-paper-deep ring-1 ring-rule-soft">
         {r.thumbnailUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.thumbnailUrl} alt="" loading="lazy" className="size-full object-cover" />
         ) : null}
         {r.durationSeconds ? (
-          <span className="absolute bottom-1.5 right-1.5 rounded bg-ink/80 px-1.5 py-0.5 font-mono text-[0.625rem] text-paper">{formatTime(r.durationSeconds)}</span>
+          <span className="absolute bottom-1 right-1 rounded-sm bg-ink/80 px-1 font-mono text-[0.5625rem] text-paper">{formatTime(r.durationSeconds)}</span>
         ) : null}
       </div>
 
       <div className="min-w-0">
-        <p className="line-clamp-2 font-medium leading-snug">{r.title}</p>
-        {r.author ? <p className="mt-0.5 truncate text-[0.8125rem] text-ink-faint">{r.author}</p> : null}
+        <p className="line-clamp-2 text-[0.8125rem] font-medium leading-snug">{r.title}</p>
+        {r.author ? <p className="truncate text-[0.6875rem] text-ink-faint">{r.author}</p> : null}
 
-        <div className="mt-3 text-sm" aria-live="polite">
+        <div className="mt-2 text-[0.75rem]" aria-live="polite">
           {working ? (
             <div className="space-y-1.5">
               <p className="flex items-center gap-2 text-ink-soft">
@@ -141,7 +141,7 @@ function ResourceRow({
                 {run.status === "reading" ? "Reading the video…" : `${activeStage ? STAGE_LABELS[activeStage.key] : "Planning for your outcome"}…`}
               </p>
               {run.status === "reading" && run.understanding?.oneLiner ? (
-                <p className="display-italic max-w-md text-[0.9375rem] leading-snug text-ink-soft">{run.understanding.oneLiner}</p>
+                <p className="display-italic text-[0.8125rem] leading-snug text-ink-soft">{run.understanding.oneLiner}</p>
               ) : null}
             </div>
           ) : run?.status === "error" ? (
@@ -156,11 +156,11 @@ function ResourceRow({
               <Pulse /> Saving your plan…
             </p>
           ) : hasPlan ? (
-            <div className="flex items-center gap-3">
-              <CoverageRing fraction={seen} label={words} size={36} />
+            <div className="flex items-center gap-2">
+              <CoverageRing fraction={seen} label={words} size={24} />
               <div>
                 <p className="font-medium text-ink">{words}</p>
-                <p className="text-[0.8125rem] text-ink-faint">of what’s worth your time here</p>
+                <p className="text-[0.6875rem] text-ink-faint">of what’s worth your time here</p>
               </div>
             </div>
           ) : (
@@ -169,7 +169,7 @@ function ResourceRow({
         </div>
 
         {stale && !working ? (
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-ember-deep">
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-ember-deep">
             Planned for your earlier wording.
             <button type="button" onClick={onRefresh} className="font-medium underline underline-offset-4 hover:no-underline">
               Refresh for your new wording
@@ -178,11 +178,11 @@ function ResourceRow({
         ) : null}
       </div>
 
-      <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:flex-col sm:items-end sm:justify-between sm:self-stretch">
+      <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
         {hasPlan ? (
           <Link
             href={`/o/${outcomeId}/watch/${attachment.id}${resumeAt ? `?t=${resumeAt}` : ""}`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] bg-ink px-3.5 text-[0.8125rem] font-medium text-paper transition-[transform,background] duration-200 hover:bg-ink/90 active:scale-[0.98]"
+            className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-control)] bg-ink px-2.5 text-[0.75rem] font-medium text-paper transition-[transform,background] duration-200 hover:bg-ink/85 active:scale-[0.98]"
           >
             {resumeAt ? `Continue at ${formatTime(resumeAt)}` : view.segments.length ? "Start watching" : "Open"}
             <ArrowUpRight className="size-3.5" aria-hidden />
@@ -198,12 +198,12 @@ function ResourceRow({
               initial={reduce ? false : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="max-w-xs sm:text-right"
+              className="w-full"
             >
               <p className="text-[0.8125rem] leading-snug text-ink-soft">
                 Detach it from this outcome? The map keeps what it learned, and the video stays on your desk.
               </p>
-              <div className="mt-2 flex gap-2 sm:justify-end">
+              <div className="mt-2 flex gap-2">
                 <Button size="sm" variant="secondary" disabled={busy} onClick={detach}>
                   {busy ? "Detaching…" : "Detach"}
                 </Button>
@@ -223,7 +223,7 @@ function ResourceRow({
               type="button"
               exit={{ opacity: 0 }}
               onClick={() => setConfirming(true)}
-              className={cn("inline-flex items-center gap-1.5 rounded-md text-[0.8125rem] text-ink-faint transition-colors hover:text-ink")}
+              className={cn("inline-flex items-center gap-1.5 rounded-md text-[0.75rem] text-ink-faint transition-colors hover:text-ink")}
               aria-label={`Detach ${r.title}`}
             >
               <Unlink className="size-3.5" aria-hidden /> Detach

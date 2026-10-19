@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import type { Challenge } from "@/lib/learning/schemas";
 import { QUEUE_KIND_WORDS, type QueueView } from "./derive";
 import { SkeletonLines } from "./ui";
+import { SectionHead } from "@/components/ui/section-head";
 
 export type QueueAction =
   | { type: "watch"; href: string }
@@ -72,34 +73,27 @@ export function NextUp({
   const minutes = open.reduce((n, e) => n + (e.item.minutes ?? 0), 0);
 
   return (
-    <section aria-labelledby="next-title" className="animate-rise [animation-delay:160ms]">
-      <div className="flex items-baseline justify-between gap-4">
-        <div>
-          <p className="eyebrow">Next up</p>
-          <h2 id="next-title" className="display mt-1.5 text-[1.5rem] sm:text-[1.75rem]">
-            What to do with your time
-          </h2>
-        </div>
-        {open.length > 0 ? (
-          <p className="shrink-0 font-mono text-[0.75rem] text-ink-faint">
-            {open.length} {open.length === 1 ? "step" : "steps"}
-            {minutes > 0 ? ` · ~${minutes} min` : ""}
-          </p>
-        ) : null}
-      </div>
+    <section aria-labelledby="next-title" className="animate-rise [animation-delay:80ms]">
+      <SectionHead
+        label="Next up"
+        meta={open.length > 0 ? `${open.length} ${open.length === 1 ? "step" : "steps"}${minutes > 0 ? ` · ~${minutes} min` : ""}` : undefined}
+      />
+      <h2 id="next-title" className="sr-only">
+        What to do with your time
+      </h2>
 
       {entries.length === 0 ? (
         working ? (
-          <ul className="mt-4 divide-y divide-rule-soft" aria-label="Sequencing your steps">
+          <ul className="mt-2 divide-y divide-rule-soft" aria-label="Sequencing your steps">
             {[0, 1, 2].map((i) => (
-              <li key={i} className="flex items-start gap-3.5 py-4">
-                <div className="size-9 shrink-0 rounded-full bg-paper-deep/70" />
+              <li key={i} className="flex items-start gap-3 py-3">
+                <div className="size-6 shrink-0 rounded-md bg-paper-deep/70" />
                 <SkeletonLines lines={2} className="flex-1 pt-1" label="Sequencing your steps" />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-4 max-w-sm text-[0.9375rem] leading-relaxed text-ink-soft">
+          <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-soft">
             {hasAttachments
               ? "No steps yet. Once Broadly has planned a resource for this outcome, the best next moves land here."
               : "Add a resource and your best next moves land here — with a reason for each."}
@@ -107,7 +101,7 @@ export function NextUp({
         )
       ) : (
         <>
-          <ol className="mt-3">
+          <ol className="mt-1">
             <AnimatePresence initial={false} mode="popLayout">
               {shown.map((e, i) => (
                 <motion.li
@@ -124,9 +118,9 @@ export function NextUp({
               ))}
             </AnimatePresence>
             {working ? (
-              <li className="py-4" aria-hidden>
-                <div className="flex items-start gap-3.5">
-                  <div className="size-9 shrink-0 rounded-full bg-paper-deep/60" />
+              <li className="py-3" aria-hidden>
+                <div className="flex items-start gap-3">
+                  <div className="size-6 shrink-0 rounded-md bg-paper-deep/60" />
                   <SkeletonLines lines={1} className="flex-1 pt-3" />
                 </div>
               </li>
@@ -137,7 +131,7 @@ export function NextUp({
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="mt-1 rounded-md text-[0.8125rem] font-medium text-ink-soft transition-colors hover:text-ink"
+              className="mt-1 rounded-md text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink"
               aria-expanded={showAll}
             >
               {showAll ? "Show fewer" : `Show ${open.length - VISIBLE} more`}
@@ -145,18 +139,18 @@ export function NextUp({
           ) : null}
 
           {open.length === 0 ? (
-            <p className="mt-4 text-[0.9375rem] leading-relaxed text-ink-soft">
+            <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-soft">
               You’ve been through everything Broadly queued up. The challenges below are the natural next move.
             </p>
           ) : null}
 
           {done.length > 0 ? (
-            <div className="mt-5">
+            <div className="mt-4">
               <p className="eyebrow">Already seen</p>
               <ul className="mt-2 space-y-1.5">
                 {done.map((e) => (
-                  <li key={e.key} className="flex items-start gap-2.5 text-[0.875rem] text-ink-faint">
-                    <Check className="mt-0.5 size-4 shrink-0 text-living" aria-hidden />
+                  <li key={e.key} className="flex items-start gap-2 text-[0.75rem] text-ink-faint">
+                    <Check className="mt-px size-3.5 shrink-0 text-living" aria-hidden />
                     <span>{e.item.title}</span>
                   </li>
                 ))}
@@ -189,11 +183,11 @@ function Row({
 
   const body = (
     <>
-      <span className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-full transition-transform duration-300 ease-[var(--ease-spring)] group-hover/row:scale-110", KIND_TONE[item.kind])}>
-        <Icon className="size-4" aria-hidden />
+      <span className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-md", KIND_TONE[item.kind])}>
+        <Icon className="size-3" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-ink-faint">
+        <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-ink-faint">
           {lead ? <span className="text-living">Start here</span> : null}
           {lead ? <span aria-hidden>·</span> : null}
           <span>{QUEUE_KIND_WORDS[item.kind]}</span>
@@ -204,20 +198,19 @@ function Row({
             </>
           ) : null}
         </span>
-        <span className={cn("mt-1 block font-medium leading-snug text-ink", lead ? "text-[1.0625rem]" : "text-[0.9375rem]")}>{item.title}</span>
-        {item.why ? <span className="mt-1 block text-sm leading-relaxed text-ink-soft">{item.why}</span> : null}
-        {multi ? <span className="mt-1 block truncate text-xs text-ink-faint">from {entry.resourceTitle}</span> : null}
+        <span className="mt-0.5 block text-[0.8125rem] font-medium leading-snug text-ink">{item.title}</span>
+        {item.why ? <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-ink-soft">{item.why}</span> : null}
+        {multi ? <span className="mt-0.5 block truncate text-[0.6875rem] text-ink-faint">from {entry.resourceTitle}</span> : null}
       </span>
       {action ? (
-        <ArrowRight className="mt-2 size-4 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-all duration-300 group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100" aria-hidden />
+        <ArrowRight className="mt-1.5 size-3.5 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-all duration-300 group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100" aria-hidden />
       ) : null}
     </>
   );
 
   const shared = {
     className: cn(
-      "group/row -mx-3 flex w-[calc(100%+1.5rem)] items-start gap-3.5 rounded-2xl px-3 text-left transition-colors duration-200",
-      lead ? "py-5" : "py-4",
+      "group/row -mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-lg px-2 py-3 text-left transition-colors duration-200",
       action && "hover:bg-paper-sunk/70",
     ),
     onMouseEnter: () => onHighlight(item.nodeIds),

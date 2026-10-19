@@ -53,24 +53,23 @@ export function GapsSection({
     <section aria-labelledby="gaps-title" className="scroll-mt-24">
       <SectionHeader
         id="gaps-title"
-        eyebrow="Gaps"
         title="Exploration pockets"
         lede="What your resources won’t give you yet — and what kind of thing would. None of this is a shortcoming; it’s the edge of the map."
       />
 
-      <div className="mt-6 overflow-hidden rounded-[2rem] border border-dashed border-dusk/40 bg-dusk-wash/45">
+      <div className="mt-4">
         {pockets.length === 0 ? (
           working ? (
-            <div className="space-y-6 p-6 sm:p-8">
+            <div className="space-y-5">
               <SkeletonLines lines={3} label="Spotting gaps" />
               <SkeletonLines lines={3} label="Spotting gaps" />
             </div>
           ) : (
-            <div className="flex items-start gap-4 p-6 sm:p-8">
-              <Compass className="mt-1 size-5 shrink-0 text-dusk" aria-hidden />
+            <div className="flex items-start gap-3 rounded-lg border border-dashed border-dusk/40 bg-dusk-wash/40 p-4">
+              <Compass className="mt-0.5 size-4 shrink-0 text-dusk" aria-hidden />
               <div>
-                <p className="display text-xl">{hasPlan ? "No gaps spotted — for now." : "Gaps show up once there’s a plan."}</p>
-                <p className="mt-1.5 max-w-xl text-[0.9375rem] leading-relaxed text-ink-soft">
+                <p className="display text-[1rem]">{hasPlan ? "No gaps spotted — for now." : "Gaps show up once there’s a plan."}</p>
+                <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">
                   {hasPlan
                     ? "Everything on your map has something to learn from. The real test is the challenges below — that’s where gaps tend to reveal themselves."
                     : "Once Broadly has planned a resource for your outcome, anything it can’t teach lands here with a note on where to look."}
@@ -79,7 +78,7 @@ export function GapsSection({
             </div>
           )
         ) : (
-          <ul className="divide-y divide-dashed divide-dusk/30">
+          <ul className="space-y-2.5">
             {[...open, ...closed].map((p) => {
               const g = p.gap;
               const isAdding = adding === g.id;
@@ -90,11 +89,11 @@ export function GapsSection({
                   id={`gap-${g.id}`}
                   onMouseEnter={() => g.nodeId && onHighlight([g.nodeId])}
                   onMouseLeave={() => onHighlight([])}
-                  className={cn("scroll-mt-28 p-6 transition-colors duration-500 sm:p-8", focused && "bg-dusk-wash", p.shown && "opacity-75")}
+                  className={cn("scroll-mt-28 rounded-lg border border-dashed border-dusk/40 bg-dusk-wash/30 p-3.5 transition-colors duration-500", focused && "bg-dusk-wash", p.shown && "opacity-75")}
                 >
-                  <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                  <div className="grid gap-3">
                     <div>
-                      <p className="flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-dusk">
+                      <p className="flex items-center gap-1.5 font-mono text-[0.5625rem] uppercase tracking-[0.14em] text-dusk">
                         {p.shown ? (
                           <Check className="size-3.5" aria-hidden />
                         ) : (
@@ -104,13 +103,13 @@ export function GapsSection({
                         )}
                         {p.shown ? "You’ve shown this" : g.type ? GAP_TYPE_WORDS[g.type] : "A gap"}
                       </p>
-                      <h3 className="display mt-2 text-[1.375rem] leading-snug sm:text-[1.625rem]">{g.title}</h3>
-                      {g.description ? <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">{g.description}</p> : null}
+                      <h3 className="display mt-1 text-[1rem] leading-snug">{g.title}</h3>
+                      {g.description ? <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{g.description}</p> : null}
                       {p.nodeLabel && g.nodeId ? (
                         <button
                           type="button"
                           onClick={() => onSelectNode(g.nodeId!)}
-                          className="mt-3 rounded-md text-[0.8125rem] font-medium text-dusk underline-offset-4 hover:underline"
+                          className="mt-1.5 rounded-md text-[0.75rem] font-medium text-dusk underline-offset-4 hover:underline"
                         >
                           Find “{p.nodeLabel}” on the map
                         </button>
@@ -118,20 +117,20 @@ export function GapsSection({
                     </div>
 
                     {!p.shown ? (
-                      <div className="space-y-4">
+                      <div className="space-y-2.5">
                         {g.closureTarget ? (
                           <div>
                             <p className="eyebrow">What would close it</p>
-                            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink">{g.closureTarget}</p>
+                            <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink">{g.closureTarget}</p>
                           </div>
                         ) : null}
                         {g.resourceCriteria ? (
                           <div>
                             <p className="eyebrow">Look for</p>
-                            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink">{g.resourceCriteria}</p>
+                            <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink">{g.resourceCriteria}</p>
                           </div>
                         ) : null}
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                           {g.resourceCriteria ? (
                             <Button size="sm" variant={isAdding ? "ghost" : "secondary"} onClick={() => setAdding(isAdding ? null : g.id)} aria-expanded={isAdding}>
                               <Plus className={cn("size-3.5 transition-transform duration-300", isAdding && "rotate-45")} aria-hidden />
@@ -158,8 +157,8 @@ export function GapsSection({
                         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden"
                       >
-                        <div className="pt-6">
-                          <p className="mb-2 text-[0.8125rem] text-ink-soft">Paste a link to something that fits. It joins this same map — nothing is replaced.</p>
+                        <div className="pt-3">
+                          <p className="mb-2 text-[0.75rem] text-ink-soft">Paste a link to something that fits. It joins this same map — nothing is replaced.</p>
                           <AddResourceForm
                             outcomeId={outcomeId}
                             attachedResourceIds={attachedResourceIds}
@@ -178,7 +177,7 @@ export function GapsSection({
               );
             })}
             {working ? (
-              <li className="p-6 sm:p-8" aria-hidden>
+              <li className="py-2" aria-hidden>
                 <SkeletonLines lines={2} />
               </li>
             ) : null}

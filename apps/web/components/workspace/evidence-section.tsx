@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import type { Challenge, EvidenceAssessment, MapNode } from "@/lib/learning/schemas";
 import { CHALLENGE_KIND_WORDS } from "./derive";
 import type { ProgressState } from "@/lib/learning/schemas";
+import { SectionHead } from "@/components/ui/section-head";
 import { LocalDate, SectionHeader, SkeletonLines, StateMark, STATE_WORDS } from "./ui";
 
 export type ChallengeEntry = { challenge: Challenge; attachmentId: string; attempts: number };
@@ -44,33 +45,32 @@ export function EvidenceSection({
     <section id="evidence" aria-labelledby="evidence-title" className="scroll-mt-24">
       <SectionHeader
         id="evidence-title"
-        eyebrow="Evidence"
         title="Show yourself what you can do"
         lede="Short conversations with a coach who asks one question at a time. When you’re ready, you’ll see what you showed — and you decide what moves on your map."
       />
 
-      <div className="mt-8 grid gap-x-16 gap-y-12 lg:grid-cols-2">
+      <div className="mt-5 space-y-8">
         <div>
-          <h3 className="eyebrow">Ways to show it</h3>
+          <SectionHead label="Ways to show it" />
           {challenges.length === 0 ? (
             working ? (
-              <SkeletonLines lines={3} className="mt-4" label="Choosing challenges" />
+              <SkeletonLines lines={3} className="mt-3" label="Choosing challenges" />
             ) : (
-              <p className="mt-4 max-w-sm text-[0.9375rem] leading-relaxed text-ink-soft">
+              <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-soft">
                 Challenges arrive with the plan — a couple of short, worthwhile things to try once you’ve watched.
               </p>
             )
           ) : (
-            <ul className="mt-2 divide-y divide-rule-soft">
+            <ul className="mt-1 divide-y divide-rule-soft">
               {challenges.map(({ challenge, attachmentId, attempts }) => (
-                <li key={challenge.id} className="py-5 first:pt-3">
-                  <p className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-ink-faint">
+                <li key={challenge.id} className="py-3.5">
+                  <p className="font-mono text-[0.5625rem] uppercase tracking-[0.14em] text-ink-faint">
                     {CHALLENGE_KIND_WORDS[challenge.kind]}
                     {attempts > 0 ? <span className="text-living"> · tried {attempts === 1 ? "once" : `${attempts} times`}</span> : null}
                   </p>
-                  <p className="display mt-1.5 text-[1.375rem] leading-snug">{challenge.title}</p>
-                  <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">{challenge.payoff}</p>
-                  <Button size="sm" variant={attempts > 0 ? "secondary" : "primary"} className="mt-3.5" onClick={() => onOpenChallenge(challenge, attachmentId)}>
+                  <p className="display mt-1 text-[1rem] leading-snug">{challenge.title}</p>
+                  <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{challenge.payoff}</p>
+                  <Button size="sm" variant={attempts > 0 ? "secondary" : "primary"} className="mt-2.5" onClick={() => onOpenChallenge(challenge, attachmentId)}>
                     {attempts > 0 ? "Try it again" : "Start the conversation"}
                     <ArrowRight className="size-3.5" aria-hidden />
                   </Button>
@@ -81,16 +81,16 @@ export function EvidenceSection({
         </div>
 
         <div>
-          <h3 className="eyebrow">What you’ve shown</h3>
+          <SectionHead label="What you’ve shown" />
           {rows.length === 0 ? (
-            <div className="mt-4 max-w-sm">
-              <p className="display text-xl text-ink-soft">Nothing shown yet — and that’s fine.</p>
-              <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+            <div className="mt-2">
+              <p className="display text-[1rem] text-ink-soft">Nothing shown yet — and that’s fine.</p>
+              <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">
                 Pick a challenge when something has clicked. It takes about ten minutes, and your map only moves if you say so.
               </p>
             </div>
           ) : (
-            <ul className="mt-2 divide-y divide-rule-soft">
+            <ul className="mt-1 divide-y divide-rule-soft">
               {rows.map((row) => (
                 <EvidenceItem key={row.id} row={row} nodes={nodes} />
               ))}
@@ -110,7 +110,7 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
   const waiting = Boolean(a) && !row.accepted && (a?.proposedUpdates.length ?? 0) > 0;
 
   return (
-    <li className="py-4 first:pt-3">
+    <li className="py-3">
       <button
         type="button"
         aria-expanded={open}
@@ -119,7 +119,7 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
         className={cn("group flex w-full items-start gap-3 rounded-xl text-left", a && "cursor-pointer")}
       >
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-ink-faint">
+          <span className="flex flex-wrap items-center gap-x-2 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-ink-faint">
             <LocalDate iso={row.createdAt} />
             {row.challengeTitle ? (
               <>
@@ -128,8 +128,8 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
               </>
             ) : null}
           </span>
-          <span className="display mt-1.5 block text-[1.1875rem] leading-snug">{a ? a.headline : "A conversation you didn’t finish"}</span>
-          <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
+          <span className="display mt-1 block text-[0.9375rem] leading-snug">{a ? a.headline : "A conversation you didn’t finish"}</span>
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem]">
             {row.accepted ? (
               row.moved.length > 0 ? (
                 <span className="inline-flex items-center gap-1 font-medium text-living">
@@ -192,12 +192,12 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
             transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="space-y-5 pt-4 text-[0.9375rem] leading-relaxed">
+            <div className="space-y-4 pt-3 text-[0.8125rem] leading-relaxed">
               {a.demonstrated.length > 0 ? (
                 <ul className="space-y-3">
                   {a.demonstrated.map((d) => (
                     <li key={d.nodeId}>
-                      <p className="display-italic text-[1.0625rem] leading-snug text-ink">“{d.quote}”</p>
+                      <p className="display-italic text-[0.9375rem] leading-snug text-ink">“{d.quote}”</p>
                       <p className="mt-0.5 text-[0.8125rem] text-ink-faint">— on {label(d.nodeId)}</p>
                     </li>
                   ))}
@@ -222,7 +222,7 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
               {a.misconceptions.length > 0 ? (
                 <ul className="space-y-2">
                   {a.misconceptions.map((m, i) => (
-                    <li key={i} className="rounded-xl bg-ember-wash px-3.5 py-3">
+                    <li key={i} className="rounded-lg bg-ember-wash px-3 py-2.5">
                       <p className="eyebrow !text-ember-deep">Worth a second look</p>
                       <p className="mt-1 text-ink">{m.belief}</p>
                       <p className="mt-1 text-ink-soft">

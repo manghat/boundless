@@ -43,31 +43,31 @@ export function OutcomeTile({ outcome, index }: { outcome: OutcomeWithResources;
     <li style={{ animation: "var(--animate-rise)", animationDelay: `${120 + index * 80}ms` }}>
       <Link
         href={`/o/${outcome.id}`}
-        className="card group/tile flex h-full flex-col overflow-hidden transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-1 hover:shadow-[var(--shadow-float)] focus-visible:-translate-y-1 focus-visible:shadow-[var(--shadow-float)]"
+        className="group/tile flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-rule-soft bg-paper-raised transition-[border-color,box-shadow] duration-300 hover:border-rule hover:shadow-[var(--shadow-lift)] focus-visible:shadow-[var(--shadow-lift)]"
       >
-        <div className="relative h-40 overflow-hidden bg-paper-sunk">
+        <div className="relative h-28 overflow-hidden border-b border-rule-soft bg-paper-sunk/60">
           {hasMap ? (
-            <div className="size-full transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/tile:scale-[1.04]">
+            <div className="size-full transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/tile:scale-[1.03]">
               <LivingMap variant="mini" nodes={outcome.mapNodes} edges={outcome.mapEdges} states={states} gapNodeIds={gapNodeIds} className="size-full" />
             </div>
           ) : (
             <EmptyMap />
           )}
-          <span className="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-paper-raised/90 text-ink-faint opacity-0 shadow-[var(--shadow-lift)] transition-all duration-300 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
-            <ArrowUpRight className="size-4" aria-hidden />
+          <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-md bg-paper-raised/90 text-ink-faint opacity-0 transition-all duration-300 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
+            <ArrowUpRight className="size-3.5" aria-hidden />
           </span>
         </div>
-        <div className="flex flex-1 flex-col gap-3 p-5">
-          <h3 className="display text-[1.375rem] leading-[1.15] font-medium text-balance">{outcome.label}</h3>
-          <p className="text-[0.8125rem] text-ink-soft">{describeProgress(states, outcome.mapNodes.length)}</p>
-          <div className="mt-auto flex items-center gap-3 pt-2">
-            <span className="flex -space-x-2" aria-hidden>
+        <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+          <h3 className="display line-clamp-2 text-[1rem] leading-snug font-medium text-balance">{outcome.label}</h3>
+          <p className="text-[0.75rem] text-ink-soft">{describeProgress(states, outcome.mapNodes.length)}</p>
+          <div className="mt-auto flex items-center gap-2 pt-2">
+            <span className="flex -space-x-1.5" aria-hidden>
               {shown.map((r) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={r.id} src={r.thumbnailUrl ?? thumbnailFor(r.externalId)} alt="" className="size-6 rounded-full object-cover ring-2 ring-paper-raised" />
+                <img key={r.id} src={r.thumbnailUrl ?? thumbnailFor(r.externalId)} alt="" className="size-4.5 rounded-full object-cover ring-2 ring-paper-raised" />
               ))}
             </span>
-            <span className="min-w-0 truncate text-xs text-ink-faint">
+            <span className="min-w-0 truncate text-[0.6875rem] text-ink-faint">
               {plural(outcome.resources.length, "resource")} · {timeAgo(outcome.updatedAt)}
             </span>
           </div>

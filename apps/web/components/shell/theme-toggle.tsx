@@ -13,10 +13,10 @@ export function ThemeToggle() {
           localStorage.setItem("broadly-theme", dark ? "dark" : "light");
         } catch {}
       }}
-      className="grid size-9 place-items-center rounded-full text-ink-faint transition-colors hover:bg-paper-sunk hover:text-ink"
+      className="grid size-8 place-items-center rounded-full text-ink-faint transition-colors hover:bg-paper-sunk hover:text-ink"
     >
-      <Sun className="size-4 dark:hidden" />
-      <Moon className="hidden size-4 dark:block" />
+      <Sun className="size-3.5 dark:hidden" />
+      <Moon className="hidden size-3.5 dark:block" />
     </button>
   );
 }

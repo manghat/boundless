@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
 import { getOutcomeWorkspace, LearningError } from "@/lib/learning/service";
-import { AppHeader } from "@/components/shell/app-header";
+import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { Workspace } from "@/components/workspace/workspace";
 import { toWorkspaceData } from "@/components/workspace/view-model";
@@ -39,12 +39,14 @@ export default async function OutcomePage({ params }: Params) {
   if (!data) notFound();
 
   return (
-    <>
-      <AppHeader learner={learner}>
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm text-ink-faint">
+    <AppShell
+      learner={learner}
+      active={{ kind: "outcome", id: data.outcome.id }}
+      bar={
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] text-ink-faint">
           <Link href="/" className="inline-flex shrink-0 items-center gap-1 rounded-md transition-colors hover:text-ink">
-            <ChevronLeft className="size-4" aria-hidden />
-            Your desk
+            <ChevronLeft className="size-3.5 lg:hidden" aria-hidden />
+            Desk
           </Link>
           <span aria-hidden className="hidden sm:inline">
             /
@@ -53,8 +55,9 @@ export default async function OutcomePage({ params }: Params) {
             {data.outcome.label}
           </span>
         </nav>
-      </AppHeader>
+      }
+    >
       <Workspace data={data} />
-    </>
+    </AppShell>
   );
 }

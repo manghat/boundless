@@ -13,27 +13,27 @@ export function ResourceRow({ resource, mapCount, index }: { resource: Resource;
     <li style={{ animation: "var(--animate-rise)", animationDelay: `${80 + index * 50}ms` }}>
       <Link
         href={`/read/${resource.id}`}
-        className="group flex gap-4 rounded-2xl p-2 -m-2 transition-colors duration-300 hover:bg-paper-sunk/70 focus-visible:bg-paper-sunk/70"
+        className="group flex gap-3 border-b border-rule-soft py-3 transition-colors duration-200 hover:bg-paper-sunk/50 focus-visible:bg-paper-sunk/50"
       >
-        <span className="relative block aspect-video w-32 shrink-0 self-start overflow-hidden rounded-lg bg-paper-deep ring-1 ring-rule-soft sm:w-40">
+        <span className="relative block aspect-video w-24 shrink-0 self-start overflow-hidden rounded-md bg-paper-deep ring-1 ring-rule-soft">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={resource.thumbnailUrl ?? thumbnailFor(resource.externalId)}
             alt=""
             loading="lazy"
-            className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.05]"
+            className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
           />
           {length && (
-            <span className="absolute right-1.5 bottom-1.5 rounded bg-ink/80 px-1 py-0.5 font-mono text-[0.625rem] text-paper">{length}</span>
+            <span className="absolute right-1 bottom-1 rounded-sm bg-ink/80 px-1 font-mono text-[0.5625rem] text-paper">{length}</span>
           )}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 text-[0.9375rem] leading-snug font-medium group-hover:text-living">{resource.title}</span>
-          <span className="text-xs text-ink-faint">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="line-clamp-1 text-[0.8125rem] leading-snug font-medium group-hover:text-living">{resource.title}</span>
+          <span className="text-[0.6875rem] text-ink-faint">
             {resource.author ? `${resource.author} · ` : ""}
             {timeAgo(resource.createdAt)}
           </span>
-          {oneLiner && <span className="display-italic mt-0.5 line-clamp-2 text-[0.9375rem] leading-snug text-ink-soft">{oneLiner}</span>}
+          {oneLiner && <span className="line-clamp-1 text-[0.75rem] leading-snug text-ink-soft">{oneLiner}</span>}
           <StatusLine status={resource.status} mapCount={mapCount} />
         </span>
       </Link>
@@ -42,18 +42,18 @@ export function ResourceRow({ resource, mapCount, index }: { resource: Resource;
 }
 
 function StatusLine({ status, mapCount }: { status: Resource["status"]; mapCount: number }) {
-  const base = "mt-1 inline-flex items-center gap-1.5 text-xs";
+  const base = "mt-0.5 inline-flex items-center gap-1.5 text-[0.6875rem]";
   if (status === "failed") {
     return (
       <span className={cn(base, "text-danger")}>
-        <CircleAlert className="size-3.5" aria-hidden /> Couldn’t finish reading this — open it to try again
+        <CircleAlert className="size-3" aria-hidden /> Couldn’t finish reading this — open it to try again
       </span>
     );
   }
   if (status === "understanding") {
     return (
       <span className={cn(base, "text-ember-deep")}>
-        <span className="size-2 animate-breathe rounded-full bg-ember" aria-hidden /> Broadly was mid-read — pick it back up
+        <span className="size-1.5 animate-breathe rounded-full bg-ember" aria-hidden /> Broadly was mid-read — pick it back up
       </span>
     );
   }
@@ -64,7 +64,7 @@ function StatusLine({ status, mapCount }: { status: Resource["status"]; mapCount
     <span className={cn(base, mapCount ? "text-living" : "text-ink-faint")}>
       {mapCount ? (
         <>
-          <Check className="size-3.5" aria-hidden /> On {mapCount === 1 ? "a map" : `${mapCount} maps`}
+          <Check className="size-3" aria-hidden /> On {mapCount === 1 ? "a map" : `${mapCount} maps`}
         </>
       ) : (
         "Read — no outcome chosen yet"

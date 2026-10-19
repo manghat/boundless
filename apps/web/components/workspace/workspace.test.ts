@@ -62,15 +62,13 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
 }
 
 describe("Workspace (server render)", () => {
-  it("renders a planned outcome: label, fit headline, queue, gaps, resources, evidence", () => {
+  it("renders a planned outcome: label, fit headline and queue, with gaps, evidence and sources one tab away", () => {
     const html = renderToString(createElement(Workspace, { data: data() }));
     expect(html).toContain("Explain how a neural network reads a digit");
     expect(html).toContain(esc(samplePlan.fit.headline));
     expect(html).toContain(esc(samplePlan.queue[0]!.title));
-    expect(html).toContain(esc(samplePlan.gaps[0]!.title));
-    expect(html).toContain("But what is a neural network?");
-    expect(html).toContain(esc(samplePlan.challenges[0]!.title));
-    expect(html).toContain("Continue at 2:00");
+    for (const tab of ["Plan", "Gaps", "Evidence", "Sources"]) expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}<`));
+    expect(html).toMatch(/aria-selected="true"[^>]*>Plan</);
     expect(html).not.toContain("This plan was made for your earlier wording");
   });
 
@@ -90,6 +88,7 @@ describe("Workspace (server render)", () => {
     const d = data();
     d.attachments = [];
     const html = renderToString(createElement(Workspace, { data: d }));
+    // Opens on Sources: adding a resource is the only useful move.
     expect(html).toContain("Nothing attached");
     expect(html).toContain("Add another resource");
   });

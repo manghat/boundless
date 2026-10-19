@@ -31,7 +31,7 @@ export function VideoStage({
 }) {
   const reduce = useReducedMotion();
   return (
-    <div className="relative aspect-video overflow-hidden rounded-[1.25rem] bg-ink shadow-float dark:bg-black">
+    <div className="relative aspect-video overflow-hidden rounded-[var(--radius-card)] bg-ink dark:bg-black">
       <div ref={containerRef} className="absolute inset-0 [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full" />
 
       <AnimatePresence>
@@ -59,7 +59,7 @@ export function VideoStage({
         <div role="alert" className="absolute inset-0 grid place-items-center bg-paper-sunk px-6 text-center">
           <div className="max-w-sm">
             <VideoOff className="mx-auto size-8 text-ink-faint" aria-hidden />
-            <p className="display mt-4 text-2xl">This one won’t play here.</p>
+            <p className="display mt-3 text-[1.125rem]">This one won’t play here.</p>
             <p className="mt-2 text-sm text-ink-soft">
               {error?.message ?? "YouTube couldn't play this video."} Your ribbon and guidance below still work — they just can’t follow along.
             </p>

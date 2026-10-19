@@ -71,7 +71,7 @@ export const MapDetailCard = forwardRef<
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       style={style}
-      className={cn("card p-4 shadow-[var(--shadow-float)] sm:p-[1.125rem]", className)}
+      className={cn("card p-3.5 shadow-[var(--shadow-float)]", className)}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="eyebrow">{ROLE_COPY[node.role]}</p>
@@ -87,8 +87,8 @@ export const MapDetailCard = forwardRef<
         )}
       </div>
 
-      <h3 className="display mt-1 text-[1.375rem] font-medium leading-tight">{node.label}</h3>
-      {node.description && <p className="mt-1.5 text-[0.9rem] leading-relaxed text-ink-soft">{node.description}</p>}
+      <h3 className="display mt-1 text-[1.0625rem] font-medium leading-snug">{node.label}</h3>
+      {node.description && <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{node.description}</p>}
 
       <dl className="mt-3.5 divide-y divide-rule-soft border-t border-rule-soft text-sm">
         <div className="flex items-start gap-3 py-2.5">

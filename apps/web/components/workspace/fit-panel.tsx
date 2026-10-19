@@ -14,6 +14,7 @@ import type { SegmentFit } from "@/lib/learning/schemas";
 import { CONFIDENCE_WORDS, minutesPhrase, VERDICT_WORDS, worthTime, type SegmentCall } from "./derive";
 import type { AttachmentEntry } from "./types";
 import { Disclosure, ErrorNote, SkeletonLines } from "./ui";
+import { SectionHead } from "@/components/ui/section-head";
 
 const FIT_WORDS: Record<SegmentFit, string> = {
   core: "Core — watch closely",
@@ -38,27 +39,29 @@ export function FitPanel({
   onRefresh,
   onRetry,
   onHighlight,
+  onAddResource,
 }: {
   entries: AttachmentEntry[];
   outcomeId: string;
   onRefresh: (attachmentId: string) => void;
   onRetry: (attachmentId: string) => void;
   onHighlight: (nodeIds: string[]) => void;
+  onAddResource: () => void;
 }) {
   return (
-    <section aria-labelledby="fit-title" className="animate-rise [animation-delay:80ms]">
-      <p className="eyebrow">Fit</p>
+    <section aria-labelledby="fit-title" className="animate-rise">
+      <SectionHead label="Fit" />
       <h2 id="fit-title" className="sr-only">
         How well this fits your outcome
       </h2>
       {entries.length === 0 ? (
         <div className="mt-3">
-          <p className="display text-[1.5rem] leading-snug text-ink-soft">Nothing attached yet.</p>
-          <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+          <p className="display text-[1rem] leading-snug text-ink-soft">Nothing attached yet.</p>
+          <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">
             Attach a resource and Broadly will tell you, plainly, how much of it is worth your time.{" "}
-            <a href="#resources" className="font-medium text-living underline-offset-4 hover:underline">
+            <button type="button" onClick={onAddResource} className="font-medium text-living underline-offset-4 hover:underline">
               Add one
-            </a>
+            </button>
             .
           </p>
         </div>
@@ -106,11 +109,11 @@ function FitBlock({
   const worth = worthTime(view.segments, attachment.resource.segments);
 
   return (
-    <div className={cn(!first && "pt-6", "pb-6 first:pt-0 last:pb-0")}>
-      {showTitle ? <p className="mb-2 line-clamp-1 text-[0.8125rem] text-ink-faint">{attachment.resource.title}</p> : null}
+    <div className={cn(!first && "pt-5", "pb-5 first:pt-0 last:pb-0")}>
+      {showTitle ? <p className="mb-1.5 line-clamp-1 text-[0.75rem] text-ink-faint">{attachment.resource.title}</p> : null}
 
       {fit?.verdict ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem]">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink">
             <VerdictMark verdict={fit.verdict} />
             {VERDICT_WORDS[fit.verdict]}
@@ -120,7 +123,7 @@ function FitBlock({
       ) : null}
 
       {fit?.headline ? (
-        <p className="display mt-2 text-[1.625rem] leading-[1.18] sm:text-[1.875rem]">
+        <p className="display mt-1.5 text-[1.125rem] leading-snug">
           {fit.headline}
           {typing ? <span className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.1em] animate-pulse bg-living align-baseline" aria-hidden /> : null}
         </p>
@@ -145,8 +148,8 @@ function FitBlock({
       {view.segments.length > 0 ? <FitRibbon entry={entry} outcomeId={outcomeId} onHighlight={onHighlight} worth={worth} /> : null}
 
       {fit?.rationale ? (
-        <Disclosure label="Why we think so" openLabel="Hide the reasoning" className="mt-4">
-          <p className="text-[0.9375rem] leading-relaxed text-ink-soft">{fit.rationale}</p>
+        <Disclosure label="Why we think so" openLabel="Hide the reasoning" className="mt-3">
+          <p className="text-[0.8125rem] leading-relaxed text-ink-soft">{fit.rationale}</p>
         </Disclosure>
       ) : null}
 
@@ -154,18 +157,18 @@ function FitBlock({
         <motion.div
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-4 rounded-[var(--radius-card)] bg-ember-wash px-4 py-3.5"
+          className="mt-3 rounded-lg bg-ember-wash px-3 py-2.5"
         >
           <p className="eyebrow !text-ember-deep">Still worth it if…</p>
-          <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink">{fit.salvage}</p>
+          <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink">{fit.salvage}</p>
         </motion.div>
       ) : null}
 
       {stale && attachment.planForLabel ? (
-        <div className="mt-4 rounded-[var(--radius-card)] border border-ember/40 bg-ember-wash/70 px-4 py-3.5">
-          <p className="text-sm font-medium text-ink">This plan was made for your earlier wording.</p>
-          <p className="mt-1 text-[0.8125rem] italic text-ink-soft">“{attachment.planForLabel}”</p>
-          <Button size="sm" variant="secondary" className="mt-3" onClick={onRefresh} disabled={Boolean(working)}>
+        <div className="mt-3 rounded-lg border border-ember/40 bg-ember-wash/70 px-3 py-2.5">
+          <p className="text-[0.8125rem] font-medium text-ink">This plan was made for your earlier wording.</p>
+          <p className="mt-0.5 text-[0.75rem] italic text-ink-soft">“{attachment.planForLabel}”</p>
+          <Button size="sm" variant="secondary" className="mt-2" onClick={onRefresh} disabled={Boolean(working)}>
             <RefreshCw className={cn("size-3.5", working && "motion-safe:animate-spin")} aria-hidden />
             {working ? "Refreshing…" : "Refresh for your new wording"}
           </Button>
@@ -204,8 +207,8 @@ function FitRibbon({
   const activeSeg = active ? segs[active.index] : null;
 
   return (
-    <div className="mt-5">
-      <ul className="flex h-4 items-stretch gap-[3px]" aria-label="Which moments are worth your time">
+    <div className="mt-4">
+      <ul className="flex h-3 items-stretch gap-[2px]" aria-label="Which moments are worth your time">
         {calls.map((c, n) => {
           const seg = segs[c.index]!;
           const demo = seg.kind === "demonstration" || seg.kind === "worked-example";
@@ -251,10 +254,10 @@ function FitRibbon({
         })}
       </ul>
 
-      <div className="mt-2.5 min-h-[2.75rem] text-[0.8125rem] leading-snug">
+      <div className="mt-2 min-h-[2.5rem] text-[0.75rem] leading-snug">
         {activeSeg && active ? (
           <p>
-            <span className="font-mono text-[0.75rem] text-ink-faint">
+            <span className="font-mono text-[0.6875rem] text-ink-faint">
               {formatTime(activeSeg.start)}–{formatTime(activeSeg.end)}
             </span>{" "}
             <span className="font-medium text-ink">{activeSeg.title}</span> <span className="text-ink-faint">· {FIT_WORDS[active.fit]}</span>
@@ -274,7 +277,7 @@ function FitRibbon({
         ) : null}
       </div>
 
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1.5 text-[0.75rem] text-ink-faint" aria-label="Ribbon key">
+      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-ink-faint" aria-label="Ribbon key">
         <li className="flex items-center gap-1.5">
           <span className="h-2 w-4 rounded-[2px] bg-living" aria-hidden /> Core
         </li>

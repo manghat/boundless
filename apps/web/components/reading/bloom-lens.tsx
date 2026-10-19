@@ -9,8 +9,8 @@ import { cn } from "@/lib/cn";
 export function BloomLens({ level, className }: { level: BloomLevel; className?: string }) {
   const { label, blurb, rank } = BLOOM[level];
   return (
-    <span className={cn("inline-flex items-center gap-2 text-[0.8125rem] text-ink-soft", className)} title={`${label} — ${blurb}`}>
-      <span className="flex h-3.5 items-end gap-[2px]" aria-hidden>
+    <span className={cn("inline-flex items-center gap-1.5 text-[0.6875rem] text-ink-soft", className)} title={`${label} — ${blurb}`}>
+      <span className="flex h-3 items-end gap-[2px]" aria-hidden>
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <span
             key={i}

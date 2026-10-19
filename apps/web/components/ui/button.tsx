@@ -5,16 +5,15 @@ type Variant = "primary" | "secondary" | "ghost" | "quiet";
 type Size = "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-ink text-paper hover:bg-ink/90 shadow-[0_1px_0_oklch(1_0_0/0.15)_inset,0_6px_16px_-8px_oklch(0.2_0.02_50/0.6)] dark:bg-ink dark:text-paper",
+  primary: "bg-ink text-paper hover:bg-ink/85 dark:bg-ink dark:text-paper",
   secondary: "bg-paper-raised text-ink border border-rule hover:border-ink-faint hover:bg-paper-raised",
   ghost: "text-ink-soft hover:text-ink hover:bg-paper-sunk",
   quiet: "text-ink-faint hover:text-ink underline-offset-4 hover:underline",
 };
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[0.8125rem] gap-1.5",
-  md: "h-10 px-4 text-sm gap-2",
-  lg: "h-12 px-6 text-[0.9375rem] gap-2.5",
+  sm: "h-7 px-2.5 text-[0.75rem] gap-1.5",
+  md: "h-8 px-3 text-[0.8125rem] gap-1.5",
+  lg: "h-10 px-4 text-sm gap-2",
 };
 
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size };

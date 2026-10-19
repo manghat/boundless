@@ -21,7 +21,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
   const current = stages?.find((s) => s.state === "active");
 
   return (
-    <div className="pointer-events-none sticky top-[4.25rem] z-20 -mx-1 px-1">
+    <div>
       <AnimatePresence initial={false}>
         {active ? (
           <motion.div
@@ -31,11 +31,11 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-auto mt-4 rounded-2xl bg-paper-raised px-4 py-3 shadow-[var(--shadow-float)] ring-1 ring-rule-soft sm:px-5"
+            className="mt-3 rounded-lg bg-paper-sunk/70 px-3 py-2"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <Pulse />
-              <p className="min-w-0 flex-1 truncate text-sm">
+              <p className="min-w-0 flex-1 truncate text-[0.75rem]">
                 <span className="font-medium text-ink">
                   {active.run.status === "reading" ? "Reading" : "Planning"} “{active.title}”
                 </span>
@@ -44,17 +44,17 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
                   {more > 0 ? ` · +${more} more` : ""}
                 </span>
               </p>
-              {current ? <p className="shrink-0 text-xs text-ink-soft sm:hidden">{current.label}…</p> : null}
+              {current ? <p className="shrink-0 text-[0.6875rem] text-ink-soft sm:hidden">{current.label}…</p> : null}
             </div>
 
             {stages ? (
-              <ol className="mt-2.5 hidden flex-wrap gap-x-5 gap-y-1.5 sm:flex" aria-label="Plan progress">
+              <ol className="mt-1.5 hidden flex-wrap gap-x-4 gap-y-1 pl-[1.125rem] sm:flex" aria-label="Plan progress">
                 {stages.map((s) => (
                   <li
                     key={s.key}
                     aria-current={s.state === "active" ? "step" : undefined}
                     className={cn(
-                      "flex items-center gap-1.5 text-xs transition-colors duration-500",
+                      "flex items-center gap-1.5 text-[0.6875rem] transition-colors duration-500",
                       s.state === "done" && "text-ink-soft",
                       s.state === "active" && "font-medium text-ink",
                       s.state === "waiting" && "text-ink-faint",
@@ -72,7 +72,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
                 ))}
               </ol>
             ) : active.run.understanding?.oneLiner ? (
-              <p className="display-italic mt-2 line-clamp-2 text-[0.9375rem] leading-snug text-ink-soft">{active.run.understanding.oneLiner}</p>
+              <p className="display-italic mt-1 line-clamp-1 pl-[1.125rem] text-[0.8125rem] leading-snug text-ink-soft">{active.run.understanding.oneLiner}</p>
             ) : null}
           </motion.div>
         ) : unconfirmed ? (
@@ -82,7 +82,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
             initial={reduce ? false : { opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="pointer-events-auto mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-paper-raised px-4 py-3 text-sm shadow-[var(--shadow-lift)] ring-1 ring-rule-soft"
+            className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-paper-sunk/70 px-3 py-2 text-[0.75rem]"
           >
             <p className="min-w-0 flex-1 text-ink-soft">Your plan is on screen, but we couldn’t confirm it saved yet.</p>
             <Button size="sm" variant="secondary" onClick={onCheckAgain}>
