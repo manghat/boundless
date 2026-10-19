@@ -7,6 +7,8 @@ import type {
   MapProgress,
   OutcomeCandidate,
   OutcomePlan,
+  CandidateStatus,
+  ResourceCandidate,
   ResourceSegment,
 } from "@/lib/learning/schemas";
 import type { LedgerOffer } from "@/lib/learning/ledger";
@@ -49,6 +51,16 @@ export type WorkspaceEvidence = {
   createdAt: string;
 };
 
+/** The latest Gap-Closing Finder run for one gap. */
+export type WorkspaceFind = {
+  gapId: string;
+  /** Fingerprint of the gap target it was made for; compare with the gap's current one to spot staleness. */
+  gapTargetHash: string;
+  searchedFor: string[];
+  createdAt: string;
+  candidates: (ResourceCandidate & { status: CandidateStatus })[];
+};
+
 export type WorkspaceData = {
   outcome: {
     id: string;
@@ -64,6 +76,7 @@ export type WorkspaceData = {
   evidence: WorkspaceEvidence[];
   /** Concepts demonstrated in the learner's other outcomes, offered here as carry-over. */
   ledger: LedgerOffer[];
+  finds: WorkspaceFind[];
 };
 
 // ---------------------------------------------------------------------------

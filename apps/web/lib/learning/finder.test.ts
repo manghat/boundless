@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import {
+  canFind,
+  clock,
+  finderJson,
+  finderResult,
+  gapTargetHash,
+  isStale,
+  pickToCheck,
+  plainQueries,
+  rankCandidates,
+  toCandidate,
+  visibleCandidates,
+  youTubeIdsIn,
+  windowUrl,
+  type FoundVideo,
+} from "./finder";
+import type { CandidateCheck, ResourceCandidate } from "./schemas";
+
+const gap = { closureTarget: "Explain why the chain rule multiplies local gradients", resourceCriteria: "A visual walkthrough of backprop on a tiny network" };
+
+const video: FoundVideo = {
+  provider: "youtube",
+  externalId: "Ilg3gGewQ5U",
+  url: "https://www.youtube.com/watch?v=Ilg3gGewQ5U",
+  title: "Backpropagation, step by step",
+  author: "3Blue1Brown",
+  thumbnailUrl: "https://i.ytimg.com/vi/Ilg3gGewQ5U/hqdefault.jpg",
+  durationSeconds: 840,
+  publishedAt: "2017-11-03",
+};
+
+const check: CandidateCheck = {
+  verdict: "closes",
+  start: 190,
+  end: 560,
+  headline: "The stretch from 3:10 is exactly the intuition you're missing.",
+  provenance: "It animates the chain rule on a three-neuron network.",
+  pace: "settled",
+  freshnessNote: null,
+  confidence: "confident",
+};
+
+function candidate(over: Partial<ResourceCandidate>): ResourceCandidate {
+  return { ...toCandidate("cand_x", video, check)!, ...over };
+}
+
+describe("canFind", () => {
+  it("needs both a closure target and resource criteria", () => {
+    expect(canFind(gap)).toBe(true);
+    expect(canFind({ ...gap, resourceCriteria: null })).toBe(false);
+    expect(canFind({ ...gap, resourceCriteria: "  " })).toBe(false);
+    expect(canFind({ resourceCriteria: "x" })).toBe(false);
+  });
+});
+
+describe("gapTargetHash / isStale", () => {
+  it("ignores case and whitespace", () => {
+    expect(gapTargetHash(gap)).toBe(gapTargetHash({ closureTarget: `  ${gap.closureTarget.toUpperCase()}`, resourceCriteria: gap.resourceCriteria.replace(/ /g, "  ") }));
+  });
+
+  it("changes when the target or criteria change", () => {
+    const h = gapTargetHash(gap);
+    expect(gapTargetHash({ ...gap, closureTarget: "Derive backprop by hand" })).not.toBe(h);
+    expect(gapTargetHash({ ...gap, resourceCriteria: "A written tutorial" })).not.toBe(h);
+    // Moving text between the two fields is a different target.
+    expect(gapTargetHash({ closureTarget: "ab", resourceCriteria: "c" })).not.toBe(gapTargetHash({ closureTarget: "a", resourceCriteria: "bc" }));
+  });
+
+  it("marks results found for an earlier target as stale", () => {
+    const h = gapTargetHash(gap);
+    expect(isStale(h, gap)).toBe(false);
+    expect(isStale(h, { ...gap, closureTarget: "Something else entirely" })).toBe(true);
+  });
+});
+
+describe("youTubeIdsIn", () => {
+  it("finds every distinct video in model text, in order", () => {
+    const text = `
+https://www.youtube.com/watch?v=Ilg3gGewQ5U — Backprop — visual
+https://youtu.be/aircAruvnKk?t=30 — Neural nets
+youtube.com/watch?list=PL1&v=tIeHLnjs5U8 — Chain rule
+https://www.youtube.com/watch?v=Ilg3gGewQ5U — duplicate
+https://example.com/watch?v=notyoutube1 — not youtube
+https://www.youtube.com/shorts/abcdefghijk`;
+    expect(youTubeIdsIn(text)).toEqual(["Ilg3gGewQ5U", "aircAruvnKk", "tIeHLnjs5U8", "abcdefghijk"]);
+  });
+
+  it("returns nothing for prose without links", () => {
+    expect(youTubeIdsIn("I couldn't find a good one.")).toEqual([]);
+  });
+});
+
+describe("plainQueries", () => {
+  it("turns grounding queries into words a learner could type", () => {
+    expect(
+      plainQueries([
+        "site youtube com statquest neural networks backpropagation main ideas",
+        "site:youtube.com 3blue1brown backpropagation",
+        '"https://www.youtube.com/watch?v=Ilg3gGewQ5U"',
+        "backpropagation intuition youtube",
+        "Backpropagation intuition",
+      ]),
+    ).toEqual(["statquest neural networks backpropagation main ideas", "3blue1brown backpropagation", "backpropagation intuition"]);
+  });
+});
+
+describe("pickToCheck", () => {
+  it("skips attached or dismissed videos and respects the limit", () => {
+    expect(pickToCheck(["a", "b", "c", "d", "e"], ["b"], 3)).toEqual(["a", "c", "d"]);
+  });
+});
+
+describe("toCandidate", () => {
+  it("drops videos that don't close the gap", () => {
+    expect(toCandidate("c", video, { ...check, verdict: "no" })).toBeNull();
+  });
+
+  it("drops windows that are unreadable, inverted or too short", () => {
+    expect(toCandidate("c", video, { ...check, start: Number.NaN })).toBeNull();
+    expect(toCandidate("c", video, { ...check, start: 500, end: 300 })).toBeNull();
+    expect(toCandidate("c", video, { ...check, start: 100, end: 105 })).toBeNull();
+  });
+
+  it("clamps the window to the video and carries freshness", () => {
+    const c = toCandidate("cand_1", video, { ...check, start: -4, end: 9999, freshnessNote: "  " })!;
+    expect(c.window).toEqual({ start: 0, end: 840 });
+    expect(c.freshness).toEqual({ publishedAt: "2017-11-03", pace: "settled", note: null });
+    expect(c.resource).not.toHaveProperty("publishedAt");
+    expect(c.id).toBe("cand_1");
+  });
+
+  it("produces something the stream schema accepts", () => {
+    const c = toCandidate("cand_1", video, check)!;
+    const text = finderJson.open(["backprop visual"], [{ externalId: video.externalId, title: video.title }]) + finderJson.candidate(c, true) + finderJson.candidate(c, false) + finderJson.close();
+    expect(finderResult.parse(JSON.parse(text)).candidates).toHaveLength(2);
+  });
+});
+
+describe("ranking", () => {
+  const partly = candidate({ id: "p", verdict: "partly", confidence: "confident" });
+  const closesUnsure = candidate({ id: "cu", verdict: "closes", confidence: "tentative" });
+  const closesSure = candidate({ id: "cs", verdict: "closes", confidence: "confident", window: { start: 0, end: 600 } });
+  const closesSureShort = candidate({ id: "css", verdict: "closes", confidence: "confident", window: { start: 0, end: 200 } });
+
+  it("puts closes before partly, surer first, tighter windows first", () => {
+    expect(rankCandidates([partly, closesUnsure, closesSure, closesSureShort]).map((c) => c.id)).toEqual(["css", "cs", "cu", "p"]);
+  });
+
+  it("shows at most two offered candidates", () => {
+    const shown = visibleCandidates([
+      { ...partly, status: "offered" as const },
+      { ...closesSureShort, status: "dismissed" as const },
+      { ...closesSure, status: "offered" as const },
+      { ...closesUnsure, status: "offered" as const },
+    ]);
+    expect(shown.map((c) => c.id)).toEqual(["cs", "cu"]);
+  });
+
+  it("treats streamed candidates without a status as offered", () => {
+    expect(visibleCandidates([partly]).map((c) => c.id)).toEqual(["p"]);
+  });
+});
+
+describe("clock / windowUrl", () => {
+  it("writes times the way a player does", () => {
+    expect(clock(0)).toBe("0:00");
+    expect(clock(190)).toBe("3:10");
+    expect(clock(3725)).toBe("1:02:05");
+  });
+
+  it("opens the video at the window start", () => {
+    expect(windowUrl(candidate({}))).toBe("https://www.youtube.com/watch?v=Ilg3gGewQ5U&t=190s");
+  });
+});

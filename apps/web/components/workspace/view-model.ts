@@ -1,10 +1,10 @@
 import type { getOutcomeWorkspace } from "@/lib/learning/service";
-import type { WorkspaceData } from "./types";
+import type { WorkspaceData, WorkspaceFind } from "./types";
 
 type Loaded = Awaited<ReturnType<typeof getOutcomeWorkspace>>;
 
 /** Server rows -> the slim, serialisable workspace the client renders. */
-export function toWorkspaceData(ws: Loaded): WorkspaceData {
+export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = []): WorkspaceData {
   const { outcome } = ws;
   return {
     outcome: {
@@ -43,5 +43,6 @@ export function toWorkspaceData(ws: Loaded): WorkspaceData {
       createdAt: e.createdAt.toISOString(),
     })),
     ledger: ws.ledger.filter((l) => l.state === "demonstrated" && l.outcomeId !== outcome.id),
+    finds,
   };
 }

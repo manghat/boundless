@@ -15,13 +15,19 @@ export const MODEL_IDS = {
   reason: process.env.BROADLY_MODEL_REASON ?? "gemini-3.8-flash",
   /** Conversational coach. Latency matters most. */
   coach: process.env.BROADLY_MODEL_COACH ?? "gemini-3.8-flash",
+  /** Gap-Closing Finder: searches, then quickly watches a few hits. Cheap and focused. */
+  find: process.env.BROADLY_MODEL_FIND ?? "gemini-3.8-flash",
 } as const;
 
 export const models = {
   understand: google(MODEL_IDS.understand),
   reason: google(MODEL_IDS.reason),
   coach: google(MODEL_IDS.coach),
+  find: google(MODEL_IDS.find),
 };
+
+/** Gemini's Google Search grounding. The tool must be registered as `google_search`. */
+export const searchTools = { google_search: google.tools.googleSearch({}) };
 
 export function googleOptions(options: GoogleLanguageModelOptions) {
   return { google: options };
