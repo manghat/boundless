@@ -1,0 +1,300 @@
+{
+  "fit": {
+    "verdict": "strong",
+    "headline": "This is almost custom-built for your exact question.",
+    "rationale": "Grant Sanderson walks step-by-step from raw pixel values through weighted connections to the final readout layer. It covers the complete mathematical forward pass without detouring into training algorithms before you understand the mechanics.",
+    "confidence": "confident",
+    "salvage": null
+  },
+  "segments": [
+    {
+      "index": 0,
+      "fit": "core",
+      "guidance": "Notice how each individual pixel brightness maps cleanly to a floating-point number between 0 and 1."
+    },
+    {
+      "index": 1,
+      "fit": "core",
+      "guidance": "Pay attention to how activations in the 784 input neurons directly represent the pixel grid."
+    },
+    {
+      "index": 2,
+      "fit": "useful",
+      "guidance": "Watch how high-level shapes decompose into subcomponents, but remember standard networks do not always learn this clean human breakdown."
+    },
+    {
+      "index": 3,
+      "fit": "core",
+      "guidance": "Focus on the green and red weight pattern to see how arithmetic acts like an edge filter."
+    },
+    {
+      "index": 4,
+      "fit": "core",
+      "guidance": "Track why adding a negative bias sets a meaningful activation threshold before the sigmoid function squashes it."
+    },
+    {
+      "index": 5,
+      "fit": "useful",
+      "guidance": "Use this segment to absorb the raw scale of the dials without getting bogged down in the exact arithmetic."
+    },
+    {
+      "index": 6,
+      "fit": "useful",
+      "guidance": "If linear algebra feels fast here, just focus on the core takeaway: one matrix multiplication computes the next entire layer at once."
+    },
+    {
+      "index": 7,
+      "fit": "core",
+      "guidance": "Note how the whole multi-layer network collapses into a single deterministic function from 784 numbers to 10."
+    },
+    {
+      "index": 8,
+      "fit": "skip",
+      "guidance": "Safe to skip for now because it teases network training and backpropagation, which is not needed to explain the forward prediction."
+    },
+    {
+      "index": 9,
+      "fit": "skip",
+      "guidance": "Channel outro and supporter credits."
+    },
+    {
+      "index": 10,
+      "fit": "useful",
+      "guidance": "Worth a quick listen to see why real-world modern systems usually swap the sigmoid curve for ReLU."
+    }
+  ],
+  "map": {
+    "nodes": [
+      {
+        "id": "pixel-to-digit-forward-pass",
+        "label": "Pixel to Digit Prediction",
+        "description": "Explain how a neural network turns pixels into a digit guess.",
+        "role": "goal",
+        "bloom": "understand",
+        "coverage": "covered"
+      },
+      {
+        "id": "pixel-activation-input",
+        "label": "Pixel Input Activations",
+        "description": "Encoding grayscale pixel values into a 784-element numerical activation vector.",
+        "role": "prerequisite",
+        "bloom": "remember",
+        "coverage": "covered"
+      },
+      {
+        "id": "artificial-neuron",
+        "label": "Neuron and Activation",
+        "description": "A node in a layer holding an activation number indicating presence of a feature.",
+        "role": "core",
+        "bloom": "understand",
+        "coverage": "covered"
+      },
+      {
+        "id": "weights-and-weighted-sums",
+        "label": "Weights and Feature Detection",
+        "description": "Scaling input activations positively and negatively to check for specific patterns.",
+        "role": "core",
+        "bloom": "understand",
+        "coverage": "covered"
+      },
+      {
+        "id": "activation-bias",
+        "label": "Neuron Bias",
+        "description": "A threshold added to a weighted sum deciding how active a neuron must be before firing.",
+        "role": "core",
+        "bloom": "understand",
+        "coverage": "covered"
+      },
+      {
+        "id": "activation-function",
+        "label": "Activation Functions",
+        "description": "Non-linear functions like Sigmoid or ReLU that squash values into valid activation ranges.",
+        "role": "core",
+        "bloom": "understand",
+        "coverage": "covered"
+      },
+      {
+        "id": "output-interpretation",
+        "label": "Output Readout",
+        "description": "Interpreting the final 10 output activations as confidence scores for digits 0 through 9.",
+        "role": "core",
+        "bloom": "understand",
+        "coverage": "covered"
+      },
+      {
+        "id": "matrix-vector-forward-pass",
+        "label": "Vectorized Layer Transitions",
+        "description": "Calculating layer-to-layer propagation compactly through matrix-vector operations.",
+        "role": "supporting",
+        "bloom": "apply",
+        "coverage": "covered"
+      },
+      {
+        "id": "gradient-descent-training",
+        "label": "Network Training and Loss",
+        "description": "Adjusting the weights and biases using backpropagation and gradient descent.",
+        "role": "next-level",
+        "bloom": "analyze",
+        "coverage": "not-covered"
+      }
+    ],
+    "edges": [
+      {
+        "from": "pixel-activation-input",
+        "to": "artificial-neuron",
+        "type": "supports"
+      },
+      {
+        "from": "artificial-neuron",
+        "to": "weights-and-weighted-sums",
+        "type": "part-of"
+      },
+      {
+        "from": "weights-and-weighted-sums",
+        "to": "activation-bias",
+        "type": "supports"
+      },
+      {
+        "from": "activation-bias",
+        "to": "activation-function",
+        "type": "prerequisite"
+      },
+      {
+        "from": "activation-function",
+        "to": "pixel-to-digit-forward-pass",
+        "type": "part-of"
+      },
+      {
+        "from": "pixel-to-digit-forward-pass",
+        "to": "output-interpretation",
+        "type": "supports"
+      },
+      {
+        "from": "matrix-vector-forward-pass",
+        "to": "pixel-to-digit-forward-pass",
+        "type": "supports"
+      },
+      {
+        "from": "pixel-to-digit-forward-pass",
+        "to": "gradient-descent-training",
+        "type": "next-level"
+      }
+    ]
+  },
+  "gaps": [
+    {
+      "id": "verbal-synthesis-gap",
+      "nodeId": "pixel-to-digit-forward-pass",
+      "type": "evidence",
+      "title": "Plain English chain of events",
+      "description": "Visualizing the video is easy, but talking through the complete forward chain from pixel to digit without math jargon takes deliberate translation.",
+      "closureTarget": "Summarize the transformation chain from pixel numbers to output scores clearly enough that an interested non-engineer understands it.",
+      "resourceCriteria": null
+    },
+    {
+      "id": "real-world-layer-features",
+      "nodeId": "pixel-to-digit-forward-pass",
+      "type": "transfer",
+      "title": "Heuristic layers vs learned weights",
+      "description": "The video gives a neat conceptual example of loops and lines, but real trained dense networks learn much noisier, entangled features.",
+      "closureTarget": "Explain the difference between how humans decompose an image and what dense network weights actually end up storing.",
+      "resourceCriteria": null
+    }
+  ],
+  "queue": [
+    {
+      "id": "q1",
+      "kind": "watch",
+      "title": "Watch the pixel-to-neuron setup",
+      "why": "This grounds the abstract word 'neuron' directly into physical image pixels.",
+      "segmentIndex": 1,
+      "nodeIds": ["pixel-activation-input", "artificial-neuron"],
+      "gapId": null,
+      "challengeId": null,
+      "minutes": 5
+    },
+    {
+      "id": "q2",
+      "kind": "watch",
+      "title": "Watch weights and biases in action",
+      "why": "Segments 3 and 4 present the exact mechanical core of how neurons calculate their numbers.",
+      "segmentIndex": 3,
+      "nodeIds": ["weights-and-weighted-sums", "activation-bias", "activation-function"],
+      "gapId": null,
+      "challengeId": null,
+      "minutes": 7
+    },
+    {
+      "id": "q3",
+      "kind": "reflect",
+      "title": "Trace a single neuron's computation",
+      "why": "Formulating the step in your own thoughts ensures the arithmetic feels intuitive before looking at layers.",
+      "segmentIndex": null,
+      "nodeIds": ["weights-and-weighted-sums", "activation-bias", "activation-function"],
+      "gapId": null,
+      "challengeId": "single-neuron-story",
+      "minutes": 6
+    },
+    {
+      "id": "q4",
+      "kind": "watch",
+      "title": "Watch the full function recap",
+      "why": "Segment 7 unites all the pieces into one single input-to-output pipeline.",
+      "segmentIndex": 7,
+      "nodeIds": ["pixel-to-digit-forward-pass", "output-interpretation"],
+      "gapId": null,
+      "challengeId": null,
+      "minutes": 3
+    },
+    {
+      "id": "q5",
+      "kind": "create",
+      "title": "Deliver the end-to-end explanation",
+      "why": "Completing your core goal by putting the full journey into your own words.",
+      "segmentIndex": null,
+      "nodeIds": ["pixel-to-digit-forward-pass"],
+      "gapId": "verbal-synthesis-gap",
+      "challengeId": "explain-pixel-journey",
+      "minutes": 10
+    },
+    {
+      "id": "q6",
+      "kind": "skip-ahead",
+      "title": "Bypass training and promo segments",
+      "why": "Segments 8 and 9 talk about backpropagation and channel news, which aren't needed to understand inference.",
+      "segmentIndex": 8,
+      "nodeIds": [],
+      "gapId": null,
+      "challengeId": null,
+      "minutes": 1
+    }
+  ],
+  "challenges": [
+    {
+      "id": "single-neuron-story",
+      "kind": "explain-back",
+      "title": "Walk through one neuron's math",
+      "prompt": "Imagine you have a neuron whose job is to detect a horizontal stroke. Walk through what inputs it takes from the previous layer, how its weights and bias operate on those numbers, and what number it sends forward.",
+      "payoff": "You prove you grasp the elemental building block before stacking thousands of them together.",
+      "nodeIds": ["artificial-neuron", "weights-and-weighted-sums", "activation-bias", "activation-function"],
+      "rubric": [
+        "Mentions multiplying incoming activations by positive or negative weights",
+        "Explains the bias as a threshold setting how strong the signal needs to be",
+        "Notes that the final activation gets compressed into a bounded range such as 0 to 1"
+      ]
+    },
+    {
+      "id": "explain-pixel-journey",
+      "kind": "explain-back",
+      "title": "Explain pixels to digit guess",
+      "prompt": "Record a 2-minute voice memo or draft three short paragraphs explaining to a curious friend exactly how an image of a handwritten '7' transforms into the network concluding 'it's a 7'.",
+      "payoff": "You satisfy your exact learning goal with a clear, self-contained explanation.",
+      "nodeIds": ["pixel-to-digit-forward-pass", "pixel-activation-input", "output-interpretation"],
+      "rubric": [
+        "Starts with individual pixel brightness values as the initial numbers",
+        "Describes forward layer transitions as repeated weighted combinations plus thresholds",
+        "Explains how the final 10 output values indicate the model's confidence in each digit"
+      ]
+    }
+  ]
+}

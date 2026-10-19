@@ -1,0 +1,254 @@
+/**
+ * The learning contract.
+ *
+ * These schemas are the shared language between the AI, the database, and the
+ * UI. Every generated structure is validated against them, every persisted
+ * JSON column is typed by them, and every component renders from them.
+ *
+ * Vocabulary follows GLOSSARY.md: learners pursue Learning Outcomes, use
+ * Learning Resources, and build an evolving Learning Map. We never grade —
+ * progress states describe movement, not pass/fail.
+ *
+ * `.describe()` strings are read by the model, so they are written as
+ * instructions.
+ */
+import { z } from "zod";
+
+// ---------------------------------------------------------------------------
+// Shared vocabularies
+// ---------------------------------------------------------------------------
+
+export const bloomLevel = z.enum(["remember", "understand", "apply", "analyze", "evaluate", "create"]);
+export type BloomLevel = z.infer<typeof bloomLevel>;
+
+export const relationshipType = z.enum(["prerequisite", "part-of", "supports", "adjacent-to", "next-level"]);
+export type RelationshipType = z.infer<typeof relationshipType>;
+
+export const confidenceSignal = z
+  .enum(["tentative", "fairly-sure", "confident"])
+  .describe("How sure you are, in learner-friendly terms. Use 'tentative' when evidence in the resource is thin.");
+export type ConfidenceSignal = z.infer<typeof confidenceSignal>;
+
+// ---------------------------------------------------------------------------
+// 1. Resource Understanding — produced by watching the resource itself
+// ---------------------------------------------------------------------------
+
+export const segmentKind = z.enum([
+  "intro",
+  "concept",
+  "demonstration",
+  "worked-example",
+  "recap",
+  "tangent",
+  "sponsor",
+  "outro",
+]);
+export type SegmentKind = z.infer<typeof segmentKind>;
+
+export const resourceConcept = z.object({
+  id: z.string().describe("Stable kebab-case slug, e.g. 'gradient-descent'. Unique within this resource."),
+  label: z.string().describe("Short noun phrase, 1-4 words, as a learner would say it."),
+  description: z.string().describe("One plain-language sentence explaining the concept."),
+  role: z.enum(["core", "supporting", "assumed"]).describe("'assumed' = the resource relies on it without teaching it."),
+});
+export type ResourceConcept = z.infer<typeof resourceConcept>;
+
+export const resourceSegment = z.object({
+  start: z.number().describe("Start time in whole seconds."),
+  end: z.number().describe("End time in whole seconds."),
+  title: z.string().describe("3-7 word title for this stretch of the resource."),
+  summary: z.string().describe("One or two sentences on what is taught or shown."),
+  kind: segmentKind,
+  conceptIds: z.array(z.string()).describe("Ids from `concepts` this segment teaches or shows."),
+  onScreen: z
+    .string()
+    .nullable()
+    .describe("What is visually shown that the audio alone would miss (diagram, code, animation, demo). Null if talking-head."),
+});
+export type ResourceSegment = z.infer<typeof resourceSegment>;
+
+export const outcomeCandidate = z.object({
+  id: z.string().describe("Kebab-case slug."),
+  label: z
+    .string()
+    .describe("A capability the learner could gain, starting with a verb: 'Explain why…', 'Build a…', 'Debug…'. Under 14 words."),
+  bloom: bloomLevel,
+  support: z
+    .enum(["supported", "extension"])
+    .describe("'supported' = this resource substantially gets the learner there. 'extension' = worth pursuing but needs more than this resource."),
+  payoff: z.string().describe("Second person, concrete: what the learner will be able to do afterwards. One sentence."),
+  rationale: z.string().describe("Why this resource fits (or only partly fits) this outcome. One sentence."),
+});
+export type OutcomeCandidate = z.infer<typeof outcomeCandidate>;
+
+export const resourceUnderstanding = z.object({
+  oneLiner: z.string().describe("A single vivid sentence capturing what this resource is really about."),
+  summary: z.string().describe("Two to three sentences: what it teaches, how, and for whom."),
+  level: z.enum(["introductory", "intermediate", "advanced"]),
+  style: z.string().describe("How it teaches, e.g. 'animated visual explainer', 'live-coding walkthrough', 'lecture with slides'."),
+  concepts: z.array(resourceConcept).describe("5-14 concepts, ordered by first appearance."),
+  relations: z
+    .array(z.object({ from: z.string(), to: z.string(), type: relationshipType }))
+    .describe("Typed relationships between concept ids. 'prerequisite': from must be understood before to."),
+  segments: z.array(resourceSegment).describe("Contiguous, non-overlapping segments covering the full resource, 45s-4min each."),
+  outcomeCandidates: z.array(outcomeCandidate).describe("4-6 candidates: mostly 'supported', at least one 'extension'. Spread across Bloom levels."),
+});
+export type ResourceUnderstanding = z.infer<typeof resourceUnderstanding>;
+
+// ---------------------------------------------------------------------------
+// 2. Learner Calibration — three taps, never a test
+// ---------------------------------------------------------------------------
+
+export const calibration = z.object({
+  familiarity: z.enum(["new", "heard-of-it", "used-it", "teach-it"]),
+  intent: z.enum(["curious", "for-work", "build-something", "teach-others"]),
+  path: z.enum(["just-the-essentials", "thorough", "hands-on"]),
+});
+export type Calibration = z.infer<typeof calibration>;
+
+// ---------------------------------------------------------------------------
+// 3. Outcome Plan — fit, map, gaps, queue, challenges for one attachment
+// ---------------------------------------------------------------------------
+
+export const segmentFit = z.enum(["core", "useful", "skip"]);
+export type SegmentFit = z.infer<typeof segmentFit>;
+
+export const mapNodeRole = z.enum(["goal", "core", "prerequisite", "supporting", "next-level"]);
+export type MapNodeRole = z.infer<typeof mapNodeRole>;
+
+export const mapNode = z.object({
+  id: z.string().describe("Kebab-case slug. Reuse an existing map node id when the concept is the same."),
+  label: z.string().describe("1-4 words."),
+  description: z.string().describe("One sentence, framed around this outcome."),
+  role: mapNodeRole.describe("Exactly one node has role 'goal' and represents the outcome itself."),
+  bloom: bloomLevel,
+  coverage: z
+    .enum(["covered", "partial", "not-covered"])
+    .describe("How well THIS resource covers the node for this outcome."),
+});
+export type MapNode = z.infer<typeof mapNode>;
+
+export const mapEdge = z.object({
+  from: z.string(),
+  to: z.string(),
+  type: relationshipType,
+});
+export type MapEdge = z.infer<typeof mapEdge>;
+
+export const gapType = z.enum(["prerequisite", "coverage", "transfer", "evidence", "next-level"]);
+export type GapType = z.infer<typeof gapType>;
+
+export const learningGap = z.object({
+  id: z.string(),
+  nodeId: z.string().nullable().describe("Map node this gap blocks, if any."),
+  type: gapType,
+  title: z.string().describe("Short, non-judgemental: 'Matrix multiplication intuition', not 'You lack…'."),
+  description: z.string().describe("What is missing and why it matters for the outcome. One or two sentences."),
+  closureTarget: z.string().describe("What would close this gap, concretely."),
+  resourceCriteria: z.string().nullable().describe("What kind of resource would help, if another resource is needed. Null if a challenge can close it."),
+});
+export type LearningGap = z.infer<typeof learningGap>;
+
+export const queueItem = z.object({
+  id: z.string(),
+  kind: z.enum(["watch", "skip-ahead", "reflect", "create", "explore", "repair"]),
+  title: z.string().describe("Imperative and specific, under 10 words."),
+  why: z.string().describe("One warm, candid sentence on why this is next for this learner."),
+  segmentIndex: z.number().nullable().describe("Index into the resource's segments when the item is about a segment."),
+  nodeIds: z.array(z.string()),
+  gapId: z.string().nullable(),
+  challengeId: z.string().nullable(),
+  minutes: z.number().describe("Honest time estimate in minutes."),
+});
+export type QueueItem = z.infer<typeof queueItem>;
+
+export const challenge = z.object({
+  id: z.string(),
+  kind: z.enum(["explain-back", "apply", "create", "critique"]),
+  title: z.string().describe("Inviting, payoff-driven, never school-like. Under 8 words."),
+  prompt: z.string().describe("The challenge, addressed to the learner, achievable in 5-15 minutes."),
+  payoff: z.string().describe("What finishing this proves to the learner themselves."),
+  nodeIds: z.array(z.string()),
+  rubric: z.array(z.string()).describe("3-4 things strong evidence would show. Phrased as observable qualities."),
+});
+export type Challenge = z.infer<typeof challenge>;
+
+export const outcomePlan = z.object({
+  fit: z.object({
+    verdict: z.enum(["strong", "partial", "low"]),
+    headline: z.string().describe("One candid sentence a friend would say, e.g. 'About a third of this is gold for you.'"),
+    rationale: z.string().describe("Two sentences grounded in the resource and the learner's calibration."),
+    confidence: confidenceSignal,
+    salvage: z.string().nullable().describe("Required when verdict is partial or low: how to still get value."),
+  }),
+  segments: z
+    .array(
+      z.object({
+        index: z.number().describe("Index into the resource's segments. One entry per segment, in order."),
+        fit: segmentFit,
+        guidance: z.string().describe("What to notice or do while watching, for THIS outcome. One sentence. For skips, why it is safe to skip."),
+      }),
+    )
+    .describe("Exactly one entry per resource segment."),
+  map: z.object({ nodes: z.array(mapNode), edges: z.array(mapEdge) }),
+  gaps: z.array(learningGap).describe("0-5 gaps, most important first."),
+  queue: z.array(queueItem).describe("4-8 ordered next actions mixing watching, skipping, reflecting and creating."),
+  challenges: z.array(challenge).describe("2-3 evidence challenges at increasing Bloom levels."),
+});
+export type OutcomePlan = z.infer<typeof outcomePlan>;
+
+// ---------------------------------------------------------------------------
+// 4. Evidence Assessment — a reasoned read, never a grade
+// ---------------------------------------------------------------------------
+
+export const progressState = z.enum(["not-yet", "in-view", "engaged", "demonstrated"]);
+export type ProgressState = z.infer<typeof progressState>;
+
+export const evidenceAssessment = z.object({
+  headline: z.string().describe("One warm, specific sentence about what the learner showed."),
+  demonstrated: z
+    .array(
+      z.object({
+        nodeId: z.string(),
+        strength: z.enum(["emerging", "solid", "strong"]),
+        quote: z.string().describe("A short verbatim phrase from the learner that shows it."),
+      }),
+    )
+    .describe("Only nodes the learner actually showed understanding of. Empty is fine."),
+  rubric: z.array(
+    z.object({
+      criterion: z.string(),
+      status: z.enum(["shown", "partly", "not-yet"]),
+      note: z.string().describe("One sentence, specific to what they wrote."),
+    }),
+  ),
+  misconceptions: z
+    .array(
+      z.object({
+        nodeId: z.string().nullable(),
+        belief: z.string().describe("The suspected mistaken understanding, stated neutrally."),
+        repair: z.string().describe("A positive, concrete activity that would revise it."),
+      }),
+    )
+    .describe("Suspected misconceptions only when the learner's words point to one."),
+  proposedUpdates: z
+    .array(z.object({ nodeId: z.string(), to: progressState, reason: z.string() }))
+    .describe("Map updates the learner can accept. Only propose 'demonstrated' for solid or strong evidence."),
+  nextStep: z.string().describe("The single most useful thing to do next."),
+});
+export type EvidenceAssessment = z.infer<typeof evidenceAssessment>;
+
+// ---------------------------------------------------------------------------
+// Persisted learner-owned state (not AI generated)
+// ---------------------------------------------------------------------------
+
+/** nodeId -> current progress state + the evidence that moved it */
+export const mapProgress = z.record(
+  z.string(),
+  z.object({ state: progressState, evidenceIds: z.array(z.string()), updatedAt: z.string() }),
+);
+export type MapProgress = z.infer<typeof mapProgress>;
+
+/** Watched time ranges in seconds, merged and sorted. */
+export const coverageRanges = z.array(z.tuple([z.number(), z.number()]));
+export type CoverageRanges = z.infer<typeof coverageRanges>;

@@ -1,14 +1,7 @@
 import { defineConfig } from "vitest/config";
-import { resolve } from "path";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
-  resolve: {
-    alias: {
-      "@": resolve(__dirname, "."),
-    },
-  },
-  test: {
-    include: ["__tests__/**/*.test.ts"],
-    environment: "node",
-  },
+  test: { environment: "node", include: ["**/*.test.ts"], exclude: ["node_modules/**", ".next/**"] },
+  resolve: { alias: { "@": fileURLToPath(new URL("./", import.meta.url)) } },
 });

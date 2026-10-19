@@ -1,0 +1,288 @@
+{
+  "level": "introductory",
+  "style": "animated visual explainer",
+  "summary": "This video breaks down the architecture of a deep feedforward neural network using the MNIST handwritten digit recognition task. It introduces neurons, activations, weights, and biases before expressing the full forward pass concisely as matrix-vector multiplication. Aimed at beginners with basic linear algebra intuition who want a solid mathematical foundation for deep learning.",
+  "concepts": [
+    {
+      "id": "mnist-digit-recognition",
+      "role": "supporting",
+      "label": "MNIST digit recognition",
+      "description": "The benchmark task of classifying 28x28 grayscale images of handwritten digits into classes 0 through 9."
+    },
+    {
+      "id": "artificial-neuron",
+      "role": "core",
+      "label": "Neuron and activation",
+      "description": "A node in a network holding a numerical activation value between 0 and 1."
+    },
+    {
+      "id": "network-architecture",
+      "role": "core",
+      "label": "Network layers and architecture",
+      "description": "The structural arrangement of an input layer, hidden layers, and an output layer."
+    },
+    {
+      "id": "layered-representation",
+      "role": "core",
+      "label": "Layered feature abstraction",
+      "description": "The concept that successive layers assemble low-level edges into patterns, components, and final object classes."
+    },
+    {
+      "id": "weights-and-weighted-sums",
+      "role": "core",
+      "label": "Connection weights",
+      "description": "Numerical parameters assigned to connections that scale activations when computing a weighted sum."
+    },
+    {
+      "id": "activation-bias",
+      "role": "core",
+      "label": "Neuron bias",
+      "description": "A scalar added to a weighted sum to shift the activation threshold for when a neuron fires."
+    },
+    {
+      "id": "sigmoid-function",
+      "role": "core",
+      "label": "Sigmoid activation function",
+      "description": "An S-shaped function that compresses real numbers smoothly into the interval between 0 and 1."
+    },
+    {
+      "id": "matrix-vector-forward-pass",
+      "role": "core",
+      "label": "Vectorized forward propagation",
+      "description": "Formulating layer transitions compactly as σ(Wa + b) using matrix-vector multiplication."
+    },
+    {
+      "id": "matrix-multiplication",
+      "role": "assumed",
+      "label": "Matrix-vector multiplication",
+      "description": "Multiplying a matrix of weights by a vector of activations to transform data between dimensions."
+    },
+    {
+      "id": "relu-activation",
+      "role": "supporting",
+      "label": "ReLU activation function",
+      "description": "A non-linear activation function defined as max(0, a) that is widely used in modern deep networks."
+    }
+  ],
+  "oneLiner": "Demystify multilayer perceptrons by treating neurons as numbers, layers as feature detectors, and forward propagation as clean linear algebra.",
+  "segments": [
+    {
+      "end": 149,
+      "kind": "intro",
+      "start": 0,
+      "title": "The Challenge of Digit Recognition",
+      "summary": "Introduces the visual pattern recognition problem using handwritten digits and previews multilayer perceptrons as mathematical functions.",
+      "onScreen": "Handwritten digits showing 28x28 pixel grids and varying handwriting forms mapped to single digit outputs.",
+      "conceptIds": [
+        "mnist-digit-recognition"
+      ]
+    },
+    {
+      "end": 283,
+      "kind": "concept",
+      "start": 149,
+      "title": "Neurons and Layer Anatomy",
+      "summary": "Defines what a neuron is in this context—a container holding a numerical activation value—and outlines the input, hidden, and output layers.",
+      "onScreen": "A 4-layer network diagram (784, 16, 16, 10 neurons) lighting up with numerical activations between 0 and 1.",
+      "conceptIds": [
+        "mnist-digit-recognition",
+        "artificial-neuron",
+        "network-architecture"
+      ]
+    },
+    {
+      "end": 481,
+      "kind": "concept",
+      "start": 283,
+      "title": "Layered Abstractions and Subcomponents",
+      "summary": "Explores the conceptual intuition for layers: decomposing whole digits into loops and strokes, and strokes into pixel edges.",
+      "onScreen": "Visual breakdowns of the digit 9 into upper loops and vertical lines, and loops into small directed edge segments.",
+      "conceptIds": [
+        "layered-representation"
+      ]
+    },
+    {
+      "end": 614,
+      "kind": "worked-example",
+      "start": 481,
+      "title": "Detecting Features with Weights",
+      "summary": "Demonstrates how assigning positive and negative connection weights enables an individual neuron to act as a localized edge detector.",
+      "onScreen": "A grid representation of connection weights showing positive green and negative red pixels matching a horizontal stroke.",
+      "conceptIds": [
+        "weights-and-weighted-sums"
+      ]
+    },
+    {
+      "end": 756,
+      "kind": "concept",
+      "start": 614,
+      "title": "Adding Biases and Sigmoid Activation",
+      "summary": "Explains why weighted sums need a bias threshold and introduces the sigmoid function to compress the result into an activation.",
+      "onScreen": "A Cartesian plot of the sigmoid curve σ(x) = 1/(1+e^-x) compressing the real number line into (0, 1).",
+      "conceptIds": [
+        "activation-bias",
+        "sigmoid-function"
+      ]
+    },
+    {
+      "end": 866,
+      "kind": "concept",
+      "start": 756,
+      "title": "Parameter Scale and Learning Scope",
+      "summary": "Tallies up the total parameter count (13,002 weights and biases) and defines learning as finding optimal values for these dials.",
+      "onScreen": "Calculation of parameter counts: 784x16 + 16x16 + 16x10 weights plus 16 + 16 + 10 biases summing to 13,002.",
+      "conceptIds": [
+        "weights-and-weighted-sums",
+        "activation-bias"
+      ]
+    },
+    {
+      "end": 1023,
+      "kind": "demonstration",
+      "start": 866,
+      "title": "Matrix-Vector Forward Propagation",
+      "summary": "Formulates layer transitions compactly as σ(Wa + b), showing why matrix operations provide theoretical elegance and computational speed.",
+      "onScreen": "Animation assembling individual linear equations into matrix W, vector a, and bias vector b wrapped inside σ.",
+      "conceptIds": [
+        "matrix-vector-forward-pass",
+        "matrix-multiplication"
+      ]
+    },
+    {
+      "end": 1094,
+      "kind": "recap",
+      "start": 1023,
+      "title": "The Network as a Function",
+      "summary": "Recaps the view that a neural network is simply a mathematical function transforming 784 numerical inputs into 10 output scores.",
+      "onScreen": "Mathematical notation f(a_0, ..., a_783) = [y_0, ..., y_9] displayed over the full active network diagram.",
+      "conceptIds": [
+        "artificial-neuron",
+        "network-architecture"
+      ]
+    },
+    {
+      "end": 1126,
+      "kind": "outro",
+      "start": 1094,
+      "title": "Preview of Part 2: Training",
+      "summary": "Teases gradient descent and backpropagation as the mechanisms for training these weights.",
+      "onScreen": "Animated network learning loop with loss lines flashing.",
+      "conceptIds": []
+    },
+    {
+      "end": 1145,
+      "kind": "outro",
+      "start": 1126,
+      "title": "Outro & Channel Announcement",
+      "summary": "Patreon acknowledgments and channel housekeeping.",
+      "onScreen": "Patreon supporter list.",
+      "conceptIds": []
+    },
+    {
+      "end": 1241,
+      "kind": "concept",
+      "start": 1145,
+      "title": "Sigmoid vs. ReLU Activation",
+      "summary": "Guest Lisha Li explains why modern deep networks transitioned from sigmoid curves to ReLU (Rectified Linear Unit) for easier training.",
+      "onScreen": "Comparison plot contrasting the sigmoid curve against ReLU defined as max(0, a).",
+      "conceptIds": [
+        "sigmoid-function",
+        "relu-activation"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "to": "artificial-neuron",
+      "from": "mnist-digit-recognition",
+      "type": "supports"
+    },
+    {
+      "to": "network-architecture",
+      "from": "artificial-neuron",
+      "type": "part-of"
+    },
+    {
+      "to": "layered-representation",
+      "from": "network-architecture",
+      "type": "supports"
+    },
+    {
+      "to": "activation-bias",
+      "from": "weights-and-weighted-sums",
+      "type": "supports"
+    },
+    {
+      "to": "sigmoid-function",
+      "from": "weights-and-weighted-sums",
+      "type": "prerequisite"
+    },
+    {
+      "to": "matrix-vector-forward-pass",
+      "from": "matrix-multiplication",
+      "type": "prerequisite"
+    },
+    {
+      "to": "matrix-vector-forward-pass",
+      "from": "weights-and-weighted-sums",
+      "type": "part-of"
+    },
+    {
+      "to": "matrix-vector-forward-pass",
+      "from": "activation-bias",
+      "type": "part-of"
+    },
+    {
+      "to": "matrix-vector-forward-pass",
+      "from": "sigmoid-function",
+      "type": "part-of"
+    },
+    {
+      "to": "relu-activation",
+      "from": "sigmoid-function",
+      "type": "adjacent-to"
+    }
+  ],
+  "outcomeCandidates": [
+    {
+      "id": "explain-neuron-activation",
+      "bloom": "understand",
+      "label": "Explain what a neuron and its activation value represent",
+      "payoff": "You will be able to describe a neuron not as a mysterious brain cell, but as a container holding a real number representing feature intensity.",
+      "support": "supported",
+      "rationale": "The video explicitly defines a neuron as a number between 0 and 1 and demonstrates this across input, hidden, and output layers."
+    },
+    {
+      "id": "compute-single-neuron-activation",
+      "bloom": "apply",
+      "label": "Compute the activation of a single neuron given inputs, weights, and bias",
+      "payoff": "You can calculate a neuron's output by computing the weighted sum of incoming activations, adding the bias, and evaluating the sigmoid function.",
+      "support": "supported",
+      "rationale": "The video meticulously builds up this exact calculation step-by-step with intuitive diagrams."
+    },
+    {
+      "id": "write-vectorized-forward-pass",
+      "bloom": "apply",
+      "label": "Express a layer's forward pass using matrix notation",
+      "payoff": "You will be able to write the full mathematical equation and Python code snippet for forward propagation as a = σ(Wa + b).",
+      "support": "supported",
+      "rationale": "The video visually constructs the weight matrix, activation vector, and bias vector, providing both the mathematical formula and clean code."
+    },
+    {
+      "id": "compare-sigmoid-relu",
+      "bloom": "analyze",
+      "label": "Compare sigmoid and ReLU activation functions",
+      "payoff": "You will understand why historical networks relied on sigmoid curves and why modern networks prefer ReLU for efficient gradient propagation.",
+      "support": "supported",
+      "rationale": "The end discussion with Lisha Li breaks down both mathematical formulas and their practical training advantages."
+    },
+    {
+      "id": "implement-backprop-training",
+      "bloom": "create",
+      "label": "Implement backpropagation and gradient descent to train the network",
+      "payoff": "You can write the optimization loop that updates weights and biases using training data.",
+      "support": "extension",
+      "rationale": "This video only covers network architecture and forward propagation; the learning algorithm itself is deferred to Chapter 2."
+    }
+  ]
+}

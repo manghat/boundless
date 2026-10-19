@@ -1,1 +1,0 @@
-ALTER TABLE "learner_intent_projections" ADD COLUMN "secondary_outcome_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

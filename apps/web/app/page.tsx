@@ -1,39 +1,16 @@
-import { headers } from "next/headers";
-import {
-  createLearningLibraryStore,
-  createNeonDatabase,
-  createOutcomeCandidateProjectionStore,
-  DrizzleOpenedOutcomeStore,
-} from "@broadly/db";
-import { resolveAuthContext } from "@/lib/auth/context";
-import { handleLoadLearnerHome } from "@/lib/learner-home/home";
-import { LearnerHome } from "@/components/learner-home";
-
-const databaseUrl = process.env["DATABASE_URL"];
-const libraryStore = createLearningLibraryStore();
-const candidateStore = createOutcomeCandidateProjectionStore();
-const openedOutcomeStore = databaseUrl
-  ? new DrizzleOpenedOutcomeStore(createNeonDatabase(databaseUrl))
-  : null;
+import { getLearner } from "@/lib/learner";
+import { GuestGate } from "@/components/shell/guest-gate";
+import { AppHeader } from "@/components/shell/app-header";
 
 export default async function HomePage() {
-  const auth = await resolveAuthContext(await headers());
-  // The server-rendered shell (root layout) renders the sign-in surface for
-  // unauthenticated visitors; nothing to render here in that case.
-  if (auth.status !== "authenticated") {
-    return null;
-  }
-
-  if (!libraryStore || !openedOutcomeStore || !candidateStore) {
-    throw new Error("DATABASE_URL is not configured for Learner Home.");
-  }
-
-  const data = await handleLoadLearnerHome(
-    auth.ctx,
-    libraryStore,
-    openedOutcomeStore,
-    candidateStore,
+  const learner = await getLearner();
+  if (!learner) return <GuestGate />;
+  return (
+    <>
+      <AppHeader learner={learner} />
+      <main className="mx-auto max-w-5xl px-8 py-24">
+        <h1 className="display text-6xl">Hello, {learner.isGuest ? "guest" : learner.name}.</h1>
+      </main>
+    </>
   );
-
-  return <LearnerHome data={data} />;
 }
