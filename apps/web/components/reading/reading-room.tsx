@@ -275,7 +275,7 @@ export function ReadingRoom({ resource, existing }: { resource: ReadingResource;
       <aside aria-label="Choose your outcome" className="flex min-h-0 flex-col border-t border-rule-soft lg:border-t-0 lg:border-l">
         <div className="min-h-0 flex-1 space-y-10 px-4 pt-6 pb-28 sm:px-5 lg:overflow-y-auto lg:pb-8">
           {candidates.length > 0 && (
-            <section id="outcomes" aria-labelledby="outcomes-heading" className="scroll-mt-6">
+            <section id="outcomes" aria-labelledby="outcomes-heading" className="scroll-mt-16 lg:scroll-mt-6">
               <SectionHead
                 id="outcomes-heading"
                 label="What you could do"
@@ -295,7 +295,7 @@ export function ReadingRoom({ resource, existing }: { resource: ReadingResource;
           )}
 
           {finished && candidates.length > 0 && (
-            <motion.section {...rise} id="calibration" aria-labelledby="cal-heading" className="scroll-mt-6">
+            <motion.section {...rise} id="calibration" aria-labelledby="cal-heading" className="scroll-mt-16 lg:scroll-mt-6">
               <SectionHead
                 id="cal-heading"
                 label="Three quick taps — not a test"

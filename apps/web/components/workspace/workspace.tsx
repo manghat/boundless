@@ -289,6 +289,11 @@ export function Workspace({ data }: { data: WorkspaceData }) {
   const [hover, setHover] = useState<string[]>([]);
   const highlight = useMemo(() => hover.filter((id) => liveMap.nodes.some((n) => n.id === id)), [hover, liveMap.nodes]);
   const mapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // The inspector opens at the top of the panel; bring it into view wherever the panel was scrolled.
+  useEffect(() => {
+    if (selectedId) panelRef.current?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  }, [selectedId, reduce]);
 
   const [celebrate, setCelebrate] = useState<string[]>([]);
   const progressSig = Object.entries(outcome.progress)
@@ -413,7 +418,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
       </div>
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_27rem]">
-        <div ref={mapRef} className="flex min-h-0 scroll-mt-16 flex-col px-4 py-4 sm:px-6 lg:overflow-y-auto">
+        <div ref={mapRef} className="flex min-h-0 scroll-mt-12 flex-col px-4 py-4 sm:px-6 lg:overflow-y-auto">
           <MapPanel
             className="min-h-0 flex-1"
             map={{
@@ -455,7 +460,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
             ))}
           </div>
 
-          <div id="workspace-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 px-4 py-4 sm:px-5 lg:overflow-y-auto">
+          <div ref={panelRef} id="workspace-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 px-4 py-4 sm:px-5 lg:overflow-y-auto">
             {selectedNode ? (
               <NodeInspector
                 node={selectedNode}

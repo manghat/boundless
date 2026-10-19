@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { Wordmark } from "@/components/ui/brand";
 import { thumbnailFor } from "@/components/desk/format";
 import { AppHeader } from "./app-header";
-import { loadLibrary } from "./nav-data";
+import { loadNav } from "./nav-data";
 
 export type ShellActive = { kind: "desk" } | { kind: "outcome"; id: string } | { kind: "resource"; id: string };
 
@@ -25,7 +25,7 @@ export async function AppShell({
   bar?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { outcomes, resources } = await loadLibrary(learner.id);
+  const { outcomes, resources } = await loadNav(learner.id);
 
   return (
     <div className="lg:pl-56">
@@ -55,7 +55,6 @@ export async function AppShell({
               <ul className="space-y-px">
                 {outcomes.map((o) => {
                   const isActive = active.kind === "outcome" && active.id === o.id;
-                  const shown = Object.values(o.progress).some((p) => p.state === "demonstrated");
                   return (
                     <li key={o.id}>
                       <Link
@@ -68,7 +67,7 @@ export async function AppShell({
                           aria-hidden
                           className={cn(
                             "mt-[0.3rem] size-2 shrink-0 rounded-full border-[1.5px]",
-                            shown ? "border-living bg-living" : o.mapNodes.length ? "border-living bg-living-wash" : "border-ink-faint",
+                            o.demonstrated ? "border-living bg-living" : o.nodeCount ? "border-living bg-living-wash" : "border-ink-faint",
                           )}
                         />
                         <span className="line-clamp-2 leading-snug">{o.label}</span>
@@ -84,7 +83,7 @@ export async function AppShell({
             <div>
               <p className="eyebrow px-2 pb-1.5">Recently read</p>
               <ul className="space-y-px">
-                {resources.slice(0, 6).map((r) => {
+                {resources.map((r) => {
                   const isActive = active.kind === "resource" && active.id === r.id;
                   return (
                     <li key={r.id}>

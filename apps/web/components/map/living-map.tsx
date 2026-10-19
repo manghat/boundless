@@ -126,7 +126,8 @@ function FullMap({
     return () => ro.disconnect();
   }, [hasNodes, fill]);
   const height = fill && fillHeight ? Math.max(320, fillHeight) : width ? heightFor(width) : 440;
-  const docked = (width ?? 1000) < DOCK_BREAKPOINT;
+  // A filled map sits in a fixed-height pane: a card docked beneath it would squeeze the map and re-lay it out.
+  const docked = !fill && (width ?? 1000) < DOCK_BREAKPOINT;
 
   // --- layout (derived during render so the first paint is already laid out) ---
   const layoutKey = width ? `${width}x${height}|${map.signature}` : null;
@@ -268,9 +269,10 @@ function FullMap({
     if (!p) return undefined;
     const top = Math.min(Math.max(p.y - cardH / 2, 8), Math.max(8, height - cardH - 8));
     const placeRight = p.x < layout.width * 0.52;
+    const w = Math.min(CARD_W, layout.width - 16);
     return placeRight
-      ? { top, left: Math.min(p.x + p.r + 22, layout.width - CARD_W - 8), width: CARD_W }
-      : { top, right: Math.min(layout.width - p.x + p.r + 22, layout.width - CARD_W - 8), width: CARD_W };
+      ? { top, left: Math.max(8, Math.min(p.x + p.r + 22, layout.width - w - 8)), width: w }
+      : { top, right: Math.max(8, Math.min(layout.width - p.x + p.r + 22, layout.width - w - 8)), width: w };
   }, [layout, activeId, docked, cardH, height]);
 
   const cardId = `${gid}-card`;
