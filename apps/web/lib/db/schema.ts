@@ -13,6 +13,7 @@ import type {
   ChallengeSource,
   CoverageRanges,
   EvidenceAssessment,
+  LedgerState,
   MapEdge,
   MapNode,
   MapProgress,
@@ -181,6 +182,34 @@ export const evidence = broadly.table(
   (t) => [index("evidence_outcome").on(t.outcomeId)],
 );
 
+/**
+ * The Concept Ledger: what the learner has engaged with or demonstrated,
+ * across every outcome, keyed by concept id. One row per concept — the
+ * furthest state reached, and the outcome where it was first reached.
+ * Written only when the learner accepts progress.
+ */
+export const conceptLedger = broadly.table(
+  "concept_ledger",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id").notNull(),
+    label: text("label").notNull(),
+    state: text("state").$type<LedgerState>().notNull(),
+    evidenceIds: jsonb("evidence_ids").$type<string[]>().notNull().default([]),
+    /** The outcome this state was reached in. */
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    reachedAt: timestamp("reached_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("concept_ledger_learner_concept").on(t.learnerId, t.conceptId)],
+);
+
 /** A plain learning event log: durable facts for history and future insight. */
 export const learningEvents = broadly.table(
   "learning_events",
@@ -201,3 +230,4 @@ export type Resource = typeof resources.$inferSelect;
 export type Outcome = typeof outcomes.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;
 export type Evidence = typeof evidence.$inferSelect;
+export type ConceptLedgerRow = typeof conceptLedger.$inferSelect;

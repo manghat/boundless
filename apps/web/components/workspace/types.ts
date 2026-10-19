@@ -9,6 +9,7 @@ import type {
   OutcomePlan,
   ResourceSegment,
 } from "@/lib/learning/schemas";
+import type { LedgerOffer } from "@/lib/learning/ledger";
 import type { PlanView } from "./derive";
 import type { RunInfo } from "./plan-runner";
 
@@ -61,6 +62,8 @@ export type WorkspaceData = {
   };
   attachments: WorkspaceAttachment[];
   evidence: WorkspaceEvidence[];
+  /** Concepts demonstrated in the learner's other outcomes, offered here as carry-over. */
+  ledger: LedgerOffer[];
 };
 
 // ---------------------------------------------------------------------------

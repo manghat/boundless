@@ -5,7 +5,8 @@ import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
 import { models } from "@/lib/ai/models";
 import { planPrompt } from "@/lib/ai/prompts";
 import { outcomePlan } from "@/lib/learning/schemas";
-import { getAttachment, LearningError, savePlan } from "@/lib/learning/service";
+import { ledgerConceptsForPrompt } from "@/lib/learning/ledger";
+import { getAttachment, LearningError, listLedger, savePlan } from "@/lib/learning/service";
 
 export const maxDuration = 120;
 
@@ -28,6 +29,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
   }
   if (!resource.understanding) throw new LearningError("Broadly is still reading this resource.", 409);
   const understanding = resource.understanding;
+  const ledgerConcepts = ledgerConceptsForPrompt(await listLedger(learner.id), outcome.mapNodes.map((n) => n.id));
 
   const stream = sharedTextStream(key, () => {
     const result = streamText({
@@ -40,6 +42,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
         resourceTitle: resource.title,
         understanding,
         existingMap: { nodes: outcome.mapNodes, edges: outcome.mapEdges },
+        ledgerConcepts,
       }),
     });
     return {

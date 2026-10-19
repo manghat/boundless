@@ -41,7 +41,7 @@ ${VOICE}
 `.trim();
 }
 
-export const PLAN_PROMPT_VERSION = "2.1.0";
+export const PLAN_PROMPT_VERSION = "2.2.0";
 
 const FAMILIARITY: Record<Calibration["familiarity"], string> = {
   new: "brand new to this",
@@ -67,6 +67,8 @@ export function planPrompt(input: {
   resourceTitle: string;
   understanding: ResourceUnderstanding;
   existingMap: { nodes: MapNode[]; edges: MapEdge[] };
+  /** Concepts from the learner's Concept Ledger (other outcomes), not already on this map. */
+  ledgerConcepts: { id: string; label: string }[];
 }) {
   const { understanding: u } = input;
   const segments = u.segments
@@ -79,6 +81,11 @@ export function planPrompt(input: {
   const existing = input.existingMap.nodes.length
     ? `\nThe learner's Learning Map for this outcome already has these nodes. Reuse their exact ids when a concept matches, and keep the same goal node:\n${input.existingMap.nodes
         .map((n) => `- ${n.id} (${n.role}): ${n.label}`)
+        .join("\n")}\n`
+    : "";
+  const ledger = input.ledgerConcepts.length
+    ? `\nThe learner has already worked on these concepts in other outcomes. When a map node is the same concept, use its exact id here (keep your own outcome-framed label and description); never add a node just because it is listed:\n${input.ledgerConcepts
+        .map((c) => `- ${c.id}: ${c.label}`)
         .join("\n")}\n`
     : "";
 
@@ -96,7 +103,7 @@ ${concepts}
 
 Segments:
 ${segments}
-${existing}
+${existing}${ledger}
 Produce:
 - fit: a candid verdict on how much of this resource serves THIS outcome for THIS learner. Calibration is self-reported, not evidence; use it to shape advice, not to judge.
 - segments: one entry per segment above, in order. 'core' = watch closely; 'useful' = worth it with a specific caveat; 'skip' = safe to skip for this outcome (say why, e.g. "you already use this daily").

@@ -1,8 +1,21 @@
 import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { attachments, db, evidence, learningEvents, outcomes, resources, type Attachment, type Outcome, type Resource } from "@/lib/db";
+import {
+  attachments,
+  conceptLedger,
+  db,
+  evidence,
+  learningEvents,
+  outcomes,
+  resources,
+  type Attachment,
+  type ConceptLedgerRow,
+  type Outcome,
+  type Resource,
+} from "@/lib/db";
 import { newId } from "@/lib/id";
 import type { Calibration, MapProgress, OutcomeCandidate, OutcomePlan, ProgressState, ResourceUnderstanding } from "./schemas";
+import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, type LedgerEntry, type LedgerOffer } from "./ledger";
 import { addCoverage, mergeMaps } from "./map";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
@@ -125,7 +138,7 @@ export async function getOutcome(learnerId: string, outcomeId: string): Promise<
 
 export type AttachmentWithResource = Attachment & { resource: Resource };
 
-/** The full Outcome Workspace: outcome, its attachments with resources, and evidence. */
+/** The full Outcome Workspace: outcome, its attachments with resources, evidence, and the learner's Concept Ledger. */
 export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) {
   const outcome = await getOutcome(learnerId, outcomeId);
   const atts = await db
@@ -134,11 +147,15 @@ export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) 
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(eq(attachments.outcomeId, outcomeId))
     .orderBy(attachments.createdAt);
-  const ev = await db.query.evidence.findMany({ where: eq(evidence.outcomeId, outcomeId), orderBy: desc(evidence.createdAt) });
+  const [ev, ledger] = await Promise.all([
+    db.query.evidence.findMany({ where: eq(evidence.outcomeId, outcomeId), orderBy: desc(evidence.createdAt) }),
+    listLedger(learnerId),
+  ]);
   return {
     outcome,
     attachments: atts.map((r) => ({ ...r.attachments, resource: r.resources })) as AttachmentWithResource[],
     evidence: ev,
+    ledger,
   };
 }
 
@@ -259,15 +276,98 @@ export async function acceptProgress(learnerId: string, evidenceId: string, upda
   const outcome = await getOutcome(learnerId, ev.outcomeId);
   const now = new Date().toISOString();
   const progress: MapProgress = { ...outcome.progress };
+  const moved: string[] = [];
   for (const u of updates) {
     if (!outcome.mapNodes.some((n) => n.id === u.nodeId)) continue;
     const prev = progress[u.nodeId];
     progress[u.nodeId] = { state: u.to, evidenceIds: [...new Set([...(prev?.evidenceIds ?? []), evidenceId])], updatedAt: now };
+    moved.push(u.nodeId);
   }
   await db.transaction(async (tx) => {
-    await tx.update(outcomes).set({ progress }).where(eq(outcomes.id, outcome.id));
+    await commitProgress(tx, learnerId, outcome, progress, moved);
     await tx.update(evidence).set({ acceptedAt: new Date() }).where(eq(evidence.id, evidenceId));
   });
   await recordEvent(learnerId, "ProgressUpdateAccepted", { evidenceId, updates }, outcome.id);
   return progress;
+}
+
+/**
+ * The learner counts a concept they demonstrated in another outcome here too.
+ * It moves through the same commit as accepted evidence, citing the original
+ * evidence and remembering where it came from.
+ */
+export async function acceptCarryOver(learnerId: string, outcomeId: string, nodeId: string) {
+  const outcome = await getOutcome(learnerId, outcomeId);
+  const node = outcome.mapNodes.find((n) => n.id === nodeId);
+  if (!node) throw new LearningError("That idea isn't on this map.", 404);
+  const offer = carryOverOffer({
+    node,
+    state: outcome.progress[nodeId]?.state ?? "not-yet",
+    outcomeId,
+    ledger: await listLedger(learnerId, [nodeId]),
+  });
+  if (!offer) throw new LearningError("There's nothing to carry over for this one.", 409);
+
+  const progress: MapProgress = {
+    ...outcome.progress,
+    [nodeId]: {
+      state: "demonstrated",
+      evidenceIds: offer.evidenceIds,
+      updatedAt: new Date().toISOString(),
+      carriedFrom: { outcomeId: offer.outcomeId, outcomeLabel: offer.outcomeLabel },
+    },
+  };
+  await db.transaction((tx) => commitProgress(tx, learnerId, outcome, progress, [nodeId]));
+  await recordEvent(learnerId, "ProgressCarriedOver", { nodeId, fromOutcomeId: offer.outcomeId, evidenceIds: offer.evidenceIds }, outcome.id);
+  return progress;
+}
+
+// ---------------------------------------------------------------------------
+// Concept Ledger
+// ---------------------------------------------------------------------------
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Save an outcome's progress and fold the nodes that moved into the ledger, atomically. */
+async function commitProgress(tx: Tx, learnerId: string, outcome: Outcome, progress: MapProgress, moved: string[]) {
+  await tx.update(outcomes).set({ progress }).where(eq(outcomes.id, outcome.id));
+  const entries = ledgerEntriesFor({ id: outcome.id, nodes: outcome.mapNodes, progress }, moved);
+  if (!entries.length) return;
+  const rows = await tx
+    .select()
+    .from(conceptLedger)
+    .where(and(eq(conceptLedger.learnerId, learnerId), inArray(conceptLedger.conceptId, entries.map((e) => e.conceptId))));
+  const held = new Map(rows.map((r) => [r.conceptId, toLedgerEntry(r)]));
+  for (const next of entries) {
+    const merged = mergeLedgerEntry(held.get(next.conceptId), next);
+    if (!merged) continue;
+    const values = { ...merged, reachedAt: new Date(merged.reachedAt) };
+    await tx
+      .insert(conceptLedger)
+      .values({ id: newId("led"), learnerId, ...values })
+      .onConflictDoUpdate({ target: [conceptLedger.learnerId, conceptLedger.conceptId], set: values });
+  }
+}
+
+function toLedgerEntry(row: ConceptLedgerRow): LedgerEntry {
+  return {
+    conceptId: row.conceptId,
+    label: row.label,
+    state: row.state,
+    evidenceIds: row.evidenceIds,
+    outcomeId: row.outcomeId,
+    reachedAt: row.reachedAt.toISOString(),
+  };
+}
+
+/** The learner's ledger, with the name of the outcome each concept was reached in. */
+export async function listLedger(learnerId: string, conceptIds?: string[]): Promise<LedgerOffer[]> {
+  const rows = await db
+    .select({ entry: conceptLedger, outcomeLabel: outcomes.label })
+    .from(conceptLedger)
+    .innerJoin(outcomes, eq(outcomes.id, conceptLedger.outcomeId))
+    .where(and(eq(conceptLedger.learnerId, learnerId), conceptIds ? inArray(conceptLedger.conceptId, conceptIds) : undefined))
+    .orderBy(desc(conceptLedger.reachedAt))
+    .limit(200);
+  return rows.map((r) => ({ ...toLedgerEntry(r.entry), outcomeLabel: r.outcomeLabel }));
 }

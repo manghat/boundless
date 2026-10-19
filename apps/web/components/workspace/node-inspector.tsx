@@ -2,14 +2,18 @@
 /**
  * Beneath the map: for the selected idea, where it's taught (as links into
  * the Study View) and a way to show it. The map's own card describes the
- * idea; this answers "so where do I go for it?"
+ * idea; this answers "so where do I go for it?" When the learner already
+ * showed it in another outcome, it offers to count that here too.
  */
+import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import type { LedgerOffer } from "@/lib/learning/ledger";
 import { formatTime } from "@/lib/learning/map";
-import type { Challenge, MapNode, ProgressState } from "@/lib/learning/schemas";
+import type { Challenge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
 import type { GapView } from "./derive";
 import type { AttachmentEntry } from "./types";
 import { StateMark, STATE_WORDS } from "./ui";
@@ -21,6 +25,9 @@ export function NodeInspector({
   outcomeId,
   gap,
   challenges,
+  carryOver,
+  carriedFrom,
+  onCarryOver,
   onOpenChallenge,
   onClear,
 }: {
@@ -30,6 +37,11 @@ export function NodeInspector({
   outcomeId: string;
   gap: GapView | undefined;
   challenges: { challenge: Challenge; attachmentId: string }[];
+  /** This idea was demonstrated in another outcome and isn't yet here. */
+  carryOver: LedgerOffer | null;
+  /** Accepted progress that was carried over from another outcome. */
+  carriedFrom: MapProgress[string]["carriedFrom"];
+  onCarryOver: (nodeId: string) => Promise<void>;
   onOpenChallenge: (challenge: Challenge, attachmentId: string) => void;
   onClear: () => void;
 }) {
@@ -77,6 +89,18 @@ export function NodeInspector({
                 <X className="size-3.5" aria-hidden />
               </button>
             </div>
+
+            {carryOver ? (
+              <CarryOverOffer key={carryOver.conceptId} offer={carryOver} onAccept={() => onCarryOver(carryOver.conceptId)} />
+            ) : carriedFrom ? (
+              <p className="mt-2 text-[0.75rem] leading-relaxed text-ink-soft">
+                Counted from{" "}
+                <Link href={`/o/${carriedFrom.outcomeId}`} className="text-ink underline-offset-4 hover:text-living hover:underline">
+                  ‘{carriedFrom.outcomeLabel}’
+                </Link>
+                , where you showed it.
+              </p>
+            ) : null}
 
             {gap ? (
               <p className="mt-2 rounded-md bg-dusk-wash px-2.5 py-1.5 text-[0.75rem] leading-relaxed text-ink">
@@ -137,6 +161,33 @@ export function NodeInspector({
           </motion.p>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+function CarryOverOffer({ offer, onAccept }: { offer: LedgerOffer; onAccept: () => Promise<void> }) {
+  const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
+  return (
+    <div className="mt-2 rounded-md bg-living-wash px-2.5 py-2 text-[0.75rem] leading-relaxed text-ink">
+      <p>You showed this in ‘{offer.outcomeLabel}’. Count it here?</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={status === "saving"}
+          onClick={async () => {
+            setStatus("saving");
+            try {
+              await onAccept();
+            } catch {
+              setStatus("error");
+            }
+          }}
+        >
+          {status === "saving" ? "Counting it…" : "Count it here"}
+        </Button>
+        {status === "error" ? <span className="text-ink-soft">That didn’t save. Try again in a moment.</span> : null}
+      </div>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CoachPanel } from "@/components/coach/coach-panel";
+import { carryOverOffer } from "@/lib/learning/ledger";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
 import type { Challenge, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
@@ -354,6 +355,23 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     [reduce],
   );
 
+  // Carry-over: only the learner's tap counts progress from another outcome here.
+  const carryOver = selectedNode
+    ? carryOverOffer({ node: selectedNode, state: states[selectedNode.id] ?? "not-yet", outcomeId: outcome.id, ledger: data.ledger })
+    : null;
+  const acceptCarryOver = useCallback(
+    async (nodeId: string) => {
+      const res = await fetch(`/api/outcomes/${outcome.id}/carry-over`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeId }),
+      });
+      if (!res.ok) throw new Error(`carry-over failed: ${res.status}`);
+      router.refresh();
+    },
+    [outcome.id, router],
+  );
+
   const selectFromElsewhere = useCallback(
     (nodeId: string) => {
       setSelectedId(nodeId);
@@ -484,6 +502,9 @@ export function Workspace({ data }: { data: WorkspaceData }) {
                 outcomeId={outcome.id}
                 gap={gaps.find((g) => g.nodeId === selectedNode.id)}
                 challenges={challenges}
+                carryOver={carryOver}
+                carriedFrom={outcome.progress[selectedNode.id]?.carriedFrom}
+                onCarryOver={acceptCarryOver}
                 onOpenChallenge={openChallenge}
                 onClear={() => setSelectedId(null)}
               />

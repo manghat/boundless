@@ -42,5 +42,6 @@ export function toWorkspaceData(ws: Loaded): WorkspaceData {
       acceptedAt: e.acceptedAt ? e.acceptedAt.toISOString() : null,
       createdAt: e.createdAt.toISOString(),
     })),
+    ledger: ws.ledger.filter((l) => l.state === "demonstrated" && l.outcomeId !== outcome.id),
   };
 }

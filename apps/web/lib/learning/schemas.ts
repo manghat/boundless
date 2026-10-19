@@ -249,9 +249,19 @@ export type EvidenceAssessment = z.infer<typeof evidenceAssessment>;
 /** nodeId -> current progress state + the evidence that moved it */
 export const mapProgress = z.record(
   z.string(),
-  z.object({ state: progressState, evidenceIds: z.array(z.string()), updatedAt: z.string() }),
+  z.object({
+    state: progressState,
+    evidenceIds: z.array(z.string()),
+    updatedAt: z.string(),
+    /** Set when the learner counted progress shown in another outcome (Concept Ledger carry-over). */
+    carriedFrom: z.object({ outcomeId: z.string(), outcomeLabel: z.string() }).optional(),
+  }),
 );
 export type MapProgress = z.infer<typeof mapProgress>;
+
+/** The states the Concept Ledger records: only movement the learner accepted. */
+export const ledgerState = z.enum(["engaged", "demonstrated"]);
+export type LedgerState = z.infer<typeof ledgerState>;
 
 /** Watched time ranges in seconds, merged and sorted. */
 export const coverageRanges = z.array(z.tuple([z.number(), z.number()]));
