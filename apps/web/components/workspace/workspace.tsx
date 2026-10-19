@@ -270,8 +270,11 @@ export function Workspace({ data }: { data: WorkspaceData }) {
         challengeTitle: ev.challengeId ? (challengeById.get(ev.challengeId)?.challenge.title ?? null) : null,
         assessment: ev.assessment,
         accepted: Boolean(ev.acceptedAt),
+        moved: Object.entries(outcome.progress)
+          .filter(([, p]) => p.evidenceIds.includes(ev.id))
+          .map(([nodeId, p]) => ({ nodeId, label: liveMap.nodes.find((n) => n.id === nodeId)?.label ?? nodeId, state: p.state })),
       })),
-    [evidence, challengeById],
+    [evidence, challengeById, outcome.progress, liveMap.nodes],
   );
 
   // ---------------------------------------------------------------------
@@ -288,7 +291,14 @@ export function Workspace({ data }: { data: WorkspaceData }) {
   const progressSig = Object.entries(outcome.progress)
     .map(([id, p]) => `${id}:${p.state}:${p.updatedAt}`)
     .join("|");
+  // Moves the learner just accepted are celebrated when the coach closes, not while it covers the map.
+  const suppressCelebrate = useRef(false);
+  const pendingMoved = useRef<string[]>([]);
   useEffect(() => {
+    if (suppressCelebrate.current) {
+      suppressCelebrate.current = false;
+      return;
+    }
     const ids = recentlyUpdated(outcome.progress, Date.now());
     if (!ids.length) return;
     setCelebrate(ids);
@@ -299,6 +309,21 @@ export function Workspace({ data }: { data: WorkspaceData }) {
 
   const [coach, setCoach] = useState<{ challenge: Challenge; attachmentId: string } | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
+  const onCoachOpenChange = useCallback(
+    (open: boolean) => {
+      setCoachOpen(open);
+      if (open || !pendingMoved.current.length) return;
+      // Bring the map into view first, then let the nodes grow where the learner can see them.
+      const ids = pendingMoved.current;
+      pendingMoved.current = [];
+      mapRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+      setTimeout(() => {
+        setCelebrate(ids);
+        setTimeout(() => setCelebrate([]), 7000);
+      }, reduce ? 0 : 750);
+    },
+    [reduce],
+  );
   const openChallenge = useCallback((challenge: Challenge, attachmentId: string) => {
     setCoach({ challenge, attachmentId });
     setCoachOpen(true);
@@ -458,11 +483,15 @@ export function Workspace({ data }: { data: WorkspaceData }) {
           attachmentId={coach.attachmentId}
           challenge={coach.challenge}
           nodes={liveMap.nodes}
+          nodeStates={states}
           open={coachOpen}
-          onOpenChange={setCoachOpen}
+          onOpenChange={onCoachOpenChange}
           onProgressAccepted={(updates) => {
-            setCelebrate(updates.map((u) => u.nodeId));
-            setTimeout(() => setCelebrate([]), 7000);
+            pendingMoved.current = updates.map((u) => u.nodeId);
+            suppressCelebrate.current = true;
+            setTimeout(() => {
+              suppressCelebrate.current = false;
+            }, 10_000);
             router.refresh();
           }}
         />

@@ -21,7 +21,7 @@ Broadly's voice: a sharp, warm friend who has already watched the thing and resp
 - Plain language. Short sentences. Second person.
 `.trim();
 
-export const UNDERSTAND_PROMPT_VERSION = "2.1.0";
+export const UNDERSTAND_PROMPT_VERSION = "2.2.0";
 
 export function understandPrompt(meta: { title: string; author: string | null; durationSeconds: number | null }) {
   return `
@@ -35,7 +35,7 @@ Produce:
 3. Contiguous segments covering the whole video with accurate timestamps. Mark demonstrations and worked examples precisely — these are the moments where watching matters more than listening. Note what is on screen when the visuals carry meaning.
 4. Outcome candidates: capabilities a learner could realistically gain. Mark 'extension' when the video alone cannot get them there.
 
-Timestamps are TOTAL SECONDS from the start, as plain numbers: 2:05 is 125 (not 205), 18:27 is 1107 (not 1827). Segments run from 0 to the end of the video and never exceed its length. Timestamps must match the actual video. Be faithful: do not invent content that is not in the video.
+Write timestamps as clock strings exactly as the video player shows them ("0:00", "4:42", "1:02:05"). Segments run from "0:00" to the end of the video and never exceed its length. Timestamps must match the actual video. Be faithful: do not invent content that is not in the video.
 
 ${VOICE}
 `.trim();
@@ -111,7 +111,7 @@ ${VOICE}
 `.trim();
 }
 
-export const COACH_PROMPT_VERSION = "2.0.0";
+export const COACH_PROMPT_VERSION = "2.1.0";
 
 export function coachSystemPrompt(input: {
   outcomeLabel: string;
@@ -141,7 +141,8 @@ How to coach:
 - Draw out THEIR thinking. Ask for an example, a "why", or a what-if. Do not lecture or give the answer.
 - If you suspect a misconception, probe it with a question rather than correcting outright.
 - Notice and name specific good moves ("Nice — you connected X to Y.").
-- When the learner has given enough to judge the rubric (usually 2-4 exchanges), say so warmly and suggest they tap "See what I showed".
+- Don't declare the challenge complete or praise broadly. Name one specific thing they did well, then ask the next question.
+- Only when the rubric is genuinely covered (usually 3-5 exchanges), say so plainly and suggest they tap "See what I showed".
 
 ${VOICE}
 `.trim();

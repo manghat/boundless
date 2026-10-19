@@ -446,6 +446,7 @@ export function StudyView({ data }: { data: StudyData }) {
           attachmentId={attachment.id}
           challenge={active.challenge}
           nodes={outcome.nodes}
+          nodeStates={states}
           segmentIndex={active.segmentIndex}
           open={coachOpen}
           onOpenChange={setCoachOpen}

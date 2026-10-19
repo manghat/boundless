@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Challenge, EvidenceAssessment, MapNode } from "@/lib/learning/schemas";
 import { CHALLENGE_KIND_WORDS } from "./derive";
-import { LocalDate, SectionHeader, SkeletonLines, StateMark } from "./ui";
+import type { ProgressState } from "@/lib/learning/schemas";
+import { LocalDate, SectionHeader, SkeletonLines, StateMark, STATE_WORDS } from "./ui";
 
 export type ChallengeEntry = { challenge: Challenge; attachmentId: string; attempts: number };
 
@@ -20,6 +21,8 @@ export type EvidenceRow = {
   challengeTitle: string | null;
   assessment: EvidenceAssessment | null;
   accepted: boolean;
+  /** Nodes this evidence actually moved (from the learner's accepted progress), with their state now. */
+  moved: { nodeId: string; label: string; state: ProgressState }[];
 };
 
 const STRENGTH_WORDS = { emerging: "emerging", solid: "solid", strong: "strong" } as const;
@@ -128,9 +131,15 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
           <span className="display mt-1.5 block text-[1.1875rem] leading-snug">{a ? a.headline : "A conversation you didn’t finish"}</span>
           <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
             {row.accepted ? (
-              <span className="inline-flex items-center gap-1 font-medium text-living">
-                <Check className="size-3.5" aria-hidden /> On your map
-              </span>
+              row.moved.length > 0 ? (
+                <span className="inline-flex items-center gap-1 font-medium text-living">
+                  <Check className="size-3.5" aria-hidden /> On your map
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-ink-soft">
+                  <Check className="size-3.5 text-living" aria-hidden /> Read and kept — nothing moved on your map this time
+                </span>
+              )
             ) : waiting ? (
               <span className="inline-flex items-center gap-1.5 text-ember-deep">
                 <svg viewBox="0 0 12 12" className="size-3" aria-hidden>
@@ -143,8 +152,19 @@ function EvidenceItem({ row, nodes }: { row: EvidenceRow; nodes: MapNode[] }) {
             ) : (
               <span className="text-ink-faint">Nothing proposed for your map</span>
             )}
-            {a && a.demonstrated.length > 0 ? (
+            {row.accepted && row.moved.length > 0 ? (
               <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-soft">
+                {row.moved.map((m) => (
+                  <span key={m.nodeId} className="inline-flex items-center gap-1.5">
+                    <StateMark state={m.state} className="size-3.5" />
+                    {m.label} <span className="text-ink-faint">({STATE_WORDS[m.state].toLowerCase()})</span>
+                  </span>
+                ))}
+              </span>
+            ) : null}
+            {!row.accepted && a && a.demonstrated.length > 0 ? (
+              <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-soft">
+                <span className="text-ink-faint">What you showed:</span>
                 {a.demonstrated.map((d) => (
                   <span key={d.nodeId} className="inline-flex items-center gap-1.5">
                     <StateMark state="demonstrated" className="size-3.5" />

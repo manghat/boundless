@@ -41,7 +41,7 @@ export function MapPanel({
       </div>
 
       <div className="relative overflow-hidden rounded-[2rem] bg-paper-sunk ring-1 ring-rule-soft">
-        <div className="relative h-[min(68vh,38rem)] min-h-[22rem] w-full">
+        <div className={ideas > 0 ? "relative w-full" : "relative h-[min(68vh,38rem)] min-h-[22rem] w-full"}>
           {ideas > 0 ? (
             <LivingMap
               variant="full"
@@ -53,7 +53,7 @@ export function MapPanel({
               gapNodeIds={map.gapNodeIds}
               selectedId={map.selectedId}
               onSelect={map.onSelect}
-              className="absolute inset-0 size-full"
+              className="w-full"
             />
           ) : (
             <div className="absolute inset-0 grid place-items-center px-6 text-center">

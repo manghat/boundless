@@ -4,7 +4,7 @@ import { route } from "@/lib/http";
 import { sharedTextStream } from "@/lib/ai/inflight";
 import { MODEL_IDS, models } from "@/lib/ai/models";
 import { understandPrompt } from "@/lib/ai/prompts";
-import { resourceUnderstanding } from "@/lib/learning/schemas";
+import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
 import { getResource, markUnderstanding, saveUnderstanding } from "@/lib/learning/service";
 
 export const maxDuration = 300;
@@ -30,7 +30,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
     void markUnderstanding(resource.id, "understanding");
     const result = streamText({
       model: models.understand,
-      output: Output.object({ schema: resourceUnderstanding }),
+      output: Output.object({ schema: modelUnderstanding }),
       providerOptions: {
         google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } },
       },
@@ -45,8 +45,10 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
       ],
     });
     return {
-      textStream: result.textStream,
-      finish: async () => saveUnderstanding(learner.id, resource.id, await result.output, MODEL_IDS.understand),
+      // The model writes clock strings; learners' clients receive seconds.
+      textStream: result.textStream.pipeThrough(clockToSecondsText()) as unknown as AsyncIterable<string>,
+      finish: async () =>
+        saveUnderstanding(learner.id, resource.id, toCanonicalUnderstanding(await result.output), MODEL_IDS.understand),
       fail: async (err) =>
         markUnderstanding(resource.id, "failed", { error: err instanceof Error ? err.message : String(err) }),
     };
