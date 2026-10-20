@@ -2,8 +2,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { anonymous, oAuthProxy } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
-import { eq } from "drizzle-orm";
-import { db, user, session, account, verification, resources, outcomes, learningEvents } from "@/lib/db";
+import { and, eq, notInArray } from "drizzle-orm";
+import { db, user, session, account, verification, resources, outcomes, learningEvents, conceptLedger } from "@/lib/db";
 
 /**
  * Google only redirects to URIs registered up front, and every Vercel preview
@@ -38,6 +38,16 @@ export const auth = betterAuth({
         await db.update(resources).set({ learnerId: to }).where(eq(resources.learnerId, from));
         await db.update(outcomes).set({ learnerId: to }).where(eq(outcomes.learnerId, from));
         await db.update(learningEvents).set({ learnerId: to }).where(eq(learningEvents.learnerId, from));
+        // Concepts the account already holds keep their entry; the guest's copy goes with the guest.
+        await db
+          .update(conceptLedger)
+          .set({ learnerId: to })
+          .where(
+            and(
+              eq(conceptLedger.learnerId, from),
+              notInArray(conceptLedger.conceptId, db.select({ id: conceptLedger.conceptId }).from(conceptLedger).where(eq(conceptLedger.learnerId, to))),
+            ),
+          );
       },
     }),
     ...(productionURL ? [oAuthProxy({ productionURL })] : []),
