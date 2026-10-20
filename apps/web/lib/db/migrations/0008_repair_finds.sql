@@ -1,0 +1,4 @@
+ALTER TABLE "broadly"."gap_finds" ADD COLUMN "repair_id" text;--> statement-breakpoint
+ALTER TABLE "broadly"."resource_candidates" ADD COLUMN "repair_id" text;--> statement-breakpoint
+ALTER TABLE "broadly"."gap_finds" ADD CONSTRAINT "gap_finds_repair_id_repairs_id_fk" FOREIGN KEY ("repair_id") REFERENCES "broadly"."repairs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "broadly"."resource_candidates" ADD CONSTRAINT "resource_candidates_repair_id_repairs_id_fk" FOREIGN KEY ("repair_id") REFERENCES "broadly"."repairs"("id") ON DELETE cascade ON UPDATE no action;

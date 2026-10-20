@@ -15,7 +15,7 @@ import { CoachPanel } from "@/components/coach/coach-panel";
 import { carryOverOffer } from "@/lib/learning/ledger";
 import { coveringAttachment, gapKey } from "@/lib/learning/focus";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
-import { repairQueueItems, teachingSegment, withRepairsFirst } from "@/lib/learning/repairs";
+import { offersFinder, repairQueueItems, teachingSegment, withRepairsFirst } from "@/lib/learning/repairs";
 import type { Challenge, ChallengeSource, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
 import { GapsSection, type PocketEntry, type PocketGap } from "./gaps-section";
@@ -246,6 +246,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
   );
 
   // Open repairs lead the queue: a look at the segment that best teaches the idea, then a re-check.
+  // With nothing attached that teaches it, the re-check carries the finder instead.
   const [clearedRepairs, setClearedRepairs] = useState<string[]>([]);
   const repairQueue = useMemo<QueueEntry[]>(() => {
     const sources = entries.map((e) => ({
@@ -259,6 +260,12 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
       .flatMap((repair) => {
         const label = repair.nodeId ? (liveMap.nodes.find((n) => n.id === repair.nodeId)?.label ?? null) : null;
         const teaching = teachingSegment(repair.nodeId, sources);
+        const finder = offersFinder(repair, sources)
+          ? {
+              target: { api: `/api/repairs/${repair.id}/candidates`, hash: repair.finder.hash, resourceCriteria: repair.finder.resourceCriteria, noun: "idea" as const },
+              saved: data.repairFinds.find((f) => f.repairId === repair.id),
+            }
+          : undefined;
         return repairQueueItems(repair, label, teaching).map((item): QueueEntry => ({
           key: item.id,
           item,
@@ -270,9 +277,10 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               ? { type: "watch", href: `/o/${outcome.id}/watch/${teaching.attachmentId}?t=${Math.round(teaching.segment.start)}` }
               : { type: "challenge", challenge: repair.recheck, attachmentId: item.attachmentId, source: "repair" },
           repairId: item.step === "recheck" ? repair.id : undefined,
+          finder: item.step === "recheck" ? finder : undefined,
         }));
       });
-  }, [data.repairs, clearedRepairs, entries, liveMap.nodes, outcome.id]);
+  }, [data.repairs, data.repairFinds, clearedRepairs, entries, liveMap.nodes, outcome.id]);
 
   const clearRepair = useCallback(
     async (repairId: string) => {
@@ -585,6 +593,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                   onOpenChallenge={openChallenge}
                   onFocusGap={focusGap}
                   onClearRepair={(id) => void clearRepair(id)}
+                  onAttached={() => router.refresh()}
                 />
               </div>
             ) : tab === "gaps" ? (

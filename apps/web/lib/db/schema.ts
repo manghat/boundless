@@ -220,7 +220,7 @@ export const conceptLedger = broadly.table(
 );
 
 /**
- * One run of the Gap-Closing Finder for one gap. Kept even when nothing
+ * One run of the Gap-Closing Finder for one gap (or one repair). Kept even when nothing
  * passed, so reopening the pocket doesn't search again. `gapTargetHash`
  * fingerprints the gap's closure target and criteria at the time; a re-plan
  * that moves the target makes the run stale.
@@ -234,7 +234,10 @@ export const gapFinds = broadly.table(
       .references(() => outcomes.id, { onDelete: "cascade" }),
     /** The attachment whose plan raised the gap. Gap ids are only unique within one plan. */
     attachmentId: text("attachment_id").references(() => attachments.id, { onDelete: "cascade" }),
+    /** For a repair's run, the repair's id: the run's target, as a gap id is for a gap's. */
     gapId: text("gap_id").notNull(),
+    /** Set when the run was for a Repair Activity with nothing attached that teaches its node. */
+    repairId: text("repair_id").references(() => repairs.id, { onDelete: "cascade" }),
     gapTargetHash: text("gap_target_hash").notNull(),
     /** The searches Broadly ran, in plain words: the honest fallback when nothing passed. */
     searchedFor: jsonb("searched_for").$type<string[]>().notNull().default([]),
@@ -245,7 +248,7 @@ export const gapFinds = broadly.table(
   (t) => [index("gap_finds_outcome_gap").on(t.outcomeId, t.gapId, t.createdAt), index("gap_finds_attachment_gap").on(t.attachmentId, t.gapId)],
 );
 
-/** Resource Candidates offered to an Exploration Pocket. Only ones that passed the check are stored. */
+/** Resource Candidates offered to an Exploration Pocket or a Repair Activity. Only ones that passed the check are stored. */
 export const resourceCandidates = broadly.table(
   "resource_candidates",
   {
@@ -258,6 +261,7 @@ export const resourceCandidates = broadly.table(
       .references(() => outcomes.id, { onDelete: "cascade" }),
     attachmentId: text("attachment_id").references(() => attachments.id, { onDelete: "cascade" }),
     gapId: text("gap_id").notNull(),
+    repairId: text("repair_id").references(() => repairs.id, { onDelete: "cascade" }),
     gapTargetHash: text("gap_target_hash").notNull(),
     externalId: text("external_id").notNull(),
     status: text("status").$type<CandidateStatus>().notNull().default("offered"),

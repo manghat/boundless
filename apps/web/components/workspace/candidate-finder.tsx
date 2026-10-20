@@ -10,6 +10,9 @@
  *
  * Each candidate can be tried in place (just its window plays, nothing is
  * attached), added for this gap, or set aside for good with "Not for me".
+ *
+ * A Repair Activity with nothing attached that teaches its idea uses the same
+ * finder, aimed at the idea instead of a gap.
  */
 import { useState } from "react";
 import { useObject } from "@ai-sdk/react";
@@ -25,10 +28,22 @@ import type { PocketGap } from "./gaps-section";
 import type { WorkspaceFind } from "./types";
 import { Disclosure, ErrorNote, Pulse } from "./ui";
 
-const VERDICT = {
-  closes: { words: "Closes this gap", className: "text-living" },
-  partly: { words: "Gets you partway", className: "text-ember-deep" },
-} as const;
+const VERDICT_CLASS = { closes: "text-living", partly: "text-ember-deep" } as const;
+
+/** What the finder works on: a gap in a plan, or the idea a repair revises. */
+export type FinderTarget = {
+  /** Where to stream a run from. */
+  api: string;
+  /** Fingerprint of the current target; a saved run made for another one is stale. */
+  hash: string;
+  /** Shown as the honest fallback when nothing passes. */
+  resourceCriteria: string;
+  noun: "gap" | "idea";
+};
+
+export function gapFinderTarget(gap: PocketGap & { closureTarget: string; resourceCriteria: string }): FinderTarget {
+  return { api: `/api/attachments/${gap.attachmentId}/gaps/${gap.id}/candidates`, hash: gapTargetHash(gap), resourceCriteria: gap.resourceCriteria, noun: "gap" };
+}
 
 const PACE_WORDS: Record<TopicPace, string> = {
   settled: "a settled topic, so age matters little",
@@ -64,12 +79,12 @@ export function previewSrc(c: Pick<ResourceCandidate, "resource" | "window">): s
 }
 
 export function CandidateFinder({
-  gap,
+  target,
   saved,
   onAttached,
 }: {
-  gap: PocketGap & { closureTarget: string; resourceCriteria: string };
-  saved: WorkspaceFind | undefined;
+  target: FinderTarget;
+  saved: Pick<WorkspaceFind, "gapTargetHash" | "searchedFor" | "candidates"> | undefined;
   /** Called once a candidate is attached; the host refreshes and its plan starts streaming. */
   onAttached: (attachmentId: string) => void;
 }) {
@@ -80,12 +95,12 @@ export function CandidateFinder({
   const [statuses, setStatuses] = useState<Record<string, CandidateStatus>>({});
   const [previewing, setPreviewing] = useState<string | null>(null);
   const finder = useObject({
-    api: `/api/attachments/${gap.attachmentId}/gaps/${gap.id}/candidates`,
+    api: target.api,
     schema: finderResult,
     onError: (err) => setError(friendlyError(err, "Broadly lost the thread while looking. Try again.")),
   });
 
-  const stale = Boolean(saved) && saved!.gapTargetHash !== gapTargetHash(gap);
+  const stale = Boolean(saved) && saved!.gapTargetHash !== target.hash;
   const fresh = saved && !stale ? saved : undefined;
   const streamed = started ? (finder.object as Partial<FinderResult> | undefined) : undefined;
   const searching = started && finder.isLoading;
@@ -108,7 +123,7 @@ export function CandidateFinder({
   if (!started && !fresh) {
     return (
       <div className="space-y-1.5">
-        {stale ? <p className="text-[0.75rem] text-ink-faint">Broadly looked for an earlier version of this gap. Its target has moved since.</p> : null}
+        {stale ? <p className="text-[0.75rem] text-ink-faint">Broadly looked for an earlier version of this {target.noun}. Its target has moved since.</p> : null}
         <Button size="sm" variant="secondary" onClick={() => find(stale)}>
           <Search className="size-3.5" aria-hidden />
           {stale ? "Look again for this" : "Find something for this"}
@@ -123,7 +138,7 @@ export function CandidateFinder({
         <div className="flex items-start gap-2 text-[0.8125rem] text-ink-soft">
           <Pulse className="mt-1.5" />
           <div className="min-w-0">
-            <p>{checking.length ? `Watching ${checking.length === 1 ? "one video" : `${checking.length} videos`} for the part that closes this gap…` : "Searching for videos that fit…"}</p>
+            <p>{checking.length ? `Watching ${checking.length === 1 ? "one video" : `${checking.length} videos`} for the part that ${target.noun === "gap" ? "closes this gap" : "teaches this"}…` : "Searching for videos that fit…"}</p>
             {checking.length ? (
               <ul className="mt-1 space-y-0.5">
                 {checking.map((t) => (
@@ -156,6 +171,7 @@ export function CandidateFinder({
                   onPreview={(on) => setPreviewing(on ? c.id : null)}
                   onStatus={(status) => setStatuses((s) => ({ ...s, [c.id]: status }))}
                   onAttached={onAttached}
+                  noun={target.noun}
                 />
               </motion.li>
             ))}
@@ -172,7 +188,7 @@ export function CandidateFinder({
       {finished && !shown.length ? (
         <div className="rounded-md bg-paper-raised/60 px-3 py-2.5">
           <p className="text-[0.8125rem] font-medium text-ink">Couldn’t find a good one yet. Here’s what to search for.</p>
-          <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{gap.resourceCriteria}</p>
+          <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{target.resourceCriteria}</p>
           {searchedFor.length ? (
             <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[0.75rem]">
               {searchedFor.map((q) => (
@@ -219,8 +235,10 @@ function CandidateRow({
   onPreview,
   onStatus,
   onAttached,
+  noun,
 }: {
   candidate: ResourceCandidate;
+  noun: FinderTarget["noun"];
   previewing: boolean;
   onPreview: (on: boolean) => void;
   onStatus: (status: CandidateStatus) => void;
@@ -229,7 +247,10 @@ function CandidateRow({
   const reduce = useReducedMotion();
   const [busy, setBusy] = useState<"attach" | "dismiss" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const verdict = c.verdict === "no" ? null : VERDICT[c.verdict];
+  const verdict =
+    c.verdict === "no"
+      ? null
+      : { words: c.verdict === "closes" ? (noun === "gap" ? "Closes this gap" : "Teaches this well") : "Gets you partway", className: VERDICT_CLASS[c.verdict] };
   const span = `${clock(c.window.start)}–${clock(c.window.end)}`;
 
   const act = async (action: "attach" | "dismiss") => {
@@ -287,7 +308,7 @@ function CandidateRow({
             </Button>
             <Button size="sm" onClick={() => act("attach")} disabled={Boolean(busy)}>
               <Plus className="size-3" aria-hidden />
-              {busy === "attach" ? "Adding…" : "Add it for this gap"}
+              {busy === "attach" ? "Adding…" : `Add it for this ${noun}`}
             </Button>
             <Button size="sm" variant="quiet" onClick={() => act("dismiss")} disabled={Boolean(busy)}>
               {busy === "dismiss" ? "Setting aside…" : "Not for me"}

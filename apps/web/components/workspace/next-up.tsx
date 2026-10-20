@@ -2,8 +2,9 @@
 /**
  * Next up: a short, ordered queue mixing watching, skipping, reflecting and
  * creating. Each item says why, in one warm sentence, with an honest time.
- * Open Repair Activities lead it. Finished items settle below — the queue
- * reorders as you move.
+ * Open Repair Activities lead it; one with nothing attached that teaches its
+ * idea offers the Gap-Closing Finder in place. Finished items settle below —
+ * the queue reorders as you move.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -12,7 +13,9 @@ import { ArrowRight, Check, Compass, FastForward, PenLine, Play, RotateCcw, Spar
 import { cn } from "@/lib/cn";
 import type { Challenge, ChallengeSource } from "@/lib/learning/schemas";
 import { Button } from "@/components/ui/button";
+import { CandidateFinder, type FinderTarget } from "./candidate-finder";
 import { QUEUE_KIND_WORDS, type QueueView } from "./derive";
+import type { WorkspaceRepairFind } from "./types";
 import { SkeletonLines } from "./ui";
 import { SectionHead } from "@/components/ui/section-head";
 
@@ -30,6 +33,8 @@ export type QueueEntry = {
   action: QueueAction | null;
   /** Set on a repair's re-check step: the learner can settle the repair themselves. */
   repairId?: string;
+  /** Set on a repair that nothing attached really teaches: the finder looks for a short one. */
+  finder?: { target: FinderTarget; saved: WorkspaceRepairFind | undefined };
 };
 
 const KIND_ICON = {
@@ -61,6 +66,7 @@ export function NextUp({
   onOpenChallenge,
   onFocusGap,
   onClearRepair,
+  onAttached,
 }: {
   entries: QueueEntry[];
   working: boolean;
@@ -70,6 +76,8 @@ export function NextUp({
   onOpenChallenge: (challenge: Challenge, attachmentId: string | null, source?: ChallengeSource) => void;
   onFocusGap: (gapId: string) => void;
   onClearRepair: (repairId: string) => void;
+  /** A finder candidate was attached; the host refreshes and its plan starts streaming. */
+  onAttached: (attachmentId: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const reduce = useReducedMotion();
@@ -120,6 +128,12 @@ export function NextUp({
                   className="border-b border-rule-soft last:border-b-0"
                 >
                   <Row entry={e} lead={i === 0} multi={multi} onHighlight={onHighlight} onOpenChallenge={onOpenChallenge} onFocusGap={onFocusGap} />
+                  {e.finder ? (
+                    <div className="mb-3 ml-9 space-y-2">
+                      <p className="text-[0.75rem] leading-relaxed text-ink-soft">None of your resources really teach this. Want me to find a short one?</p>
+                      <CandidateFinder target={e.finder.target} saved={e.finder.saved} onAttached={onAttached} />
+                    </div>
+                  ) : null}
                   {e.repairId ? (
                     <Button variant="quiet" size="sm" className="-mt-2 mb-2 ml-7 h-6 px-2" onClick={() => onClearRepair(e.repairId!)}>
                       <Check className="size-3" aria-hidden /> I’ve cleared this up

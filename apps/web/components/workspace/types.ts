@@ -67,6 +67,9 @@ export type WorkspaceFind = {
   candidates: (ResourceCandidate & { status: CandidateStatus })[];
 };
 
+/** The latest Gap-Closing Finder run for one repair. */
+export type WorkspaceRepairFind = Omit<WorkspaceFind, "attachmentId" | "gapId"> & { repairId: string };
+
 /** An open Repair Activity. The suspected belief stays server-side: the learner sees the way forward, not the misstep. */
 export type WorkspaceRepair = {
   id: string;
@@ -74,6 +77,8 @@ export type WorkspaceRepair = {
   activity: string;
   /** The two-minute re-check, run through the `repair` challenge source. */
   recheck: Challenge;
+  /** What the finder would look for, when nothing attached teaches the idea. */
+  finder: { hash: string; resourceCriteria: string };
 };
 
 export type WorkspaceData = {
@@ -93,6 +98,7 @@ export type WorkspaceData = {
   ledger: LedgerOffer[];
   finds: WorkspaceFind[];
   repairs: WorkspaceRepair[];
+  repairFinds: WorkspaceRepairFind[];
 };
 
 // ---------------------------------------------------------------------------

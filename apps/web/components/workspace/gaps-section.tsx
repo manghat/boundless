@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { canFind, clock } from "@/lib/learning/finder";
 import type { Challenge } from "@/lib/learning/schemas";
 import { AddResourceForm } from "./add-resource";
-import { CandidateFinder } from "./candidate-finder";
+import { CandidateFinder, gapFinderTarget } from "./candidate-finder";
 import { GAP_TYPE_WORDS, type GapView } from "./derive";
 import type { WorkspaceFind } from "./types";
 import { SectionHeader, SkeletonLines } from "./ui";
@@ -163,7 +163,7 @@ export function GapsSection({
                         ) : null}
                         {canFind(g) && !working ? (
                           <CandidateFinder
-                            gap={g as PocketGap & { closureTarget: string; resourceCriteria: string }}
+                            target={gapFinderTarget(g as PocketGap & { closureTarget: string; resourceCriteria: string })}
                             saved={finds.find((f) => f.attachmentId === g.attachmentId && f.gapId === g.id)}
                             onAttached={onAttached}
                           />
