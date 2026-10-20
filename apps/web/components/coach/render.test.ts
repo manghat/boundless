@@ -231,4 +231,13 @@ describe("pieces", () => {
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("<ul");
   });
+
+  it("renders stray LaTeX maths as plain text, and leaves prices alone", () => {
+    const html = renderToStaticMarkup(
+      h(CoachText, { text: "So $\\delta_2$ is $(3 \\times 1)$, and $\\delta_2 \\times W_2$ needs $dC/dz$. It cost $5 and $10." }),
+    );
+    expect(html).not.toContain("$\\");
+    expect(html).toContain("So δ₂ is (3 × 1), and δ₂ × W₂ needs dC/dz.");
+    expect(html).toContain("It cost $5 and $10.");
+  });
 });
