@@ -9,6 +9,7 @@
  */
 import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type {
+  AttachmentFocus,
   CandidateStatus,
   Calibration,
   ChallengeSource,
@@ -157,6 +158,8 @@ export const attachments = broadly.table(
     planForLabel: text("plan_for_label"),
     coverage: jsonb("coverage").$type<CoverageRanges>().notNull().default([]),
     lastPositionSeconds: integer("last_position_seconds").notNull().default(0),
+    /** Set when attached from a Resource Candidate: the gap it is for and the window worth watching. */
+    focus: jsonb("focus").$type<AttachmentFocus>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -225,6 +228,8 @@ export const gapFinds = broadly.table(
     outcomeId: text("outcome_id")
       .notNull()
       .references(() => outcomes.id, { onDelete: "cascade" }),
+    /** The attachment whose plan raised the gap. Gap ids are only unique within one plan. */
+    attachmentId: text("attachment_id").references(() => attachments.id, { onDelete: "cascade" }),
     gapId: text("gap_id").notNull(),
     gapTargetHash: text("gap_target_hash").notNull(),
     /** The searches Broadly ran, in plain words: the honest fallback when nothing passed. */
@@ -233,7 +238,7 @@ export const gapFinds = broadly.table(
     model: text("model"),
     createdAt: createdAt(),
   },
-  (t) => [index("gap_finds_outcome_gap").on(t.outcomeId, t.gapId, t.createdAt)],
+  (t) => [index("gap_finds_outcome_gap").on(t.outcomeId, t.gapId, t.createdAt), index("gap_finds_attachment_gap").on(t.attachmentId, t.gapId)],
 );
 
 /** Resource Candidates offered to an Exploration Pocket. Only ones that passed the check are stored. */
@@ -247,6 +252,7 @@ export const resourceCandidates = broadly.table(
     outcomeId: text("outcome_id")
       .notNull()
       .references(() => outcomes.id, { onDelete: "cascade" }),
+    attachmentId: text("attachment_id").references(() => attachments.id, { onDelete: "cascade" }),
     gapId: text("gap_id").notNull(),
     gapTargetHash: text("gap_target_hash").notNull(),
     externalId: text("external_id").notNull(),

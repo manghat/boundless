@@ -42,7 +42,14 @@ import { VideoStage } from "./video-stage";
 export type StudyData = {
   learner: Learner;
   outcome: { id: string; label: string; nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
-  attachment: { id: string; plan: OutcomePlan; coverage: CoverageRanges; planStale: boolean };
+  attachment: {
+    id: string;
+    plan: OutcomePlan;
+    coverage: CoverageRanges;
+    planStale: boolean;
+    /** The window this was added for, when it came from a Resource Candidate. */
+    focus: { start: number; end: number } | null;
+  };
   resource: {
     id: string;
     title: string;
@@ -292,6 +299,7 @@ export function StudyView({ data }: { data: StudyData }) {
               coverage={coverage}
               currentIndex={current.index}
               playing={playing}
+              focus={attachment.focus}
               onSeek={seekTo}
             />
           </div>

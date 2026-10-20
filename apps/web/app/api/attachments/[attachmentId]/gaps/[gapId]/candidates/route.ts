@@ -34,18 +34,22 @@ const TEXT = { "content-type": "text/plain; charset=utf-8" };
  * gap, and where? Candidates stream in as each check finishes; ones that
  * don't help are never sent.
  *
+ * Gaps are addressed through the attachment whose plan raised them, since gap
+ * ids are only unique within one plan.
+ *
  * A run made for the gap's current target is returned as one chunk; pass
  * `{ refresh: true }` to look again. Concurrent requests share one run.
  */
-export const POST = route(async (req: Request, ctx: { params: Promise<{ outcomeId: string; gapId: string }> }) => {
+export const POST = route(async (req: Request, ctx: { params: Promise<{ attachmentId: string; gapId: string }> }) => {
   const learner = await requireLearner();
-  const { outcomeId, gapId } = await ctx.params;
+  const { attachmentId, gapId } = await ctx.params;
   const body = (await req.json().catch(() => ({}))) as { refresh?: boolean };
-  const { outcome, gap, hash, avoid } = await getFinderGap(learner.id, outcomeId, gapId);
-  const key = `find:${outcomeId}:${gapId}:${hash}`;
+  const { outcome, gap, hash, avoid } = await getFinderGap(learner.id, attachmentId, gapId);
+  const outcomeId = outcome.id;
+  const key = `find:${attachmentId}:${gapId}:${hash}`;
 
   if (!body.refresh && !isInflight(key)) {
-    const cached = await getFreshFind(learner.id, outcomeId, gapId, hash);
+    const cached = await getFreshFind(learner.id, outcomeId, attachmentId, gapId, hash);
     if (cached) {
       const result: FinderResult = {
         searchedFor: cached.searchedFor,
@@ -131,6 +135,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ outcomeI
       finish: async () =>
         saveGapFind(learner.id, {
           outcomeId,
+          attachmentId,
           gapId,
           gapTargetHash: hash,
           searchedFor,

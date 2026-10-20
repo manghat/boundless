@@ -54,6 +54,7 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
         planForLabel: label,
         coverage: [[0, 200]],
         lastPositionSeconds: 120,
+        focus: null,
         ...overrides,
       },
     ],

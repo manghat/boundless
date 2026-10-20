@@ -1,4 +1,5 @@
 import type {
+  AttachmentFocus,
   Calibration,
   CoverageRanges,
   EvidenceAssessment,
@@ -40,6 +41,8 @@ export type WorkspaceAttachment = {
   planForLabel: string | null;
   coverage: CoverageRanges;
   lastPositionSeconds: number;
+  /** Attached from a Resource Candidate: the gap it is for and the window worth watching. */
+  focus: AttachmentFocus | null;
 };
 
 export type WorkspaceEvidence = {
@@ -53,6 +56,8 @@ export type WorkspaceEvidence = {
 
 /** The latest Gap-Closing Finder run for one gap. */
 export type WorkspaceFind = {
+  /** The attachment whose plan raised the gap; gap ids are only unique within one plan. */
+  attachmentId: string;
   gapId: string;
   /** Fingerprint of the gap target it was made for; compare with the gap's current one to spot staleness. */
   gapTargetHash: string;

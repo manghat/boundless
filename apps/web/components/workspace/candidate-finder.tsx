@@ -7,16 +7,21 @@
  *
  * Results are persisted per gap, so reopening the pocket shows them again
  * without searching — until a re-plan moves the gap's target.
+ *
+ * Each candidate can be tried in place (just its window plays, nothing is
+ * attached), added for this gap, or set aside for good with "Not for me".
  */
 import { useState } from "react";
 import { useObject } from "@ai-sdk/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { RefreshCw, Search } from "lucide-react";
+import { Play, Plus, RefreshCw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { clock, finderResult, gapTargetHash, visibleCandidates, windowUrl, type FinderResult } from "@/lib/learning/finder";
-import { resourceCandidate, type ResourceCandidate, type TopicPace } from "@/lib/learning/schemas";
-import { CONFIDENCE_WORDS, friendlyError, type GapView } from "./derive";
+import { resourceCandidate, type CandidateStatus, type ResourceCandidate, type TopicPace } from "@/lib/learning/schemas";
+import { postJson } from "./add-resource";
+import { CONFIDENCE_WORDS, friendlyError } from "./derive";
+import type { PocketGap } from "./gaps-section";
 import type { WorkspaceFind } from "./types";
 import { Disclosure, ErrorNote, Pulse } from "./ui";
 
@@ -46,20 +51,36 @@ function arrived(list: unknown): ResourceCandidate[] {
   });
 }
 
+/** A small embed that plays only the window: it starts at the window and YouTube stops it at the end. */
+export function previewSrc(c: Pick<ResourceCandidate, "resource" | "window">): string {
+  const q = new URLSearchParams({
+    start: String(Math.floor(c.window.start)),
+    end: String(Math.ceil(c.window.end)),
+    autoplay: "1",
+    rel: "0",
+    playsinline: "1",
+  });
+  return `https://www.youtube-nocookie.com/embed/${c.resource.externalId}?${q}`;
+}
+
 export function CandidateFinder({
-  outcomeId,
   gap,
   saved,
+  onAttached,
 }: {
-  outcomeId: string;
-  gap: GapView & { closureTarget: string; resourceCriteria: string };
+  gap: PocketGap & { closureTarget: string; resourceCriteria: string };
   saved: WorkspaceFind | undefined;
+  /** Called once a candidate is attached; the host refreshes and its plan starts streaming. */
+  onAttached: (attachmentId: string) => void;
 }) {
   const reduce = useReducedMotion();
   const [started, setStarted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Status changes made here, ahead of the server's copy (streamed candidates carry none).
+  const [statuses, setStatuses] = useState<Record<string, CandidateStatus>>({});
+  const [previewing, setPreviewing] = useState<string | null>(null);
   const finder = useObject({
-    api: `/api/outcomes/${outcomeId}/gaps/${gap.id}/candidates`,
+    api: `/api/attachments/${gap.attachmentId}/gaps/${gap.id}/candidates`,
     schema: finderResult,
     onError: (err) => setError(friendlyError(err, "Broadly lost the thread while looking. Try again.")),
   });
@@ -69,7 +90,10 @@ export function CandidateFinder({
   const streamed = started ? (finder.object as Partial<FinderResult> | undefined) : undefined;
   const searching = started && finder.isLoading;
 
-  const all = streamed ? arrived(streamed.candidates) : (fresh?.candidates ?? []);
+  const all = (streamed ? arrived(streamed.candidates).map((c) => ({ ...c, status: "offered" as CandidateStatus })) : (fresh?.candidates ?? [])).map((c) => ({
+    ...c,
+    status: statuses[c.id] ?? c.status,
+  }));
   const shown = visibleCandidates(all);
   const searchedFor = (streamed?.searchedFor ?? fresh?.searchedFor ?? []).filter((q): q is string => typeof q === "string");
   const checking = (streamed?.checking ?? []).flatMap((v) => (v?.title ? [v.title] : []));
@@ -126,7 +150,13 @@ export function CandidateFinder({
                 transition={{ duration: reduce ? 0 : 0.45, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : i * 0.06 }}
                 className="py-3"
               >
-                <CandidateRow candidate={c} />
+                <CandidateRow
+                  candidate={c}
+                  previewing={previewing === c.id}
+                  onPreview={(on) => setPreviewing(on ? c.id : null)}
+                  onStatus={(status) => setStatuses((s) => ({ ...s, [c.id]: status }))}
+                  onAttached={onAttached}
+                />
               </motion.li>
             ))}
           </AnimatePresence>
@@ -183,37 +213,118 @@ export function CandidateFinder({
   );
 }
 
-function CandidateRow({ candidate: c }: { candidate: ResourceCandidate }) {
+function CandidateRow({
+  candidate: c,
+  previewing,
+  onPreview,
+  onStatus,
+  onAttached,
+}: {
+  candidate: ResourceCandidate;
+  previewing: boolean;
+  onPreview: (on: boolean) => void;
+  onStatus: (status: CandidateStatus) => void;
+  onAttached: (attachmentId: string) => void;
+}) {
+  const reduce = useReducedMotion();
+  const [busy, setBusy] = useState<"attach" | "dismiss" | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const verdict = c.verdict === "no" ? null : VERDICT[c.verdict];
   const span = `${clock(c.window.start)}–${clock(c.window.end)}`;
+
+  const act = async (action: "attach" | "dismiss") => {
+    setBusy(action);
+    setError(null);
+    try {
+      if (action === "attach") {
+        const { attachment } = await postJson<{ attachment: { id: string } }>(`/api/candidates/${c.id}/attach`, {});
+        onPreview(false);
+        onStatus("attached");
+        onAttached(attachment.id);
+      } else {
+        await postJson(`/api/candidates/${c.id}/dismiss`, {});
+        onPreview(false);
+        onStatus("dismissed");
+      }
+    } catch (err) {
+      setError(friendlyError(err));
+      setBusy(null);
+    }
+  };
+
   return (
-    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
-      <a href={windowUrl(c)} target="_blank" rel="noreferrer" className="group relative block self-start overflow-hidden rounded-md" aria-label={`Open ${c.resource.title} at ${clock(c.window.start)} on YouTube`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={c.resource.thumbnailUrl} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-        <span className="absolute right-1 bottom-1 rounded bg-ink/80 px-1 font-mono text-[0.5625rem] text-paper">{span}</span>
-      </a>
-      <div className="min-w-0">
-        {verdict ? (
-          <p className={cn("font-mono text-[0.5625rem] uppercase tracking-[0.14em]", verdict.className)}>
-            {verdict.words} <span className="text-ink-faint normal-case tracking-normal">· {CONFIDENCE_WORDS[c.confidence]}</span>
-          </p>
-        ) : null}
-        <p className="display mt-0.5 text-[0.9375rem] leading-snug">{c.headline}</p>
-        <p className="mt-1 truncate text-[0.75rem] text-ink-soft">
-          <span className="font-medium text-ink">{c.resource.title}</span>
-          {c.resource.author ? <span className="text-ink-faint"> · {c.resource.author}</span> : null}
-        </p>
-        <p className="font-mono text-[0.6875rem] text-ink-faint">Watch {span}</p>
-        <Disclosure label="Why this one" className="mt-1">
-          <div className="space-y-1 text-[0.75rem] leading-relaxed text-ink-soft">
-            <p>{c.provenance}</p>
-            <p className="text-ink-faint">
-              {published(c.freshness.publishedAt)} — {PACE_WORDS[c.freshness.pace]}.{c.freshness.note ? ` ${c.freshness.note}` : ""}
+    <div>
+      <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
+        <a href={windowUrl(c)} target="_blank" rel="noreferrer" className="group relative block self-start overflow-hidden rounded-md" aria-label={`Open ${c.resource.title} at ${clock(c.window.start)} on YouTube`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={c.resource.thumbnailUrl} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+          <span className="absolute right-1 bottom-1 rounded bg-ink/80 px-1 font-mono text-[0.5625rem] text-paper">{span}</span>
+        </a>
+        <div className="min-w-0">
+          {verdict ? (
+            <p className={cn("font-mono text-[0.5625rem] uppercase tracking-[0.14em]", verdict.className)}>
+              {verdict.words} <span className="text-ink-faint normal-case tracking-normal">· {CONFIDENCE_WORDS[c.confidence]}</span>
             </p>
+          ) : null}
+          <p className="display mt-0.5 text-[0.9375rem] leading-snug">{c.headline}</p>
+          <p className="mt-1 truncate text-[0.75rem] text-ink-soft">
+            <span className="font-medium text-ink">{c.resource.title}</span>
+            {c.resource.author ? <span className="text-ink-faint"> · {c.resource.author}</span> : null}
+          </p>
+          <p className="font-mono text-[0.6875rem] text-ink-faint">Watch {span}</p>
+          <Disclosure label="Why this one" className="mt-1">
+            <div className="space-y-1 text-[0.75rem] leading-relaxed text-ink-soft">
+              <p>{c.provenance}</p>
+              <p className="text-ink-faint">
+                {published(c.freshness.publishedAt)} — {PACE_WORDS[c.freshness.pace]}.{c.freshness.note ? ` ${c.freshness.note}` : ""}
+              </p>
+            </div>
+          </Disclosure>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => onPreview(!previewing)} aria-expanded={previewing} disabled={Boolean(busy)}>
+              {previewing ? <X className="size-3" aria-hidden /> : <Play className="size-3" aria-hidden />}
+              {previewing ? "Close" : `Try ${span}`}
+            </Button>
+            <Button size="sm" onClick={() => act("attach")} disabled={Boolean(busy)}>
+              <Plus className="size-3" aria-hidden />
+              {busy === "attach" ? "Adding…" : "Add it for this gap"}
+            </Button>
+            <Button size="sm" variant="quiet" onClick={() => act("dismiss")} disabled={Boolean(busy)}>
+              {busy === "dismiss" ? "Setting aside…" : "Not for me"}
+            </Button>
           </div>
-        </Disclosure>
+          {error ? (
+            <p role="alert" className="mt-1.5 text-[0.75rem] text-danger">
+              {error}
+            </p>
+          ) : null}
+        </div>
       </div>
+      <AnimatePresence initial={false}>
+        {previewing ? (
+          <motion.div
+            key="preview"
+            initial={reduce ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="pt-3">
+              <div className="aspect-video overflow-hidden rounded-md bg-ink/90">
+                <iframe
+                  src={previewSrc(c)}
+                  title={`Preview of ${c.resource.title}, ${span}`}
+                  allow="autoplay; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  className="size-full"
+                />
+              </div>
+              <p className="mt-1.5 text-[0.75rem] text-ink-faint">Plays {span}, then stops. Nothing is added until you say so.</p>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

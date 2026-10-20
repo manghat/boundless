@@ -310,6 +310,21 @@ export type ResourceCandidate = z.infer<typeof resourceCandidate>;
 export const candidateStatus = z.enum(["offered", "attached", "dismissed"]);
 export type CandidateStatus = z.infer<typeof candidateStatus>;
 
+/**
+ * Why a resource was attached, when it came from a Resource Candidate: to
+ * close one gap, by watching one window of it. Gap ids are only unique within
+ * one plan, so the gap is named together with the attachment whose plan
+ * raised it. The gap itself is copied in so the focus survives a re-plan.
+ */
+export const attachmentFocus = z.object({
+  sourceAttachmentId: z.string(),
+  gapId: z.string(),
+  candidateId: z.string().nullable(),
+  gap: z.object({ title: z.string(), closureTarget: z.string(), nodeId: z.string().nullable() }),
+  window: z.object({ start: z.number(), end: z.number() }),
+});
+export type AttachmentFocus = z.infer<typeof attachmentFocus>;
+
 // ---------------------------------------------------------------------------
 // Persisted learner-owned state (not AI generated)
 // ---------------------------------------------------------------------------

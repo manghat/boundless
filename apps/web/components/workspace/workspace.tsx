@@ -13,10 +13,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CoachPanel } from "@/components/coach/coach-panel";
 import { carryOverOffer } from "@/lib/learning/ledger";
+import { coveringAttachment, gapKey } from "@/lib/learning/focus";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
 import type { Challenge, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
-import { GapsSection, type PocketEntry } from "./gaps-section";
+import { GapsSection, type PocketEntry, type PocketGap } from "./gaps-section";
 import { MapPanel } from "./map-panel";
 import { NextUp, type QueueAction, type QueueEntry } from "./next-up";
 import { NodeInspector } from "./node-inspector";
@@ -25,7 +26,7 @@ import { PipelineStrip, type StripRun } from "./pipeline-strip";
 import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
 import { FitPanel } from "./fit-panel";
-import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView } from "./derive";
+import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan } from "./derive";
 import type { AttachmentEntry, WorkspaceData } from "./types";
 
 type PanelTab = "plan" | "gaps" | "evidence" | "sources";
@@ -213,32 +214,37 @@ export function Workspace({ data }: { data: WorkspaceData }) {
   }, [entries, evidence]);
   const challengeById = useMemo(() => new Map(challenges.map((c) => [c.challenge.id, c])), [challenges]);
 
-  const gaps = useMemo<GapView[]>(() => {
-    const seen = new Set<string>();
-    return entries.flatMap((e) => e.view.gaps).filter((g) => (seen.has(g.id) ? false : (seen.add(g.id), true)));
-  }, [entries]);
+  // A gap is named by the plan that raised it: two plans can both say "gap-1".
+  const gaps = useMemo<PocketGap[]>(
+    () => entries.flatMap((e) => e.view.gaps.map((g) => ({ ...g, attachmentId: e.attachment.id, key: gapKey(e.attachment.id, g.id) }))),
+    [entries],
+  );
 
   const pockets = useMemo<PocketEntry[]>(
     () =>
       gaps.map((gap) => {
         const node = gap.nodeId ? liveMap.nodes.find((n) => n.id === gap.nodeId) : undefined;
         const match = gap.nodeId ? challenges.find((c) => c.challenge.nodeIds.includes(gap.nodeId!)) : undefined;
+        const covering = coveringAttachment(attachments, gap.attachmentId, gap.id);
         return {
           gap,
           shown: gap.nodeId ? states[gap.nodeId] === "demonstrated" : false,
           nodeLabel: node?.label ?? null,
           challenge: match ? { challenge: match.challenge, attachmentId: match.attachmentId } : null,
+          coveredBy: covering?.focus
+            ? { attachmentId: covering.id, title: covering.resource.title, window: covering.focus.window, planned: Boolean(covering.plan) }
+            : null,
         };
       }),
-    [gaps, liveMap.nodes, challenges, states],
+    [gaps, liveMap.nodes, challenges, states, attachments],
   );
   const gapNodeIds = useMemo(
-    () => pockets.filter((p) => !p.shown && p.gap.nodeId && liveMap.nodes.some((n) => n.id === p.gap.nodeId)).map((p) => p.gap.nodeId!),
+    () => pockets.filter((p) => !p.shown && !p.coveredBy && p.gap.nodeId && liveMap.nodes.some((n) => n.id === p.gap.nodeId)).map((p) => p.gap.nodeId!),
     [pockets, liveMap.nodes],
   );
 
   const queue = useMemo<QueueEntry[]>(() => {
-    const gapIds = new Set(gaps.map((g) => g.id));
+    const gapKeys = new Set(gaps.map((g) => g.key));
     const assessed = evidence.map((e) => ({ challengeId: e.challengeId, assessed: Boolean(e.assessment) }));
     return entries.flatMap((e) =>
       e.view.queue.map((item) => {
@@ -248,7 +254,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
         if ((item.kind === "reflect" || item.kind === "create") && ch) action = { type: "challenge", challenge: ch.challenge, attachmentId: ch.attachmentId };
         else if (seg) action = { type: "watch", href: `/o/${outcome.id}/watch/${e.attachment.id}?t=${Math.round(seg.start)}` };
         else if (ch) action = { type: "challenge", challenge: ch.challenge, attachmentId: ch.attachmentId };
-        else if (item.gapId && gapIds.has(item.gapId)) action = { type: "gap", gapId: item.gapId };
+        else if (item.gapId && gapKeys.has(gapKey(e.attachment.id, item.gapId))) action = { type: "gap", gapId: gapKey(e.attachment.id, item.gapId) };
         return {
           key: `${e.attachment.id}:${item.id}`,
           item,
@@ -387,7 +393,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     return a ? [{ attachmentId: id, title: a.resource.title, run }] : [];
   });
 
-  const openGaps = pockets.filter((p) => !p.shown).length;
+  const openGaps = pockets.filter((p) => !p.shown && !p.coveredBy).length;
   const tabs: { key: PanelTab; label: string; count?: number }[] = [
     { key: "plan", label: "Plan", count: queue.filter((q) => !q.done).length || undefined },
     { key: "gaps", label: "Gaps", count: openGaps || undefined },

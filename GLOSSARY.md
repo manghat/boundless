@@ -220,6 +220,10 @@ _Avoid_: Search query, recommendation
 A suggested learning resource that may help close an exploration pocket.
 _Avoid_: Recommendation, result
 
+**Attachment Focus**:
+Why a resource attachment exists when it came from a resource candidate: the learning gap it is meant to close and the window of the resource worth watching for it.
+_Avoid_: Clip, bookmark
+
 **Resource Provenance**:
 The basis for why a resource candidate is being suggested.
 _Avoid_: Source, citation
@@ -474,6 +478,7 @@ _Avoid_: Advancement gap
 - An **Exploration Pocket** can include **Resource Criteria** and **Resource Candidates**
 - **Resource Candidates** should be judged against **Resource Criteria**
 - A **Resource Candidate** should expose **Resource Provenance** and relevant **Resource Freshness**
+- Attaching a **Resource Candidate** creates a **Resource Attachment** with an **Attachment Focus** on the gap and window it was found for
 - A **Queue Update** should respond to meaningful learner activity without making the **Learning Queue** feel unstable
 - An **Evidence Conversation** is a form of **Learning Evidence**
 - A **Learner** selects or refines **Learning Outcomes**

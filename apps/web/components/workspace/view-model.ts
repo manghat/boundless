@@ -33,6 +33,7 @@ export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = []): Worksp
       planForLabel: a.planForLabel,
       coverage: a.coverage,
       lastPositionSeconds: a.lastPositionSeconds,
+      focus: a.focus,
     })),
     evidence: ws.evidence.map((e) => ({
       id: e.id,
