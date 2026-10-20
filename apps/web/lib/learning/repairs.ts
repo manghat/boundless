@@ -5,7 +5,7 @@
  * look at the segment that best teaches the idea, then a two-minute re-check.
  * Repairs are about revising an idea, never about having been wrong.
  */
-import type { EvidenceAssessment, OutcomePlan, QueueItem, ResourceSegment, SegmentFit } from "./schemas";
+import type { EvidenceAssessment, MapNode, OutcomePlan, QueueItem, ResourceSegment, SegmentFit } from "./schemas";
 
 export type RepairLike = { id: string; nodeId: string | null; belief: string; activity: string };
 
@@ -54,16 +54,25 @@ export function recheckClears(repair: Pick<RepairLike, "nodeId">, assessment: Ev
 export type TeachingSource = {
   attachmentId: string;
   resourceTitle: string;
-  /** Only segment fits are read, so a plan that is still streaming is fine. */
-  plan: { segments: { index: number; fit: SegmentFit }[] } | null;
+  /**
+   * Only segment fits and node coverage are read, so a plan that is still
+   * streaming is fine. Coverage is how the plan says the resource teaches a
+   * map node, since segments are tagged with the resource's own concept ids.
+   */
+  plan: { segments: { index: number; fit: SegmentFit }[]; nodes?: Pick<MapNode, "id" | "coverage">[] } | null;
   segments: ResourceSegment[];
 };
 
 /** Attachments as the server loads them, seen as places a node might be taught. */
 export function teachingSourcesOf(
-  attachments: { id: string; plan: Pick<OutcomePlan, "segments"> | null; resource: { title: string; understanding: { segments: ResourceSegment[] } | null } }[],
+  attachments: { id: string; plan: Pick<OutcomePlan, "segments" | "map"> | null; resource: { title: string; understanding: { segments: ResourceSegment[] } | null } }[],
 ): TeachingSource[] {
-  return attachments.map((a) => ({ attachmentId: a.id, resourceTitle: a.resource.title, plan: a.plan, segments: a.resource.understanding?.segments ?? [] }));
+  return attachments.map((a) => ({
+    attachmentId: a.id,
+    resourceTitle: a.resource.title,
+    plan: a.plan && { segments: a.plan.segments, nodes: a.plan.map.nodes },
+    segments: a.resource.understanding?.segments ?? [],
+  }));
 }
 
 export type TeachingSegment = { attachmentId: string; resourceTitle: string; index: number; segment: ResourceSegment };
@@ -71,21 +80,25 @@ export type TeachingSegment = { attachmentId: string; resourceTitle: string; ind
 const FIT_RANK = { core: 0, useful: 1 } as const;
 
 /**
- * The attached segment that best teaches a node, chosen deterministically:
- * not skipped and tagged with the node's concept; then core before useful,
- * then the most focused segment (fewest concepts), then attachment and
- * timeline order.
+ * The attached segment that best teaches a node, chosen deterministically.
+ * A segment teaches it when it isn't skipped and either is tagged with the
+ * node's id or belongs to a resource whose plan covers the node (fully or
+ * partly). Tagged segments come first; then core before useful, then the most
+ * focused tagged segment (fewest concepts), then attachment and timeline order.
  */
 export function teachingSegment(nodeId: string | null, sources: TeachingSource[]): TeachingSegment | null {
   if (!nodeId) return null;
   let best: TeachingSegment | null = null;
   let bestRank: number[] = [];
   for (const [order, src] of sources.entries()) {
+    const covered = src.plan?.nodes?.some((n) => n.id === nodeId && n.coverage !== "not-covered") ?? false;
     for (const call of src.plan?.segments ?? []) {
       if (call.fit === "skip") continue;
       const segment = src.segments[call.index];
-      if (!segment?.conceptIds.includes(nodeId)) continue;
-      const rank = [FIT_RANK[call.fit], segment.conceptIds.length, order, call.index];
+      if (!segment) continue;
+      const tagged = segment.conceptIds.includes(nodeId);
+      if (!tagged && !covered) continue;
+      const rank = tagged ? [0, FIT_RANK[call.fit], segment.conceptIds.length, order, call.index] : [1, FIT_RANK[call.fit], 0, order, call.index];
       if (!best || compare(rank, bestRank) < 0) {
         best = { attachmentId: src.attachmentId, resourceTitle: src.resourceTitle, index: call.index, segment };
         bestRank = rank;
