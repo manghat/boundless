@@ -13,7 +13,7 @@ export function WorthRevisiting({ followUps }: { followUps: DueFollowUp[] }) {
   if (!followUps.length) return null;
   return (
     <section aria-labelledby="revisit-heading">
-      <SectionHead id="revisit-heading" label="Worth revisiting" className="mb-1" />
+      <SectionHead label="Worth revisiting" className="mb-1" />
       <h2 id="revisit-heading" className="sr-only">
         Worth revisiting
       </h2>
