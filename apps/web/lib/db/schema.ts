@@ -243,6 +243,8 @@ export const gapFinds = broadly.table(
     searchedFor: jsonb("searched_for").$type<string[]>().notNull().default([]),
     checked: integer("checked").notNull().default(0),
     model: text("model"),
+    /** True while the run is still checking videos; its candidates are saved as they pass. Null once finished. */
+    inProgress: boolean("in_progress"),
     createdAt: createdAt(),
   },
   (t) => [index("gap_finds_outcome_gap").on(t.outcomeId, t.gapId, t.createdAt), index("gap_finds_attachment_gap").on(t.attachmentId, t.gapId)],

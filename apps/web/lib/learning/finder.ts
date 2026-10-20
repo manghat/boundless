@@ -160,3 +160,43 @@ export const finderJson = {
   candidate: (c: ResourceCandidate, first: boolean) => `${first ? "" : ","}${JSON.stringify(c)}`,
   close: () => "]}",
 };
+
+/** Where a run is saved as it goes. `open` returns the run's id. */
+export type FindStore = {
+  open: (run: { searchedFor: string[]; checked: number; model: string }) => Promise<string>;
+  add: (findId: string, candidate: ResourceCandidate) => Promise<void>;
+  finish: (findId: string, candidates: ResourceCandidate[]) => Promise<void>;
+};
+
+/**
+ * The stream after the search: checks race, and whatever passes is sent as it
+ * finishes. Everything is saved before it is sent — the run before it opens,
+ * each candidate before its card (so Add works the moment it appears), and
+ * the finished run before the stream closes. Kept even when nothing passed.
+ */
+export async function* findStream(input: {
+  searchedFor: string[];
+  videos: FoundVideo[];
+  model: string;
+  check: (video: FoundVideo) => Promise<ResourceCandidate | null>;
+  store: FindStore;
+}): AsyncGenerator<string> {
+  const { searchedFor, videos, store } = input;
+  const findId = await store.open({ searchedFor, checked: videos.length, model: input.model });
+  yield finderJson.open(
+    searchedFor,
+    videos.map((v) => ({ externalId: v.externalId, title: v.title })),
+  );
+  const found: ResourceCandidate[] = [];
+  const pending = new Map(videos.map((v) => [v.externalId, input.check(v).then((c) => ({ id: v.externalId, c }))]));
+  while (pending.size) {
+    const { id, c } = await Promise.race(pending.values());
+    pending.delete(id);
+    if (!c) continue;
+    await store.add(findId, c);
+    yield finderJson.candidate(c, found.length === 0);
+    found.push(c);
+  }
+  await store.finish(findId, rankCandidates(found));
+  yield finderJson.close();
+}

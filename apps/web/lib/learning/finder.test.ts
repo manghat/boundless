@@ -4,6 +4,7 @@ import {
   clock,
   finderJson,
   finderResult,
+  findStream,
   gapTargetHash,
   isStale,
   pickToCheck,
@@ -13,6 +14,7 @@ import {
   visibleCandidates,
   youTubeIdsIn,
   windowUrl,
+  type FindStore,
   type FoundVideo,
 } from "./finder";
 import type { CandidateCheck, ResourceCandidate } from "./schemas";
@@ -171,5 +173,72 @@ describe("clock / windowUrl", () => {
 
   it("opens the video at the window start", () => {
     expect(windowUrl(candidate({}))).toBe("https://www.youtube.com/watch?v=Ilg3gGewQ5U&t=190s");
+  });
+});
+
+describe("findStream", () => {
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+
+  /** A store that records every save, in order with the chunks sent. */
+  function recordingStore(log: string[], hold?: Promise<void>): FindStore {
+    return {
+      open: async ({ checked }) => (log.push(`open:${checked}`), "find_1"),
+      add: async (findId, c) => {
+        await hold;
+        log.push(`add:${findId}:${c.resource.externalId}`);
+      },
+      finish: async (findId, cs) => void log.push(`finish:${findId}:${cs.map((c) => c.resource.externalId).join(",")}`),
+    };
+  }
+
+  const videoA = { ...video, externalId: "aaaaaaaaaaa", title: "A" };
+  const videoB = { ...video, externalId: "bbbbbbbbbbb", title: "B" };
+  const passes = (v: FoundVideo, over: Partial<ResourceCandidate> = {}) => candidate({ id: `cand_${v.title}`, resource: { ...candidate({}).resource, externalId: v.externalId }, ...over });
+
+  it("saves a candidate before sending its card, while other checks are still running", async () => {
+    const log: string[] = [];
+    const slow = deferred<ResourceCandidate | null>();
+    const saved = deferred<void>();
+    const stream = findStream({
+      searchedFor: ["chain rule"],
+      videos: [videoA, videoB],
+      model: "m",
+      check: (v) => (v === videoA ? slow.promise : Promise.resolve(passes(v, { verdict: "partly" }))),
+      store: recordingStore(log, saved.promise),
+    });
+
+    expect((await stream.next()).value).toContain('"checking"');
+    expect(log).toEqual(["open:2"]);
+
+    // B passed, but its card waits until it is saved.
+    const card = stream.next();
+    let sent = false;
+    void card.then(() => (sent = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toBe(false);
+    saved.resolve();
+    expect((await card).value).toContain(videoB.externalId);
+    expect(log).toEqual(["open:2", "add:find_1:bbbbbbbbbbb"]);
+
+    // A is still being watched; nothing is finished yet.
+    slow.resolve(passes(videoA, { verdict: "closes" }));
+    expect((await stream.next()).value).toContain(videoA.externalId);
+    expect((await stream.next()).value).toBe(finderJson.close());
+    expect(log.at(-1)).toBe("finish:find_1:aaaaaaaaaaa,bbbbbbbbbbb");
+    expect((await stream.next()).done).toBe(true);
+  });
+
+  it("sends a valid result and still finishes the run when nothing passes", async () => {
+    const log: string[] = [];
+    let text = "";
+    for await (const chunk of findStream({ searchedFor: [], videos: [videoA], model: "m", check: async () => null, store: recordingStore(log) })) {
+      text += chunk;
+    }
+    expect(finderResult.parse(JSON.parse(text)).candidates).toEqual([]);
+    expect(log).toEqual(["open:1", "finish:find_1:"]);
   });
 });

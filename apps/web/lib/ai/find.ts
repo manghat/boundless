@@ -8,14 +8,14 @@ import { candidateCheckPrompt, findSearchPrompt } from "@/lib/ai/prompts";
 import { modelCandidateCheck, toCandidateCheck } from "@/lib/ai/understanding";
 import {
   CHECK_LIMIT,
-  finderJson,
+  findStream,
   MAX_CHECK_SECONDS,
   pickToCheck,
   plainQueries,
-  rankCandidates,
   toCandidate,
   youTubeIdsIn,
   type FinderResult,
+  type FindStore,
   type FoundVideo,
 } from "@/lib/learning/finder";
 import type { Calibration, ResourceCandidate } from "@/lib/learning/schemas";
@@ -24,15 +24,14 @@ import { canonicalYouTubeUrl, fetchYouTubeMeta } from "@/lib/learning/youtube";
 
 const TEXT = { "content-type": "text/plain; charset=utf-8" };
 
-export type FinderRun = { searchedFor: string[]; checked: number; model: string; candidates: ResourceCandidate[] };
-
 /**
  * The Gap-Closing Finder's pipeline, whatever it is closing — a gap from a
  * plan, or a repair with nothing attached that teaches it. Searches with
  * Gemini's Google Search grounding, keeps only YouTube videos that really
  * exist, then pre-watches a few of them with a cheap, focused check: does
  * this close the target, and where? Candidates stream in as each check
- * finishes; ones that don't help are never sent.
+ * finishes; ones that don't help are never sent. Each is saved before it is
+ * sent (see `findStream`), so it can be added straight away.
  *
  * A fresh saved run is returned as one chunk unless `refresh` is set.
  * Concurrent requests for the same `key` share one run.
@@ -43,7 +42,7 @@ export async function findResponse(input: {
   fresh: () => Promise<{ searchedFor: string[]; candidates: StoredCandidate[] } | null>;
   context: { outcomeLabel: string; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
   avoid: string[];
-  save: (run: FinderRun) => Promise<unknown>;
+  store: FindStore;
 }): Promise<Response> {
   const { key, context, avoid } = input;
 
@@ -60,9 +59,6 @@ export async function findResponse(input: {
   }
 
   const stream = sharedTextStream(key, () => {
-    const found: ResourceCandidate[] = [];
-    let searchedFor: string[] = [];
-    let checked = 0;
 
     async function check(video: FoundVideo): Promise<ResourceCandidate | null> {
       try {
@@ -97,7 +93,7 @@ export async function findResponse(input: {
         prompt: findSearchPrompt({ ...context, avoid }),
       });
       const grounding = (search.providerMetadata?.google as GoogleProviderMetadata | undefined)?.groundingMetadata;
-      searchedFor = plainQueries(grounding?.webSearchQueries ?? []);
+      const searchedFor = plainQueries(grounding?.webSearchQueries ?? []);
       const mentioned = [search.text, ...search.sources.flatMap((s) => (s.sourceType === "url" ? [s.url] : []))].join("\n");
 
       // Made-up links don't survive YouTube's own lookup.
@@ -110,29 +106,12 @@ export async function findResponse(input: {
             : [],
         )
         .slice(0, CHECK_LIMIT);
-      checked = videos.length;
 
-      yield finderJson.open(
-        searchedFor,
-        videos.map((v) => ({ externalId: v.externalId, title: v.title })),
-      );
-      const pending = new Map(videos.map((v) => [v.externalId, check(v).then((c) => ({ id: v.externalId, c }))]));
-      while (pending.size) {
-        const { id, c } = await Promise.race(pending.values());
-        pending.delete(id);
-        if (!c) continue;
-        yield finderJson.candidate(c, found.length === 0);
-        found.push(c);
-      }
-      yield finderJson.close();
+      yield* findStream({ searchedFor, videos, model: MODEL_IDS.find, check, store: input.store });
     }
 
-    return {
-      textStream: run(),
-      finish: async () => {
-        await input.save({ searchedFor, checked, model: MODEL_IDS.find, candidates: rankCandidates(found) });
-      },
-    };
+    // The run is saved as it streams; nothing is left to do once it ends.
+    return { textStream: run(), finish: async () => {} };
   });
 
   return new Response(stream, { headers: TEXT });
