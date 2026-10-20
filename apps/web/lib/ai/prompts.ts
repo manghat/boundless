@@ -3,6 +3,7 @@ import type {
   AttachmentFocus,
   Calibration,
   Challenge,
+  LedgerState,
   MapEdge,
   MapNode,
   OutcomePlan,
@@ -42,7 +43,7 @@ ${VOICE}
 `.trim();
 }
 
-export const PLAN_PROMPT_VERSION = "2.3.0";
+export const PLAN_PROMPT_VERSION = "2.4.0";
 
 const FAMILIARITY: Record<Calibration["familiarity"], string> = {
   new: "brand new to this",
@@ -68,8 +69,8 @@ export function planPrompt(input: {
   resourceTitle: string;
   understanding: ResourceUnderstanding;
   existingMap: { nodes: MapNode[]; edges: MapEdge[] };
-  /** Concepts from the learner's Concept Ledger (other outcomes), not already on this map. */
-  ledgerConcepts: { id: string; label: string }[];
+  /** Concepts from the learner's Concept Ledger: demonstrated ones are known; engaged ones only share ids. */
+  ledgerConcepts: { id: string; label: string; state: LedgerState }[];
   /** Set when the learner attached this from a Resource Candidate to close one gap. */
   focus?: AttachmentFocus | null;
 }) {
@@ -86,10 +87,19 @@ export function planPrompt(input: {
         .map((n) => `- ${n.id} (${n.role}): ${n.label}`)
         .join("\n")}\n`
     : "";
+  const shown = input.ledgerConcepts.filter((c) => c.state === "demonstrated");
+  const worked = input.ledgerConcepts.filter((c) => c.state === "engaged");
+  const list = (cs: typeof shown) => cs.map((c) => `- ${c.id}: ${c.label}`).join("\n");
   const ledger = input.ledgerConcepts.length
-    ? `\nThe learner has already worked on these concepts in other outcomes. When a map node is the same concept, use its exact id here (keep your own outcome-framed label and description); never add a node just because it is listed:\n${input.ledgerConcepts
-        .map((c) => `- ${c.id}: ${c.label}`)
-        .join("\n")}\n`
+    ? `\nThe learner's Concept Ledger. When a map node is the same concept as one listed, use its exact id (keep your own outcome-framed label and description); never add a node just because it is listed.${
+        shown.length
+          ? `\nALREADY SHOWN — the learner demonstrated these in their own words. Treat them as known, whatever the calibration says:\n${list(shown)}
+- A segment that mainly teaches a known concept leans 'skip'. Say why plainly and kindly, naming the concept and the time saved ("You've shown you know backprop. Skip these 6 minutes."). Keep it 'useful' only when it adds something new for this outcome, and say what.
+- Never raise a gap about a known concept, and never point a gap's nodeId at one.
+- The fit headline and rationale may mention what they already know when it changes how much of this is worth their time.
+- Mark coverage honestly; known concepts can stay on the map as the footing the rest builds on.`
+          : ""
+      }${worked.length ? `\nWorked on but not yet shown (not known; reuse ids only):\n${list(worked)}` : ""}\n`
     : "";
   const focused = focus
     ? `

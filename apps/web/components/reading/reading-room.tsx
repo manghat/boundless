@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useObject } from "@ai-sdk/react";
 import { repairSegmentTimes } from "@/lib/learning/timestamps";
 import { motion, useReducedMotion } from "motion/react";
-import { resourceUnderstanding, type ResourceUnderstanding } from "@/lib/learning/schemas";
+import { resourceUnderstanding, type ResourceConcept, type ResourceUnderstanding } from "@/lib/learning/schemas";
+import { familiaritySuggestion, type LedgerConcept } from "@/lib/learning/ledger";
 import { thumbnailFor, formatLength } from "@/components/desk/format";
 import { ActionBar, type BarState } from "./action-bar";
 import { CalibrationPicker, isCalibrated, type PartialCalibration } from "./calibration-picker";
@@ -43,7 +44,7 @@ const PHASE_MESSAGE: Record<Exclude<Phase, "done">, string> = {
  * to be able to do. Results stream in through useObject; a cached read arrives
  * as one chunk (we seed it, so there's no round trip).
  */
-export function ReadingRoom({ resource, existing }: { resource: ReadingResource; existing?: React.ReactNode }) {
+export function ReadingRoom({ resource, ledger = [], existing }: { resource: ReadingResource; ledger?: LedgerConcept[]; existing?: React.ReactNode }) {
   const router = useRouter();
   const reduce = useReducedMotion();
   const seeded = resource.understanding;
@@ -130,7 +131,14 @@ export function ReadingRoom({ resource, existing }: { resource: ReadingResource;
   // --- choosing an outcome ---------------------------------------------------
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [cal, setCal] = useState<PartialCalibration>({});
+  const [picked, setPicked] = useState<PartialCalibration>({});
+  // Familiarity starts from what the ledger shows, until the learner picks their own.
+  const suggestion = useMemo(
+    () => (finished ? familiaritySuggestion(concepts.filter((c): c is ResourceConcept => Boolean(c?.id && c.label && c.role)), ledger) : null),
+    [finished, concepts, ledger],
+  );
+  const cal = useMemo<PartialCalibration>(() => ({ familiarity: suggestion?.familiarity, ...picked }), [suggestion, picked]);
+  const calNotes = suggestion && cal.familiarity === suggestion.familiarity ? { familiarity: suggestion.reason } : undefined;
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
 
@@ -307,7 +315,7 @@ export function ReadingRoom({ resource, existing }: { resource: ReadingResource;
                 }
                 className="mb-5"
               />
-              <CalibrationPicker value={cal} onChange={setCal} />
+              <CalibrationPicker value={cal} onChange={setPicked} notes={calNotes} />
             </motion.section>
           )}
           {candidates.length === 0 && streaming && (

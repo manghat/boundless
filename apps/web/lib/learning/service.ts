@@ -38,7 +38,7 @@ import type {
   ResourceUnderstanding,
 } from "./schemas";
 import { canFind, gapTargetHash } from "./finder";
-import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, type LedgerEntry, type LedgerOffer } from "./ledger";
+import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, withoutKnownGaps, type LedgerEntry, type LedgerOffer } from "./ledger";
 import { focusPlan } from "./focus";
 import { deskFollowUps, followUpsToSchedule, newlyDemonstrated } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
@@ -255,8 +255,9 @@ export async function detachResource(learnerId: string, attachmentId: string) {
 
 /** Persist a generated plan and evolve the outcome's map with it. */
 export async function savePlan(learnerId: string, attachmentId: string, generated: OutcomePlan) {
-  const { attachment, outcome, resource } = await getAttachment(learnerId, attachmentId);
-  const plan = attachment.focus ? focusPlan(generated, resource.understanding?.segments ?? [], attachment.focus) : generated;
+  const [{ attachment, outcome, resource }, ledger] = await Promise.all([getAttachment(learnerId, attachmentId), listLedger(learnerId)]);
+  const focused = attachment.focus ? focusPlan(generated, resource.understanding?.segments ?? [], attachment.focus) : generated;
+  const plan = withoutKnownGaps(focused, ledger);
   const merged = mergeMaps({ nodes: outcome.mapNodes, edges: outcome.mapEdges }, plan.map);
   await db.transaction(async (tx) => {
     await tx.update(attachments).set({ plan, planForLabel: outcome.label }).where(eq(attachments.id, attachmentId));

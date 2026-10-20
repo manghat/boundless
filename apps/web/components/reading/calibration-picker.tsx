@@ -10,12 +10,22 @@ export type PartialCalibration = Partial<Calibration>;
  * Three quick taps. Native radios in pill form: arrow keys move within a
  * question, and the checked pill carries a tick, not just a tint.
  */
-export function CalibrationPicker({ value, onChange }: { value: PartialCalibration; onChange: (next: PartialCalibration) => void }) {
+export function CalibrationPicker({
+  value,
+  onChange,
+  notes,
+}: {
+  value: PartialCalibration;
+  onChange: (next: PartialCalibration) => void;
+  /** One line under a question saying why Broadly pre-filled it. */
+  notes?: Partial<Record<keyof Calibration, string>>;
+}) {
   return (
     <div className="grid gap-5">
       {CALIBRATION_QUESTIONS.map((q) => (
         <fieldset key={q.key} className="min-w-0">
           <legend className="mb-2 text-[0.8125rem] leading-snug font-medium">{q.question}</legend>
+          {notes?.[q.key] && <p className="-mt-1 mb-2 text-[0.75rem] leading-snug text-ink-soft">{notes[q.key]}</p>}
           <div className="flex flex-wrap gap-1.5">
             {q.options.map((o) => {
               const checked = value[q.key] === o.value;
