@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ClipboardPaste, Link2, Loader2, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { parseYouTubeId } from "@/lib/learning/youtube";
 import { ImportError, importResource } from "./import-resource";
@@ -137,31 +138,20 @@ export function ImportBar() {
             placeholder="Paste a YouTube link…"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "import-error" : undefined}
-            className="h-9 min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
+            className="h-9 min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
           />
           {!value && !busy && (
             <>
-              <button
-                type="button"
-                onClick={pasteFromClipboard}
-                className="hidden h-7 items-center gap-1.5 rounded-md px-2 text-[0.75rem] text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink sm:inline-flex"
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={pasteFromClipboard} className="hidden px-2 font-normal sm:inline-flex">
                 <ClipboardPaste className="size-3.5" aria-hidden /> Paste
-              </button>
-              <kbd className="hidden h-5 min-w-5 place-items-center rounded border border-rule bg-paper-sunk px-1.5 font-mono text-[0.6875rem] text-ink-faint lg:grid" aria-hidden>
+              </Button>
+              <kbd className="hidden h-5 min-w-5 place-items-center rounded border border-rule bg-paper-sunk px-1.5 font-mono text-caption text-ink-faint lg:grid" aria-hidden>
                 /
               </kbd>
             </>
           )}
         </div>
-        <button
-          type="submit"
-          disabled={busy || !value.trim()}
-          className={cn(
-            "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-ink px-4 text-[0.8125rem] font-medium text-paper",
-            "transition-[opacity,transform] duration-200 ease-[var(--ease-out-soft)] hover:bg-ink/85 active:scale-[0.98] disabled:opacity-35",
-          )}
-        >
+        <Button type="submit" size="lg" disabled={busy || !value.trim()} className="shrink-0">
           {busy ? (
             <>
               <Loader2 className="size-3.5 animate-spin" aria-hidden /> Opening…
@@ -171,10 +161,10 @@ export function ImportBar() {
               Read it with me <ArrowRight className="size-3.5 transition-transform group-focus-within/bar:translate-x-0.5" aria-hidden />
             </>
           )}
-        </button>
+        </Button>
       </form>
 
-      <div className="min-h-5 px-1 pt-2 text-[0.75rem]" aria-live="polite">
+      <div className="min-h-5 px-1 pt-2 text-small" aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
           {error ? (
             <motion.p

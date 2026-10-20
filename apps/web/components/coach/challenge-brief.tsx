@@ -38,9 +38,9 @@ export function ChallengeBrief({ challenge, nodes, nodeStates, collapsed, onTogg
         )}
       >
         <span className="eyebrow shrink-0">The challenge</span>
-        {collapsed && <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">{challenge.prompt}</span>}
+        {collapsed && <span className="min-w-0 flex-1 truncate text-body text-ink-soft">{challenge.prompt}</span>}
         {!collapsed && <span className="flex-1" />}
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-faint transition-colors group-hover:text-ink">
+        <span className="inline-flex shrink-0 items-center gap-1 text-small text-ink-faint transition-colors group-hover:text-ink">
           {collapsed ? "Show" : "Hide"}
           <ChevronDown className={cn("size-3.5 transition-transform duration-300", !collapsed && "rotate-180")} aria-hidden />
         </span>
@@ -56,13 +56,13 @@ export function ChallengeBrief({ challenge, nodes, nodeStates, collapsed, onTogg
             transition={{ duration: reduce ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <p className="font-display text-[1rem] leading-[1.45] tracking-[-0.005em] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
+            <p className="font-display text-lead leading-[1.45] tracking-[-0.005em] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
               {challenge.prompt}
             </p>
 
             <div className="mt-5">
               <p className="eyebrow">What it&rsquo;s for</p>
-              <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-ink-soft">{challenge.payoff}</p>
+              <p className="mt-1.5 text-body leading-relaxed text-ink-soft">{challenge.payoff}</p>
             </div>
 
             {inPlay.length > 0 && (
@@ -75,7 +75,7 @@ export function ChallengeBrief({ challenge, nodes, nodeStates, collapsed, onTogg
                       <li
                         key={n.id}
                         title={`${n.label} — ${STATE_LABEL[state]}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 py-1 text-[0.8125rem] text-ink"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper px-2.5 py-1 text-ui text-ink"
                       >
                         <StateGlyph state={state} className="size-3.5" />
                         {n.label}
@@ -97,7 +97,7 @@ export function ChallengeBrief({ challenge, nodes, nodeStates, collapsed, onTogg
                       initial={reduce ? false : { opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: reduce ? 0 : 0.12 + i * 0.06, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                      className="flex gap-2.5 text-[0.9375rem] leading-snug text-ink-soft"
+                      className="flex gap-2.5 text-body leading-snug text-ink-soft"
                     >
                       <svg viewBox="0 0 20 20" className="mt-[0.2rem] size-4 shrink-0" aria-hidden>
                         <circle cx="10" cy="10" r="6.5" fill="none" strokeWidth="1.5" strokeDasharray="2 2.6" strokeLinecap="round" className="stroke-ink-faint" />

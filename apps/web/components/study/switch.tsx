@@ -38,8 +38,8 @@ export function Switch({
         />
       </span>
       <span className="min-w-0">
-        <span className="block text-[0.8125rem] font-medium text-ink">{label}</span>
-        {hint && <span className="block text-[0.75rem] leading-snug text-ink-soft">{hint}</span>}
+        <span className="block text-ui font-medium text-ink">{label}</span>
+        {hint && <span className="block text-small leading-snug text-ink-soft">{hint}</span>}
       </span>
     </button>
   );

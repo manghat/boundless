@@ -56,7 +56,7 @@ function Segmented<T extends string>({
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
             className={cn(
-              "h-8 whitespace-nowrap rounded-[calc(var(--radius-control)-2px)] px-3 text-[0.8125rem] transition-colors",
+              "h-8 whitespace-nowrap rounded-[calc(var(--radius-control)-2px)] px-3 text-ui transition-colors",
               value === o.value ? "bg-ink text-paper" : "text-ink-soft hover:text-ink",
             )}
           >
@@ -228,7 +228,7 @@ export function MapPlayground() {
             Reset progress
           </Button>
           <span className="mx-1 hidden h-5 w-px bg-rule sm:block" />
-          <span className="text-[0.8125rem] text-ink-faint">
+          <span className="text-ui text-ink-faint">
             {selectedNode ? (
               <>
                 Set <strong className="font-medium text-ink">{selectedNode.label}</strong> to:
@@ -264,7 +264,7 @@ export function MapPlayground() {
             selectedId={selected}
             onSelect={setSelected}
             detailExtra={(node) => (
-              <p className="text-[0.8125rem] text-ink-faint">
+              <p className="text-ui text-ink-faint">
                 <span className="eyebrow mr-2">Slot</span>Segments that teach <em className="not-italic text-ink-soft">{node.label}</em> go here.
               </p>
             )}

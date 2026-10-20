@@ -35,7 +35,7 @@ export default async function ReadPage({ params }: Params) {
       learner={learner}
       active={{ kind: "resource", id: resource.id }}
       bar={
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] text-ink-faint">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-ui text-ink-faint">
           <Link href="/" className="inline-flex shrink-0 items-center gap-1 rounded-md transition-colors hover:text-ink">
             <ArrowLeft className="size-3.5 lg:hidden" aria-hidden />
             Desk

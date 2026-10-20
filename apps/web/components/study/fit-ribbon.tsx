@@ -242,7 +242,7 @@ export function FitRibbon({
         </AnimatePresence>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.75rem] text-ink-soft">
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-small text-ink-soft">
         <span className="inline-flex items-center gap-1.5"><FitSwatch fit="core" /> Core</span>
         <span className="inline-flex items-center gap-1.5"><FitSwatch fit="useful" /> Useful</span>
         <span className="inline-flex items-center gap-1.5"><FitSwatch fit="skip" /> Skippable</span>
@@ -257,7 +257,7 @@ export function FitRibbon({
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-1.5 w-4 rounded-full bg-living-bright" /> Watched
         </span>
-        <span className="ml-auto font-mono text-[0.6875rem] tabular-nums text-ink-faint">
+        <span className="ml-auto font-mono text-caption tabular-nums text-ink-faint">
           {formatTime(shown)} / {formatTime(span)}
         </span>
       </div>
@@ -291,7 +291,7 @@ function Tooltip({
       className="pointer-events-none absolute top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-xl bg-ink px-3 py-2.5 text-paper shadow-float"
       style={{ left }}
     >
-      <p className="flex items-center gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-paper/60">
+      <p className="flex items-center gap-1.5 font-mono text-label uppercase tracking-[0.12em] text-paper/60">
         <span>{seg.index + 1}</span>
         <span>·</span>
         <span>{FIT_COPY[seg.fit].label}</span>
@@ -302,8 +302,8 @@ function Tooltip({
           </>
         )}
       </p>
-      <p className="mt-1 text-[0.8125rem] font-medium leading-snug">{seg.title}</p>
-      <p className="mt-1 font-mono text-[0.6875rem] tabular-nums text-paper/65">
+      <p className="mt-1 text-ui font-medium leading-snug">{seg.title}</p>
+      <p className="mt-1 font-mono text-caption tabular-nums text-paper/65">
         {timeRange(seg)} · {spanWords(seg.end - seg.start)} · {watchedWords(coveredFraction(coverage, seg.start, seg.end)).toLowerCase()}
       </p>
     </motion.div>

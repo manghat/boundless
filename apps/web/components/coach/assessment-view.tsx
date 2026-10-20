@@ -99,7 +99,7 @@ export function AssessmentView(props: Props) {
           <button
             type="button"
             onClick={props.onBack}
-            className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[0.8125rem] text-ink-faint transition-colors hover:text-ink"
+            className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-ui text-ink-faint transition-colors hover:text-ink"
           >
             <ArrowLeft className="size-3.5" aria-hidden />
             Back to the conversation
@@ -108,8 +108,8 @@ export function AssessmentView(props: Props) {
           {phase === "failed" && (
             <div className="mt-6" role="alert">
               <p className="eyebrow">{error === null ? "Paused" : "Not this time"}</p>
-              <p className="display mt-2 text-[1.25rem] leading-snug">{error === null ? "Stopped there." : "I couldn\u2019t finish reading that."}</p>
-              <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">
+              <p className="display mt-2 text-display leading-snug">{error === null ? "Stopped there." : "I couldn\u2019t finish reading that."}</p>
+              <p className="mt-3 text-body leading-relaxed text-ink-soft">
                 {error === null ? "Pick it up whenever you\u2019re ready." : `${error} `}Your conversation is safe — nothing was lost.
               </p>
             </div>
@@ -120,7 +120,7 @@ export function AssessmentView(props: Props) {
           {phase !== "failed" && headline && (
             <motion.header {...rise()} className="mt-6">
               <p className="eyebrow">Here&rsquo;s my read</p>
-              <h2 className="display mt-2 text-[1.3125rem] leading-snug [text-wrap:pretty]">{headline}</h2>
+              <h2 className="display mt-2 text-display leading-snug [text-wrap:pretty]">{headline}</h2>
             </motion.header>
           )}
 
@@ -134,16 +134,16 @@ export function AssessmentView(props: Props) {
                         <motion.li key={`${d!.nodeId}-${i}`} {...rise(i)}>
                           <figure>
                             <div className="flex items-center justify-between gap-3">
-                              <figcaption className="text-[0.9375rem] font-medium text-ink">{labelOf(d!.nodeId!)}</figcaption>
+                              <figcaption className="text-body font-medium text-ink">{labelOf(d!.nodeId!)}</figcaption>
                               {d!.strength && (
-                                <span className="inline-flex shrink-0 items-center gap-2 text-[0.75rem] text-ink-soft">
+                                <span className="inline-flex shrink-0 items-center gap-2 text-small text-ink-soft">
                                   <StrengthPips strength={d!.strength} />
                                   <span className="font-mono uppercase tracking-[0.1em]">{STRENGTH_LABEL[d!.strength]}</span>
                                 </span>
                               )}
                             </div>
                             {d!.quote && (
-                              <blockquote className="display-italic mt-1.5 text-[1rem] leading-snug text-ink">
+                              <blockquote className="display-italic mt-1.5 text-lead leading-snug text-ink">
                                 <span aria-hidden className="mr-0.5 text-living">&ldquo;</span>
                                 {d!.quote}
                                 <span aria-hidden className="ml-0.5 text-living">&rdquo;</span>
@@ -154,7 +154,7 @@ export function AssessmentView(props: Props) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-[0.9375rem] leading-relaxed text-ink-soft">
+                    <p className="text-body leading-relaxed text-ink-soft">
                       Nothing to lock in just yet — and that&rsquo;s genuinely useful to know. The next step below is where I&rsquo;d go.
                     </p>
                   )}
@@ -169,12 +169,12 @@ export function AssessmentView(props: Props) {
                         <RubricGlyph status={r!.status} className="mt-0.5" />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline justify-between gap-3">
-                            <p className="text-[0.9375rem] leading-snug text-ink">{r!.criterion}</p>
+                            <p className="text-body leading-snug text-ink">{r!.criterion}</p>
                             {r!.status && (
-                              <span className="shrink-0 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-ink-soft">{RUBRIC_LABEL[r!.status]}</span>
+                              <span className="shrink-0 font-mono text-caption uppercase tracking-[0.1em] text-ink-soft">{RUBRIC_LABEL[r!.status]}</span>
                             )}
                           </div>
-                          {r!.note && <p className="mt-1 text-sm leading-relaxed text-ink-soft">{r!.note}</p>}
+                          {r!.note && <p className="mt-1 text-body leading-relaxed text-ink-soft">{r!.note}</p>}
                         </div>
                       </motion.li>
                     ))}
@@ -187,7 +187,7 @@ export function AssessmentView(props: Props) {
                   <h3 id="second-look" className="eyebrow !text-dusk">
                     Worth a second look
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                  <p className="mt-2 text-body leading-relaxed text-ink-soft">
                     Not mistakes — places where your words sketch a slightly different picture than the video drew.
                     {accepted === null
                       ? " When you’re done here, each one goes to the top of your Next up: a quick look, then a two-minute re-check."
@@ -197,16 +197,16 @@ export function AssessmentView(props: Props) {
                     {misconceptions.map((m, i) => (
                       <motion.li key={i} {...rise(i)}>
                         {m!.nodeId && (
-                          <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-dusk/40 px-2.5 py-0.5 text-xs text-dusk">
+                          <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-dusk/40 px-2.5 py-0.5 text-small text-dusk">
                             <svg viewBox="0 0 12 12" className="size-2.5" aria-hidden>
                               <circle cx="6" cy="6" r="4.5" fill="none" strokeWidth="1.2" strokeDasharray="1.8 2" className="stroke-dusk" />
                             </svg>
                             {labelOf(m!.nodeId)}
                           </p>
                         )}
-                        <p className="text-[0.9375rem] leading-relaxed text-ink">{m!.belief}</p>
+                        <p className="text-body leading-relaxed text-ink">{m!.belief}</p>
                         {m!.repair && (
-                          <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+                          <p className="mt-2 text-body leading-relaxed text-ink-soft">
                             <span className="font-medium text-ink">Try this: </span>
                             {m!.repair}
                           </p>
@@ -222,7 +222,7 @@ export function AssessmentView(props: Props) {
                   {accepted === null && followUp && <FollowUpDecision followUp={followUp} label={labelOf(followUp.nodeId)} />}
                   {accepted === null ? (
                     proposals.length > 0 && <Section title="Your map" lead={followUp ? "Anything else to move?" : "Want to move it?"}>
-                      <p className="-mt-1 mb-5 text-sm leading-relaxed text-ink-soft">
+                      <p className="-mt-1 mb-5 text-body leading-relaxed text-ink-soft">
                         These are offers, not verdicts. Only what you switch on will change.
                       </p>
                       <ul className="divide-y divide-rule-soft">
@@ -232,8 +232,8 @@ export function AssessmentView(props: Props) {
                           return (
                             <motion.li key={p.nodeId} {...rise(i)} className="flex items-start gap-4 py-4 first:pt-0 last:pb-0">
                               <div className="min-w-0 flex-1">
-                                <p className="text-[0.9375rem] font-medium text-ink">{labelOf(p.nodeId)}</p>
-                                <p className="mt-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.8125rem] text-ink-soft">
+                                <p className="text-body font-medium text-ink">{labelOf(p.nodeId)}</p>
+                                <p className="mt-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ui text-ink-soft">
                                   {from && (
                                     <>
                                       <StateGlyph state={from} className="size-3.5" />
@@ -244,11 +244,11 @@ export function AssessmentView(props: Props) {
                                   <StateGlyph state={p.to} className="size-3.5" />
                                   <span className={cn(on && "font-medium text-ink")}>{STATE_LABEL[p.to]}</span>
                                 </p>
-                                <p className="mt-2 text-sm leading-relaxed text-ink-soft">{p.reason}</p>
+                                <p className="mt-2 text-body leading-relaxed text-ink-soft">{p.reason}</p>
                               </div>
                               <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
                                 <Switch checked={on} onChange={() => onToggle(p.nodeId)} label={`Move ${labelOf(p.nodeId)} to ${STATE_LABEL[p.to]} on my map`} />
-                                <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink-faint" aria-hidden>
+                                <span className="font-mono text-label uppercase tracking-[0.1em] text-ink-faint" aria-hidden>
                                   {on ? "Add" : "Leave"}
                                 </span>
                               </div>
@@ -264,7 +264,7 @@ export function AssessmentView(props: Props) {
               )}
 
               {done && alreadyDecided && (
-                <p className="text-sm leading-relaxed text-ink-soft">You&rsquo;ve already decided what to do with this read — your map reflects it.</p>
+                <p className="text-body leading-relaxed text-ink-soft">You&rsquo;ve already decided what to do with this read — your map reflects it.</p>
               )}
 
               {assessment?.nextStep && (
@@ -272,7 +272,7 @@ export function AssessmentView(props: Props) {
                   <h3 id="next-step" className="eyebrow">
                     Where I&rsquo;d go next
                   </h3>
-                  <p className="display-italic mt-2 text-[1.0625rem] leading-snug text-ink">{assessment.nextStep}</p>
+                  <p className="display-italic mt-2 text-lead leading-snug text-ink">{assessment.nextStep}</p>
                 </motion.section>
               )}
             </div>
@@ -309,7 +309,7 @@ function Section({ title, lead, children }: { title: string; lead?: string; chil
   return (
     <section>
       <h3 className="eyebrow">{title}</h3>
-      {lead && <p className="display mt-1.5 text-[1.125rem] leading-snug">{lead}</p>}
+      {lead && <p className="display mt-1.5 text-lead leading-snug">{lead}</p>}
       <div className={lead ? "mt-3" : "mt-4"}>{children}</div>
     </section>
   );
@@ -335,7 +335,7 @@ function ReadingState() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
             transition={{ duration: 0.35, ease: EASE }}
-            className="display text-[1.125rem] leading-snug text-ink-soft"
+            className="display text-lead leading-snug text-ink-soft"
           >
             {READING_STAGES[stage]}
           </motion.p>
@@ -381,7 +381,7 @@ function FollowUpDecision({ followUp, label }: { followUp: FollowUpRead; label: 
   if (held) {
     return (
       <Section title="Worth revisiting" lead={`${label} held up.`}>
-        <p className="flex items-start gap-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+        <p className="flex items-start gap-2 text-body leading-relaxed text-ink-soft">
           <HeldUpMark size={16} className="mt-1" />
           <span>Your reasoning carried into a situation you hadn&rsquo;t seen. Mark it, and your map will show it held up.</span>
         </p>
@@ -391,7 +391,7 @@ function FollowUpDecision({ followUp, label }: { followUp: FollowUpRead; label: 
   if (!reopen) {
     return (
       <Section title="Worth revisiting" lead={`${label} stays demonstrated.`}>
-        <p className="text-[0.9375rem] leading-relaxed text-ink-soft">
+        <p className="text-body leading-relaxed text-ink-soft">
           This one didn&rsquo;t settle it either way, and that&rsquo;s fine. I&rsquo;ll bring a fresh situation back another day.
         </p>
       </Section>
@@ -402,22 +402,22 @@ function FollowUpDecision({ followUp, label }: { followUp: FollowUpRead; label: 
       <h3 id="reopen" className="eyebrow">
         Worth revisiting
       </h3>
-      <p className="display mt-1.5 text-[1.125rem] leading-snug">Give {label} another pass?</p>
-      <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">{reopen.reason}</p>
-      <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+      <p className="display mt-1.5 text-lead leading-snug">Give {label} another pass?</p>
+      <p className="mt-2 text-body leading-relaxed text-ink-soft">{reopen.reason}</p>
+      <p className="mt-2 text-body leading-relaxed text-ink-soft">
         <span className="font-medium text-ink">Try this: </span>
         {reopen.repair}
       </p>
       <div className="mt-4 flex items-start gap-4">
         <div className="min-w-0 flex-1">
-          <p className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.8125rem] text-ink-soft">
+          <p className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ui text-ink-soft">
             <StateGlyph state="demonstrated" className="size-3.5" />
             {STATE_LABEL.demonstrated}
             <ArrowRight className="size-3 text-ink-faint" aria-hidden />
             <StateGlyph state="engaged" className="size-3.5" />
             <span className={cn(followUp.reopenOn && "font-medium text-ink")}>{STATE_LABEL.engaged}</span>
           </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+          <p className="mt-1.5 text-body leading-relaxed text-ink-soft">
             {followUp.reopenOn
               ? "It moves back to engaged, with the repair at the top of your Next up. Show it again and its follow-up picks back up."
               : "Leave it off and it stays demonstrated — I\u2019ll bring a fresh situation back another day."}
@@ -425,7 +425,7 @@ function FollowUpDecision({ followUp, label }: { followUp: FollowUpRead; label: 
         </div>
         <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
           <Switch checked={followUp.reopenOn} onChange={followUp.onToggleReopen} label={`Move ${label} back to ${STATE_LABEL.engaged} on my map`} />
-          <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink-faint" aria-hidden>
+          <span className="font-mono text-label uppercase tracking-[0.1em] text-ink-faint" aria-hidden>
             {followUp.reopenOn ? "Move" : "Keep"}
           </span>
         </div>
@@ -483,24 +483,24 @@ function GrowthMoment({
       <h3 id="growth" className="eyebrow !text-living">
         {followUp?.result === "held-up" ? "Held up" : none ? "Your map" : "Done"}
       </h3>
-      <p className="display mt-2 flex items-center gap-2 text-[1.375rem] leading-snug">
+      <p className="display mt-2 flex items-center gap-2 text-display leading-snug">
         {followUp?.result === "held-up" && <HeldUpMark size={20} />}
         {title}
       </p>
-      <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">{body}</p>
+      <p className="mt-3 text-body leading-relaxed text-ink-soft">{body}</p>
       {repairCleared && (
-        <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink">That idea’s cleared up — it’s off your Next up.</p>
+        <p className="mt-3 text-body leading-relaxed text-ink">That idea’s cleared up — it’s off your Next up.</p>
       )}
       {!none && (
         <>
-          {followUp && <p className="mt-5 text-[0.9375rem] text-ink-soft">Also moved:</p>}
+          {followUp && <p className="mt-5 text-body text-ink-soft">Also moved:</p>}
           <ul className={cn(followUp ? "mt-3" : "mt-5", "space-y-3.5")}>
             {grew.map((u, i) => (
               <li key={u.nodeId} className="flex items-center gap-3.5">
                 <BloomGlyph delay={0.15 + i * 0.22} />
                 <div className="min-w-0">
-                  <p className="text-[0.9375rem] font-medium text-ink">{labelOf(u.nodeId)}</p>
-                  <p className="text-[0.8125rem] text-ink-soft">Now {STATE_LABEL[u.to].toLowerCase()}</p>
+                  <p className="text-body font-medium text-ink">{labelOf(u.nodeId)}</p>
+                  <p className="text-ui text-ink-soft">Now {STATE_LABEL[u.to].toLowerCase()}</p>
                 </div>
               </li>
             ))}
@@ -550,7 +550,7 @@ function Actions({
   if (phase === "reading") {
     return (
       <div className={cn(shell, "flex items-center justify-between gap-3")}>
-        <p className="text-[0.8125rem] text-ink-faint">Reading takes a moment — your conversation is safe.</p>
+        <p className="text-ui text-ink-faint">Reading takes a moment — your conversation is safe.</p>
         <Button size="sm" variant="ghost" onClick={onStop}>
           Stop
         </Button>
@@ -601,13 +601,13 @@ function Actions({
   return (
     <div className={shell}>
       {save === "pending" && (
-        <p className="mb-2.5 flex items-center gap-2 text-[0.8125rem] text-ink-faint" role="status">
+        <p className="mb-2.5 flex items-center gap-2 text-ui text-ink-faint" role="status">
           <span className="size-1.5 animate-breathe rounded-full bg-living" aria-hidden />
           Saving this read…
         </p>
       )}
       {save === "failed" && (
-        <p className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-ink-soft" role="alert">
+        <p className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-ui text-ink-soft" role="alert">
           I couldn&rsquo;t save this read yet, so I can&rsquo;t move your map.
           <button type="button" onClick={onRetrySave} className="font-medium text-ink underline underline-offset-4">
             Check again
@@ -615,7 +615,7 @@ function Actions({
         </p>
       )}
       {acceptError && (
-        <p className="mb-2.5 text-[0.8125rem] text-ember-deep" role="alert">
+        <p className="mb-2.5 text-ui text-ember-deep" role="alert">
           {acceptError}
         </p>
       )}

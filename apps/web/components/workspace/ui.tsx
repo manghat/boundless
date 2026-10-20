@@ -20,7 +20,7 @@ export function SectionHeader({ id, title, lede, className }: { id?: string; tit
       <h2 id={id} className="sr-only">
         {title}
       </h2>
-      {lede ? <p className="text-[0.8125rem] leading-relaxed text-ink-soft">{lede}</p> : null}
+      {lede ? <p className="text-ui leading-relaxed text-ink-soft">{lede}</p> : null}
     </div>
   );
 }
@@ -138,7 +138,7 @@ export function Disclosure({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="group inline-flex items-center gap-1.5 rounded-md text-[0.8125rem] font-medium text-ink-soft transition-colors hover:text-ink"
+        className="group inline-flex items-center gap-1.5 rounded-md text-ui font-medium text-ink-soft transition-colors hover:text-ink"
       >
         {open ? (openLabel ?? label) : label}
         <ChevronDown className={cn("size-3.5 transition-transform duration-300 ease-[var(--ease-out-soft)]", open && "rotate-180")} aria-hidden />
@@ -212,8 +212,8 @@ export function ErrorNote({
 }) {
   return (
     <div role="alert" className={cn("rounded-[var(--radius-card)] border border-danger/25 bg-danger/[0.06] px-3.5 py-3", className)}>
-      <p className="text-sm font-medium text-ink">{title}</p>
-      {children ? <p className="mt-1 text-sm leading-relaxed text-ink-soft">{children}</p> : null}
+      <p className="text-body font-medium text-ink">{title}</p>
+      {children ? <p className="mt-1 text-body leading-relaxed text-ink-soft">{children}</p> : null}
       {action ? <div className="mt-3 flex flex-wrap items-center gap-2">{action}</div> : null}
     </div>
   );

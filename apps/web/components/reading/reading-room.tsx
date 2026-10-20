@@ -221,13 +221,13 @@ export function ReadingRoom({ resource, ledger = [], existing }: { resource: Rea
             <section aria-label="What Broadly saw" className="max-w-2xl">
               {hasShape ? (
                 <>
-                  <p className="display text-[clamp(1.125rem,2vw,1.3125rem)] leading-snug font-medium text-balance">
+                  <p className="display text-display leading-snug font-medium text-balance">
                     <span className="display-italic">{oneLiner.text}</span>
                     {oneLiner.typing && <span className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.12em] animate-pulse bg-living" aria-hidden />}
                   </p>
-                  {summary.text && <p className="mt-3 text-[0.875rem] leading-relaxed text-ink-soft">{summary.text}</p>}
+                  {summary.text && <p className="mt-3 text-body leading-relaxed text-ink-soft">{summary.text}</p>}
                   {(object?.level || object?.style) && (
-                    <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-ink-soft">
+                    <p className="mt-3 flex flex-wrap items-center gap-1.5 text-caption text-ink-soft">
                       {object.level && <span className="rounded-md border border-rule-soft px-2 py-0.5 capitalize">{object.level}</span>}
                       {object.style && <span className="rounded-md border border-rule-soft px-2 py-0.5">{object.style}</span>}
                     </p>
@@ -321,7 +321,7 @@ export function ReadingRoom({ resource, ledger = [], existing }: { resource: Rea
           {candidates.length === 0 && streaming && (
             <section aria-labelledby="offers-waiting">
               <SectionHead id="offers-waiting" label="What you could do" title="Your options are on their way" />
-              <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">
+              <p className="mt-1 text-ui leading-relaxed text-ink-soft">
                 Once Broadly has watched the whole thing, it will offer a few things you could learn to do with it. You choose — and you can put it in your own
                 words.
               </p>

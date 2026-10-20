@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ExternalLink, FastForward, RotateCw, VideoOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import type { PlayerError, PlayerStatus } from "./use-youtube-player";
 
 /**
@@ -48,7 +48,7 @@ export function VideoStage({
             )}
             <div className="absolute inset-0 bg-ink/40" />
             <div className="shimmer absolute inset-0 opacity-40" />
-            <p className="relative rounded-full bg-ink/70 px-4 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-paper/90">
+            <p className="relative rounded-full bg-ink/70 px-4 py-2 font-mono text-caption uppercase tracking-[0.14em] text-paper/90">
               Getting the player ready
             </p>
           </motion.div>
@@ -59,8 +59,8 @@ export function VideoStage({
         <div role="alert" className="absolute inset-0 grid place-items-center bg-paper-sunk px-6 text-center">
           <div className="max-w-sm">
             <VideoOff className="mx-auto size-8 text-ink-faint" aria-hidden />
-            <p className="display mt-3 text-[1.125rem]">This one won’t play here.</p>
-            <p className="mt-2 text-sm text-ink-soft">
+            <p className="display mt-3 text-lead">This one won’t play here.</p>
+            <p className="mt-2 text-body text-ink-soft">
               {error?.message ?? "YouTube couldn't play this video."} Your ribbon and guidance below still work — they just can’t follow along.
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
@@ -73,7 +73,7 @@ export function VideoStage({
                 href={watchUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-rule bg-paper-raised px-3 text-[0.8125rem] font-medium transition-colors hover:border-ink-faint"
+                className={buttonClass({ variant: "secondary", size: "sm" })}
               >
                 Watch “{title.length > 28 ? `${title.slice(0, 27)}…` : title}” on YouTube <ExternalLink className="size-3.5" aria-hidden />
               </a>
@@ -95,7 +95,7 @@ export function VideoStage({
             <button
               type="button"
               onClick={skip.onSkip}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-paper px-3 text-[0.8125rem] font-medium text-ink transition-transform hover:scale-[1.03] active:scale-95"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-paper px-3 text-ui font-medium text-ink transition-transform hover:scale-[1.03] active:scale-95"
             >
               <FastForward className="size-3.5" aria-hidden />
               {skip.label}
@@ -103,7 +103,7 @@ export function VideoStage({
             <button
               type="button"
               onClick={skip.onStay}
-              className="inline-flex h-8 items-center rounded-full px-3 text-[0.8125rem] text-paper/80 transition-colors hover:text-paper"
+              className="inline-flex h-8 items-center rounded-full px-3 text-ui text-paper/80 transition-colors hover:text-paper"
             >
               I’ll watch it
             </button>

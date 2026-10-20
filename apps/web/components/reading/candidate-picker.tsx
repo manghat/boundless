@@ -79,12 +79,12 @@ export function CandidatePicker({
                 />
                 <Mark selected={selected} locked={locked} />
                 <span className="min-w-0">
-                  <span className="display block text-[0.9375rem] leading-snug font-medium text-balance">{c.label}</span>
+                  <span className="display block text-body leading-snug font-medium text-balance">{c.label}</span>
                   <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {c.support && <SupportBadge support={c.support} />}
                     {c.bloom && <BloomLens level={c.bloom} />}
                   </span>
-                  {c.payoff && <span className="mt-1.5 block text-[0.75rem] leading-relaxed text-ink-soft">{c.payoff}</span>}
+                  {c.payoff && <span className="mt-1.5 block text-small leading-relaxed text-ink-soft">{c.payoff}</span>}
                 </span>
               </label>
 
@@ -105,10 +105,10 @@ export function CandidatePicker({
               </AnimatePresence>
               {c.rationale && (
                 <details className="group/why ml-[2.125rem] pr-2 pb-3">
-                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-[0.75rem] text-ink-faint hover:text-ink [&::-webkit-details-marker]:hidden">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded text-small text-ink-faint hover:text-ink [&::-webkit-details-marker]:hidden">
                     Why this one? <ChevronDown className="size-3 transition-transform group-open/why:rotate-180" aria-hidden />
                   </summary>
-                  <p className="mt-1 text-[0.75rem] leading-relaxed text-ink-soft">{c.rationale}</p>
+                  <p className="mt-1 text-small leading-relaxed text-ink-soft">{c.rationale}</p>
                 </details>
               )}
 
@@ -135,8 +135,8 @@ export function CandidatePicker({
               <input type="radio" name={name} value={OWN_WORDS} checked={selectedId === OWN_WORDS} onChange={() => onSelect(OWN_WORDS)} className="peer sr-only" />
               <Mark selected={selectedId === OWN_WORDS} locked={false} />
               <span>
-                <span className="display-italic block text-[0.9375rem] leading-snug">Something else — in my own words</span>
-                <span className="mt-1 block text-[0.75rem] text-ink-soft">Start from what you actually want to be able to do.</span>
+                <span className="display-italic block text-body leading-snug">Something else — in my own words</span>
+                <span className="mt-1 block text-small text-ink-soft">Start from what you actually want to be able to do.</span>
               </span>
             </label>
             <AnimatePresence initial={false}>
@@ -178,11 +178,11 @@ function Mark({ selected, locked }: { selected: boolean; locked: boolean }) {
 
 function SupportBadge({ support }: { support: "supported" | "extension" }) {
   return support === "supported" ? (
-    <span className="inline-flex items-center gap-1 rounded bg-living-wash px-1.5 py-px text-[0.6875rem] font-medium text-living">
+    <span className="inline-flex items-center gap-1 rounded bg-living-wash px-1.5 py-px text-caption font-medium text-living">
       <Check className="size-3" strokeWidth={3} aria-hidden /> This video gets you there
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded border border-dashed border-dusk/60 bg-dusk-wash px-1.5 py-px text-[0.6875rem] font-medium text-dusk">
+    <span className="inline-flex items-center gap-1 rounded border border-dashed border-dusk/60 bg-dusk-wash px-1.5 py-px text-caption font-medium text-dusk">
       <ArrowUpRight className="size-3" strokeWidth={2.5} aria-hidden /> Needs more than this video
     </span>
   );
@@ -227,7 +227,7 @@ function Editor({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1 rounded text-[0.6875rem] text-ink-soft hover:text-ink"
+              className="inline-flex items-center gap-1 rounded text-caption text-ink-soft hover:text-ink"
             >
               <RotateCcw className="size-3" aria-hidden /> Use Broadly’s wording
             </button>
@@ -242,11 +242,11 @@ function Editor({
           maxLength={MAX_LABEL}
           // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus={autoFocus}
-          className="display mt-1.5 block min-h-[3.25rem] w-full resize-none rounded-lg border border-rule bg-paper-raised px-3 py-2 text-[0.9375rem] leading-snug font-medium text-ink [field-sizing:content] placeholder:font-normal placeholder:text-ink-faint focus:border-living focus:outline-none focus:ring-3 focus:ring-living/15"
+          className="display mt-1.5 block min-h-[3.25rem] w-full resize-none rounded-lg border border-rule bg-paper-raised px-3 py-2 text-body leading-snug font-medium text-ink [field-sizing:content] placeholder:font-normal placeholder:text-ink-faint focus:border-living focus:outline-none focus:ring-3 focus:ring-living/15"
         />
-        <p className="mt-1.5 flex justify-between gap-4 text-[0.6875rem] leading-snug text-ink-soft">
+        <p className="mt-1.5 flex justify-between gap-4 text-caption leading-snug text-ink-soft">
           <span>{hint}</span>
-          {left < 40 && <span className="shrink-0 font-mono text-xs text-ink-faint">{left} left</span>}
+          {left < 40 && <span className="shrink-0 font-mono text-small text-ink-faint">{left} left</span>}
         </p>
       </div>
     </motion.div>

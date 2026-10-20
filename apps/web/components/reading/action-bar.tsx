@@ -1,5 +1,6 @@
 "use client";
 import { ArrowDown, ArrowRight, Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 export type BarState =
@@ -31,50 +32,48 @@ function Left({ state }: { state: BarState }) {
   switch (state.kind) {
     case "reading":
       return (
-        <p className="flex items-center gap-2 text-[0.8125rem] text-ink-soft">
+        <p className="flex items-center gap-2 text-ui text-ink-soft">
           <span className="size-1.5 shrink-0 animate-breathe rounded-full bg-living" aria-hidden />
           <span className="truncate">{state.message}</span>
         </p>
       );
     case "stopped":
-      return <p className="text-[0.8125rem] text-ink-soft">Reading stopped before it finished.</p>;
+      return <p className="text-ui text-ink-soft">Reading stopped before it finished.</p>;
     case "error":
-      return <p role="alert" className="text-[0.8125rem] text-danger">{state.message}</p>;
+      return <p role="alert" className="text-ui text-danger">{state.message}</p>;
     default:
       return (
         <>
-          {"preview" in state && state.preview && <p className="display-italic truncate text-[0.875rem] text-ink">“{state.preview}”</p>}
-          <p className={cn("text-[0.75rem] leading-snug text-ink-soft", "preview" in state && state.preview && "mt-0.5")}>{state.message}</p>
+          {"preview" in state && state.preview && <p className="display-italic truncate text-body text-ink">“{state.preview}”</p>}
+          <p className={cn("text-small leading-snug text-ink-soft", "preview" in state && state.preview && "mt-0.5")}>{state.message}</p>
         </>
       );
   }
 }
 
 function Right({ state }: { state: BarState }) {
-  const base =
-    "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3 text-[0.8125rem] font-medium transition-[background,opacity,transform] duration-200 ease-[var(--ease-out-soft)] active:scale-[0.98]";
   if (state.kind === "reading") return null;
   if (state.kind === "stopped")
     return (
-      <button type="button" onClick={state.onRetry} className={cn(base, "bg-ink text-paper hover:bg-ink/90")}>
+      <Button type="button" onClick={state.onRetry} className="shrink-0">
         <RefreshCw className="size-3.5" aria-hidden /> Try again
-      </button>
+      </Button>
     );
   if (state.kind === "pick")
     return (
-      <button type="button" onClick={state.onGo} className={cn(base, "bg-paper-raised text-ink ring-1 ring-rule hover:ring-ink-faint")}>
+      <Button type="button" variant="secondary" onClick={state.onGo} className="shrink-0">
         See options <ArrowDown className="size-3.5" aria-hidden />
-      </button>
+      </Button>
     );
   const incomplete = state.kind === "incomplete";
   const opening = state.kind === "opening";
   return (
-    <button
+    <Button
       type="button"
       // aria-disabled (not disabled) so tapping an unfinished bar scrolls you to what's missing.
       aria-disabled={incomplete || opening}
       onClick={() => (incomplete ? ("onGo" in state ? state.onGo?.() : undefined) : opening ? undefined : state.onOpen())}
-      className={cn(base, "bg-ink text-paper hover:bg-ink/85", (incomplete || opening) && "opacity-50")}
+      className={cn("shrink-0", (incomplete || opening) && "opacity-50")}
     >
       {opening ? (
         <>
@@ -87,6 +86,6 @@ function Right({ state }: { state: BarState }) {
           Open this outcome <ArrowRight className="size-3.5" aria-hidden />
         </>
       )}
-    </button>
+    </Button>
   );
 }

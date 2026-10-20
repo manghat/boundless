@@ -29,7 +29,7 @@ export function CoverageRing({ fraction, phrase }: { fraction: number; phrase: s
       </svg>
       <div className="hidden min-w-0 md:block">
         <p className="eyebrow leading-none">In this video</p>
-        <p className="mt-0.5 truncate text-[0.75rem] leading-none text-ink-soft">{phrase}</p>
+        <p className="mt-0.5 truncate text-small leading-none text-ink-soft">{phrase}</p>
       </div>
     </div>
   );
@@ -58,7 +58,7 @@ export function StudyHeader({
       </Link>
       <div className="min-w-0 flex-1">
         <p className="eyebrow leading-none">Studying toward</p>
-        <p className="display mt-0.5 truncate text-[0.875rem] leading-tight" title={outcomeLabel}>
+        <p className="display mt-0.5 truncate text-body leading-tight" title={outcomeLabel}>
           {outcomeLabel}
         </p>
       </div>

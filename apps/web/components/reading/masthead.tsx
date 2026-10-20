@@ -50,13 +50,13 @@ export function Masthead({
             {["top-2 left-2 border-t-[1.5px] border-l-[1.5px]", "top-2 right-2 border-t-[1.5px] border-r-[1.5px]", "bottom-2 left-2 border-b-[1.5px] border-l-[1.5px]", "right-2 bottom-2 border-r-[1.5px] border-b-[1.5px]"].map((c) => (
               <span key={c} className={cn("absolute size-3 animate-breathe rounded-[2px] border-paper/90", c)} aria-hidden />
             ))}
-            <span className="absolute bottom-2 left-6 inline-flex items-center gap-1.5 rounded bg-ink/70 px-1.5 py-0.5 text-[0.625rem] font-medium text-paper backdrop-blur-sm">
+            <span className="absolute bottom-2 left-6 inline-flex items-center gap-1.5 rounded bg-ink/70 px-1.5 py-0.5 text-label font-medium text-paper backdrop-blur-sm">
               <span className="size-1.5 animate-breathe rounded-full bg-living-bright" aria-hidden /> Watching with you in mind
             </span>
           </>
         )}
         {mode === "done" && (
-          <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-paper-raised/95 px-1.5 py-0.5 text-[0.625rem] font-medium text-living">
+          <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded bg-paper-raised/95 px-1.5 py-0.5 text-label font-medium text-living">
             <Check className="size-3" strokeWidth={3} aria-hidden /> Read
           </span>
         )}
@@ -64,8 +64,8 @@ export function Masthead({
 
       <div className="min-w-0">
         <p className="eyebrow">Reading room{lengthLabel ? ` · ${lengthLabel}` : ""}</p>
-        <h1 className="display mt-1.5 text-[clamp(1.25rem,2.2vw,1.5rem)] leading-snug font-medium">{title}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[0.75rem] text-ink-soft">
+        <h1 className="display mt-1.5 text-display-lg leading-snug font-medium">{title}</h1>
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-small text-ink-soft">
           {author && <span>{author}</span>}
           <a href={url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 rounded text-ink-faint underline-offset-4 hover:text-ink hover:underline">
             Open on YouTube <ExternalLink className="size-3" aria-hidden /> <span className="sr-only">(opens in a new tab)</span>
@@ -75,7 +75,7 @@ export function Masthead({
         <Trail steps={steps} />
 
         {mode === "watching" && (
-          <div className="mt-2 min-h-[2.5rem] text-[0.8125rem] text-ink-soft">
+          <div className="mt-2 min-h-[2.5rem] text-ui text-ink-soft">
             <WatchingLine longWait={longWait} />
           </div>
         )}
@@ -88,7 +88,7 @@ function Trail({ steps }: { steps: TrailStep[] }) {
   return (
     <ol className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5" aria-label="What Broadly is doing">
       {steps.map((s) => (
-        <li key={s.key} className="inline-flex items-center gap-1.5 text-[0.75rem]" aria-current={s.state === "active" ? "step" : undefined}>
+        <li key={s.key} className="inline-flex items-center gap-1.5 text-small" aria-current={s.state === "active" ? "step" : undefined}>
           <span
             className={cn(
               "grid size-3.5 place-items-center rounded-full border-[1.5px] transition-all duration-500",
@@ -130,7 +130,7 @@ function WatchingLine({ longWait }: { longWait: boolean }) {
           {WATCHING_LINES[i]}
         </motion.p>
       </AnimatePresence>
-      {longWait && <p className="mt-1 text-[0.75rem] text-ink-faint">Longer videos take a minute or two. It’s watching the whole thing — worth the wait.</p>}
+      {longWait && <p className="mt-1 text-small text-ink-faint">Longer videos take a minute or two. It’s watching the whole thing — worth the wait.</p>}
     </>
   );
 }

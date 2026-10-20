@@ -108,7 +108,7 @@ export function AddResourceForm({
             spellCheck={false}
             placeholder={placeholder}
             aria-invalid={step.name === "error"}
-            className="h-full min-w-0 flex-1 bg-transparent text-[0.8125rem] text-ink outline-none placeholder:text-ink-faint disabled:opacity-60"
+            className="h-full min-w-0 flex-1 bg-transparent text-ui text-ink outline-none placeholder:text-ink-faint disabled:opacity-60"
           />
         </div>
         <Button type="submit" disabled={busy || !value.trim()} className="sm:w-auto">
@@ -131,7 +131,7 @@ export function AddResourceForm({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={step.thumbnailUrl} alt="" className="aspect-video h-7 rounded object-cover ring-1 ring-rule" />
               ) : null}
-              <p className="min-w-0 truncate text-[0.75rem] text-ink-soft">
+              <p className="min-w-0 truncate text-small text-ink-soft">
                 Found <span className="font-medium text-ink">{step.title}</span>. Adding it to your map…
               </p>
             </motion.div>
@@ -142,7 +142,7 @@ export function AddResourceForm({
               initial={reduce ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="mt-2 flex items-start gap-1.5 text-[0.75rem] text-living"
+              className="mt-2 flex items-start gap-1.5 text-small text-living"
             >
               <Check className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
@@ -157,7 +157,7 @@ export function AddResourceForm({
               initial={reduce ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="mt-2 text-[0.75rem] text-danger"
+              className="mt-2 text-small text-danger"
             >
               {step.message}
             </motion.p>

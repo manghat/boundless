@@ -82,8 +82,8 @@ export function GapsSection({
             <div className="flex items-start gap-3 rounded-lg border border-dashed border-dusk/40 bg-dusk-wash/40 p-4">
               <Compass className="mt-0.5 size-4 shrink-0 text-dusk" aria-hidden />
               <div>
-                <p className="display text-[1rem]">{hasPlan ? "No gaps spotted — for now." : "Gaps show up once there’s a plan."}</p>
-                <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">
+                <p className="display text-lead">{hasPlan ? "No gaps spotted — for now." : "Gaps show up once there’s a plan."}</p>
+                <p className="mt-1 text-ui leading-relaxed text-ink-soft">
                   {hasPlan
                     ? "Everything on your map has something to learn from. The real test is the challenges below — that’s where gaps tend to reveal themselves."
                     : "Once Broadly has planned a resource for your outcome, anything it can’t teach lands here with a note on where to look."}
@@ -107,7 +107,7 @@ export function GapsSection({
                 >
                   <div className="grid gap-3">
                     <div>
-                      <p className="flex items-center gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-dusk">
+                      <p className="flex items-center gap-1.5 font-mono text-label uppercase tracking-[0.14em] text-dusk">
                         {p.shown || p.coveredBy ? (
                           <Check className="size-3.5" aria-hidden />
                         ) : (
@@ -117,13 +117,13 @@ export function GapsSection({
                         )}
                         {p.shown ? "You’ve shown this" : p.coveredBy ? "Something to close it" : g.type ? GAP_TYPE_WORDS[g.type] : "A gap"}
                       </p>
-                      <h3 className="display mt-1 text-[1rem] leading-snug">{g.title}</h3>
-                      {g.description ? <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{g.description}</p> : null}
+                      <h3 className="display mt-1 text-lead leading-snug">{g.title}</h3>
+                      {g.description ? <p className="mt-1 text-ui leading-relaxed text-ink-soft">{g.description}</p> : null}
                       {p.nodeLabel && g.nodeId ? (
                         <button
                           type="button"
                           onClick={() => onSelectNode(g.nodeId!)}
-                          className="mt-1.5 rounded-md text-[0.75rem] font-medium text-dusk underline-offset-4 hover:underline"
+                          className="mt-1.5 rounded-md text-small font-medium text-dusk underline-offset-4 hover:underline"
                         >
                           Find “{p.nodeLabel}” on the map
                         </button>
@@ -132,14 +132,14 @@ export function GapsSection({
 
                     {!p.shown && p.coveredBy ? (
                       <div className="rounded-md bg-paper-raised/60 px-3 py-2.5">
-                        <p className="text-[0.8125rem] leading-relaxed text-ink">
+                        <p className="text-ui leading-relaxed text-ink">
                           You added <span className="font-medium">{p.coveredBy.title}</span> for this.{" "}
                           {p.coveredBy.planned ? "The part that closes it leads your queue." : "Broadly is planning it around the part that matters."}
                         </p>
                         {p.coveredBy.planned ? (
                           <Link
                             href={`/o/${outcomeId}/watch/${p.coveredBy.attachmentId}?t=${Math.round(p.coveredBy.window.start)}`}
-                            className="mt-1.5 inline-flex items-center gap-1 rounded-md text-[0.75rem] font-medium text-living underline-offset-4 hover:underline"
+                            className="mt-1.5 inline-flex items-center gap-1 rounded-md text-small font-medium text-living underline-offset-4 hover:underline"
                           >
                             Watch {clock(p.coveredBy.window.start)}–{clock(p.coveredBy.window.end)} <ArrowRight className="size-3" aria-hidden />
                           </Link>
@@ -152,13 +152,13 @@ export function GapsSection({
                         {g.closureTarget ? (
                           <div>
                             <p className="eyebrow">What would close it</p>
-                            <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink">{g.closureTarget}</p>
+                            <p className="mt-0.5 text-ui leading-relaxed text-ink">{g.closureTarget}</p>
                           </div>
                         ) : null}
                         {g.resourceCriteria ? (
                           <div>
                             <p className="eyebrow">Look for</p>
-                            <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink">{g.resourceCriteria}</p>
+                            <p className="mt-0.5 text-ui leading-relaxed text-ink">{g.resourceCriteria}</p>
                           </div>
                         ) : null}
                         {canFind(g) && !working ? (
@@ -196,7 +196,7 @@ export function GapsSection({
                         className="overflow-hidden"
                       >
                         <div className="pt-3">
-                          <p className="mb-2 text-[0.75rem] text-ink-soft">Paste a link to something that fits. It joins this same map — nothing is replaced.</p>
+                          <p className="mb-2 text-small text-ink-soft">Paste a link to something that fits. It joins this same map — nothing is replaced.</p>
                           <AddResourceForm
                             outcomeId={outcomeId}
                             attachedResourceIds={attachedResourceIds}

@@ -171,7 +171,7 @@ export function SegmentRibbon({
           </div>
         )}
 
-        <div className="mt-1.5 flex justify-between font-mono text-[0.625rem] text-ink-faint" aria-hidden>
+        <div className="mt-1.5 flex justify-between font-mono text-label text-ink-faint" aria-hidden>
           {ready.length === 0 ? (
             <span>0:00</span>
           ) : (
@@ -190,7 +190,7 @@ export function SegmentRibbon({
               {segmentKind(active.kind) && (
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium",
                     segmentKind(active.kind)?.tone === "show" ? "bg-ember-wash text-ember-deep" : "bg-paper-deep text-ink-soft",
                   )}
                 >
@@ -199,10 +199,10 @@ export function SegmentRibbon({
                 </span>
               )}
             </p>
-            <p className="display mt-1 text-[1rem] font-medium">{active.title ?? "…"}</p>
-            {active.summary && <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink-soft">{active.summary}</p>}
+            <p className="display mt-1 text-lead font-medium">{active.title ?? "…"}</p>
+            {active.summary && <p className="mt-0.5 text-ui leading-relaxed text-ink-soft">{active.summary}</p>}
             {active.onScreen && (
-              <p className="mt-1.5 flex items-start gap-2 text-[0.8125rem] leading-relaxed text-ink">
+              <p className="mt-1.5 flex items-start gap-2 text-ui leading-relaxed text-ink">
                 <Eye className="mt-0.5 size-3.5 shrink-0 text-ember-deep" aria-hidden />
                 <span>
                   <span className="font-medium">On screen: </span>
@@ -213,7 +213,7 @@ export function SegmentRibbon({
             {active.conceptIds.length > 0 && (
               <p className="mt-2 flex flex-wrap gap-1">
                 {active.conceptIds.slice(0, 6).map((id) => (
-                  <span key={id} className="rounded border border-rule-soft px-1.5 py-px text-[0.6875rem] text-ink-soft">
+                  <span key={id} className="rounded border border-rule-soft px-1.5 py-px text-caption text-ink-soft">
                     {conceptLabels[id] ?? id}
                   </span>
                 ))}
@@ -221,7 +221,7 @@ export function SegmentRibbon({
             )}
           </div>
         ) : (
-          <p className="max-w-md text-[0.8125rem] text-ink-faint">
+          <p className="max-w-md text-ui text-ink-faint">
             {ready.length === 0
               ? "Marking where the explaining happens, and where something is shown on screen…"
               : streaming
@@ -234,7 +234,7 @@ export function SegmentRibbon({
       </div>
 
       {ready.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-soft" aria-label="Timeline key">
+        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-soft" aria-label="Timeline key">
           {tonesPresent.map((t) => (
             <li key={t} className="inline-flex items-center gap-2">
               <span className={cn("inline-block h-2 w-4 rounded-[2px]", TONE_CLASS[t])} aria-hidden />
@@ -246,8 +246,8 @@ export function SegmentRibbon({
 
       {ready.length > 0 && (
         <details className="group mt-4 border-t border-rule-soft pt-3">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded text-[0.8125rem] text-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
-            <span className="grid size-4 place-items-center rounded border border-rule text-[0.6875rem] transition-transform group-open:rotate-45" aria-hidden>
+          <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded text-ui text-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
+            <span className="grid size-4 place-items-center rounded border border-rule text-caption transition-transform group-open:rotate-45" aria-hidden>
               +
             </span>
             Walk through all {ready.length} stretches
@@ -255,11 +255,11 @@ export function SegmentRibbon({
           <ol className="mt-2 divide-y divide-rule-soft">
             {ready.map((s) => (
               <li key={s.i} className="grid grid-cols-[3.5rem_1fr] gap-x-3 py-2">
-                <span className="pt-0.5 font-mono text-[0.6875rem] text-ink-faint">{formatTime(s.start)}</span>
+                <span className="pt-0.5 font-mono text-caption text-ink-faint">{formatTime(s.start)}</span>
                 <span>
-                  <span className="text-[0.8125rem] font-medium">{s.title}</span>
-                  {segmentKind(s.kind) && <span className="ml-2 text-[0.6875rem] text-ink-faint">{segmentKind(s.kind)!.label}</span>}
-                  {s.summary && <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-ink-soft">{s.summary}</span>}
+                  <span className="text-ui font-medium">{s.title}</span>
+                  {segmentKind(s.kind) && <span className="ml-2 text-caption text-ink-faint">{segmentKind(s.kind)!.label}</span>}
+                  {s.summary && <span className="mt-0.5 block text-small leading-relaxed text-ink-soft">{s.summary}</span>}
                 </span>
               </li>
             ))}

@@ -29,7 +29,7 @@ export function GuestGate() {
     <div className="grid min-h-dvh place-items-center">
       <div className="flex flex-col items-center gap-4 text-ink-faint">
         <BroadlyMark className="size-12 animate-breathe" />
-        <p className="text-sm">{error ?? "Opening your desk…"}</p>
+        <p className="text-body">{error ?? "Opening your desk…"}</p>
       </div>
     </div>
   );

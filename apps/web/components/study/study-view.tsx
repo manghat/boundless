@@ -366,7 +366,7 @@ export function StudyView({ data }: { data: StudyData }) {
                 hint="Jumps past parts marked skippable while you play. Seek into one yourself and it stays."
               />
 
-              <p className="hidden text-[0.6875rem] text-ink-faint lg:block">
+              <p className="hidden text-caption text-ink-faint lg:block">
                 <kbd className="rounded border border-rule bg-paper-raised px-1.5 font-mono">[</kbd>{" "}
                 <kbd className="rounded border border-rule bg-paper-raised px-1.5 font-mono">]</kbd> hop between parts.
               </p>
@@ -396,7 +396,7 @@ export function StudyView({ data }: { data: StudyData }) {
                     exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
                     className="overflow-hidden"
                   >
-                    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-ink-soft">
+                    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-soft">
                       <History className="size-3.5 text-ink-faint" aria-hidden />
                       {data.start.source === "resume"
                         ? `Picked up at ${formatTime(data.start.at)}, where you left off.`
@@ -417,26 +417,26 @@ export function StudyView({ data }: { data: StudyData }) {
               </AnimatePresence>
 
               <header className="mt-6 border-t border-rule-soft pt-5 lg:mt-5 lg:border-t-0 lg:pt-0">
-                <h1 className="display text-[clamp(1.125rem,2vw,1.375rem)] leading-snug font-medium">{resource.title}</h1>
-                <p className="mt-1 text-[0.75rem] text-ink-soft">
+                <h1 className="display text-display leading-snug font-medium">{resource.title}</h1>
+                <p className="mt-1 text-small text-ink-soft">
                   {resource.author && <span>{resource.author}</span>}
                   {resource.author && worth && <span aria-hidden> · </span>}
                   {worth && <span>{worth}</span>}
                 </p>
-                <p className="display-italic mt-3 max-w-2xl text-[1rem] leading-snug">{plan.fit.headline}</p>
+                <p className="display-italic mt-3 max-w-2xl text-lead leading-snug">{plan.fit.headline}</p>
                 <details className="group mt-2 max-w-2xl">
-                  <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-small font-medium text-ink-soft transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
                     <span className="underline underline-offset-4">Why we think so</span>
                     <span aria-hidden className="transition-transform duration-200 group-open:rotate-90">›</span>
                   </summary>
-                  <div className="mt-2 space-y-2 text-[0.8125rem] leading-relaxed text-ink-soft">
+                  <div className="mt-2 space-y-2 text-ui leading-relaxed text-ink-soft">
                     <p>{plan.fit.rationale}</p>
                     {plan.fit.salvage && <p>{plan.fit.salvage}</p>}
                     <p className="eyebrow">{CONFIDENCE_WORDS[plan.fit.confidence]}</p>
                   </div>
                 </details>
                 {attachment.planStale && (
-                  <p className="mt-3 max-w-2xl text-[0.75rem] text-ink-soft">
+                  <p className="mt-3 max-w-2xl text-small text-ink-soft">
                     This plan was made for your earlier wording of the outcome.{" "}
                     <Link href={`/o/${outcome.id}`} className="font-medium text-ink underline underline-offset-4 hover:text-living">
                       Refresh it from your workspace

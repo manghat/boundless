@@ -477,19 +477,20 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
         <PlanRunner key={job.key} job={job} onUpdate={onUpdate} />
       ))}
 
-      <div className="shrink-0 border-b border-rule-soft px-4 py-4 sm:px-6">
-        <OutcomeHero
-          outcomeId={outcome.id}
-          label={label}
-          origin={outcome.origin}
-          calibration={outcome.calibration}
-          onRefined={(next) => {
-            setPendingLabel(next);
-            router.refresh();
-          }}
-        />
-
-        <PipelineStrip runs={stripRuns} unconfirmed={unconfirmed} onCheckAgain={() => setCheckNonce((n) => n + 1)} />
+      <div className="relative z-20 shrink-0 border-b border-rule-soft px-4 py-2 sm:px-6">
+        <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2 lg:flex-nowrap">
+          <OutcomeHero
+            outcomeId={outcome.id}
+            label={label}
+            origin={outcome.origin}
+            calibration={outcome.calibration}
+            onRefined={(next) => {
+              setPendingLabel(next);
+              router.refresh();
+            }}
+          />
+          <PipelineStrip runs={stripRuns} unconfirmed={unconfirmed} onCheckAgain={() => setCheckNonce((n) => n + 1)} />
+        </div>
 
         <AnimatePresence initial={false}>
           {staleEntries.length > 1 && !busy ? (
@@ -500,12 +501,12 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-ember-wash px-3 py-2">
-                <p className="min-w-0 flex-1 text-[0.8125rem] text-ink">
+              <div className="mt-1.5 mb-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-ember-wash py-1 pr-1 pl-3">
+                <p className="min-w-0 flex-1 text-small text-ink lg:truncate">
                   <span className="font-medium">{staleEntries.length} plans were made for your earlier wording.</span> Refresh when you’d like them to
                   reflect your new words.
                 </p>
-                <Button size="sm" variant="secondary" onClick={() => staleEntries.forEach((e) => refreshPlan(e.attachment.id))}>
+                <Button size="sm" variant="secondary" className="h-6" onClick={() => staleEntries.forEach((e) => refreshPlan(e.attachment.id))}>
                   <RefreshCw className="size-3" aria-hidden /> Refresh them all
                 </Button>
               </div>
@@ -559,12 +560,12 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                 tabIndex={tab === t.key ? 0 : -1}
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "relative inline-flex h-10 items-center gap-1.5 px-2 text-[0.8125rem] transition-colors",
+                  "relative inline-flex h-10 items-center gap-1.5 px-2 text-ui transition-colors",
                   tab === t.key ? "font-medium text-ink" : "text-ink-faint hover:text-ink",
                 )}
               >
                 {t.label}
-                {t.count ? <span className="font-mono text-[0.625rem] text-ink-faint">{t.count}</span> : null}
+                {t.count ? <span className="font-mono text-label text-ink-faint">{t.count}</span> : null}
                 {tab === t.key ? <span aria-hidden className="absolute inset-x-1.5 -bottom-px h-0.5 rounded-full bg-ink" /> : null}
               </button>
             ))}

@@ -123,7 +123,7 @@ export function CandidateFinder({
   if (!started && !fresh) {
     return (
       <div className="space-y-1.5">
-        {stale ? <p className="text-[0.75rem] text-ink-faint">Broadly looked for an earlier version of this {target.noun}. Its target has moved since.</p> : null}
+        {stale ? <p className="text-small text-ink-faint">Broadly looked for an earlier version of this {target.noun}. Its target has moved since.</p> : null}
         <Button size="sm" variant="secondary" onClick={() => find(stale)}>
           <Search className="size-3.5" aria-hidden />
           {stale ? "Look again for this" : "Find something for this"}
@@ -135,14 +135,14 @@ export function CandidateFinder({
   return (
     <div className="space-y-2.5" aria-live="polite" aria-busy={searching}>
       {searching && !shown.length ? (
-        <div className="flex items-start gap-2 text-[0.8125rem] text-ink-soft">
+        <div className="flex items-start gap-2 text-ui text-ink-soft">
           <Pulse className="mt-1.5" />
           <div className="min-w-0">
             <p>{checking.length ? `Watching ${checking.length === 1 ? "one video" : `${checking.length} videos`} for the part that ${target.noun === "gap" ? "closes this gap" : "teaches this"}…` : "Searching for videos that fit…"}</p>
             {checking.length ? (
               <ul className="mt-1 space-y-0.5">
                 {checking.map((t) => (
-                  <li key={t} className="truncate text-[0.75rem] text-ink-faint">
+                  <li key={t} className="truncate text-small text-ink-faint">
                     {t}
                   </li>
                 ))}
@@ -180,17 +180,17 @@ export function CandidateFinder({
       ) : null}
 
       {searching && shown.length ? (
-        <p className="flex items-center gap-2 text-[0.75rem] text-ink-faint">
+        <p className="flex items-center gap-2 text-small text-ink-faint">
           <Pulse /> Still watching {checking.length > 1 ? "the others" : "one more"}…
         </p>
       ) : null}
 
       {finished && !shown.length ? (
         <div className="rounded-md bg-paper-raised/60 px-3 py-2.5">
-          <p className="text-[0.8125rem] font-medium text-ink">Couldn’t find a good one yet. Here’s what to search for.</p>
-          <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{target.resourceCriteria}</p>
+          <p className="text-ui font-medium text-ink">Couldn’t find a good one yet. Here’s what to search for.</p>
+          <p className="mt-1 text-ui leading-relaxed text-ink-soft">{target.resourceCriteria}</p>
           {searchedFor.length ? (
-            <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[0.75rem]">
+            <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-small">
               {searchedFor.map((q) => (
                 <a
                   key={q}
@@ -221,7 +221,7 @@ export function CandidateFinder({
       ) : null}
 
       {finished && !searching ? (
-        <Button size="sm" variant="quiet" onClick={() => find(true)} className="px-0">
+        <Button size="sm" variant="ghost" onClick={() => find(true)} className="-ml-2.5">
           <RefreshCw className="size-3" aria-hidden /> Look again
         </Button>
       ) : null}
@@ -279,22 +279,22 @@ function CandidateRow({
         <a href={windowUrl(c)} target="_blank" rel="noreferrer" className="group relative block self-start overflow-hidden rounded-md" aria-label={`Open ${c.resource.title} at ${clock(c.window.start)} on YouTube`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={c.resource.thumbnailUrl} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-          <span className="absolute right-1 bottom-1 rounded bg-ink/80 px-1 font-mono text-[0.625rem] text-paper">{span}</span>
+          <span className="absolute right-1 bottom-1 rounded bg-ink/80 px-1 font-mono text-label text-paper">{span}</span>
         </a>
         <div className="min-w-0">
           {verdict ? (
-            <p className={cn("font-mono text-[0.625rem] uppercase tracking-[0.14em]", verdict.className)}>
+            <p className={cn("font-mono text-label uppercase tracking-[0.14em]", verdict.className)}>
               {verdict.words} <span className="text-ink-faint normal-case tracking-normal">· {CONFIDENCE_WORDS[c.confidence]}</span>
             </p>
           ) : null}
-          <p className="display mt-0.5 text-[0.9375rem] leading-snug">{c.headline}</p>
-          <p className="mt-1 truncate text-[0.75rem] text-ink-soft">
+          <p className="display mt-0.5 text-body leading-snug">{c.headline}</p>
+          <p className="mt-1 truncate text-small text-ink-soft">
             <span className="font-medium text-ink">{c.resource.title}</span>
             {c.resource.author ? <span className="text-ink-faint"> · {c.resource.author}</span> : null}
           </p>
-          <p className="font-mono text-[0.6875rem] text-ink-faint">Watch {span}</p>
+          <p className="font-mono text-caption text-ink-faint">Watch {span}</p>
           <Disclosure label="Why this one" className="mt-1">
-            <div className="space-y-1 text-[0.75rem] leading-relaxed text-ink-soft">
+            <div className="space-y-1 text-small leading-relaxed text-ink-soft">
               <p>{c.provenance}</p>
               <p className="text-ink-faint">
                 {published(c.freshness.publishedAt)} — {PACE_WORDS[c.freshness.pace]}.{c.freshness.note ? ` ${c.freshness.note}` : ""}
@@ -310,12 +310,12 @@ function CandidateRow({
               <Plus className="size-3" aria-hidden />
               {busy === "attach" ? "Adding…" : `Add it for this ${noun}`}
             </Button>
-            <Button size="sm" variant="quiet" onClick={() => act("dismiss")} disabled={Boolean(busy)}>
+            <Button size="sm" variant="ghost" onClick={() => act("dismiss")} disabled={Boolean(busy)}>
               {busy === "dismiss" ? "Setting aside…" : "Not for me"}
             </Button>
           </div>
           {error ? (
-            <p role="alert" className="mt-1.5 text-[0.75rem] text-danger">
+            <p role="alert" className="mt-1.5 text-small text-danger">
               {error}
             </p>
           ) : null}
@@ -341,7 +341,7 @@ function CandidateRow({
                   className="size-full"
                 />
               </div>
-              <p className="mt-1.5 text-[0.75rem] text-ink-faint">Plays {span}, then stops. Nothing is added until you say so.</p>
+              <p className="mt-1.5 text-small text-ink-faint">Plays {span}, then stops. Nothing is added until you say so.</p>
             </div>
           </motion.div>
         ) : null}

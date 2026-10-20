@@ -47,7 +47,7 @@ export function MapLegend({
   const types = EDGE_ORDER.filter((t) => edgeTypes.includes(t));
 
   return (
-    <div className="mt-3 text-[0.8125rem] text-ink-soft">
+    <div className="mt-3 text-ui text-ink-soft">
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="How to read the map">
         {STATE_ORDER.map((s) => (
           <li key={s} className="flex items-center gap-1.5">

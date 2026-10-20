@@ -62,11 +62,11 @@ export function FollowUpOpener({
         <div className="min-w-0 flex-1">
           <p className="eyebrow">Worth revisiting · {followUp.nodeLabel}</p>
           {error ? (
-            <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-soft">{friendlyError(error, "I couldn't set up a new situation just now. Try again?")}</p>
+            <p className="mt-2 text-ui leading-relaxed text-ink-soft">{friendlyError(error, "I couldn't set up a new situation just now. Try again?")}</p>
           ) : (
             <>
-              <p className="display mt-2 text-[0.9375rem] font-medium leading-snug">{object?.title ?? "Setting up a new situation…"}</p>
-              {object?.prompt ? <p className="mt-1.5 line-clamp-4 text-[0.75rem] leading-relaxed text-ink-soft">{object.prompt}</p> : <SkeletonLines lines={2} className="mt-2" label="Setting up a new situation" />}
+              <p className="display mt-2 text-body font-medium leading-snug">{object?.title ?? "Setting up a new situation…"}</p>
+              {object?.prompt ? <p className="mt-1.5 line-clamp-4 text-small leading-relaxed text-ink-soft">{object.prompt}</p> : <SkeletonLines lines={2} className="mt-2" label="Setting up a new situation" />}
             </>
           )}
         </div>

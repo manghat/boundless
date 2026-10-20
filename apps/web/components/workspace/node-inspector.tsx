@@ -77,13 +77,13 @@ export function NodeInspector({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-x-1.5 text-[0.6875rem] text-ink-faint">
+                <p className="flex flex-wrap items-center gap-x-1.5 text-caption text-ink-faint">
                   <StateMark state={state} />
                   <span className="text-ink-soft">{STATE_WORDS[state]}</span>
                   {node.coverage === "not-covered" ? <span>· not covered by anything you’ve added</span> : node.coverage === "partial" ? <span>· partly covered</span> : null}
                 </p>
-                <p className="display mt-1 text-[1rem]">{node.label}</p>
-                {node.description ? <p className="mt-0.5 text-[0.75rem] leading-relaxed text-ink-soft">{node.description}</p> : null}
+                <p className="display mt-1 text-lead">{node.label}</p>
+                {node.description ? <p className="mt-0.5 text-small leading-relaxed text-ink-soft">{node.description}</p> : null}
               </div>
               <button
                 type="button"
@@ -98,7 +98,7 @@ export function NodeInspector({
             {carryOver ? (
               <CarryOverOffer key={carryOver.conceptId} offer={carryOver} onAccept={() => onCarryOver(carryOver.conceptId)} />
             ) : carriedFrom ? (
-              <p className="mt-2 text-[0.75rem] leading-relaxed text-ink-soft">
+              <p className="mt-2 text-small leading-relaxed text-ink-soft">
                 Counted from{" "}
                 <Link href={`/o/${carriedFrom.outcomeId}`} className="text-ink underline-offset-4 hover:text-living hover:underline">
                   ‘{carriedFrom.outcomeLabel}’
@@ -108,14 +108,14 @@ export function NodeInspector({
             ) : null}
 
             {heldUp ? (
-              <p className="mt-2 flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-ink-soft">
+              <p className="mt-2 flex items-start gap-1.5 text-small leading-relaxed text-ink-soft">
                 <HeldUpMark size={13} className="mt-0.5" />
                 <span>{heldUpLine(heldUp.round)}</span>
               </p>
             ) : null}
 
             {gap ? (
-              <p className="mt-2 rounded-md bg-dusk-wash px-2.5 py-1.5 text-[0.75rem] leading-relaxed text-ink">
+              <p className="mt-2 rounded-md bg-dusk-wash px-2.5 py-1.5 text-small leading-relaxed text-ink">
                 <span className="font-medium">Still open:</span> {gap.title}.{" "}
                 {gap.closureTarget ? <span className="text-ink-soft">{gap.closureTarget}</span> : null}
               </p>
@@ -129,15 +129,15 @@ export function NodeInspector({
                     <li key={`${entry.attachment.id}-${call.index}`}>
                       <Link
                         href={`/o/${outcomeId}/watch/${entry.attachment.id}?t=${Math.round(seg.start)}`}
-                        className="group flex items-center gap-2.5 rounded-md py-2 text-[0.8125rem] transition-colors hover:text-living"
+                        className="group flex items-center gap-2.5 rounded-md py-2 text-ui transition-colors hover:text-living"
                       >
-                        <span className="w-9 shrink-0 font-mono text-[0.6875rem] text-ink-faint">{formatTime(seg.start)}</span>
+                        <span className="w-9 shrink-0 font-mono text-caption text-ink-faint">{formatTime(seg.start)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="font-medium">{seg.title}</span>
-                          <span className={cn("ml-2 text-xs", call.fit === "core" ? "text-living" : "text-ember-deep")}>
+                          <span className={cn("ml-2 text-small", call.fit === "core" ? "text-living" : "text-ember-deep")}>
                             {call.fit === "core" ? "Core" : "Useful"}
                           </span>
-                          {entries.length > 1 ? <span className="block truncate text-xs text-ink-faint">{entry.attachment.resource.title}</span> : null}
+                          {entries.length > 1 ? <span className="block truncate text-small text-ink-faint">{entry.attachment.resource.title}</span> : null}
                         </span>
                         <ArrowUpRight className="size-4 shrink-0 text-ink-faint transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
                       </Link>
@@ -145,7 +145,7 @@ export function NodeInspector({
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-[0.75rem] leading-relaxed text-ink-soft">
+                <p className="mt-1 text-small leading-relaxed text-ink-soft">
                   Nothing you’ve added teaches this directly yet.
                   {gap?.resourceCriteria ? " The pocket below says what kind of resource would." : ""}
                 </p>
@@ -159,7 +159,7 @@ export function NodeInspector({
                     key={challenge.id}
                     type="button"
                     onClick={() => onOpenChallenge(challenge, attachmentId)}
-                    className="rounded-md border border-rule bg-paper px-2.5 py-1 text-[0.75rem] font-medium text-ink transition-colors hover:border-living hover:text-living"
+                    className="rounded-md border border-rule bg-paper px-2.5 py-1 text-small font-medium text-ink transition-colors hover:border-living hover:text-living"
                   >
                     Show it: {challenge.title}
                   </button>
@@ -168,7 +168,7 @@ export function NodeInspector({
             ) : null}
           </motion.div>
         ) : (
-          <motion.p key="hint" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="px-1 text-[0.8125rem] text-ink-faint">
+          <motion.p key="hint" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="px-1 text-ui text-ink-faint">
             Tap an idea on the map to see where it’s taught.
           </motion.p>
         )}
@@ -180,7 +180,7 @@ export function NodeInspector({
 function CarryOverOffer({ offer, onAccept }: { offer: LedgerOffer; onAccept: () => Promise<void> }) {
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
   return (
-    <div className="mt-2 rounded-md bg-living-wash px-2.5 py-2 text-[0.75rem] leading-relaxed text-ink">
+    <div className="mt-2 rounded-md bg-living-wash px-2.5 py-2 text-small leading-relaxed text-ink">
       <p>You showed this in ‘{offer.outcomeLabel}’. Count it here?</p>
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
         <Button

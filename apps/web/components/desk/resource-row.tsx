@@ -24,16 +24,16 @@ export function ResourceRow({ resource, mapCount, index }: { resource: Resource;
             className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
           />
           {length && (
-            <span className="absolute right-1 bottom-1 rounded-sm bg-ink/80 px-1 font-mono text-[0.625rem] text-paper">{length}</span>
+            <span className="absolute right-1 bottom-1 rounded-sm bg-ink/80 px-1 font-mono text-label text-paper">{length}</span>
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="line-clamp-1 text-[0.8125rem] leading-snug font-medium group-hover:text-living">{resource.title}</span>
-          <span className="text-[0.6875rem] text-ink-faint">
+          <span className="line-clamp-1 text-ui leading-snug font-medium group-hover:text-living">{resource.title}</span>
+          <span className="text-caption text-ink-faint">
             {resource.author ? `${resource.author} · ` : ""}
             {timeAgo(resource.createdAt)}
           </span>
-          {oneLiner && <span className="line-clamp-1 text-[0.75rem] leading-snug text-ink-soft">{oneLiner}</span>}
+          {oneLiner && <span className="line-clamp-1 text-small leading-snug text-ink-soft">{oneLiner}</span>}
           <StatusLine status={resource.status} mapCount={mapCount} />
         </span>
       </Link>
@@ -42,7 +42,7 @@ export function ResourceRow({ resource, mapCount, index }: { resource: Resource;
 }
 
 function StatusLine({ status, mapCount }: { status: Resource["status"]; mapCount: number }) {
-  const base = "mt-0.5 inline-flex items-center gap-1.5 text-[0.6875rem]";
+  const base = "mt-0.5 inline-flex items-center gap-1.5 text-caption";
   if (status === "failed") {
     return (
       <span className={cn(base, "text-danger")}>
