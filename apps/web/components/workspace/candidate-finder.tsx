@@ -258,11 +258,11 @@ function CandidateRow({
         <a href={windowUrl(c)} target="_blank" rel="noreferrer" className="group relative block self-start overflow-hidden rounded-md" aria-label={`Open ${c.resource.title} at ${clock(c.window.start)} on YouTube`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={c.resource.thumbnailUrl} alt="" loading="lazy" className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
-          <span className="absolute right-1 bottom-1 rounded bg-ink/80 px-1 font-mono text-[0.5625rem] text-paper">{span}</span>
+          <span className="absolute right-1 bottom-1 rounded bg-ink/80 px-1 font-mono text-[0.625rem] text-paper">{span}</span>
         </a>
         <div className="min-w-0">
           {verdict ? (
-            <p className={cn("font-mono text-[0.5625rem] uppercase tracking-[0.14em]", verdict.className)}>
+            <p className={cn("font-mono text-[0.625rem] uppercase tracking-[0.14em]", verdict.className)}>
               {verdict.words} <span className="text-ink-faint normal-case tracking-normal">· {CONFIDENCE_WORDS[c.confidence]}</span>
             </p>
           ) : null}
