@@ -1,0 +1,155 @@
+/**
+ * Pure Repair Activity logic. No IO — safe to use on server and client.
+ *
+ * A suspected misconception the learner accepted becomes a repair: first a
+ * look at the segment that best teaches the idea, then a two-minute re-check.
+ * Repairs are about revising an idea, never about having been wrong.
+ */
+import type { EvidenceAssessment, OutcomePlan, QueueItem, ResourceSegment, SegmentFit } from "./schemas";
+
+export type RepairLike = { id: string; nodeId: string | null; belief: string; activity: string };
+
+/** At most this many repairs come out of one accepted read, so the queue never fills with them. */
+export const MAX_REPAIRS_PER_READ = 3;
+
+const sameBelief = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * The misconceptions from an accepted read that should become new repairs:
+ * one open repair per node is enough, nodeless ones are deduped by belief,
+ * and empty entries are dropped.
+ */
+export function repairsToCreate(
+  misconceptions: EvidenceAssessment["misconceptions"],
+  open: Pick<RepairLike, "nodeId" | "belief">[],
+): EvidenceAssessment["misconceptions"] {
+  const taken = [...open];
+  const out: EvidenceAssessment["misconceptions"] = [];
+  for (const m of misconceptions) {
+    if (out.length >= MAX_REPAIRS_PER_READ) break;
+    if (!m.belief.trim() || !m.repair.trim()) continue;
+    const dup = m.nodeId ? taken.some((r) => r.nodeId === m.nodeId) : taken.some((r) => !r.nodeId && sameBelief(r.belief, m.belief));
+    if (dup) continue;
+    taken.push({ nodeId: m.nodeId, belief: m.belief });
+    out.push(m);
+  }
+  return out;
+}
+
+/**
+ * Whether a re-check read clears its repair. With a node, the read must show it
+ * solidly; without one, the read must show something and raise no fresh suspicion.
+ */
+export function recheckClears(repair: Pick<RepairLike, "nodeId">, assessment: EvidenceAssessment): boolean {
+  if (repair.nodeId) {
+    return assessment.demonstrated.some((d) => d.nodeId === repair.nodeId && (d.strength === "solid" || d.strength === "strong"));
+  }
+  return assessment.misconceptions.length === 0 && assessment.rubric.some((r) => r.status === "shown");
+}
+
+// ---------------------------------------------------------------------------
+// Where a repair sends the learner first
+// ---------------------------------------------------------------------------
+
+export type TeachingSource = {
+  attachmentId: string;
+  resourceTitle: string;
+  /** Only segment fits are read, so a plan that is still streaming is fine. */
+  plan: { segments: { index: number; fit: SegmentFit }[] } | null;
+  segments: ResourceSegment[];
+};
+
+/** Attachments as the server loads them, seen as places a node might be taught. */
+export function teachingSourcesOf(
+  attachments: { id: string; plan: Pick<OutcomePlan, "segments"> | null; resource: { title: string; understanding: { segments: ResourceSegment[] } | null } }[],
+): TeachingSource[] {
+  return attachments.map((a) => ({ attachmentId: a.id, resourceTitle: a.resource.title, plan: a.plan, segments: a.resource.understanding?.segments ?? [] }));
+}
+
+export type TeachingSegment = { attachmentId: string; resourceTitle: string; index: number; segment: ResourceSegment };
+
+const FIT_RANK = { core: 0, useful: 1 } as const;
+
+/**
+ * The attached segment that best teaches a node, chosen deterministically:
+ * not skipped and tagged with the node's concept; then core before useful,
+ * then the most focused segment (fewest concepts), then attachment and
+ * timeline order.
+ */
+export function teachingSegment(nodeId: string | null, sources: TeachingSource[]): TeachingSegment | null {
+  if (!nodeId) return null;
+  let best: TeachingSegment | null = null;
+  let bestRank: number[] = [];
+  for (const [order, src] of sources.entries()) {
+    for (const call of src.plan?.segments ?? []) {
+      if (call.fit === "skip") continue;
+      const segment = src.segments[call.index];
+      if (!segment?.conceptIds.includes(nodeId)) continue;
+      const rank = [FIT_RANK[call.fit], segment.conceptIds.length, order, call.index];
+      if (!best || compare(rank, bestRank) < 0) {
+        best = { attachmentId: src.attachmentId, resourceTitle: src.resourceTitle, index: call.index, segment };
+        bestRank = rank;
+      }
+    }
+  }
+  return best;
+}
+
+function compare(a: number[], b: number[]) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return 0;
+}
+
+// ---------------------------------------------------------------------------
+// The queue
+// ---------------------------------------------------------------------------
+
+/** Re-checks are deliberately short. */
+export const RECHECK_MINUTES = 2;
+
+export type RepairQueueItem = QueueItem & { kind: "repair"; repairId: string; step: "look" | "recheck"; attachmentId: string | null };
+
+/** A repair's queue steps: the teaching segment (when one exists), then the re-check. */
+export function repairQueueItems(repair: Pick<RepairLike, "id" | "nodeId" | "activity">, nodeLabel: string | null, teaching: TeachingSegment | null): RepairQueueItem[] {
+  const idea = nodeLabel ?? "this idea";
+  const nodeIds = repair.nodeId ? [repair.nodeId] : [];
+  const items: RepairQueueItem[] = [];
+  if (teaching) {
+    items.push({
+      id: `${repair.id}:look`,
+      kind: "repair",
+      repairId: repair.id,
+      step: "look",
+      attachmentId: teaching.attachmentId,
+      title: `Take another look at ${idea}`,
+      why: repair.activity,
+      segmentIndex: teaching.index,
+      nodeIds,
+      gapId: null,
+      challengeId: null,
+      minutes: Math.max(1, Math.round((teaching.segment.end - teaching.segment.start) / 60)),
+    });
+  }
+  items.push({
+    id: `${repair.id}:recheck`,
+    kind: "repair",
+    repairId: repair.id,
+    step: "recheck",
+    attachmentId: teaching?.attachmentId ?? null,
+    title: `Put ${idea} in your own words`,
+    why: teaching
+      ? "A two-minute chat to try the refreshed idea out loud."
+      : `${repair.activity} Then a two-minute chat to try it out loud.`,
+    segmentIndex: null,
+    nodeIds,
+    gapId: null,
+    challengeId: repair.id,
+    minutes: RECHECK_MINUTES,
+  });
+  return items;
+}
+
+/** Open repairs lead the queue; the plan's own steps follow in their order. */
+export function withRepairsFirst<T>(repairItems: T[], planItems: T[]): T[] {
+  return [...repairItems, ...planItems];
+}

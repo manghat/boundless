@@ -5,7 +5,7 @@ import { db, evidence } from "@/lib/db";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { progressState } from "@/lib/learning/schemas";
-import { acceptProgress, getOutcome, LearningError } from "@/lib/learning/service";
+import { acceptProgress, getOutcome, LearningError, settleRepairs } from "@/lib/learning/service";
 import { applicableUpdates, normalizeAssessment } from "@/components/coach/assessment";
 
 const body = z.object({
@@ -15,7 +15,9 @@ const body = z.object({
 /**
  * The learner accepts some (or none) of the proposed map updates. Only updates
  * the stored assessment actually proposed — and that move a node forward —
- * are applied, whatever the client sends.
+ * are applied, whatever the client sends. Accepting the read also settles
+ * Repair Activities: its suspected misconceptions become repairs, and a
+ * re-check that shows its node clears the repair it came from.
  */
 export const POST = route(async (req: Request, ctx: { params: Promise<{ evidenceId: string }> }) => {
   const learner = await requireLearner();
@@ -31,5 +33,14 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ evidence
   const assessment = row.assessment ? normalizeAssessment(row.assessment, new Set(outcome.mapNodes.map((n) => n.id))) : undefined;
   const accepted = applicableUpdates(parsed.data.updates, assessment, outcome.progress);
   const progress = await acceptProgress(learner.id, evidenceId, accepted);
-  return NextResponse.json({ progress, accepted });
+  const repairs = assessment
+    ? await settleRepairs(learner.id, {
+        outcomeId: outcome.id,
+        evidenceId,
+        challengeId: row.challengeId,
+        source: row.challengeSource ?? "plan",
+        assessment,
+      })
+    : null;
+  return NextResponse.json({ progress, accepted, repairs });
 });

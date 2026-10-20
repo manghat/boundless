@@ -50,6 +50,7 @@ export const POST = route(async (req: Request) => {
       nodes: ctx.nodes,
       resourceTitle: ctx.resource?.title ?? null,
       segmentContext,
+      guidance: ctx.guidance,
     }),
     messages: turns,
     providerOptions: googleOptions({ thinkingConfig: { thinkingLevel: "low" } }),

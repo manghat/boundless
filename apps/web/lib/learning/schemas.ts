@@ -329,6 +329,12 @@ export type AttachmentFocus = z.infer<typeof attachmentFocus>;
 // Persisted learner-owned state (not AI generated)
 // ---------------------------------------------------------------------------
 
+/** A Repair Activity is open until a re-check shows the node, or the learner says it's cleared up. */
+export const repairStatus = z.enum(["open", "cleared"]);
+export type RepairStatus = z.infer<typeof repairStatus>;
+export const repairClearedBy = z.enum(["recheck", "learner"]);
+export type RepairClearedBy = z.infer<typeof repairClearedBy>;
+
 /** nodeId -> current progress state + the evidence that moved it */
 export const mapProgress = z.record(
   z.string(),

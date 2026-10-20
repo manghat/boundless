@@ -1,6 +1,7 @@
 import type {
   AttachmentFocus,
   Calibration,
+  Challenge,
   CoverageRanges,
   EvidenceAssessment,
   MapEdge,
@@ -66,6 +67,15 @@ export type WorkspaceFind = {
   candidates: (ResourceCandidate & { status: CandidateStatus })[];
 };
 
+/** An open Repair Activity. The suspected belief stays server-side: the learner sees the way forward, not the misstep. */
+export type WorkspaceRepair = {
+  id: string;
+  nodeId: string | null;
+  activity: string;
+  /** The two-minute re-check, run through the `repair` challenge source. */
+  recheck: Challenge;
+};
+
 export type WorkspaceData = {
   outcome: {
     id: string;
@@ -82,6 +92,7 @@ export type WorkspaceData = {
   /** Concepts demonstrated in the learner's other outcomes, offered here as carry-over. */
   ledger: LedgerOffer[];
   finds: WorkspaceFind[];
+  repairs: WorkspaceRepair[];
 };
 
 // ---------------------------------------------------------------------------

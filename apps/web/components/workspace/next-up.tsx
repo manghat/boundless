@@ -2,30 +2,34 @@
 /**
  * Next up: a short, ordered queue mixing watching, skipping, reflecting and
  * creating. Each item says why, in one warm sentence, with an honest time.
- * Finished items settle below — the queue reorders as you move.
+ * Open Repair Activities lead it. Finished items settle below — the queue
+ * reorders as you move.
  */
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Check, Compass, FastForward, PenLine, Play, RotateCcw, Sparkles, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { Challenge } from "@/lib/learning/schemas";
+import type { Challenge, ChallengeSource } from "@/lib/learning/schemas";
+import { Button } from "@/components/ui/button";
 import { QUEUE_KIND_WORDS, type QueueView } from "./derive";
 import { SkeletonLines } from "./ui";
 import { SectionHead } from "@/components/ui/section-head";
 
 export type QueueAction =
   | { type: "watch"; href: string }
-  | { type: "challenge"; challenge: Challenge; attachmentId: string }
+  | { type: "challenge"; challenge: Challenge; attachmentId: string | null; source?: ChallengeSource }
   | { type: "gap"; gapId: string };
 
 export type QueueEntry = {
   key: string;
   item: QueueView;
-  attachmentId: string;
-  resourceTitle: string;
+  attachmentId: string | null;
+  resourceTitle: string | null;
   done: boolean;
   action: QueueAction | null;
+  /** Set on a repair's re-check step: the learner can settle the repair themselves. */
+  repairId?: string;
 };
 
 const KIND_ICON = {
@@ -56,14 +60,16 @@ export function NextUp({
   onHighlight,
   onOpenChallenge,
   onFocusGap,
+  onClearRepair,
 }: {
   entries: QueueEntry[];
   working: boolean;
   hasAttachments: boolean;
   multi: boolean;
   onHighlight: (nodeIds: string[]) => void;
-  onOpenChallenge: (challenge: Challenge, attachmentId: string) => void;
+  onOpenChallenge: (challenge: Challenge, attachmentId: string | null, source?: ChallengeSource) => void;
   onFocusGap: (gapId: string) => void;
+  onClearRepair: (repairId: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const reduce = useReducedMotion();
@@ -114,6 +120,11 @@ export function NextUp({
                   className="border-b border-rule-soft last:border-b-0"
                 >
                   <Row entry={e} lead={i === 0} multi={multi} onHighlight={onHighlight} onOpenChallenge={onOpenChallenge} onFocusGap={onFocusGap} />
+                  {e.repairId ? (
+                    <Button variant="quiet" size="sm" className="-mt-2 mb-2 ml-7 h-6 px-2" onClick={() => onClearRepair(e.repairId!)}>
+                      <Check className="size-3" aria-hidden /> I’ve cleared this up
+                    </Button>
+                  ) : null}
                 </motion.li>
               ))}
             </AnimatePresence>
@@ -175,7 +186,7 @@ function Row({
   lead: boolean;
   multi: boolean;
   onHighlight: (nodeIds: string[]) => void;
-  onOpenChallenge: (challenge: Challenge, attachmentId: string) => void;
+  onOpenChallenge: (challenge: Challenge, attachmentId: string | null, source?: ChallengeSource) => void;
   onFocusGap: (gapId: string) => void;
 }) {
   const { item, action } = entry;
@@ -200,7 +211,7 @@ function Row({
         </span>
         <span className="mt-0.5 block text-[0.8125rem] font-medium leading-snug text-ink">{item.title}</span>
         {item.why ? <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-ink-soft">{item.why}</span> : null}
-        {multi ? <span className="mt-0.5 block truncate text-[0.6875rem] text-ink-faint">from {entry.resourceTitle}</span> : null}
+        {multi && entry.resourceTitle ? <span className="mt-0.5 block truncate text-[0.6875rem] text-ink-faint">from {entry.resourceTitle}</span> : null}
       </span>
       {action ? (
         <ArrowRight className="mt-1.5 size-3.5 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-all duration-300 group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100" aria-hidden />
@@ -228,7 +239,7 @@ function Row({
   }
   if (action?.type === "challenge") {
     return (
-      <button type="button" onClick={() => onOpenChallenge(action.challenge, action.attachmentId)} {...shared}>
+      <button type="button" onClick={() => onOpenChallenge(action.challenge, action.attachmentId, action.source)} {...shared}>
         {body}
       </button>
     );

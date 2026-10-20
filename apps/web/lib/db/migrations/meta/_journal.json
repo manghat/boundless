@@ -43,6 +43,13 @@
       "when": 1792472559839,
       "tag": "0005_attachment_focus",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792472707217,
+      "tag": "0006_repair_activities",
+      "breakpoints": true
     }
   ]
 }
