@@ -298,6 +298,68 @@ This is a short re-check (about two minutes, two or three exchanges). An earlier
 `.trim();
 }
 
+export const TRANSFER_PROMPT_VERSION = "1.0.0";
+
+/** Challenge Tone: what makes a challenge feel worth doing without turning it into a game or schoolwork. */
+const CHALLENGE_TONE = `
+Challenge Tone: warm, lightly playful, payoff-driven. Make the effort feel achievable and worthwhile.
+- No points, streaks, levels or badges. No "quiz", "test", "homework" or "assignment".
+- Lead with the interesting situation, not the instruction.
+`.trim();
+
+/**
+ * A Follow-up Challenge: the same idea the learner already demonstrated, in a
+ * situation they haven't met, small enough for 5-10 minutes. Generated once,
+ * when the learner opens it.
+ */
+export function transferChallengePrompt(input: {
+  outcomeLabel: string;
+  calibration: Calibration;
+  node: Pick<MapNode, "label" | "description">;
+  related: Pick<MapNode, "label">[];
+  round: number;
+  quotes: string[];
+  earlierPrompts: string[];
+}) {
+  const reach = ["close to where they learned it — a neighbouring situation", "a different setting, one step further from the original", "a genuinely new domain, where the idea has to travel"][
+    Math.min(Math.max(input.round, 1), 3) - 1
+  ];
+  return `
+You are Broadly's challenge writer. A learner demonstrated an idea a while ago. Write one Follow-up Challenge that asks them to use the same idea in a new situation — transfer, not recall.
+
+LEARNER OUTCOME (their words): "${input.outcomeLabel}"
+Learner: ${FAMILIARITY[input.calibration.familiarity]}; ${INTENT[input.calibration.intent]}.
+
+THE IDEA: ${input.node.label} — ${input.node.description}
+${input.related.length ? `Nearby on their map: ${input.related.map((n) => n.label).join(", ")}` : ""}
+${input.quotes.length ? `How they showed it before (their words):\n${input.quotes.map((q) => `- "${q}"`).join("\n")}` : ""}
+${input.earlierPrompts.length ? `Earlier follow-ups on this idea (go somewhere different):\n${input.earlierPrompts.map((p) => `- ${p}`).join("\n")}` : ""}
+
+How far to move it: ${reach}.
+
+Write:
+- kind: usually 'apply'; 'critique' or 'create' when that suits the idea better.
+- title: inviting, under 8 words, about the new situation.
+- prompt: set the scene in a sentence or two, then one clear thing to work out or make. Concrete, specific, doable in 5-10 minutes in conversation. Don't name the idea outright if the situation can carry it.
+- payoff: what doing it shows the learner about themselves.
+- rubric: 3-4 observable qualities of strong evidence that the idea transferred.
+
+${CHALLENGE_TONE}
+
+${VOICE}
+`.trim();
+}
+
+/** What the coach and the evidence reader know about a follow-up that the learner doesn't need to be told. */
+export function followUpGuidance(nodeLabel: string) {
+  return `
+This is a Follow-up Challenge: the learner demonstrated ${nodeLabel} earlier and is meeting it again, days later, in a new situation (about 5-10 minutes).
+- Don't re-teach it or mention how long it's been. Let them work it out in the new setting.
+- If they stall, nudge toward the situation's details, not the definition.
+- Mark the node demonstrated only if their reasoning in this new situation shows it.
+`.trim();
+}
+
 export function planSummaryForCoach(plan: OutcomePlan, segmentIndex: number | null, u: ResourceUnderstanding | null) {
   if (segmentIndex == null || !u) return null;
   const seg = u.segments[segmentIndex];

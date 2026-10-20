@@ -12,9 +12,11 @@ import type {
   AttachmentFocus,
   CandidateStatus,
   Calibration,
+  Challenge,
   ChallengeSource,
   CoverageRanges,
   EvidenceAssessment,
+  FollowUpStatus,
   LedgerState,
   MapEdge,
   MapNode,
@@ -292,6 +294,34 @@ export const repairs = broadly.table(
   (t) => [index("repairs_outcome").on(t.outcomeId, t.status)],
 );
 
+/**
+ * Follow-up Challenges: once the learner accepts a node as demonstrated, a few
+ * rounds of revisiting it in a new situation, each due a while after the last.
+ * The transfer challenge is generated once, when the learner first opens it.
+ */
+export const followUps = broadly.table(
+  "follow_ups",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    nodeId: text("node_id").notNull(),
+    round: integer("round").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    challenge: jsonb("challenge").$type<Challenge>(),
+    status: text("status").$type<FollowUpStatus>().notNull().default("scheduled"),
+    /** The accepted read that finished this round. */
+    evidenceId: text("evidence_id").references(() => evidence.id, { onDelete: "set null" }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("follow_ups_node_round").on(t.outcomeId, t.nodeId, t.round), index("follow_ups_due").on(t.learnerId, t.status, t.dueAt)],
+);
+
 /** A plain learning event log: durable facts for history and future insight. */
 export const learningEvents = broadly.table(
   "learning_events",
@@ -316,3 +346,4 @@ export type ConceptLedgerRow = typeof conceptLedger.$inferSelect;
 export type GapFind = typeof gapFinds.$inferSelect;
 export type ResourceCandidateRow = typeof resourceCandidates.$inferSelect;
 export type Repair = typeof repairs.$inferSelect;
+export type FollowUp = typeof followUps.$inferSelect;

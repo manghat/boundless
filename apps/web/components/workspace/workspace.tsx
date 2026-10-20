@@ -27,7 +27,8 @@ import { PipelineStrip, type StripRun } from "./pipeline-strip";
 import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
 import { FitPanel } from "./fit-panel";
-import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan } from "./derive";
+import { FollowUpOpener, type OpeningFollowUp } from "./follow-up-opener";
+import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView } from "./derive";
 import type { AttachmentEntry, WorkspaceData } from "./types";
 
 type PanelTab = "plan" | "gaps" | "evidence" | "sources";
@@ -38,7 +39,7 @@ function omit<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
   return next;
 }
 
-export function Workspace({ data }: { data: WorkspaceData }) {
+export function Workspace({ data, followUp = null }: { data: WorkspaceData; followUp?: OpeningFollowUp | null }) {
   const router = useRouter();
   const reduce = useReducedMotion();
   const { outcome, evidence } = data;
@@ -385,6 +386,14 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     setCoachOpen(true);
   }, []);
 
+  // A Follow-up Challenge opened from the Desk: once its challenge is ready, it runs in the coach.
+  const [opening, setOpening] = useState(followUp);
+  const settleOpening = useCallback(() => {
+    setOpening(null);
+    // Drop ?followUp so a refresh doesn't open it again.
+    window.history.replaceState(null, "", `/o/${outcome.id}`);
+  }, [outcome.id]);
+
   // With nothing attached, adding a resource is the only useful move, so start there.
   const [tab, setTab] = useState<PanelTab>(() => (data.attachments.length ? "plan" : "sources"));
   const [focusedGap, setFocusedGap] = useState<string | null>(null);
@@ -610,6 +619,17 @@ export function Workspace({ data }: { data: WorkspaceData }) {
           </div>
         </aside>
       </div>
+
+      {opening ? (
+        <FollowUpOpener
+          followUp={opening}
+          onReady={(challenge) => {
+            settleOpening();
+            openChallenge(challenge, null, "follow-up");
+          }}
+          onDismiss={settleOpening}
+        />
+      ) : null}
 
       {coach ? (
         <CoachPanel
