@@ -329,7 +329,7 @@ export function CoachSession(props: Props) {
       <header className="flex items-start gap-3 border-b border-rule-soft px-5 pb-4 pt-4 md:pt-5">
         <div className="min-w-0 flex-1">
           <p className="eyebrow">Evidence conversation · {KIND_LABEL[challenge.kind]}</p>
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="display mt-1 text-[1.125rem] leading-snug outline-none">
+          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="display mt-1 text-lead leading-snug outline-none">
             {challenge.title}
           </h2>
         </div>

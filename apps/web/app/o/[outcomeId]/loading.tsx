@@ -28,7 +28,7 @@ export default function Loading() {
           <div className="grid min-h-[22rem] place-items-center px-4 py-4 sm:px-6">
             <div className="flex flex-col items-center text-center">
               <ConstellationSketch className="w-44 max-w-full" />
-              <p className="display mt-3 text-[1rem] text-ink-soft">Unfolding your map…</p>
+              <p className="display mt-3 text-lead text-ink-soft">Unfolding your map…</p>
             </div>
           </div>
           <div className="border-t border-rule-soft lg:border-t-0 lg:border-l">

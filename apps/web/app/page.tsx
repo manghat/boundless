@@ -53,11 +53,11 @@ export default async function HomePage() {
           <DeskConstellation className="pointer-events-none absolute -top-4 right-0 hidden w-[12rem] opacity-40 xl:block" />
           <div className="relative max-w-2xl">
             <p className="eyebrow">{firstName ? `${firstName}’s desk` : "Your desk"}</p>
-            <h1 id="desk-heading" className="display mt-2 text-[clamp(1.375rem,2.6vw,1.5rem)] font-medium">
+            <h1 id="desk-heading" className="display mt-2 text-display-lg font-medium">
               Paste something you’re <span className="display-italic text-living">learning from.</span>
             </h1>
             {!returning && (
-              <p className="mt-2 max-w-lg text-[0.875rem] leading-relaxed text-ink-soft">
+              <p className="mt-2 max-w-lg text-body leading-relaxed text-ink-soft">
                 Broadly watches it with you in mind, says honestly which parts are worth your time, and draws a living map of what you’ll be able
                 to do.
               </p>

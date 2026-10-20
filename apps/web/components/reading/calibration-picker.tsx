@@ -24,8 +24,8 @@ export function CalibrationPicker({
     <div className="grid gap-5">
       {CALIBRATION_QUESTIONS.map((q) => (
         <fieldset key={q.key} className="min-w-0">
-          <legend className="mb-2 text-[0.8125rem] leading-snug font-medium">{q.question}</legend>
-          {notes?.[q.key] && <p className="-mt-1 mb-2 text-[0.75rem] leading-snug text-ink-soft">{notes[q.key]}</p>}
+          <legend className="mb-2 text-ui leading-snug font-medium">{q.question}</legend>
+          {notes?.[q.key] && <p className="-mt-1 mb-2 text-small leading-snug text-ink-soft">{notes[q.key]}</p>}
           <div className="flex flex-wrap gap-1.5">
             {q.options.map((o) => {
               const checked = value[q.key] === o.value;
@@ -33,7 +33,7 @@ export function CalibrationPicker({
                 <label
                   key={o.value}
                   className={cn(
-                    "relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2.5 text-[0.75rem] select-none",
+                    "relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2.5 text-small select-none",
                     "transition-[background,border-color,color,transform] duration-200 ease-[var(--ease-out-soft)] active:scale-[0.97]",
                     checked ? "border-living bg-living-wash text-ink" : "border-rule bg-paper-raised text-ink-soft hover:border-ink-faint hover:text-ink",
                     "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-living has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-paper",

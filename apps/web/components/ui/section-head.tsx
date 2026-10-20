@@ -28,14 +28,14 @@ export function SectionHead({
           {label}
         </p>
         <span aria-hidden className="h-px min-w-6 flex-1 bg-rule-soft" />
-        {meta ? <div className="shrink-0 font-mono text-[0.6875rem] text-ink-faint">{meta}</div> : null}
+        {meta ? <div className="shrink-0 font-mono text-caption text-ink-faint">{meta}</div> : null}
       </div>
       {title ? (
-        <h2 id={id} className="display mt-2 text-[1.1875rem] font-medium leading-snug">
+        <h2 id={id} className="display mt-2 text-lead font-medium leading-snug">
           {title}
         </h2>
       ) : null}
-      {lede ? <p className={cn("max-w-xl text-[0.8125rem] leading-relaxed text-ink-soft", title ? "mt-1" : "mt-2")}>{lede}</p> : null}
+      {lede ? <p className={cn("max-w-xl text-ui leading-relaxed text-ink-soft", title ? "mt-1" : "mt-2")}>{lede}</p> : null}
     </div>
   );
 }

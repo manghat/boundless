@@ -11,7 +11,7 @@ export function ExistingOutcomes({ outcomes }: { outcomes: Outcome[] }) {
   return (
     <section aria-labelledby="existing-heading" className="rounded-[var(--radius-card)] bg-living-wash/50 px-4 py-3.5">
       <p className="eyebrow">Already on your desk</p>
-      <h2 id="existing-heading" className="display mt-1 text-[1rem] font-medium">
+      <h2 id="existing-heading" className="display mt-1 text-lead font-medium">
         {outcomes.length === 1 ? "You’re already using this for a map" : `You’re already using this on ${outcomes.length} maps`}
       </h2>
       <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
@@ -29,8 +29,8 @@ export function ExistingOutcomes({ outcomes }: { outcomes: Outcome[] }) {
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 block text-[0.8125rem] leading-snug font-medium">{o.label}</span>
-                  <span className="block text-[0.6875rem] text-ink-faint">Active {timeAgo(o.updatedAt)}</span>
+                  <span className="line-clamp-2 block text-ui leading-snug font-medium">{o.label}</span>
+                  <span className="block text-caption text-ink-faint">Active {timeAgo(o.updatedAt)}</span>
                 </span>
                 <ArrowRight className="size-3.5 shrink-0 text-ink-faint transition-transform duration-300 group-hover:translate-x-1 group-hover:text-ink" aria-hidden />
               </Link>
@@ -38,7 +38,7 @@ export function ExistingOutcomes({ outcomes }: { outcomes: Outcome[] }) {
           );
         })}
       </ul>
-      <p className="mt-2.5 text-[0.75rem] text-ink-soft">Or begin a new outcome from this same video.</p>
+      <p className="mt-2.5 text-small text-ink-soft">Or begin a new outcome from this same video.</p>
     </section>
   );
 }

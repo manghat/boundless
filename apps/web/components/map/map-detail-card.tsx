@@ -89,10 +89,10 @@ export const MapDetailCard = forwardRef<
         )}
       </div>
 
-      <h3 className="display mt-1 text-[1.0625rem] font-medium leading-snug">{node.label}</h3>
-      {node.description && <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{node.description}</p>}
+      <h3 className="display mt-1 text-lead font-medium leading-snug">{node.label}</h3>
+      {node.description && <p className="mt-1 text-ui leading-relaxed text-ink-soft">{node.description}</p>}
 
-      <dl className="mt-3.5 divide-y divide-rule-soft border-t border-rule-soft text-sm">
+      <dl className="mt-3.5 divide-y divide-rule-soft border-t border-rule-soft text-body">
         <div className="flex items-start gap-3 py-2.5">
           <dt className="eyebrow w-[4.75rem] shrink-0 pt-0.5">Progress</dt>
           <dd className="min-w-0">
@@ -101,7 +101,7 @@ export const MapDetailCard = forwardRef<
               {STATE_COPY[state].label}
               {heldUp && state === "demonstrated" && <span className="font-normal text-ink-soft">· held up</span>}
             </span>
-            <span className="mt-0.5 block text-[0.8125rem] text-ink-faint">
+            <span className="mt-0.5 block text-ui text-ink-faint">
               {heldUp && state === "demonstrated" ? "You've shown it, and it held up in a situation you hadn't seen." : STATE_COPY[state].gloss}
             </span>
           </dd>
@@ -110,7 +110,7 @@ export const MapDetailCard = forwardRef<
           <dt className="eyebrow w-[4.75rem] shrink-0 pt-0.5">Coverage</dt>
           <dd className="min-w-0">
             <span className="font-medium">{cov.label}</span>
-            <span className="mt-0.5 block text-[0.8125rem] text-ink-faint">{cov.body}</span>
+            <span className="mt-0.5 block text-ui text-ink-faint">{cov.body}</span>
           </dd>
         </div>
         <div className="flex items-center gap-3 py-2.5">
@@ -133,7 +133,7 @@ export const MapDetailCard = forwardRef<
                     <button
                       type="button"
                       onClick={() => onPick(n.id)}
-                      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-rule bg-paper-raised py-1 pr-2.5 pl-1.5 text-[0.8125rem] text-ink-soft transition-colors hover:border-ink-faint hover:text-ink"
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-rule bg-paper-raised py-1 pr-2.5 pl-1.5 text-ui text-ink-soft transition-colors hover:border-ink-faint hover:text-ink"
                     >
                       <StateGlyph state={states[n.id] ?? "not-yet"} size={14} />
                       <span className="truncate">{n.label}</span>

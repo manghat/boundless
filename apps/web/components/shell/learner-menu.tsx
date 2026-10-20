@@ -29,7 +29,7 @@ export function LearnerMenu({ learner }: { learner: Learner }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={learner.image} alt="" className="size-7 rounded-full ring-1 ring-rule" referrerPolicy="no-referrer" />
       ) : (
-        <span className="grid size-7 place-items-center rounded-full bg-living-wash text-xs font-medium text-living">
+        <span className="grid size-7 place-items-center rounded-full bg-living-wash text-small font-medium text-living">
           {learner.name.slice(0, 1)}
         </span>
       )}

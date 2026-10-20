@@ -35,7 +35,7 @@ export function MapPanel({
       <div className="mb-2 flex items-center gap-3">
         <p className="eyebrow shrink-0">Living map</p>
         <span aria-hidden className="h-px flex-1 bg-rule-soft" />
-        <p className="shrink-0 font-mono text-[0.6875rem] text-ink-faint" aria-live="polite">
+        <p className="shrink-0 font-mono text-caption text-ink-faint" aria-live="polite">
           {ideas > 0
             ? `${ideas} ${ideas === 1 ? "idea" : "ideas"}${gaps ? ` · ${gaps} open` : ""}`
             : working
@@ -66,8 +66,8 @@ export function MapPanel({
           <div className="grid min-h-[20rem] flex-1 place-items-center rounded-[var(--radius-card)] border border-dashed border-rule px-6 text-center">
             <div className="flex max-w-xs flex-col items-center">
               <ConstellationSketch className="w-40 max-w-full" />
-              <p className="display mt-3 text-[1rem]">{working ? "Sketching your map…" : "Your map starts here."}</p>
-              <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">
+              <p className="display mt-3 text-lead">{working ? "Sketching your map…" : "Your map starts here."}</p>
+              <p className="mt-1 text-ui leading-relaxed text-ink-soft">
                 {working
                   ? "Ideas appear as Broadly works out what this outcome is made of."
                   : hasAttachments
@@ -79,7 +79,7 @@ export function MapPanel({
         )}
 
         {working && ideas > 0 ? (
-          <div className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-2 rounded-md bg-paper-raised/90 px-2.5 py-1 text-[0.6875rem] text-ink-soft ring-1 ring-rule-soft">
+          <div className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-2 rounded-md bg-paper-raised/90 px-2.5 py-1 text-caption text-ink-soft ring-1 ring-rule-soft">
             <Pulse />
             {stageLabel ?? "Growing"}…
           </div>

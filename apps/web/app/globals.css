@@ -18,6 +18,23 @@
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
+  /*
+   * Type scale. Quiet and dense: UI text lives at ui/small, prose at body,
+   * Fraunces titles at lead and up. Nothing goes below `label` (10px).
+   * Small steps carry no line-height so they inherit their context's leading.
+   */
+  --text-label: 0.625rem; /* 10px — mono labels, eyebrows */
+  --text-caption: 0.6875rem; /* 11px — meta, chips, keys, timestamps */
+  --text-small: 0.75rem; /* 12px — secondary UI, small buttons */
+  --text-ui: 0.8125rem; /* 13px — controls, lists, panel copy */
+  --text-body: 0.875rem; /* 14px — prose and the page default */
+  --text-body--line-height: calc(1.25 / 0.875);
+  --text-lead: 1.0625rem; /* 17px — card and panel titles */
+  --text-display: 1.25rem; /* 20px — section and state headings */
+  --text-display--line-height: 1.15;
+  --text-display-lg: clamp(1.25rem, 2.2vw, 1.5rem); /* 20–24px — page titles */
+  --text-display-lg--line-height: 1.15;
+
   /* Surfaces */
   --color-paper: oklch(0.972 0.012 84);
   --color-paper-raised: oklch(0.99 0.007 84);
@@ -103,7 +120,7 @@
   }
   html.dark { color-scheme: dark; }
   body {
-    @apply bg-paper text-ink font-sans text-sm;
+    @apply bg-paper text-ink font-sans text-body;
     font-feature-settings: "ss01", "cv11";
   }
   /* A whisper of paper grain. Purely decorative. */
@@ -145,7 +162,7 @@
     font-variation-settings: "SOFT" 100, "WONK" 1;
   }
   .eyebrow {
-    @apply font-mono text-[0.625rem] uppercase tracking-[0.14em] text-ink-faint;
+    @apply font-mono text-label uppercase tracking-[0.14em] text-ink-faint;
   }
   .card {
     @apply rounded-[var(--radius-card)] border border-rule-soft bg-paper-raised;

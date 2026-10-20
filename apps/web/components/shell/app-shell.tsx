@@ -29,7 +29,7 @@ export async function AppShell({
   const { outcomes, resources } = await loadNav(learner.id);
 
   const nav = (
-    <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2 pt-2 pb-4 text-[0.8125rem]">
+    <nav aria-label="Library" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2 pt-2 pb-4 text-ui">
       <Link
         href="/"
         aria-current={active.kind === "desk" ? "page" : undefined}
@@ -42,7 +42,7 @@ export async function AppShell({
       <div>
         <p className="eyebrow px-2 pb-1.5">Maps</p>
         {outcomes.length === 0 ? (
-          <p className="px-2 text-[0.75rem] leading-snug text-ink-faint">Your maps will gather here.</p>
+          <p className="px-2 text-small leading-snug text-ink-faint">Your maps will gather here.</p>
         ) : (
           <ul className="space-y-px">
             {outcomes.map((o) => {

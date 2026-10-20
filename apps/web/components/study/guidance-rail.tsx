@@ -23,7 +23,7 @@ export function FitChip({ fit, className }: { fit: StudySegment["fit"]; classNam
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded border border-rule-soft bg-paper-raised px-1.5 py-0.5 text-[0.6875rem] font-medium text-ink-soft",
+        "inline-flex items-center gap-1.5 rounded border border-rule-soft bg-paper-raised px-1.5 py-0.5 text-caption font-medium text-ink-soft",
         className,
       )}
     >
@@ -93,18 +93,18 @@ export function NowCard({
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
-          <h2 className="display mt-2 text-[1.25rem] leading-snug">{segment.title}</h2>
+          <h2 className="display mt-2 text-display leading-snug">{segment.title}</h2>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <FitChip fit={segment.fit} />
             {kind && (
-              <span className="inline-flex items-center gap-1.5 rounded border border-rule-soft px-1.5 py-0.5 text-[0.6875rem] text-ink-soft">
+              <span className="inline-flex items-center gap-1.5 rounded border border-rule-soft px-1.5 py-0.5 text-caption text-ink-soft">
                 {(segment.kind === "demonstration" || segment.kind === "worked-example") && (
                   <span aria-hidden className="size-1.5 rotate-45 rounded-[1px] bg-ink" />
                 )}
                 {kind}
               </span>
             )}
-            <span className="font-mono text-[0.6875rem] tabular-nums text-ink-faint">
+            <span className="font-mono text-caption tabular-nums text-ink-faint">
               {timeRange(segment)} · {left > 1 ? `${spanWords(left)} left` : "nearly there"}
             </span>
           </div>
@@ -114,19 +114,19 @@ export function NowCard({
           </div>
 
           <p className="eyebrow mt-4">{segment.fit === "skip" ? "Why it's safe to skip" : "What to notice"}</p>
-          <p className="display-italic mt-1 text-[1rem] leading-snug text-ink">{segment.guidance}</p>
+          <p className="display-italic mt-1 text-lead leading-snug text-ink">{segment.guidance}</p>
 
           {segment.onScreen && (
             <div className="mt-4 flex gap-2.5 rounded-lg bg-paper-sunk px-3 py-2.5">
               <MonitorPlay className="mt-0.5 size-4 shrink-0 text-ink-faint" aria-hidden />
               <div className="min-w-0">
                 <p className="eyebrow">On screen</p>
-                <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink-soft">{segment.onScreen}</p>
+                <p className="mt-0.5 text-ui leading-relaxed text-ink-soft">{segment.onScreen}</p>
               </div>
             </div>
           )}
 
-          <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-soft">{segment.summary}</p>
+          <p className="mt-3 text-ui leading-relaxed text-ink-soft">{segment.summary}</p>
         </motion.div>
       </AnimatePresence>
     </section>
@@ -158,8 +158,8 @@ export function SkipNotice({
       className="overflow-hidden"
     >
       <div className="mt-4 rounded-lg bg-clay-wash px-3 py-2.5">
-        <p className="text-[0.8125rem] font-medium">You can skip {spanWords(seconds)} here.</p>
-        <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink-soft">
+        <p className="text-ui font-medium">You can skip {spanWords(seconds)} here.</p>
+        <p className="mt-0.5 text-ui leading-snug text-ink-soft">
           {toTitle ? <>Next up that’s for you: “{toTitle}”.</> : "That's everything that's for you in this video."}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -193,8 +193,8 @@ export function UpNext({ next, time, onJump }: { next: StudySegment; time: numbe
         <div className="mt-2 flex items-start gap-3">
           <FitSwatch fit={next.fit} className="mt-1.5 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="text-[0.8125rem] font-medium leading-snug">{next.title}</p>
-            <p className={cn("mt-0.5 text-[0.8125rem] leading-snug", next.fit === "skip" ? "text-ink-faint" : "text-ink-soft")}>
+            <p className="text-ui font-medium leading-snug">{next.title}</p>
+            <p className={cn("mt-0.5 text-ui leading-snug", next.fit === "skip" ? "text-ink-faint" : "text-ink-soft")}>
               {next.fit === "skip" ? `Skippable — ${lowerFirst(next.guidance)}` : next.guidance}
             </p>
           </div>
@@ -260,13 +260,13 @@ export function MapGlance({
             className="size-full"
           />
         ) : (
-          <p className="grid h-full place-items-center px-6 text-center text-sm text-ink-faint">Your map will fill in here as you watch.</p>
+          <p className="grid h-full place-items-center px-6 text-center text-body text-ink-faint">Your map will fill in here as you watch.</p>
         )}
       </div>
 
       {concepts.length > 0 ? (
         <>
-          <p className="mt-3 text-[0.8125rem] text-ink-soft">Ideas in this stretch</p>
+          <p className="mt-3 text-ui text-ink-soft">Ideas in this stretch</p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {concepts.map((c) => {
               const onMap = mapNodeIds.has(c.id);
@@ -275,7 +275,7 @@ export function MapGlance({
                   key={c.id}
                   title={c.description}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-[0.6875rem]",
+                    "inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 text-caption",
                     onMap ? "border-living/30 bg-living-wash text-ink" : "border-rule-soft text-ink-soft",
                   )}
                 >
@@ -288,7 +288,7 @@ export function MapGlance({
           </ul>
         </>
       ) : (
-        <p className="mt-3 text-[0.8125rem] text-ink-faint">No new ideas in this stretch — it’s framing, not teaching.</p>
+        <p className="mt-3 text-ui text-ink-faint">No new ideas in this stretch — it’s framing, not teaching.</p>
       )}
 
       <div aria-live="polite" className="min-h-6">
@@ -299,7 +299,7 @@ export function MapGlance({
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="mt-3 flex items-center gap-2 text-[0.8125rem] font-medium text-living"
+              className="mt-3 flex items-center gap-2 text-ui font-medium text-living"
             >
               <Sparkles className="size-3.5 shrink-0" aria-hidden />
               {note}
@@ -341,21 +341,21 @@ export function ChallengeOffers({
           >
             {o.ready ? (
               <>
-                <p className="text-[0.8125rem] text-ink-soft">
+                <p className="text-ui text-ink-soft">
                   {o.nodeLabels.length
                     ? `You've just spent time with ${listWords(o.nodeLabels.slice(0, 2))}.`
                     : "You've seen enough of this to put it to work."}
                 </p>
-                <p className="display mt-0.5 text-[1rem] leading-snug">{o.challenge.title}</p>
-                <p className="mt-1 text-[0.8125rem] leading-snug text-ink-soft">{o.challenge.payoff}</p>
+                <p className="display mt-0.5 text-lead leading-snug">{o.challenge.title}</p>
+                <p className="mt-1 text-ui leading-snug text-ink-soft">{o.challenge.payoff}</p>
                 <Button size="sm" className="mt-2" onClick={() => onOpen(o)}>
                   Give it a go <ArrowRight className="size-3.5" aria-hidden />
                 </Button>
               </>
             ) : (
               <>
-                <p className="text-[0.8125rem] font-medium text-ink-soft">{o.challenge.title}</p>
-                <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink-faint">
+                <p className="text-ui font-medium text-ink-soft">{o.challenge.title}</p>
+                <p className="mt-0.5 text-ui leading-snug text-ink-faint">
                   {o.watched >= CHALLENGE_READY_AT * 0.5 ? "Getting close — " : "Opens up "}
                   {o.nodeLabels.length
                     ? `once you've watched the parts on ${listWords(o.nodeLabels.slice(0, 2))}.`
@@ -391,12 +391,12 @@ export function ChallengeNudge({
     >
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-living-wash px-3 py-2.5">
         <div className="min-w-0 flex-1 basis-60">
-          <p className="text-[0.8125rem] text-ink-soft">
+          <p className="text-ui text-ink-soft">
             {offer.nodeLabels.length
               ? `You've just spent time with ${listWords(offer.nodeLabels.slice(0, 2))}.`
               : "You've seen enough of this to put it to work."}
           </p>
-          <p className="display mt-0.5 text-[1rem] leading-snug">{offer.challenge.title}?</p>
+          <p className="display mt-0.5 text-lead leading-snug">{offer.challenge.title}?</p>
         </div>
         <div className="flex items-center gap-1.5">
           <Button size="sm" onClick={onOpen}>

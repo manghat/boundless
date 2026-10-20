@@ -34,7 +34,7 @@ export function SegmentOutline({
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h2 id="study-outline-h" className="eyebrow">The whole video</h2>
-          <p className="display mt-1 text-[1.0625rem]">Part by part</p>
+          <p className="display mt-1 text-lead">Part by part</p>
         </div>
         {skippable.length > 0 && (
           <Switch
@@ -64,7 +64,7 @@ export function SegmentOutline({
                   current ? "bg-paper-sunk" : "hover:bg-paper-sunk/60",
                 )}
               >
-                <span className="pt-0.5 font-mono text-[0.6875rem] tabular-nums text-ink-faint">
+                <span className="pt-0.5 font-mono text-caption tabular-nums text-ink-faint">
                   {current ? (
                     playing ? (
                       <Play className="size-3.5 fill-current text-living" aria-label="Playing now" />
@@ -77,21 +77,21 @@ export function SegmentOutline({
                 </span>
                 <span className={cn("min-w-0", s.fit === "skip" && !current && "opacity-75")}>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="text-[0.8125rem] font-medium leading-snug">{s.title}</span>
+                    <span className="text-ui font-medium leading-snug">{s.title}</span>
                     {isDemonstration(s) && (
-                      <span className="inline-flex items-center gap-1 text-[0.6875rem] text-ink-soft">
+                      <span className="inline-flex items-center gap-1 text-caption text-ink-soft">
                         <span aria-hidden className="size-1.5 rotate-45 rounded-[1px] bg-ink" />
                         {kind}
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 line-clamp-2 text-[0.75rem] leading-snug text-ink-soft">{s.guidance}</span>
+                  <span className="mt-0.5 line-clamp-2 text-small leading-snug text-ink-soft">{s.guidance}</span>
                 </span>
                 <span className="flex flex-col items-end gap-1.5">
                   <FitChip fit={s.fit} />
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 text-[0.6875rem]",
+                      "inline-flex items-center gap-1 text-caption",
                       watched === "Watched" ? "text-living" : "text-ink-faint",
                     )}
                   >
@@ -106,7 +106,7 @@ export function SegmentOutline({
         })}
       </ol>
       {onlyWorth && skippable.length > 0 && (
-        <p className="mt-3 text-[0.8125rem] text-ink-faint">
+        <p className="mt-3 text-ui text-ink-faint">
           {spanWords(skippable.reduce((a, s) => a + (s.end - s.start), 0))} of skippable material tucked away.
         </p>
       )}

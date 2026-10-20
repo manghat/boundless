@@ -87,8 +87,8 @@ export function SampleVideos({ compact = false }: { compact?: boolean }) {
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-1 text-[0.8125rem] font-medium leading-snug group-hover:text-living">{s.title}</span>
-                    <span className="block text-[0.6875rem] text-ink-faint">
+                    <span className="line-clamp-1 text-ui font-medium leading-snug group-hover:text-living">{s.title}</span>
+                    <span className="block text-caption text-ink-faint">
                       {s.creator} · {s.length}
                     </span>
                   </span>
@@ -98,7 +98,7 @@ export function SampleVideos({ compact = false }: { compact?: boolean }) {
           })}
         </ul>
         {error && (
-          <p role="alert" className="mt-2 text-[0.75rem] text-danger">
+          <p role="alert" className="mt-2 text-small text-danger">
             {error}
           </p>
         )}
@@ -135,21 +135,21 @@ export function SampleVideos({ compact = false }: { compact?: boolean }) {
                     loading="lazy"
                     className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
                   />
-                  <span className="absolute right-1.5 bottom-1.5 rounded bg-ink/80 px-1 py-px font-mono text-[0.625rem] text-paper">
+                  <span className="absolute right-1.5 bottom-1.5 rounded bg-ink/80 px-1 py-px font-mono text-label text-paper">
                     {s.length}
                   </span>
                   {busy && (
                     <span className="absolute inset-0 grid place-items-center bg-paper/70 backdrop-blur-[2px]">
-                      <span className="inline-flex items-center gap-1.5 rounded-md bg-paper-raised px-2.5 py-1 text-[0.75rem] font-medium shadow-[var(--shadow-lift)]">
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-paper-raised px-2.5 py-1 text-small font-medium shadow-[var(--shadow-lift)]">
                         <Loader2 className="size-3.5 animate-spin" aria-hidden /> Opening…
                       </span>
                     </span>
                   )}
                 </span>
                 <span className="block">
-                  <span className="block text-[0.8125rem] leading-snug font-medium transition-colors group-hover:text-living">{s.title}</span>
-                  <span className="mt-0.5 block text-[0.75rem] text-ink-faint">{s.creator}</span>
-                  <span className="mt-1 line-clamp-2 text-[0.75rem] leading-snug text-ink-soft">{s.why}</span>
+                  <span className="block text-ui leading-snug font-medium transition-colors group-hover:text-living">{s.title}</span>
+                  <span className="mt-0.5 block text-small text-ink-faint">{s.creator}</span>
+                  <span className="mt-1 line-clamp-2 text-small leading-snug text-ink-soft">{s.why}</span>
                 </span>
               </button>
             </li>
@@ -157,7 +157,7 @@ export function SampleVideos({ compact = false }: { compact?: boolean }) {
         })}
       </ul>
       {error && (
-        <p role="alert" className="mt-3 flex items-start gap-2 text-[0.8125rem] text-danger">
+        <p role="alert" className="mt-3 flex items-start gap-2 text-ui text-danger">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           {error}
         </p>

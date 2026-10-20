@@ -149,7 +149,7 @@ export function OutcomeHero({
               }
             }}
             className={cn(
-              "display block w-full max-w-3xl resize-none overflow-hidden rounded-none border-0 border-b-2 bg-transparent px-0 pb-1 text-[clamp(1.25rem,2.2vw,1.5rem)] leading-snug outline-none",
+              "display block w-full max-w-3xl resize-none overflow-hidden rounded-none border-0 border-b-2 bg-transparent px-0 pb-1 text-display-lg leading-snug outline-none",
               "placeholder:text-ink-faint disabled:opacity-60",
               error ? "border-danger/60" : "border-living",
             )}
@@ -161,19 +161,19 @@ export function OutcomeHero({
             <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(false)}>
               Cancel
             </Button>
-            <p id={hintId} className="text-[0.75rem] text-ink-faint">
+            <p id={hintId} className="text-small text-ink-faint">
               Enter to save · Esc to cancel · {MAX - draft.length} left
             </p>
           </div>
           {error ? (
-            <p role="alert" className="mt-2 text-sm text-danger">
+            <p role="alert" className="mt-2 text-body text-danger">
               {error}
             </p>
           ) : null}
         </form>
       ) : (
         <div className="flex items-start gap-2">
-          <h1 className="display max-w-3xl text-[clamp(1.25rem,2.2vw,1.5rem)] leading-snug font-medium [text-wrap:balance]">
+          <h1 className="display max-w-3xl text-display-lg leading-snug font-medium [text-wrap:balance]">
             <button
               type="button"
               onClick={begin}
@@ -204,7 +204,7 @@ export function OutcomeHero({
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <span className="mt-2 flex items-start gap-1.5 text-[0.75rem] text-living">
+              <span className="mt-2 flex items-start gap-1.5 text-small text-living">
                 <Check className="mt-px size-3.5 shrink-0" aria-hidden />
                 Your words stand. Plans made for the old wording will offer a refresh — only when you’re ready.
               </span>
@@ -213,9 +213,9 @@ export function OutcomeHero({
         </AnimatePresence>
       </div>
 
-      {origin?.payoff ? <p className="display-italic mt-1 max-w-3xl text-[0.875rem] leading-snug text-ink-soft">{origin.payoff}</p> : null}
+      {origin?.payoff ? <p className="display-italic mt-1 max-w-3xl text-body leading-snug text-ink-soft">{origin.payoff}</p> : null}
 
-      <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.6875rem] text-ink-faint">
+      <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-faint">
         {origin ? (
           <div className="flex items-center gap-2">
             <dt className="sr-only">Bloom lens</dt>

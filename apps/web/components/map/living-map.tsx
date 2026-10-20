@@ -686,8 +686,8 @@ function EmptyMap({ reduced }: { reduced: boolean }) {
           <circle cx="126" cy="30" r="7" fill="none" className="stroke-dusk/70" strokeWidth="1.2" strokeDasharray="2 3.5" />
           <circle cx="80" cy="48" r="12" className={cn("fill-living-wash stroke-living/50", !reduced && "animate-breathe")} strokeWidth="1.4" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
         </svg>
-        <p className="display text-[1rem]">Your map is waiting for its first idea.</p>
-        <p className="mx-auto mt-1.5 max-w-xs text-sm text-ink-soft">Ideas will appear here, one by one, as Broadly works out what you&rsquo;re building toward.</p>
+        <p className="display text-lead">Your map is waiting for its first idea.</p>
+        <p className="mx-auto mt-1.5 max-w-xs text-body text-ink-soft">Ideas will appear here, one by one, as Broadly works out what you&rsquo;re building toward.</p>
       </div>
     </div>
   );

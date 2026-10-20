@@ -492,7 +492,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               className="overflow-hidden"
             >
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-ember-wash px-3 py-2">
-                <p className="min-w-0 flex-1 text-[0.8125rem] text-ink">
+                <p className="min-w-0 flex-1 text-ui text-ink">
                   <span className="font-medium">{staleEntries.length} plans were made for your earlier wording.</span> Refresh when you’d like them to
                   reflect your new words.
                 </p>
@@ -550,12 +550,12 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                 tabIndex={tab === t.key ? 0 : -1}
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "relative inline-flex h-10 items-center gap-1.5 px-2 text-[0.8125rem] transition-colors",
+                  "relative inline-flex h-10 items-center gap-1.5 px-2 text-ui transition-colors",
                   tab === t.key ? "font-medium text-ink" : "text-ink-faint hover:text-ink",
                 )}
               >
                 {t.label}
-                {t.count ? <span className="font-mono text-[0.625rem] text-ink-faint">{t.count}</span> : null}
+                {t.count ? <span className="font-mono text-label text-ink-faint">{t.count}</span> : null}
                 {tab === t.key ? <span aria-hidden className="absolute inset-x-1.5 -bottom-px h-0.5 rounded-full bg-ink" /> : null}
               </button>
             ))}

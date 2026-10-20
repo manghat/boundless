@@ -18,7 +18,7 @@ export function Wordmark({ href = "/" }: { href?: string }) {
   return (
     <Link href={href} className="group inline-flex items-center gap-1.5 rounded-md">
       <BroadlyMark className="size-6 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:rotate-[-8deg]" />
-      <span className="display text-[1.0625rem] font-medium tracking-tight">Broadly</span>
+      <span className="display text-lead font-medium tracking-tight">Broadly</span>
     </Link>
   );
 }

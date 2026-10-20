@@ -109,10 +109,10 @@ export function Conversation(props: Props) {
           {thinking && <Thinking />}
 
           {error && (
-            <div role="alert" className="flex items-start gap-3 rounded-lg bg-ember-wash px-3 py-2.5 text-[0.8125rem] leading-snug text-ink">
+            <div role="alert" className="flex items-start gap-3 rounded-lg bg-ember-wash px-3 py-2.5 text-ui leading-snug text-ink">
               <div className="min-w-0 flex-1">
                 <p>{error}</p>
-                <p className="mt-0.5 text-[0.8125rem] text-ink-soft">What you wrote is safe.</p>
+                <p className="mt-0.5 text-ui text-ink-soft">What you wrote is safe.</p>
               </div>
               <Button size="sm" variant="secondary" onClick={onRetry} className="shrink-0">
                 <RotateCcw className="size-3.5" aria-hidden />
@@ -150,7 +150,7 @@ function CoachTurn({ text, streaming = false }: { text: string; streaming?: bool
   return (
     <div className="flex animate-rise gap-3">
       <CoachMark active={streaming} className="mt-px" />
-      <div className="min-w-0 flex-1 font-display text-[0.9375rem] leading-[1.55] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
+      <div className="min-w-0 flex-1 font-display text-body leading-[1.55] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
         <span className="sr-only">Coach: </span>
         <CoachText text={text} />
         {streaming && <span aria-hidden className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.14em] animate-pulse bg-living" />}
@@ -162,7 +162,7 @@ function CoachTurn({ text, streaming = false }: { text: string; streaming?: bool
 function LearnerTurn({ text }: { text: string }) {
   return (
     <div className="flex animate-rise justify-end">
-      <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-xl rounded-br-sm bg-paper-sunk px-3 py-2 text-[0.875rem] leading-relaxed text-ink">
+      <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-xl rounded-br-sm bg-paper-sunk px-3 py-2 text-body leading-relaxed text-ink">
         <span className="sr-only">You: </span>
         {text}
       </p>
@@ -174,7 +174,7 @@ function Thinking() {
   return (
     <div className="flex animate-rise items-center gap-3" role="status">
       <CoachMark active />
-      <span className="flex items-center gap-2 text-sm text-ink-faint">
+      <span className="flex items-center gap-2 text-body text-ink-faint">
         <span className="flex gap-1" aria-hidden>
           {[0, 1, 2].map((i) => (
             <span key={i} className="size-1.5 animate-breathe rounded-full bg-living" style={{ animationDelay: `${i * 0.18}s` }} />
@@ -202,7 +202,7 @@ function StarterChips({
           key={s.label}
           type="button"
           onClick={() => (s.send ? onSend(s.send) : onFill(s.fill ?? ""))}
-          className="rounded-full border border-rule bg-paper px-3.5 py-1.5 text-[0.875rem] text-ink-soft transition-[border-color,color,background] hover:border-living hover:bg-living-wash/50 hover:text-ink"
+          className="rounded-full border border-rule bg-paper px-3.5 py-1.5 text-body text-ink-soft transition-[border-color,color,background] hover:border-living hover:bg-living-wash/50 hover:text-ink"
         >
           {s.label}
         </button>
@@ -224,7 +224,7 @@ function StartOver({ onConfirm }: { onConfirm: () => void }) {
       <button
         type="button"
         onClick={() => (armed ? onConfirm() : setArmed(true))}
-        className={cn("text-[0.8125rem] underline-offset-4 transition-colors hover:underline", armed ? "text-ember-deep" : "text-ink-faint hover:text-ink")}
+        className={cn("text-ui underline-offset-4 transition-colors hover:underline", armed ? "text-ember-deep" : "text-ink-faint hover:text-ink")}
       >
         {armed ? "Tap again to clear this conversation" : "Start fresh"}
       </button>
@@ -304,7 +304,7 @@ function Footer({
     <div className="border-t border-rule-soft bg-paper-raised px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
       {hint && (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p id={hintId} className="min-w-0 text-[0.8125rem] leading-snug text-ink-faint">
+          <p id={hintId} className="min-w-0 text-ui leading-snug text-ink-faint">
             {hint}
           </p>
           <span className="relative shrink-0">
@@ -351,7 +351,7 @@ function Footer({
             e.preventDefault();
             onSubmit();
           }}
-          className="max-h-44 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-[0.9375rem] leading-relaxed text-ink outline-none placeholder:text-ink-faint"
+          className="max-h-44 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-body leading-relaxed text-ink outline-none placeholder:text-ink-faint"
         />
         {busy ? (
           <button

@@ -35,7 +35,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
           >
             <div className="flex items-center gap-2.5">
               <Pulse />
-              <p className="min-w-0 flex-1 truncate text-[0.75rem]">
+              <p className="min-w-0 flex-1 truncate text-small">
                 <span className="font-medium text-ink">
                   {active.run.status === "reading" ? "Reading" : "Planning"} “{active.title}”
                 </span>
@@ -44,7 +44,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
                   {more > 0 ? ` · +${more} more` : ""}
                 </span>
               </p>
-              {current ? <p className="shrink-0 text-[0.6875rem] text-ink-soft sm:hidden">{current.label}…</p> : null}
+              {current ? <p className="shrink-0 text-caption text-ink-soft sm:hidden">{current.label}…</p> : null}
             </div>
 
             {stages ? (
@@ -54,7 +54,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
                     key={s.key}
                     aria-current={s.state === "active" ? "step" : undefined}
                     className={cn(
-                      "flex items-center gap-1.5 text-[0.6875rem] transition-colors duration-500",
+                      "flex items-center gap-1.5 text-caption transition-colors duration-500",
                       s.state === "done" && "text-ink-soft",
                       s.state === "active" && "font-medium text-ink",
                       s.state === "waiting" && "text-ink-faint",
@@ -72,7 +72,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
                 ))}
               </ol>
             ) : active.run.understanding?.oneLiner ? (
-              <p className="display-italic mt-1 line-clamp-1 pl-[1.125rem] text-[0.8125rem] leading-snug text-ink-soft">{active.run.understanding.oneLiner}</p>
+              <p className="display-italic mt-1 line-clamp-1 pl-[1.125rem] text-ui leading-snug text-ink-soft">{active.run.understanding.oneLiner}</p>
             ) : null}
           </motion.div>
         ) : unconfirmed ? (
@@ -82,7 +82,7 @@ export function PipelineStrip({ runs, unconfirmed, onCheckAgain }: { runs: Strip
             initial={reduce ? false : { opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-paper-sunk/70 px-3 py-2 text-[0.75rem]"
+            className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-paper-sunk/70 px-3 py-2 text-small"
           >
             <p className="min-w-0 flex-1 text-ink-soft">Your plan is on screen, but we couldn’t confirm it saved yet.</p>
             <Button size="sm" variant="secondary" onClick={onCheckAgain}>

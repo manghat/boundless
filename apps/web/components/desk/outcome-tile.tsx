@@ -58,8 +58,8 @@ export function OutcomeTile({ outcome, index }: { outcome: OutcomeWithResources;
           </span>
         </div>
         <div className="flex flex-1 flex-col gap-1.5 p-3.5">
-          <h3 className="display line-clamp-2 text-[1rem] leading-snug font-medium text-balance">{outcome.label}</h3>
-          <p className="text-[0.75rem] text-ink-soft">{describeProgress(states, outcome.mapNodes.length)}</p>
+          <h3 className="display line-clamp-2 text-lead leading-snug font-medium text-balance">{outcome.label}</h3>
+          <p className="text-small text-ink-soft">{describeProgress(states, outcome.mapNodes.length)}</p>
           <div className="mt-auto flex items-center gap-2 pt-2">
             <span className="flex -space-x-1.5" aria-hidden>
               {shown.map((r) => (
@@ -67,7 +67,7 @@ export function OutcomeTile({ outcome, index }: { outcome: OutcomeWithResources;
                 <img key={r.id} src={r.thumbnailUrl ?? thumbnailFor(r.externalId)} alt="" className="size-4.5 rounded-full object-cover ring-2 ring-paper-raised" />
               ))}
             </span>
-            <span className="min-w-0 truncate text-[0.6875rem] text-ink-faint">
+            <span className="min-w-0 truncate text-caption text-ink-faint">
               {plural(outcome.resources.length, "resource")} · {timeAgo(outcome.updatedAt)}
             </span>
           </div>

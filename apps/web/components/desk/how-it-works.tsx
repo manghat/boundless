@@ -28,11 +28,11 @@ function Step({ n, title, motif, children, divided }: { n: string; title: string
   return (
     <li className={divided ? "md:border-l md:border-rule-soft md:pl-6" : "md:pr-6"}>
       <div className="mb-3 h-7">{motif}</div>
-      <h3 className="flex items-baseline gap-2 text-[0.875rem] font-medium">
-        <span className="font-mono text-[0.625rem] text-ink-faint">{n}</span>
+      <h3 className="flex items-baseline gap-2 text-body font-medium">
+        <span className="font-mono text-label text-ink-faint">{n}</span>
         {title}
       </h3>
-      <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">{children}</p>
+      <p className="mt-1 text-ui leading-relaxed text-ink-soft">{children}</p>
     </li>
   );
 }
@@ -51,7 +51,7 @@ function RibbonMotif() {
 
 function WordsMotif() {
   return (
-    <p className="display-italic flex h-full max-w-[14rem] items-end text-[0.875rem] leading-tight text-ink" aria-hidden>
+    <p className="display-italic flex h-full max-w-[14rem] items-end text-body leading-tight text-ink" aria-hidden>
       <span>
         “Explain why gradient descent{" "}
         <span className="underline decoration-living decoration-2 underline-offset-4">works</span>…”

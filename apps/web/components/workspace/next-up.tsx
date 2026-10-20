@@ -107,7 +107,7 @@ export function NextUp({
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-soft">
+          <p className="mt-3 text-ui leading-relaxed text-ink-soft">
             {hasAttachments
               ? "No steps yet. Once Broadly has planned a resource for this outcome, the best next moves land here."
               : "Add a resource and your best next moves land here — with a reason for each."}
@@ -130,12 +130,12 @@ export function NextUp({
                   <Row entry={e} lead={i === 0} multi={multi} onHighlight={onHighlight} onOpenChallenge={onOpenChallenge} onFocusGap={onFocusGap} />
                   {e.finder ? (
                     <div className="mb-3 ml-9 space-y-2">
-                      <p className="text-[0.75rem] leading-relaxed text-ink-soft">None of your resources really teach this. Want me to find a short one?</p>
+                      <p className="text-small leading-relaxed text-ink-soft">None of your resources really teach this. Want me to find a short one?</p>
                       <CandidateFinder target={e.finder.target} saved={e.finder.saved} onAttached={onAttached} />
                     </div>
                   ) : null}
                   {e.repairId ? (
-                    <Button variant="quiet" size="sm" className="-mt-2 mb-2 ml-7 h-6 px-2" onClick={() => onClearRepair(e.repairId!)}>
+                    <Button variant="ghost" size="sm" className="-mt-2 mb-2 ml-7 h-6 px-2" onClick={() => onClearRepair(e.repairId!)}>
                       <Check className="size-3" aria-hidden /> I’ve cleared this up
                     </Button>
                   ) : null}
@@ -156,7 +156,7 @@ export function NextUp({
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
-              className="mt-1 rounded-md text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink"
+              className="mt-1 rounded-md text-small font-medium text-ink-soft transition-colors hover:text-ink"
               aria-expanded={showAll}
             >
               {showAll ? "Show fewer" : `Show ${open.length - VISIBLE} more`}
@@ -164,7 +164,7 @@ export function NextUp({
           ) : null}
 
           {open.length === 0 ? (
-            <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-soft">
+            <p className="mt-3 text-ui leading-relaxed text-ink-soft">
               You’ve been through everything Broadly queued up. The challenges below are the natural next move.
             </p>
           ) : null}
@@ -174,7 +174,7 @@ export function NextUp({
               <p className="eyebrow">Already seen</p>
               <ul className="mt-2 space-y-1.5">
                 {done.map((e) => (
-                  <li key={e.key} className="flex items-start gap-2 text-[0.75rem] text-ink-faint">
+                  <li key={e.key} className="flex items-start gap-2 text-small text-ink-faint">
                     <Check className="mt-px size-3.5 shrink-0 text-living" aria-hidden />
                     <span>{e.item.title}</span>
                   </li>
@@ -212,7 +212,7 @@ function Row({
         <Icon className="size-3" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-ink-faint">
+        <span className="flex flex-wrap items-center gap-x-1.5 font-mono text-label uppercase tracking-[0.12em] text-ink-faint">
           {lead ? <span className="text-living">Start here</span> : null}
           {lead ? <span aria-hidden>·</span> : null}
           <span>{QUEUE_KIND_WORDS[item.kind]}</span>
@@ -223,9 +223,9 @@ function Row({
             </>
           ) : null}
         </span>
-        <span className="mt-0.5 block text-[0.8125rem] font-medium leading-snug text-ink">{item.title}</span>
-        {item.why ? <span className="mt-0.5 block text-[0.75rem] leading-relaxed text-ink-soft">{item.why}</span> : null}
-        {multi && entry.resourceTitle ? <span className="mt-0.5 block truncate text-[0.6875rem] text-ink-faint">from {entry.resourceTitle}</span> : null}
+        <span className="mt-0.5 block text-ui font-medium leading-snug text-ink">{item.title}</span>
+        {item.why ? <span className="mt-0.5 block text-small leading-relaxed text-ink-soft">{item.why}</span> : null}
+        {multi && entry.resourceTitle ? <span className="mt-0.5 block truncate text-caption text-ink-faint">from {entry.resourceTitle}</span> : null}
       </span>
       {action ? (
         <ArrowRight className="mt-1.5 size-3.5 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-all duration-300 group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100" aria-hidden />

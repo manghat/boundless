@@ -322,13 +322,13 @@ export function ConceptConstellation({
         {active ? (
           <div className="max-w-xl">
             <p className="flex flex-wrap items-baseline gap-x-3">
-              <span className="display text-[1rem] font-medium">{active.label}</span>
+              <span className="display text-lead font-medium">{active.label}</span>
               {active.role && Object.hasOwn(ROLE_WORD, active.role) && <span className="eyebrow">{ROLE_WORD[active.role]}</span>}
             </p>
-            {active.description && <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink-soft">{active.description}</p>}
+            {active.description && <p className="mt-0.5 text-ui leading-relaxed text-ink-soft">{active.description}</p>}
           </div>
         ) : (
-          <p className="max-w-md text-[0.8125rem] text-ink-faint">
+          <p className="max-w-md text-ui text-ink-faint">
             {nodes.length === 0
               ? "Looking for the ideas it leans on…"
               : streaming
@@ -338,7 +338,7 @@ export function ConceptConstellation({
         )}
       </div>
 
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-soft" aria-label="How to read the constellation">
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-soft" aria-label="How to read the constellation">
         <Legend glyph={<circle cx="7" cy="7" r="5" className="fill-living stroke-living" strokeWidth="1.5" />}>Core idea</Legend>
         <Legend glyph={<circle cx="7" cy="7" r="4.5" className="fill-living-wash stroke-living" strokeWidth="1.5" />}>Supporting</Legend>
         <Legend glyph={<circle cx="7" cy="7" r="4.5" className="fill-paper-raised stroke-clay" strokeWidth="1.5" strokeDasharray="2.5 2.5" />}>
