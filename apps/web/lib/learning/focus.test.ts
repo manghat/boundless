@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coveringAttachment, focusPlan, gapKey, outsideWindowGuidance, overlap } from "./focus";
+import { coveringAttachment, focusPlan, gapKey, outsideWindowGuidance, overlap, withFocusedWindowsFirst } from "./focus";
 import { mergeMaps } from "./map";
 import type { AttachmentFocus, MapNode, OutcomePlan, QueueItem, ResourceSegment } from "./schemas";
 
@@ -93,5 +93,31 @@ describe("gap identity", () => {
     expect(coveringAttachment(atts, "att_a", "gap-1")?.id).toBe("att_c");
     expect(coveringAttachment(atts, "att_b", "gap-1")).toBeUndefined();
     expect(coveringAttachment(atts, "att_a", "gap-2")).toBeUndefined();
+  });
+});
+
+describe("withFocusedWindowsFirst", () => {
+  const entry = (attachmentId: string | null, key: string, segmentIndex: number | null) => ({ key, attachmentId, item: { segmentIndex } });
+  const attachments = [
+    { id: "att_a", focus: null, segments },
+    { id: "att_b", focus, segments },
+  ];
+
+  it("puts a focused attachment's window ahead of earlier attachments' items", () => {
+    const queue = [
+      entry("att_a", "a1", 0),
+      entry("att_a", "a2", 1),
+      entry("att_a", "a3", 2),
+      entry("att_a", "a4", 3),
+      entry("att_b", "b-window", 2),
+      entry("att_b", "b-reflect", null),
+      entry("att_b", "b-outside", 3),
+    ];
+    expect(withFocusedWindowsFirst(queue, attachments).map((e) => e.key)).toEqual(["b-window", "a1", "a2", "a3", "a4", "b-reflect", "b-outside"]);
+  });
+
+  it("leaves the queue alone with nothing focused", () => {
+    const queue = [entry("att_a", "a1", 2), entry(null, "loose", 2), entry("att_a", "a2", 0)];
+    expect(withFocusedWindowsFirst(queue, [{ id: "att_a", focus: null, segments }]).map((e) => e.key)).toEqual(["a1", "loose", "a2"]);
   });
 });

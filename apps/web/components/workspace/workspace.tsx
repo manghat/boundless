@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CoachPanel } from "@/components/coach/coach-panel";
 import { carryOverOffer } from "@/lib/learning/ledger";
-import { coveringAttachment, gapKey } from "@/lib/learning/focus";
+import { coveringAttachment, gapKey, withFocusedWindowsFirst } from "@/lib/learning/focus";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
 import { offersFinder, repairQueueItems, teachingSegment, withRepairsFirst } from "@/lib/learning/repairs";
 import type { Challenge, ChallengeSource, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
@@ -323,7 +323,16 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
       }),
     );
   }, [entries, gaps, challengeById, evidence, outcome.id]);
-  const queue = useMemo(() => withRepairsFirst(repairQueue, planQueue), [repairQueue, planQueue]);
+  // A resource added to close a gap leads with its window, ahead of earlier resources.
+  const focusedQueue = useMemo(
+    () =>
+      withFocusedWindowsFirst(
+        planQueue,
+        attachments.map((a) => ({ id: a.id, focus: a.focus, segments: a.resource.segments })),
+      ),
+    [planQueue, attachments],
+  );
+  const queue = useMemo(() => withRepairsFirst(repairQueue, focusedQueue), [repairQueue, focusedQueue]);
 
   const evidenceRows = useMemo<EvidenceRow[]>(
     () =>
