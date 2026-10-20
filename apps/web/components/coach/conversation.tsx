@@ -109,7 +109,7 @@ export function Conversation(props: Props) {
           {thinking && <Thinking />}
 
           {error && (
-            <div role="alert" className="flex items-start gap-3 rounded-2xl bg-ember-wash px-4 py-3 text-[0.9375rem] leading-snug text-ink">
+            <div role="alert" className="flex items-start gap-3 rounded-lg bg-ember-wash px-3 py-2.5 text-[0.8125rem] leading-snug text-ink">
               <div className="min-w-0 flex-1">
                 <p>{error}</p>
                 <p className="mt-0.5 text-[0.8125rem] text-ink-soft">What you wrote is safe.</p>
@@ -150,7 +150,7 @@ function CoachTurn({ text, streaming = false }: { text: string; streaming?: bool
   return (
     <div className="flex animate-rise gap-3">
       <CoachMark active={streaming} className="mt-px" />
-      <div className="min-w-0 flex-1 font-display text-[1.0625rem] leading-[1.55] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
+      <div className="min-w-0 flex-1 font-display text-[0.9375rem] leading-[1.55] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
         <span className="sr-only">Coach: </span>
         <CoachText text={text} />
         {streaming && <span aria-hidden className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.14em] animate-pulse bg-living" />}
@@ -162,7 +162,7 @@ function CoachTurn({ text, streaming = false }: { text: string; streaming?: bool
 function LearnerTurn({ text }: { text: string }) {
   return (
     <div className="flex animate-rise justify-end">
-      <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-[1.25rem] rounded-br-md bg-paper-sunk px-4 py-2.5 text-[0.9375rem] leading-relaxed text-ink">
+      <p className="max-w-[88%] whitespace-pre-wrap break-words rounded-xl rounded-br-sm bg-paper-sunk px-3 py-2 text-[0.875rem] leading-relaxed text-ink">
         <span className="sr-only">You: </span>
         {text}
       </p>
@@ -331,7 +331,7 @@ function Footer({
           e.preventDefault();
           onSubmit();
         }}
-        className="flex items-end gap-2 rounded-[1.25rem] border border-rule bg-paper py-1.5 pl-4 pr-1.5 transition-[border-color,box-shadow] duration-200 focus-within:border-living focus-within:shadow-[0_0_0_3px_var(--color-living-wash)]"
+        className="flex items-end gap-2 rounded-xl border border-rule bg-paper py-1 pl-3 pr-1 transition-[border-color,box-shadow] duration-200 focus-within:border-living focus-within:shadow-[0_0_0_3px_var(--color-living-wash)]"
       >
         <label htmlFor={inputId} className="sr-only">
           Your reply
@@ -358,7 +358,7 @@ function Footer({
             type="button"
             onClick={onStop}
             aria-label="Stop the coach"
-            className="grid size-9 shrink-0 place-items-center rounded-full border border-rule text-ink transition-colors hover:bg-paper-sunk"
+            className="grid size-8 shrink-0 place-items-center rounded-full border border-rule text-ink transition-colors hover:bg-paper-sunk"
           >
             <Square className="size-3 fill-current" aria-hidden />
           </button>
@@ -367,7 +367,7 @@ function Footer({
             type="submit"
             aria-label="Send"
             disabled={!draft.trim()}
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-[opacity,transform] duration-200 hover:opacity-90 active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-paper transition-[opacity,transform] duration-200 hover:opacity-90 active:scale-95 disabled:pointer-events-none disabled:opacity-30"
           >
             <ArrowUp className="size-4" aria-hidden />
           </button>

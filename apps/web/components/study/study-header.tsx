@@ -11,7 +11,7 @@ export function CoverageRing({ fraction, phrase }: { fraction: number; phrase: s
   const f = Math.min(1, Math.max(0, fraction));
   return (
     <div className="flex items-center gap-2.5" title={phrase}>
-      <svg viewBox="0 0 32 32" className="size-8 shrink-0 -rotate-90" role="img" aria-label={`Coverage: ${phrase}`}>
+      <svg viewBox="0 0 32 32" className="size-6 shrink-0 -rotate-90" role="img" aria-label={`Coverage: ${phrase}`}>
         <circle cx="16" cy="16" r={r} fill="none" strokeWidth="3" className="stroke-rule-soft" />
         <motion.circle
           cx="16"
@@ -29,7 +29,7 @@ export function CoverageRing({ fraction, phrase }: { fraction: number; phrase: s
       </svg>
       <div className="hidden min-w-0 md:block">
         <p className="eyebrow leading-none">In this video</p>
-        <p className="mt-1 truncate text-[0.8125rem] leading-none text-ink-soft">{phrase}</p>
+        <p className="mt-0.5 truncate text-[0.75rem] leading-none text-ink-soft">{phrase}</p>
       </div>
     </div>
   );
@@ -52,13 +52,13 @@ export function StudyHeader({
       <Link
         href={`/o/${outcomeId}`}
         aria-label={`Back to your outcome: ${outcomeLabel}`}
-        className="group grid size-9 shrink-0 place-items-center rounded-full text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink"
+        className="group grid size-7 shrink-0 place-items-center rounded-md text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink"
       >
-        <ArrowLeft className="size-[1.125rem] transition-transform duration-300 ease-[var(--ease-out-soft)] group-hover:-translate-x-0.5" />
+        <ArrowLeft className="size-4 transition-transform duration-300 ease-[var(--ease-out-soft)] group-hover:-translate-x-0.5" />
       </Link>
       <div className="min-w-0 flex-1">
         <p className="eyebrow leading-none">Studying toward</p>
-        <p className="display mt-1 truncate text-[1.0625rem] leading-tight sm:text-lg" title={outcomeLabel}>
+        <p className="display mt-0.5 truncate text-[0.875rem] leading-tight" title={outcomeLabel}>
           {outcomeLabel}
         </p>
       </div>

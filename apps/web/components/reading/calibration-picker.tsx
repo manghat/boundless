@@ -12,18 +12,18 @@ export type PartialCalibration = Partial<Calibration>;
  */
 export function CalibrationPicker({ value, onChange }: { value: PartialCalibration; onChange: (next: PartialCalibration) => void }) {
   return (
-    <div className="grid gap-9 md:grid-cols-3 md:gap-8">
+    <div className="grid gap-5">
       {CALIBRATION_QUESTIONS.map((q) => (
         <fieldset key={q.key} className="min-w-0">
-          <legend className="display mb-4 text-[1.1875rem] leading-snug font-medium">{q.question}</legend>
-          <div className="flex flex-wrap gap-2">
+          <legend className="mb-2 text-[0.8125rem] leading-snug font-medium">{q.question}</legend>
+          <div className="flex flex-wrap gap-1.5">
             {q.options.map((o) => {
               const checked = value[q.key] === o.value;
               return (
                 <label
                   key={o.value}
                   className={cn(
-                    "relative inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-[0.875rem] select-none",
+                    "relative inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2.5 text-[0.75rem] select-none",
                     "transition-[background,border-color,color,transform] duration-200 ease-[var(--ease-out-soft)] active:scale-[0.97]",
                     checked ? "border-living bg-living-wash text-ink" : "border-rule bg-paper-raised text-ink-soft hover:border-ink-faint hover:text-ink",
                     "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-living has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-paper",
@@ -37,7 +37,7 @@ export function CalibrationPicker({ value, onChange }: { value: PartialCalibrati
                     onChange={() => onChange({ ...value, [q.key]: o.value })}
                     className="sr-only"
                   />
-                  {checked && <Check className="size-3.5 text-living" strokeWidth={3} aria-hidden />}
+                  {checked && <Check className="size-3 text-living" strokeWidth={3} aria-hidden />}
                   {o.label}
                 </label>
               );

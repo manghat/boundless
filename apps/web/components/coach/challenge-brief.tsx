@@ -56,7 +56,7 @@ export function ChallengeBrief({ challenge, nodes, nodeStates, collapsed, onTogg
             transition={{ duration: reduce ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <p className="font-display text-[1.1875rem] leading-[1.4] tracking-[-0.005em] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
+            <p className="font-display text-[1rem] leading-[1.45] tracking-[-0.005em] text-ink [font-variation-settings:'SOFT'_60,'WONK'_0]">
               {challenge.prompt}
             </p>
 

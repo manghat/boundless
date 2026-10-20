@@ -19,7 +19,7 @@ export function LearnerMenu({ learner }: { learner: Learner }) {
         }}
         title="Sign in with Google to keep your maps on any device"
       >
-        <GoogleG /> Keep my maps
+        <GoogleG /> <span className="max-sm:sr-only">Keep my maps</span>
       </Button>
     );
   }
@@ -27,22 +27,22 @@ export function LearnerMenu({ learner }: { learner: Learner }) {
     <div className="flex items-center gap-2">
       {learner.image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={learner.image} alt="" className="size-8 rounded-full ring-1 ring-rule" referrerPolicy="no-referrer" />
+        <img src={learner.image} alt="" className="size-7 rounded-full ring-1 ring-rule" referrerPolicy="no-referrer" />
       ) : (
-        <span className="grid size-8 place-items-center rounded-full bg-living-wash text-sm font-medium text-living">
+        <span className="grid size-7 place-items-center rounded-full bg-living-wash text-xs font-medium text-living">
           {learner.name.slice(0, 1)}
         </span>
       )}
       <button
         type="button"
         aria-label="Sign out"
-        className="grid size-8 place-items-center rounded-full text-ink-faint hover:bg-paper-sunk hover:text-ink"
+        className="grid size-7 place-items-center rounded-full text-ink-faint hover:bg-paper-sunk hover:text-ink"
         onClick={async () => {
           await authClient.signOut();
           window.location.href = "/";
         }}
       >
-        <LogOut className="size-4" />
+        <LogOut className="size-3.5" />
       </button>
     </div>
   );

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { attachments, db, evidence, learningEvents, outcomes, resources, type Attachment, type Outcome, type Resource } from "@/lib/db";
 import { newId } from "@/lib/id";
 import type { Calibration, MapProgress, OutcomeCandidate, OutcomePlan, ProgressState, ResourceUnderstanding } from "./schemas";
@@ -154,6 +154,29 @@ export async function listOutcomes(learnerId: string) {
     const mine = atts.filter((a) => a.attachment.outcomeId === o.id);
     return { ...o, resources: mine.map((a) => a.resource), attachments: mine.map((a) => a.attachment) };
   });
+}
+
+/** Just enough to list the learner's library in the sidebar — no maps, plans or understandings. */
+export async function listLibraryNav(learnerId: string) {
+  const [outcomeRows, resourceRows] = await Promise.all([
+    db
+      .select({
+        id: outcomes.id,
+        label: outcomes.label,
+        nodeCount: sql<number>`jsonb_array_length(${outcomes.mapNodes})`.mapWith(Number),
+        demonstrated: sql<boolean>`exists (select 1 from jsonb_each(${outcomes.progress}) as p where p.value->>'state' = 'demonstrated')`,
+      })
+      .from(outcomes)
+      .where(eq(outcomes.learnerId, learnerId))
+      .orderBy(desc(outcomes.updatedAt)),
+    db
+      .select({ id: resources.id, title: resources.title, thumbnailUrl: resources.thumbnailUrl, externalId: resources.externalId })
+      .from(resources)
+      .where(eq(resources.learnerId, learnerId))
+      .orderBy(desc(resources.createdAt))
+      .limit(6),
+  ]);
+  return { outcomes: outcomeRows, resources: resourceRows };
 }
 
 export async function getAttachment(learnerId: string, attachmentId: string) {

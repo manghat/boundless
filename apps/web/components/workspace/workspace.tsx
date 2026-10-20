@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 import { CoachPanel } from "@/components/coach/coach-panel";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
 import type { Challenge, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
@@ -25,6 +26,8 @@ import { ResourcesSection } from "./resources-section";
 import { FitPanel } from "./fit-panel";
 import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView } from "./derive";
 import type { AttachmentEntry, WorkspaceData } from "./types";
+
+type PanelTab = "plan" | "gaps" | "evidence" | "sources";
 
 function omit<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
   const next = { ...record };
@@ -286,6 +289,11 @@ export function Workspace({ data }: { data: WorkspaceData }) {
   const [hover, setHover] = useState<string[]>([]);
   const highlight = useMemo(() => hover.filter((id) => liveMap.nodes.some((n) => n.id === id)), [hover, liveMap.nodes]);
   const mapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // The inspector opens at the top of the panel; bring it into view wherever the panel was scrolled.
+  useEffect(() => {
+    if (selectedId) panelRef.current?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  }, [selectedId, reduce]);
 
   const [celebrate, setCelebrate] = useState<string[]>([]);
   const progressSig = Object.entries(outcome.progress)
@@ -329,11 +337,18 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     setCoachOpen(true);
   }, []);
 
+  // With nothing attached, adding a resource is the only useful move, so start there.
+  const [tab, setTab] = useState<PanelTab>(() => (data.attachments.length ? "plan" : "sources"));
   const [focusedGap, setFocusedGap] = useState<string | null>(null);
   const focusGap = useCallback(
     (gapId: string) => {
+      setTab("gaps");
       setFocusedGap(gapId);
-      document.getElementById(`gap-${gapId}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+      // Let the Gaps tab render before scrolling to the pocket.
+      setTimeout(() => {
+        document.getElementById(`gap-${gapId}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        panelRef.current?.focus({ preventScroll: true });
+      }, 60);
       setTimeout(() => setFocusedGap((cur) => (cur === gapId ? null : cur)), 2600);
     },
     [reduce],
@@ -354,125 +369,176 @@ export function Workspace({ data }: { data: WorkspaceData }) {
     return a ? [{ attachmentId: id, title: a.resource.title, run }] : [];
   });
 
+  const openGaps = pockets.filter((p) => !p.shown).length;
+  const tabs: { key: PanelTab; label: string; count?: number }[] = [
+    { key: "plan", label: "Plan", count: queue.filter((q) => !q.done).length || undefined },
+    { key: "gaps", label: "Gaps", count: openGaps || undefined },
+    { key: "evidence", label: "Evidence", count: challenges.length || undefined },
+    { key: "sources", label: "Sources", count: attachments.length || undefined },
+  ];
+
   return (
-    <main className="mx-auto max-w-[88rem] px-5 pb-40 pt-8 sm:px-8 sm:pt-12">
+    <main className="flex flex-col lg:h-[calc(100dvh-3rem)] lg:overflow-hidden">
       {jobs.map((job) => (
         <PlanRunner key={job.key} job={job} onUpdate={onUpdate} />
       ))}
 
-      <OutcomeHero
-        outcomeId={outcome.id}
-        label={label}
-        origin={outcome.origin}
-        calibration={outcome.calibration}
-        onRefined={(next) => {
-          setPendingLabel(next);
-          router.refresh();
-        }}
-      />
-
-      <PipelineStrip runs={stripRuns} unconfirmed={unconfirmed} onCheckAgain={() => setCheckNonce((n) => n + 1)} />
-
-      <AnimatePresence initial={false}>
-        {staleEntries.length > 1 && !busy ? (
-          <motion.div
-            key="stale-all"
-            initial={reduce ? false : { opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[var(--radius-card)] bg-ember-wash px-4 py-3.5">
-              <p className="min-w-0 flex-1 text-sm text-ink">
-                <span className="font-medium">{staleEntries.length} plans were made for your earlier wording.</span> They’re still useful — refresh when you’d like them to reflect your new words.
-              </p>
-              <Button size="sm" variant="secondary" onClick={() => staleEntries.forEach((e) => refreshPlan(e.attachment.id))}>
-                <RefreshCw className="size-3.5" aria-hidden /> Refresh them all
-              </Button>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-
-      <div className="mt-10 grid gap-x-14 gap-y-12 sm:mt-12 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <div ref={mapRef} className="order-2 scroll-mt-24 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <div className="lg:sticky lg:top-24">
-            <MapPanel
-              map={{
-                nodes: liveMap.nodes,
-                edges: liveMap.edges,
-                states,
-                highlight,
-                celebrate,
-                gapNodeIds,
-                selectedId,
-                onSelect: setSelectedId,
-              }}
-              working={busy}
-              stageLabel={stageLabel}
-              hasAttachments={attachments.length > 0}
-            />
-            <NodeInspector
-              node={selectedNode}
-              state={selectedNode ? (states[selectedNode.id] ?? "not-yet") : "not-yet"}
-              entries={entries}
-              outcomeId={outcome.id}
-              gap={selectedNode ? gaps.find((g) => g.nodeId === selectedNode.id) : undefined}
-              challenges={challenges}
-              onOpenChallenge={openChallenge}
-              onClear={() => setSelectedId(null)}
-            />
-          </div>
-        </div>
-
-        <div className="order-1 lg:order-none lg:col-start-2 lg:row-start-1">
-          <FitPanel entries={entries} outcomeId={outcome.id} onRefresh={refreshPlan} onRetry={retryPlan} onHighlight={setHover} />
-        </div>
-
-        <div className="order-3 lg:order-none lg:col-start-2 lg:row-start-2">
-          <NextUp
-            entries={queue}
-            working={busy}
-            hasAttachments={attachments.length > 0}
-            multi={attachments.length > 1}
-            onHighlight={setHover}
-            onOpenChallenge={openChallenge}
-            onFocusGap={focusGap}
-          />
-        </div>
-      </div>
-
-      <div className="mt-24 sm:mt-32">
-        <GapsSection
-          pockets={pockets}
-          working={busy}
-          hasPlan={entries.some((e) => e.view.fit)}
+      <div className="shrink-0 border-b border-rule-soft px-4 py-4 sm:px-6">
+        <OutcomeHero
           outcomeId={outcome.id}
-          attachedResourceIds={attachedResourceIds}
-          focusedGapId={focusedGap}
-          onAttached={() => router.refresh()}
-          onHighlight={setHover}
-          onSelectNode={selectFromElsewhere}
-          onOpenChallenge={openChallenge}
-        />
-      </div>
-
-      <div className="mt-24 sm:mt-32">
-        <ResourcesSection
-          entries={entries}
-          outcomeId={outcome.id}
-          onAttached={() => router.refresh()}
-          onDetached={(id) => {
-            setDetached((d) => [...d, id]);
+          label={label}
+          origin={outcome.origin}
+          calibration={outcome.calibration}
+          onRefined={(next) => {
+            setPendingLabel(next);
             router.refresh();
           }}
-          onRefresh={refreshPlan}
-          onRetry={retryPlan}
         />
+
+        <PipelineStrip runs={stripRuns} unconfirmed={unconfirmed} onCheckAgain={() => setCheckNonce((n) => n + 1)} />
+
+        <AnimatePresence initial={false}>
+          {staleEntries.length > 1 && !busy ? (
+            <motion.div
+              key="stale-all"
+              initial={reduce ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-ember-wash px-3 py-2">
+                <p className="min-w-0 flex-1 text-[0.8125rem] text-ink">
+                  <span className="font-medium">{staleEntries.length} plans were made for your earlier wording.</span> Refresh when you’d like them to
+                  reflect your new words.
+                </p>
+                <Button size="sm" variant="secondary" onClick={() => staleEntries.forEach((e) => refreshPlan(e.attachment.id))}>
+                  <RefreshCw className="size-3" aria-hidden /> Refresh them all
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </div>
 
-      <div className="mt-24 sm:mt-32">
-        <EvidenceSection challenges={challenges} rows={evidenceRows} nodes={liveMap.nodes} working={busy} onOpenChallenge={openChallenge} />
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_27rem]">
+        <div ref={mapRef} className="flex min-h-0 scroll-mt-12 flex-col px-4 py-4 sm:px-6 lg:overflow-y-auto">
+          <MapPanel
+            className="min-h-0 flex-1"
+            map={{
+              nodes: liveMap.nodes,
+              edges: liveMap.edges,
+              states,
+              highlight,
+              celebrate,
+              gapNodeIds,
+              selectedId,
+              onSelect: setSelectedId,
+            }}
+            working={busy}
+            stageLabel={stageLabel}
+            hasAttachments={attachments.length > 0}
+          />
+        </div>
+
+        <aside aria-label="About this outcome" className="flex min-h-0 flex-col border-t border-rule-soft lg:border-t-0 lg:border-l">
+          <div
+            role="tablist"
+            aria-label="Workspace panels"
+            onKeyDown={(e) => {
+              const at = tabs.findIndex((t) => t.key === tab);
+              const to =
+                e.key === "ArrowRight" ? (at + 1) % tabs.length : e.key === "ArrowLeft" ? (at - 1 + tabs.length) % tabs.length : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
+              if (to < 0) return;
+              e.preventDefault();
+              setTab(tabs[to]!.key);
+              document.getElementById(`tab-${tabs[to]!.key}`)?.focus();
+            }} className="sticky top-12 z-10 flex shrink-0 gap-1 border-b border-rule-soft bg-paper/95 px-3 lg:static">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                id={`tab-${t.key}`}
+                aria-selected={tab === t.key}
+                aria-controls="workspace-panel"
+                tabIndex={tab === t.key ? 0 : -1}
+                onClick={() => setTab(t.key)}
+                className={cn(
+                  "relative inline-flex h-10 items-center gap-1.5 px-2 text-[0.8125rem] transition-colors",
+                  tab === t.key ? "font-medium text-ink" : "text-ink-faint hover:text-ink",
+                )}
+              >
+                {t.label}
+                {t.count ? <span className="font-mono text-[0.625rem] text-ink-faint">{t.count}</span> : null}
+                {tab === t.key ? <span aria-hidden className="absolute inset-x-1.5 -bottom-px h-0.5 rounded-full bg-ink" /> : null}
+              </button>
+            ))}
+          </div>
+
+          <div ref={panelRef} id="workspace-panel" role="tabpanel" tabIndex={-1} aria-labelledby={`tab-${tab}`} className="outline-none min-h-0 flex-1 px-4 py-4 sm:px-5 lg:overflow-y-auto">
+            {selectedNode ? (
+              <NodeInspector
+                node={selectedNode}
+                state={states[selectedNode.id] ?? "not-yet"}
+                entries={entries}
+                outcomeId={outcome.id}
+                gap={gaps.find((g) => g.nodeId === selectedNode.id)}
+                challenges={challenges}
+                onOpenChallenge={openChallenge}
+                onClear={() => setSelectedId(null)}
+              />
+            ) : null}
+
+            {tab === "plan" ? (
+              <div className="space-y-8">
+                <FitPanel
+                  entries={entries}
+                  outcomeId={outcome.id}
+                  onRefresh={refreshPlan}
+                  onRetry={retryPlan}
+                  onHighlight={setHover}
+                  onAddResource={() => setTab("sources")}
+                />
+                <NextUp
+                  entries={queue}
+                  working={busy}
+                  hasAttachments={attachments.length > 0}
+                  multi={attachments.length > 1}
+                  onHighlight={setHover}
+                  onOpenChallenge={openChallenge}
+                  onFocusGap={focusGap}
+                />
+              </div>
+            ) : tab === "gaps" ? (
+              <GapsSection
+                pockets={pockets}
+                working={busy}
+                hasPlan={entries.some((e) => e.view.fit)}
+                outcomeId={outcome.id}
+                attachedResourceIds={attachedResourceIds}
+                focusedGapId={focusedGap}
+                onAttached={() => router.refresh()}
+                onHighlight={setHover}
+                onSelectNode={selectFromElsewhere}
+                onOpenChallenge={openChallenge}
+              />
+            ) : tab === "evidence" ? (
+              <EvidenceSection challenges={challenges} rows={evidenceRows} nodes={liveMap.nodes} working={busy} onOpenChallenge={openChallenge} />
+            ) : (
+              <ResourcesSection
+                entries={entries}
+                outcomeId={outcome.id}
+                onAttached={() => router.refresh()}
+                onDetached={(id) => {
+                  setDetached((d) => [...d, id]);
+                  router.refresh();
+                }}
+                onRefresh={refreshPlan}
+                onRetry={retryPlan}
+              />
+            )}
+          </div>
+        </aside>
       </div>
 
       {coach ? (

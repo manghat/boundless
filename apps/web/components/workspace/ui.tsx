@@ -10,34 +10,17 @@ import { cn } from "@/lib/cn";
 import type { BloomLevel, ProgressState } from "@/lib/learning/schemas";
 
 // ---------------------------------------------------------------------------
-// Section header
+// Panel intro — the tab already names the section, so the heading is for
+// assistive tech and the lede is the only thing on screen.
 // ---------------------------------------------------------------------------
 
-export function SectionHeader({
-  id,
-  eyebrow,
-  title,
-  lede,
-  aside,
-  className,
-}: {
-  id?: string;
-  eyebrow: string;
-  title: string;
-  lede?: React.ReactNode;
-  aside?: React.ReactNode;
-  className?: string;
-}) {
+export function SectionHeader({ id, title, lede, className }: { id?: string; title: string; lede?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-x-8 gap-y-3", className)}>
-      <div className="min-w-0 max-w-2xl">
-        <p className="eyebrow">{eyebrow}</p>
-        <h2 id={id} className="display mt-2 text-[1.75rem] sm:text-[2.125rem]">
-          {title}
-        </h2>
-        {lede ? <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">{lede}</p> : null}
-      </div>
-      {aside}
+    <div className={className}>
+      <h2 id={id} className="sr-only">
+        {title}
+      </h2>
+      {lede ? <p className="text-[0.8125rem] leading-relaxed text-ink-soft">{lede}</p> : null}
     </div>
   );
 }
@@ -186,9 +169,9 @@ export function Disclosure({
 /** A line of "someone is writing this". Shimmer is decoration; the label is for assistive tech. */
 export function SkeletonLines({ lines = 2, className, label = "Loading" }: { lines?: number; className?: string; label?: string }) {
   return (
-    <div className={cn("space-y-2.5", className)} role="status" aria-label={label}>
+    <div className={cn("space-y-2", className)} role="status" aria-label={label}>
       {Array.from({ length: lines }).map((_, i) => (
-        <div key={i} className="relative h-3.5 overflow-hidden rounded-full bg-paper-deep/70" style={{ width: `${i === lines - 1 ? 62 : 100 - i * 8}%` }}>
+        <div key={i} className="relative h-3 overflow-hidden rounded-full bg-paper-deep/70" style={{ width: `${i === lines - 1 ? 62 : 100 - i * 8}%` }}>
           <div className="shimmer absolute inset-0" />
         </div>
       ))}
@@ -199,9 +182,9 @@ export function SkeletonLines({ lines = 2, className, label = "Loading" }: { lin
 /** The workspace's pulse: a small dot that breathes while Broadly is working. */
 export function Pulse({ className }: { className?: string }) {
   return (
-    <span className={cn("relative inline-flex size-2.5 shrink-0", className)} aria-hidden>
+    <span className={cn("relative inline-flex size-2 shrink-0", className)} aria-hidden>
       <span className="absolute inset-0 rounded-full bg-living-bright opacity-60 motion-safe:animate-ping" />
-      <span className="relative size-2.5 rounded-full bg-living" />
+      <span className="relative size-2 rounded-full bg-living" />
     </span>
   );
 }
@@ -228,7 +211,7 @@ export function ErrorNote({
   className?: string;
 }) {
   return (
-    <div role="alert" className={cn("rounded-[var(--radius-card)] border border-danger/25 bg-danger/[0.06] px-4 py-3.5", className)}>
+    <div role="alert" className={cn("rounded-[var(--radius-card)] border border-danger/25 bg-danger/[0.06] px-3.5 py-3", className)}>
       <p className="text-sm font-medium text-ink">{title}</p>
       {children ? <p className="mt-1 text-sm leading-relaxed text-ink-soft">{children}</p> : null}
       {action ? <div className="mt-3 flex flex-wrap items-center gap-2">{action}</div> : null}

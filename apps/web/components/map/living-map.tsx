@@ -56,6 +56,10 @@ export type LivingMapProps = {
   legend?: boolean;
   /** Overrides the accessible name of the map. */
   ariaLabel?: string;
+  /** Full variant only: take the height of the container instead of deriving it from the width. */
+  fill?: boolean;
+  /** Full variant only: show the node card over the map. Off when the host shows details elsewhere. */
+  details?: boolean;
 };
 
 export function LivingMap(props: LivingMapProps) {
@@ -87,6 +91,8 @@ function FullMap({
   detailExtra,
   legend = true,
   ariaLabel,
+  fill = false,
+  details = true,
 }: LivingMapProps) {
   const reduced = useReducedMotion() ?? false;
   const gid = useId().replace(/:/g, "");
@@ -104,20 +110,27 @@ function FullMap({
   // --- size ---------------------------------------------------------------
   const hasNodes = map.nodes.length > 0;
   const [width, setWidth] = useState<number | null>(null);
+  const [fillHeight, setFillHeight] = useState<number | null>(null);
   useIsoLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
     const measure = () => {
-      const w = Math.floor(el.getBoundingClientRect().width / 8) * 8;
+      const rect = el.getBoundingClientRect();
+      const w = Math.floor(rect.width / 8) * 8;
       if (w > 0) setWidth((prev) => (prev === w ? prev : w));
+      if (fill) {
+        const h = Math.floor(rect.height / 8) * 8;
+        if (h > 0) setFillHeight((prev) => (prev === h ? prev : h));
+      }
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [hasNodes]);
-  const height = width ? heightFor(width) : 440;
-  const docked = (width ?? 1000) < DOCK_BREAKPOINT;
+  }, [hasNodes, fill]);
+  const height = fill && fillHeight ? Math.max(320, fillHeight) : width ? heightFor(width) : 440;
+  // A filled map sits in a fixed-height pane: a card docked beneath it would squeeze the map and re-lay it out.
+  const docked = !fill && (width ?? 1000) < DOCK_BREAKPOINT;
 
   // --- layout (derived during render so the first paint is already laid out) ---
   const layoutKey = width ? `${width}x${height}|${map.signature}` : null;
@@ -259,14 +272,15 @@ function FullMap({
     if (!p) return undefined;
     const top = Math.min(Math.max(p.y - cardH / 2, 8), Math.max(8, height - cardH - 8));
     const placeRight = p.x < layout.width * 0.52;
+    const w = Math.min(CARD_W, layout.width - 16);
     return placeRight
-      ? { top, left: Math.min(p.x + p.r + 22, layout.width - CARD_W - 8), width: CARD_W }
-      : { top, right: Math.min(layout.width - p.x + p.r + 22, layout.width - CARD_W - 8), width: CARD_W };
+      ? { top, left: Math.max(8, Math.min(p.x + p.r + 22, layout.width - w - 8)), width: w }
+      : { top, right: Math.max(8, Math.min(layout.width - p.x + p.r + 22, layout.width - w - 8)), width: w };
   }, [layout, activeId, docked, cardH, height]);
 
   const cardId = `${gid}-card`;
   const detailNode = activeNode;
-  const card = detailNode ? (
+  const card = details && detailNode ? (
     <MapDetailCard
       key={detailNode.id}
       ref={cardRef}
@@ -317,11 +331,11 @@ function FullMap({
   const summary = `${map.nodes.length} ideas on your map`;
 
   return (
-    <div className={className} data-variant="full" onKeyDown={onRootKey}>
+    <div className={cn(className, fill && "flex flex-col")} data-variant="full" onKeyDown={onRootKey}>
       <div
         ref={wrapRef}
-        className="relative w-full touch-manipulation select-none"
-        style={{ height }}
+        className={cn("relative w-full touch-manipulation select-none", fill && "min-h-[20rem] flex-1 overflow-hidden")}
+        style={fill ? undefined : { height }}
       >
         {!layout || !width ? (
           <MapSkeleton reduced={reduced} />
@@ -637,7 +651,7 @@ function EmptyMap({ reduced }: { reduced: boolean }) {
           <circle cx="126" cy="30" r="7" fill="none" className="stroke-dusk/70" strokeWidth="1.2" strokeDasharray="2 3.5" />
           <circle cx="80" cy="48" r="12" className={cn("fill-living-wash stroke-living/50", !reduced && "animate-breathe")} strokeWidth="1.4" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
         </svg>
-        <p className="display text-xl">Your map is waiting for its first idea.</p>
+        <p className="display text-[1rem]">Your map is waiting for its first idea.</p>
         <p className="mx-auto mt-1.5 max-w-xs text-sm text-ink-soft">Ideas will appear here, one by one, as Broadly works out what you&rsquo;re building toward.</p>
       </div>
     </div>

@@ -40,7 +40,7 @@ const SAMPLES: Sample[] = [
   },
 ];
 
-export function SampleVideos() {
+export function SampleVideos({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,28 +58,76 @@ export function SampleVideos() {
     }
   }
 
+  if (compact) {
+    return (
+      <div>
+        <ul aria-label="Example videos to try">
+          {SAMPLES.map((s) => {
+            const busy = busyId === s.id;
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  onClick={() => open(s)}
+                  disabled={busyId !== null}
+                  aria-label={`Try ${s.title} by ${s.creator}`}
+                  title={s.why}
+                  className={cn(
+                    "group flex w-full items-center gap-3 border-b border-rule-soft py-2.5 text-left transition-[opacity,background] duration-200 hover:bg-paper-sunk/50 disabled:cursor-wait",
+                    busyId && !busy && "opacity-45",
+                  )}
+                >
+                  <span className="relative block aspect-video w-16 shrink-0 overflow-hidden rounded-md bg-paper-deep ring-1 ring-rule-soft">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={thumbnailFor(s.id)} alt="" loading="lazy" className="size-full object-cover" />
+                    {busy && (
+                      <span className="absolute inset-0 grid place-items-center bg-paper/70">
+                        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-1 text-[0.8125rem] font-medium leading-snug group-hover:text-living">{s.title}</span>
+                    <span className="block text-[0.6875rem] text-ink-faint">
+                      {s.creator} · {s.length}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {error && (
+          <p role="alert" className="mt-2 text-[0.75rem] text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div>
       <ul
-        className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden"
         aria-label="Example videos to try"
       >
         {SAMPLES.map((s, i) => {
           const busy = busyId === s.id;
           return (
-            <li key={s.id} className="w-[17rem] shrink-0 snap-start sm:w-auto" style={{ animation: "var(--animate-rise)", animationDelay: `${160 + i * 70}ms` }}>
+            <li key={s.id} className="w-[13.5rem] shrink-0 snap-start sm:w-auto" style={{ animation: "var(--animate-rise)", animationDelay: `${160 + i * 70}ms` }}>
               <button
                 type="button"
                 onClick={() => open(s)}
                 disabled={busyId !== null}
                 aria-label={`Try ${s.title} by ${s.creator}`}
                 className={cn(
-                  "group flex w-full flex-col gap-3 rounded-2xl text-left",
+                  "group flex w-full flex-col gap-2 rounded-lg text-left",
                   "transition-opacity duration-300 disabled:cursor-wait",
                   busyId && !busy && "opacity-45",
                 )}
               >
-                <span className="relative block aspect-video overflow-hidden rounded-xl bg-paper-deep ring-1 ring-rule-soft transition-[transform,box-shadow] duration-500 ease-[var(--ease-out-soft)] group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-float)] group-focus-visible:-translate-y-0.5">
+                <span className="relative block aspect-video overflow-hidden rounded-lg bg-paper-deep ring-1 ring-rule-soft transition-[box-shadow] duration-300 group-hover:shadow-[var(--shadow-lift)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={thumbnailFor(s.id)}
@@ -87,21 +135,21 @@ export function SampleVideos() {
                     loading="lazy"
                     className="size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]"
                   />
-                  <span className="absolute right-2 bottom-2 rounded-md bg-ink/80 px-1.5 py-0.5 font-mono text-[0.6875rem] text-paper backdrop-blur-sm">
+                  <span className="absolute right-1.5 bottom-1.5 rounded bg-ink/80 px-1 py-px font-mono text-[0.625rem] text-paper">
                     {s.length}
                   </span>
                   {busy && (
                     <span className="absolute inset-0 grid place-items-center bg-paper/70 backdrop-blur-[2px]">
-                      <span className="inline-flex items-center gap-2 rounded-full bg-paper-raised px-3 py-1.5 text-[0.8125rem] font-medium shadow-[var(--shadow-lift)]">
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-paper-raised px-2.5 py-1 text-[0.75rem] font-medium shadow-[var(--shadow-lift)]">
                         <Loader2 className="size-3.5 animate-spin" aria-hidden /> Opening…
                       </span>
                     </span>
                   )}
                 </span>
                 <span className="block">
-                  <span className="display block text-[1.0625rem] leading-snug font-medium group-hover:text-living">{s.title}</span>
-                  <span className="eyebrow mt-1 block normal-case tracking-[0.04em]">{s.creator}</span>
-                  <span className="mt-2 block text-[0.8125rem] leading-relaxed text-ink-soft">{s.why}</span>
+                  <span className="block text-[0.8125rem] leading-snug font-medium transition-colors group-hover:text-living">{s.title}</span>
+                  <span className="mt-0.5 block text-[0.75rem] text-ink-faint">{s.creator}</span>
+                  <span className="mt-1 line-clamp-2 text-[0.75rem] leading-snug text-ink-soft">{s.why}</span>
                 </span>
               </button>
             </li>
@@ -109,7 +157,7 @@ export function SampleVideos() {
         })}
       </ul>
       {error && (
-        <p role="alert" className="mt-4 flex items-start gap-2 text-sm text-danger">
+        <p role="alert" className="mt-3 flex items-start gap-2 text-[0.8125rem] text-danger">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           {error}
         </p>

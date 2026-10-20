@@ -16,9 +16,9 @@ export function BroadlyMark({ className }: { className?: string }) {
 
 export function Wordmark({ href = "/" }: { href?: string }) {
   return (
-    <Link href={href} className="group inline-flex items-center gap-2 rounded-md">
-      <BroadlyMark className="transition-transform duration-500 ease-[var(--ease-spring)] group-hover:rotate-[-8deg]" />
-      <span className="display text-[1.375rem] font-medium tracking-tight">Broadly</span>
+    <Link href={href} className="group inline-flex items-center gap-1.5 rounded-md">
+      <BroadlyMark className="size-6 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:rotate-[-8deg]" />
+      <span className="display text-[1.0625rem] font-medium tracking-tight">Broadly</span>
     </Link>
   );
 }

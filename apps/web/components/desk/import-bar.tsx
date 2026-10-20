@@ -79,17 +79,17 @@ export function ImportBar() {
           void submit(value);
         }}
         className={cn(
-          "group/bar relative flex flex-col gap-2 rounded-[1.75rem] border bg-paper-raised p-2 shadow-[var(--shadow-float)] sm:flex-row sm:items-center",
+          "group/bar relative flex flex-col gap-1.5 rounded-xl border bg-paper-raised p-1.5 shadow-[var(--shadow-lift)] sm:flex-row sm:items-center",
           "transition-[border-color,box-shadow] duration-300 ease-[var(--ease-out-soft)]",
-          "focus-within:border-living focus-within:shadow-[0_0_0_4px_color-mix(in_oklch,var(--color-living)_16%,transparent),var(--shadow-float)]",
+          "focus-within:border-living focus-within:shadow-[0_0_0_3px_color-mix(in_oklch,var(--color-living)_14%,transparent)]",
           error ? "border-danger/50" : "border-rule",
         )}
       >
         <label htmlFor="resource-url" className="sr-only">
           A YouTube link to learn from
         </label>
-        <div className="flex min-w-0 flex-1 items-center gap-3 pl-3 sm:pl-4">
-          <span className="grid h-10 w-[4.25rem] shrink-0 place-items-center overflow-hidden rounded-lg bg-paper-sunk text-ink-faint">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
+          <span className="grid h-7 w-12 shrink-0 place-items-center overflow-hidden rounded-md bg-paper-sunk text-ink-faint">
             <AnimatePresence mode="wait" initial={false}>
               {videoId ? (
                 <motion.span
@@ -105,7 +105,7 @@ export function ImportBar() {
                 </motion.span>
               ) : (
                 <motion.span key="link" initial={false} exit={{ opacity: 0 }}>
-                  <Link2 className="size-5" aria-hidden />
+                  <Link2 className="size-4" aria-hidden />
                 </motion.span>
               )}
             </AnimatePresence>
@@ -137,18 +137,18 @@ export function ImportBar() {
             placeholder="Paste a YouTube link…"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "import-error" : undefined}
-            className="h-12 min-w-0 flex-1 bg-transparent text-[1.0625rem] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
+            className="h-9 min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
           />
           {!value && !busy && (
             <>
               <button
                 type="button"
                 onClick={pasteFromClipboard}
-                className="hidden h-8 items-center gap-1.5 rounded-full px-3 text-[0.8125rem] text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink sm:inline-flex"
+                className="hidden h-7 items-center gap-1.5 rounded-md px-2 text-[0.75rem] text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink sm:inline-flex"
               >
                 <ClipboardPaste className="size-3.5" aria-hidden /> Paste
               </button>
-              <kbd className="hidden h-6 min-w-6 place-items-center rounded-md border border-rule bg-paper-sunk px-1.5 font-mono text-[0.6875rem] text-ink-faint lg:grid" aria-hidden>
+              <kbd className="hidden h-5 min-w-5 place-items-center rounded border border-rule bg-paper-sunk px-1.5 font-mono text-[0.6875rem] text-ink-faint lg:grid" aria-hidden>
                 /
               </kbd>
             </>
@@ -158,24 +158,23 @@ export function ImportBar() {
           type="submit"
           disabled={busy || !value.trim()}
           className={cn(
-            "inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-[1.25rem] bg-ink px-6 text-[0.9375rem] font-medium text-paper",
-            "shadow-[0_1px_0_oklch(1_0_0/0.15)_inset,0_6px_16px_-8px_oklch(0.2_0.02_50/0.6)]",
-            "transition-[opacity,transform] duration-200 ease-[var(--ease-out-soft)] hover:bg-ink/90 active:scale-[0.98] disabled:opacity-40",
+            "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-ink px-4 text-[0.8125rem] font-medium text-paper",
+            "transition-[opacity,transform] duration-200 ease-[var(--ease-out-soft)] hover:bg-ink/85 active:scale-[0.98] disabled:opacity-35",
           )}
         >
           {busy ? (
             <>
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Opening…
+              <Loader2 className="size-3.5 animate-spin" aria-hidden /> Opening…
             </>
           ) : (
             <>
-              Read it with me <ArrowRight className="size-4 transition-transform group-focus-within/bar:translate-x-0.5" aria-hidden />
+              Read it with me <ArrowRight className="size-3.5 transition-transform group-focus-within/bar:translate-x-0.5" aria-hidden />
             </>
           )}
         </button>
       </form>
 
-      <div className="min-h-6 px-2 pt-3 text-sm" aria-live="polite">
+      <div className="min-h-5 px-1 pt-2 text-[0.75rem]" aria-live="polite">
         <AnimatePresence mode="wait" initial={false}>
           {error ? (
             <motion.p
@@ -187,7 +186,7 @@ export function ImportBar() {
               exit={{ opacity: 0 }}
               className="flex items-start gap-2 text-danger"
             >
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
               <span>{error}</span>
             </motion.p>
           ) : busy ? (

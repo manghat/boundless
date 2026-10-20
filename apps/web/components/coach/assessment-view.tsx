@@ -85,7 +85,7 @@ export function AssessmentView(props: Props) {
           {phase === "failed" && (
             <div className="mt-6" role="alert">
               <p className="eyebrow">{error === null ? "Paused" : "Not this time"}</p>
-              <p className="display mt-2 text-[1.625rem] leading-tight">{error === null ? "Stopped there." : "I couldn\u2019t finish reading that."}</p>
+              <p className="display mt-2 text-[1.25rem] leading-snug">{error === null ? "Stopped there." : "I couldn\u2019t finish reading that."}</p>
               <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">
                 {error === null ? "Pick it up whenever you\u2019re ready." : `${error} `}Your conversation is safe — nothing was lost.
               </p>
@@ -97,7 +97,7 @@ export function AssessmentView(props: Props) {
           {phase !== "failed" && headline && (
             <motion.header {...rise()} className="mt-6">
               <p className="eyebrow">Here&rsquo;s my read</p>
-              <h2 className="display mt-2.5 text-[1.75rem] leading-[1.15] [text-wrap:pretty]">{headline}</h2>
+              <h2 className="display mt-2 text-[1.3125rem] leading-snug [text-wrap:pretty]">{headline}</h2>
             </motion.header>
           )}
 
@@ -120,7 +120,7 @@ export function AssessmentView(props: Props) {
                               )}
                             </div>
                             {d!.quote && (
-                              <blockquote className="display-italic mt-2 text-[1.125rem] leading-snug text-ink">
+                              <blockquote className="display-italic mt-1.5 text-[1rem] leading-snug text-ink">
                                 <span aria-hidden className="mr-0.5 text-living">&ldquo;</span>
                                 {d!.quote}
                                 <span aria-hidden className="ml-0.5 text-living">&rdquo;</span>
@@ -160,7 +160,7 @@ export function AssessmentView(props: Props) {
               )}
 
               {misconceptions.length > 0 && (
-                <section className="-mx-5 bg-dusk-wash/70 px-5 py-6" aria-labelledby="second-look">
+                <section className="-mx-5 bg-dusk-wash/70 px-5 py-4" aria-labelledby="second-look">
                   <h3 id="second-look" className="eyebrow !text-dusk">
                     Worth a second look
                   </h3>
@@ -245,7 +245,7 @@ export function AssessmentView(props: Props) {
                   <h3 id="next-step" className="eyebrow">
                     Where I&rsquo;d go next
                   </h3>
-                  <p className="display-italic mt-2.5 text-[1.3125rem] leading-snug text-ink">{assessment.nextStep}</p>
+                  <p className="display-italic mt-2 text-[1.0625rem] leading-snug text-ink">{assessment.nextStep}</p>
                 </motion.section>
               )}
             </div>
@@ -280,7 +280,7 @@ function Section({ title, lead, children }: { title: string; lead?: string; chil
   return (
     <section>
       <h3 className="eyebrow">{title}</h3>
-      {lead && <p className="display mt-2 text-[1.5rem] leading-tight">{lead}</p>}
+      {lead && <p className="display mt-1.5 text-[1.125rem] leading-snug">{lead}</p>}
       <div className={lead ? "mt-3" : "mt-4"}>{children}</div>
     </section>
   );
@@ -295,7 +295,7 @@ function ReadingState() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="mt-10" role="status">
+    <div className="mt-8" role="status">
       <CoachMark active className="mb-5" />
       <p className="eyebrow">Reading your conversation</p>
       <div className="relative mt-3 min-h-[4.5rem]">
@@ -306,7 +306,7 @@ function ReadingState() {
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
             transition={{ duration: 0.35, ease: EASE }}
-            className="display text-[1.5rem] leading-tight text-ink-soft"
+            className="display text-[1.125rem] leading-snug text-ink-soft"
           >
             {READING_STAGES[stage]}
           </motion.p>
@@ -354,7 +354,7 @@ function GrowthMoment({ accepted, labelOf }: { accepted: ProgressUpdate[]; label
       <h3 id="growth" className="eyebrow !text-living">
         {none ? "Your map" : "Done"}
       </h3>
-      <p className="display mt-2 text-[2rem] leading-[1.1]">{none ? "Your map stays just as it is." : "Your map just grew."}</p>
+      <p className="display mt-2 text-[1.375rem] leading-snug">{none ? "Your map stays just as it is." : "Your map just grew."}</p>
       <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">
         {none ? "No pressure — the read is saved, and you can come back to it any time." : "Your words, your call. Here’s what moved:"}
       </p>

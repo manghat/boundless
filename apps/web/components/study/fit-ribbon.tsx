@@ -122,7 +122,7 @@ export function FitRibbon({
 
         <div
           ref={barRef}
-          className="relative h-10 cursor-pointer touch-pan-y overflow-hidden rounded-xl shadow-[inset_0_0_0_1px_var(--color-rule-soft)]"
+          className="relative h-8 cursor-pointer touch-pan-y overflow-hidden rounded-lg shadow-[inset_0_0_0_1px_var(--color-rule-soft)]"
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             dragging.current = true;

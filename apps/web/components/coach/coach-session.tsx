@@ -300,7 +300,7 @@ export function CoachSession(props: Props) {
       <header className="flex items-start gap-3 border-b border-rule-soft px-5 pb-4 pt-4 md:pt-5">
         <div className="min-w-0 flex-1">
           <p className="eyebrow">Evidence conversation · {KIND_LABEL[challenge.kind]}</p>
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="display mt-1.5 text-[1.5rem] leading-[1.1] outline-none">
+          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="display mt-1 text-[1.125rem] leading-snug outline-none">
             {challenge.title}
           </h2>
         </div>
@@ -308,7 +308,7 @@ export function CoachSession(props: Props) {
           type="button"
           onClick={onClose}
           aria-label="Close the coach"
-          className="-mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-ink-faint transition-colors hover:bg-paper-sunk hover:text-ink"
+          className="-mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-ink-faint transition-colors hover:bg-paper-sunk hover:text-ink"
         >
           <X className="size-[1.125rem]" aria-hidden />
         </button>

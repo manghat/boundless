@@ -262,10 +262,10 @@ export function StudyView({ data }: { data: StudyData }) {
         />
       </AppHeader>
 
-      <main className="mx-auto max-w-[88rem] px-4 pb-28 sm:px-8">
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_26rem] xl:gap-x-14">
+      <main className="mx-auto max-w-[88rem] px-4 pb-20 sm:px-6">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-x-10">
           {/* The stage: on small screens it stays put while the guidance scrolls beneath. */}
-          <div className="sticky top-16 z-20 -mx-4 bg-paper px-4 pt-3 pb-3 sm:-mx-8 sm:px-8 lg:static lg:col-start-1 lg:row-start-1 lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-4 [@media(max-height:560px)]:static">
+          <div className="sticky top-12 z-20 -mx-4 bg-paper px-4 pt-3 pb-3 sm:-mx-6 sm:px-6 lg:static lg:col-start-1 lg:row-start-1 lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-4 [@media(max-height:560px)]:static">
             <VideoStage
               containerRef={player.containerRef}
               status={player.status}
@@ -299,9 +299,9 @@ export function StudyView({ data }: { data: StudyData }) {
           {/* Guidance follows the playhead. */}
           <aside
             aria-label="Guidance for what you're watching"
-            className="pt-5 pb-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-rule-soft lg:pt-4 lg:pl-8"
+            className="pt-5 pb-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-rule-soft lg:pt-4 lg:pl-6"
           >
-            <div className="flex flex-col gap-6 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:pr-1 lg:pb-6 [&>*+*]:border-t [&>*+*]:border-rule-soft [&>*+*]:pt-6">
+            <div className="flex flex-col gap-5 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto lg:pr-1 lg:pb-6 [&>*+*]:border-t [&>*+*]:border-rule-soft [&>*+*]:pt-5">
               <div>
                 <NowCard
                   segment={current}
@@ -347,7 +347,7 @@ export function StudyView({ data }: { data: StudyData }) {
                 hint="Jumps past parts marked skippable while you play. Seek into one yourself and it stays."
               />
 
-              <p className="hidden text-[0.75rem] text-ink-faint lg:block">
+              <p className="hidden text-[0.6875rem] text-ink-faint lg:block">
                 <kbd className="rounded border border-rule bg-paper-raised px-1.5 font-mono">[</kbd>{" "}
                 <kbd className="rounded border border-rule bg-paper-raised px-1.5 font-mono">]</kbd> hop between parts.
               </p>
@@ -376,7 +376,7 @@ export function StudyView({ data }: { data: StudyData }) {
                   exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
                   className="overflow-hidden"
                 >
-                  <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-ink-soft">
+                  <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-ink-soft">
                     <History className="size-3.5 text-ink-faint" aria-hidden />
                     {data.start.source === "resume"
                       ? `Picked up at ${formatTime(data.start.at)}, where you left off.`
@@ -396,27 +396,27 @@ export function StudyView({ data }: { data: StudyData }) {
               )}
             </AnimatePresence>
 
-            <header className="mt-8 border-t border-rule-soft pt-8 sm:mt-10">
-              <h1 className="display text-[1.875rem] sm:text-[2.5rem]">{resource.title}</h1>
-              <p className="mt-2.5 text-[0.9375rem] text-ink-soft">
+            <header className="mt-6 border-t border-rule-soft pt-5">
+              <h1 className="display text-[clamp(1.125rem,2vw,1.375rem)] leading-snug font-medium">{resource.title}</h1>
+              <p className="mt-1 text-[0.75rem] text-ink-soft">
                 {resource.author && <span>{resource.author}</span>}
                 {resource.author && worth && <span aria-hidden> · </span>}
                 {worth && <span>{worth}</span>}
               </p>
-              <p className="display-italic mt-5 max-w-2xl text-xl leading-snug sm:text-2xl">{plan.fit.headline}</p>
-              <details className="group mt-3 max-w-2xl">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[0.8125rem] font-medium text-ink-soft transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+              <p className="display-italic mt-3 max-w-2xl text-[1rem] leading-snug">{plan.fit.headline}</p>
+              <details className="group mt-2 max-w-2xl">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
                   <span className="underline underline-offset-4">Why we think so</span>
                   <span aria-hidden className="transition-transform duration-200 group-open:rotate-90">›</span>
                 </summary>
-                <div className="mt-3 space-y-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+                <div className="mt-2 space-y-2 text-[0.8125rem] leading-relaxed text-ink-soft">
                   <p>{plan.fit.rationale}</p>
                   {plan.fit.salvage && <p>{plan.fit.salvage}</p>}
                   <p className="eyebrow">{CONFIDENCE_WORDS[plan.fit.confidence]}</p>
                 </div>
               </details>
               {attachment.planStale && (
-                <p className="mt-4 max-w-2xl text-[0.8125rem] text-ink-soft">
+                <p className="mt-3 max-w-2xl text-[0.75rem] text-ink-soft">
                   This plan was made for your earlier wording of the outcome.{" "}
                   <Link href={`/o/${outcome.id}`} className="font-medium text-ink underline underline-offset-4 hover:text-living">
                     Refresh it from your workspace
@@ -426,7 +426,7 @@ export function StudyView({ data }: { data: StudyData }) {
               )}
             </header>
 
-            <div className="mt-10 sm:mt-12">
+            <div className="mt-8">
               <SegmentOutline
                 segments={segments}
                 coverage={coverage}

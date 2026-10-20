@@ -34,7 +34,7 @@ export function SegmentOutline({
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h2 id="study-outline-h" className="eyebrow">The whole video</h2>
-          <p className="display mt-1 text-2xl">Part by part</p>
+          <p className="display mt-1 text-[1.0625rem]">Part by part</p>
         </div>
         {skippable.length > 0 && (
           <Switch
@@ -47,7 +47,7 @@ export function SegmentOutline({
         )}
       </div>
 
-      <ol className="mt-4 divide-y divide-rule-soft border-y border-rule-soft">
+      <ol className="mt-3 divide-y divide-rule-soft border-y border-rule-soft">
         {shown.map((s) => {
           const current = s.index === currentIndex;
           const frac = coveredFraction(coverage, s.start, s.end);
@@ -60,11 +60,11 @@ export function SegmentOutline({
                 onClick={() => onJump(s.index)}
                 aria-current={current ? "true" : undefined}
                 className={cn(
-                  "group grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-2 py-3.5 text-left transition-colors sm:grid-cols-[3.5rem_minmax(0,1fr)_auto] sm:px-3",
+                  "group grid w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-2 py-2.5 text-left transition-colors",
                   current ? "bg-paper-sunk" : "hover:bg-paper-sunk/60",
                 )}
               >
-                <span className="pt-0.5 font-mono text-[0.75rem] tabular-nums text-ink-faint">
+                <span className="pt-0.5 font-mono text-[0.6875rem] tabular-nums text-ink-faint">
                   {current ? (
                     playing ? (
                       <Play className="size-3.5 fill-current text-living" aria-label="Playing now" />
@@ -77,7 +77,7 @@ export function SegmentOutline({
                 </span>
                 <span className={cn("min-w-0", s.fit === "skip" && !current && "opacity-75")}>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="text-[0.9375rem] font-medium leading-snug">{s.title}</span>
+                    <span className="text-[0.8125rem] font-medium leading-snug">{s.title}</span>
                     {isDemonstration(s) && (
                       <span className="inline-flex items-center gap-1 text-[0.6875rem] text-ink-soft">
                         <span aria-hidden className="size-1.5 rotate-45 rounded-[1px] bg-ink" />
@@ -85,7 +85,7 @@ export function SegmentOutline({
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 line-clamp-2 block text-[0.8125rem] leading-snug text-ink-soft">{s.guidance}</span>
+                  <span className="mt-0.5 line-clamp-2 text-[0.75rem] leading-snug text-ink-soft">{s.guidance}</span>
                 </span>
                 <span className="flex flex-col items-end gap-1.5">
                   <FitChip fit={s.fit} />

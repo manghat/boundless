@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
-import { getResource, LearningError, listOutcomes } from "@/lib/learning/service";
+import { getResource, LearningError } from "@/lib/learning/service";
+import { loadLibrary } from "@/components/shell/nav-data";
 import { GuestGate } from "@/components/shell/guest-gate";
-import { AppHeader } from "@/components/shell/app-header";
+import { AppShell } from "@/components/shell/app-shell";
 import { ExistingOutcomes } from "@/components/reading/existing-outcomes";
 import { ReadingRoom } from "@/components/reading/reading-room";
 
@@ -26,17 +27,27 @@ export default async function ReadPage({ params }: Params) {
     throw err;
   }
 
-  const outcomes = (await listOutcomes(learner.id)).filter((o) => o.resources.some((r) => r.id === resource.id));
+  const outcomes = (await loadLibrary(learner.id)).outcomes.filter((o) => o.resources.some((r) => r.id === resource.id));
 
   return (
-    <>
-      <AppHeader learner={learner}>
-        <nav aria-label="Breadcrumb" className="hidden items-center gap-2 text-sm sm:flex">
-          <Link href="/" className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-ink-soft transition-colors hover:bg-paper-sunk hover:text-ink">
-            <ArrowLeft className="size-3.5" aria-hidden /> Your desk
+    <AppShell
+      learner={learner}
+      active={{ kind: "resource", id: resource.id }}
+      bar={
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] text-ink-faint">
+          <Link href="/" className="inline-flex shrink-0 items-center gap-1 rounded-md transition-colors hover:text-ink">
+            <ArrowLeft className="size-3.5 lg:hidden" aria-hidden />
+            Desk
           </Link>
+          <span aria-hidden className="hidden sm:inline">
+            /
+          </span>
+          <span className="hidden min-w-0 truncate text-ink-soft sm:inline" aria-current="page">
+            Reading room
+          </span>
         </nav>
-      </AppHeader>
+      }
+    >
       <main>
         <ReadingRoom
           // A fresh mount per resource, so state never leaks between reads.
@@ -54,6 +65,6 @@ export default async function ReadPage({ params }: Params) {
           existing={<ExistingOutcomes outcomes={outcomes} />}
         />
       </main>
-    </>
+    </AppShell>
   );
 }

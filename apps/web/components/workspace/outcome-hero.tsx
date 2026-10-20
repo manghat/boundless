@@ -117,23 +117,9 @@ export function OutcomeHero({
 
   return (
     <header className="animate-rise">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p className="eyebrow">Outcome workspace</p>
-        {!editing ? (
-          <button
-            type="button"
-            onClick={begin}
-            className="group inline-flex items-center gap-1.5 rounded-md text-[0.8125rem] font-medium text-ink-faint transition-colors hover:text-ink"
-          >
-            <Pencil className="size-3.5 transition-transform duration-300 group-hover:-rotate-12" aria-hidden />
-            Refine in your words
-          </button>
-        ) : null}
-      </div>
 
       {editing ? (
         <form
-          className="mt-3"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
@@ -163,19 +149,19 @@ export function OutcomeHero({
               }
             }}
             className={cn(
-              "display block w-full resize-none overflow-hidden rounded-xl border-0 border-b-2 bg-transparent px-0 pb-2 text-[clamp(1.875rem,4.6vw,3.75rem)] leading-[1.08] outline-none",
+              "display block w-full max-w-3xl resize-none overflow-hidden rounded-none border-0 border-b-2 bg-transparent px-0 pb-1 text-[clamp(1.25rem,2.2vw,1.5rem)] leading-snug outline-none",
               "placeholder:text-ink-faint disabled:opacity-60",
               error ? "border-danger/60" : "border-living",
             )}
           />
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button type="submit" size="sm" disabled={saving}>
               {saving ? "Saving…" : "Save my wording"}
             </Button>
             <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setEditing(false)}>
               Cancel
             </Button>
-            <p id={hintId} className="text-[0.8125rem] text-ink-faint">
+            <p id={hintId} className="text-[0.75rem] text-ink-faint">
               Enter to save · Esc to cancel · {MAX - draft.length} left
             </p>
           </div>
@@ -186,16 +172,27 @@ export function OutcomeHero({
           ) : null}
         </form>
       ) : (
-        <h1 className="display mt-3 max-w-[22ch] text-[clamp(1.875rem,4.6vw,3.75rem)] [text-wrap:balance] sm:max-w-[28ch]">
+        <div className="flex items-start gap-2">
+          <h1 className="display max-w-3xl text-[clamp(1.25rem,2.2vw,1.5rem)] leading-snug font-medium [text-wrap:balance]">
+            <button
+              type="button"
+              onClick={begin}
+              title="Refine in your own words"
+              className="rounded-md text-left transition-colors duration-200 hover:text-living focus-visible:text-living"
+            >
+              {label}
+            </button>
+          </h1>
           <button
             type="button"
             onClick={begin}
-            title="Refine in your own words"
-            className="rounded-lg text-left transition-colors duration-200 hover:text-living focus-visible:text-living"
+            aria-label="Refine in your words"
+            title="Refine in your words"
+            className="relative mt-1 grid size-6 shrink-0 place-items-center rounded-md text-ink-faint after:absolute after:-inset-1.5 after:content-[''] transition-colors hover:bg-paper-sunk hover:text-ink"
           >
-            {label}
+            <Pencil className="size-3" aria-hidden />
           </button>
-        </h1>
+        </div>
       )}
 
       <div aria-live="polite">
@@ -207,8 +204,8 @@ export function OutcomeHero({
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <span className="mt-3 flex items-start gap-2 text-sm text-living">
-                <Check className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span className="mt-2 flex items-start gap-1.5 text-[0.75rem] text-living">
+                <Check className="mt-px size-3.5 shrink-0" aria-hidden />
                 Your words stand. Plans made for the old wording will offer a refresh — only when you’re ready.
               </span>
             </motion.p>
@@ -216,9 +213,9 @@ export function OutcomeHero({
         </AnimatePresence>
       </div>
 
-      {origin?.payoff ? <p className="display-italic mt-5 max-w-2xl text-lg leading-snug text-ink-soft sm:text-xl">{origin.payoff}</p> : null}
+      {origin?.payoff ? <p className="display-italic mt-1 max-w-3xl text-[0.875rem] leading-snug text-ink-soft">{origin.payoff}</p> : null}
 
-      <dl className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[0.8125rem] text-ink-faint">
+      <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.6875rem] text-ink-faint">
         {origin ? (
           <div className="flex items-center gap-2">
             <dt className="sr-only">Bloom lens</dt>

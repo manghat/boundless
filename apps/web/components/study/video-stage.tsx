@@ -26,12 +26,12 @@ export function VideoStage({
   title: string;
   watchUrl: string;
   onRetry: () => void;
-  /** Offered while inside a skippable stretch. */
+  /** Offered while inside a skippable stretch. Phones get the rail's notice instead, so the pill never covers the player. */
   skip: { label: string; onSkip: () => void; onStay: () => void } | null;
 }) {
   const reduce = useReducedMotion();
   return (
-    <div className="relative aspect-video overflow-hidden rounded-[1.25rem] bg-ink shadow-float dark:bg-black">
+    <div className="relative aspect-video overflow-hidden rounded-[var(--radius-card)] bg-ink dark:bg-black">
       <div ref={containerRef} className="absolute inset-0 [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full" />
 
       <AnimatePresence>
@@ -59,7 +59,7 @@ export function VideoStage({
         <div role="alert" className="absolute inset-0 grid place-items-center bg-paper-sunk px-6 text-center">
           <div className="max-w-sm">
             <VideoOff className="mx-auto size-8 text-ink-faint" aria-hidden />
-            <p className="display mt-4 text-2xl">This one won’t play here.</p>
+            <p className="display mt-3 text-[1.125rem]">This one won’t play here.</p>
             <p className="mt-2 text-sm text-ink-soft">
               {error?.message ?? "YouTube couldn't play this video."} Your ribbon and guidance below still work — they just can’t follow along.
             </p>
@@ -86,7 +86,7 @@ export function VideoStage({
         {skip && status === "ready" && (
           <motion.div
             key="skip"
-            className="absolute right-3 bottom-16 z-10 flex items-center gap-1 rounded-full bg-ink/90 p-1 pl-1.5 text-paper shadow-float sm:right-4 sm:bottom-[4.5rem]"
+            className="absolute right-3 bottom-16 z-10 hidden items-center sm:flex gap-1 rounded-full bg-ink/90 p-1 pl-1.5 text-paper shadow-float sm:right-4 sm:bottom-[4.5rem]"
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}

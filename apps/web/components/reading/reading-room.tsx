@@ -15,6 +15,7 @@ import { FailurePanel } from "./failure-panel";
 import { Masthead, type TrailStep } from "./masthead";
 import { SegmentRibbon } from "./segment-ribbon";
 import { useSmoothText } from "./use-smooth-text";
+import { SectionHead } from "@/components/ui/section-head";
 
 export type ReadingResource = {
   id: string;
@@ -192,121 +193,146 @@ export function ReadingRoom({ resource, existing }: { resource: ReadingResource;
   const rise = reduce ? {} : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const } };
 
   return (
-    <>
-      <div className="mx-auto max-w-5xl space-y-14 px-5 pt-8 pb-40 sm:space-y-16 sm:px-8 sm:pt-12">
-        <Masthead
-          title={resource.title}
-          author={resource.author}
-          thumbnail={thumb}
-          url={resource.url}
-          lengthLabel={length}
-          mode={mastMode}
-          steps={steps}
-          longWait={longWait}
-        />
-
-        {existing}
-
-        {showSections && (
-          <section aria-label="What Broadly saw" className="max-w-3xl">
-            {hasShape ? (
-              <>
-                <p className="display text-[clamp(1.625rem,3.4vw,2.5rem)] leading-[1.18] font-medium text-balance">
-                  <span className="display-italic">{oneLiner.text}</span>
-                  {oneLiner.typing && <span className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.12em] animate-pulse bg-living" aria-hidden />}
-                </p>
-                {summary.text && <p className="mt-5 max-w-2xl text-[1.0625rem] leading-relaxed text-ink-soft">{summary.text}</p>}
-                {(object?.level || object?.style) && (
-                  <p className="mt-5 flex flex-wrap items-center gap-2 text-[0.8125rem] text-ink-soft">
-                    {object.level && <span className="rounded-full border border-rule px-3 py-1 capitalize">{object.level}</span>}
-                    {object.style && <span className="rounded-full border border-rule px-3 py-1">{object.style}</span>}
-                  </p>
-                )}
-              </>
-            ) : streaming ? (
-              <div aria-hidden className="space-y-3">
-                <span className="block h-9 w-[92%] rounded-lg bg-paper-deep/70 shimmer" />
-                <span className="block h-9 w-[64%] rounded-lg bg-paper-deep/70 shimmer" />
-                <span className="mt-6 block h-4 w-[80%] rounded bg-paper-deep/50 shimmer" />
-              </div>
-            ) : null}
-          </section>
-        )}
-
-        {showSections && (
-          <motion.section {...rise} aria-labelledby="ideas-heading" className="rounded-[2rem] bg-paper-sunk px-4 py-7 sm:px-8 sm:py-9">
-            <div className="mb-3 flex items-baseline justify-between gap-4">
-              <div>
-                <p className="eyebrow">The ideas</p>
-                <h2 id="ideas-heading" className="display mt-1.5 text-[1.75rem] font-medium">
-                  What it’s made of
-                </h2>
-              </div>
-              {concepts.length > 0 && <span className="font-mono text-xs text-ink-faint">{concepts.length} so far</span>}
-            </div>
-            <ConceptConstellation concepts={concepts} relations={relations} streaming={streaming} />
-          </motion.section>
-        )}
-
-        {showSections && (
-          <motion.section {...rise} aria-labelledby="shape-heading" className="rounded-[2rem] bg-paper-sunk px-4 py-7 sm:px-8 sm:py-9">
-            <div className="mb-2 flex items-baseline justify-between gap-4">
-              <div>
-                <p className="eyebrow">The timeline</p>
-                <h2 id="shape-heading" className="display mt-1.5 text-[1.75rem] font-medium">
-                  How it unfolds
-                </h2>
-              </div>
-              {segments.length > 0 && <span className="font-mono text-xs text-ink-faint">{segments.length} stretches</span>}
-            </div>
-            <SegmentRibbon segments={segments} conceptLabels={conceptLabels} knownDuration={resource.durationSeconds} streaming={streaming} />
-          </motion.section>
-        )}
-
-        {failed && (
-          <FailurePanel
-            message={friendlyStreamError(error)}
-            hasPartial={hasShape || concepts.length > 0}
-            onRetry={retry}
-            retrying={false}
+    <div className="lg:grid lg:h-[calc(100dvh-3rem)] lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
+      <div className="min-w-0 lg:overflow-y-auto">
+        <div className="mx-auto max-w-3xl space-y-10 px-4 pt-6 pb-10 sm:px-6">
+          <Masthead
+            title={resource.title}
+            author={resource.author}
+            thumbnail={thumb}
+            url={resource.url}
+            lengthLabel={length}
+            mode={mastMode}
+            steps={steps}
+            longWait={longWait}
           />
-        )}
 
-        {candidates.length > 0 && (
-          <section id="outcomes" aria-labelledby="outcomes-heading" className="scroll-mt-24">
-            <p className="eyebrow">What you could do</p>
-            <h2 id="outcomes-heading" className="display mt-1.5 max-w-2xl text-[clamp(1.75rem,3.4vw,2.5rem)] font-medium">
-              Which of these would you like to be able to do?
-            </h2>
-            <p className="mt-3 mb-8 max-w-xl text-[1rem] leading-relaxed text-ink-soft">
-              These are offers, not assignments. Pick one and put it in your own words — or start from scratch.
-            </p>
-            <CandidatePicker
-              candidates={candidates}
-              locked={!finished}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              drafts={drafts}
-              onDraft={(id, text) => setDrafts((d) => ({ ...d, [id]: text }))}
+          {existing}
+
+          {showSections && (
+            <section aria-label="What Broadly saw" className="max-w-2xl">
+              {hasShape ? (
+                <>
+                  <p className="display text-[clamp(1.125rem,2vw,1.3125rem)] leading-snug font-medium text-balance">
+                    <span className="display-italic">{oneLiner.text}</span>
+                    {oneLiner.typing && <span className="ml-0.5 inline-block h-[0.9em] w-[2px] translate-y-[0.12em] animate-pulse bg-living" aria-hidden />}
+                  </p>
+                  {summary.text && <p className="mt-3 text-[0.875rem] leading-relaxed text-ink-soft">{summary.text}</p>}
+                  {(object?.level || object?.style) && (
+                    <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-ink-soft">
+                      {object.level && <span className="rounded-md border border-rule-soft px-2 py-0.5 capitalize">{object.level}</span>}
+                      {object.style && <span className="rounded-md border border-rule-soft px-2 py-0.5">{object.style}</span>}
+                    </p>
+                  )}
+                </>
+              ) : streaming ? (
+                <div aria-hidden className="space-y-2.5">
+                  <span className="block h-6 w-[92%] rounded-md bg-paper-deep/70 shimmer" />
+                  <span className="block h-6 w-[64%] rounded-md bg-paper-deep/70 shimmer" />
+                  <span className="mt-4 block h-3 w-[80%] rounded bg-paper-deep/50 shimmer" />
+                </div>
+              ) : null}
+            </section>
+          )}
+
+          {showSections && (
+            <motion.section {...rise} aria-labelledby="ideas-heading">
+              <SectionHead
+                id="ideas-heading"
+                label="The ideas"
+                title="What it’s made of"
+                meta={concepts.length > 0 ? `${concepts.length}${streaming ? " so far" : ""}` : undefined}
+                className="mb-3"
+              />
+              <ConceptConstellation concepts={concepts} relations={relations} streaming={streaming} />
+            </motion.section>
+          )}
+
+          {showSections && (
+            <motion.section {...rise} aria-labelledby="shape-heading">
+              <SectionHead
+                id="shape-heading"
+                label="The timeline"
+                title="How it unfolds"
+                meta={segments.length > 0 ? `${segments.length} stretches` : undefined}
+              />
+              <SegmentRibbon segments={segments} conceptLabels={conceptLabels} knownDuration={resource.durationSeconds} streaming={streaming} />
+            </motion.section>
+          )}
+
+          {failed && (
+            <FailurePanel
+              message={friendlyStreamError(error)}
+              hasPartial={hasShape || concepts.length > 0}
+              onRetry={retry}
+              retrying={false}
             />
-          </section>
-        )}
+          )}
 
-        {finished && candidates.length > 0 && (
-          <motion.section {...rise} id="calibration" aria-labelledby="cal-heading" className="scroll-mt-24">
-            <p className="eyebrow">Three quick taps — not a test</p>
-            <h2 id="cal-heading" className="display mt-1.5 text-[clamp(1.5rem,3vw,2.125rem)] font-medium">
-              A little about you
-            </h2>
-            <p className="mt-3 mb-8 max-w-xl text-[1rem] leading-relaxed text-ink-soft">
-              There are no right answers. It just helps Broadly be honest about which parts of this are worth <em>your</em> time.
-            </p>
-            <CalibrationPicker value={cal} onChange={setCal} />
-          </motion.section>
-        )}
+        </div>
       </div>
 
-      <ActionBar state={bar} />
-    </>
+      <aside aria-label="Choose your outcome" className="flex min-h-0 flex-col border-t border-rule-soft lg:border-t-0 lg:border-l">
+        <div className="min-h-0 flex-1 space-y-10 px-4 pt-6 pb-28 sm:px-5 lg:overflow-y-auto lg:pb-8">
+          {candidates.length > 0 && (
+            <section id="outcomes" aria-labelledby="outcomes-heading" className="scroll-mt-16 lg:scroll-mt-6">
+              <SectionHead
+                id="outcomes-heading"
+                label="What you could do"
+                title="Which of these would you like to be able to do?"
+                lede="These are offers, not assignments. Pick one and put it in your own words — or start from scratch."
+                className="mb-3"
+              />
+              <CandidatePicker
+                candidates={candidates}
+                locked={!finished}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                drafts={drafts}
+                onDraft={(id, text) => setDrafts((d) => ({ ...d, [id]: text }))}
+              />
+            </section>
+          )}
+
+          {finished && candidates.length > 0 && (
+            <motion.section {...rise} id="calibration" aria-labelledby="cal-heading" className="scroll-mt-16 lg:scroll-mt-6">
+              <SectionHead
+                id="cal-heading"
+                label="Three quick taps — not a test"
+                title="A little about you"
+                lede={
+                  <>
+                    There are no right answers. It just helps Broadly be honest about which parts of this are worth <em>your</em> time.
+                  </>
+                }
+                className="mb-5"
+              />
+              <CalibrationPicker value={cal} onChange={setCal} />
+            </motion.section>
+          )}
+          {candidates.length === 0 && streaming && (
+            <section aria-labelledby="offers-waiting">
+              <SectionHead id="offers-waiting" label="What you could do" title="Your options are on their way" />
+              <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-soft">
+                Once Broadly has watched the whole thing, it will offer a few things you could learn to do with it. You choose — and you can put it in your own
+                words.
+              </p>
+              <div aria-hidden className="mt-5 space-y-4">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex gap-2.5">
+                    <span className="mt-0.5 size-4 shrink-0 rounded-full border-[1.5px] border-rule" />
+                    <div className="flex-1 space-y-2">
+                      <span className="block h-3.5 w-[85%] rounded bg-paper-deep/70 shimmer" />
+                      <span className="block h-2.5 w-1/2 rounded bg-paper-deep/50" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+        <ActionBar state={bar} />
+      </aside>
+    </div>
   );
 }
