@@ -20,6 +20,7 @@ import type {
 } from "@/lib/learning/schemas";
 import { AppHeader } from "@/components/shell/app-header";
 import { CoachPanel } from "@/components/coach/coach-panel";
+import { cn } from "@/lib/cn";
 import { FitRibbon } from "./fit-ribbon";
 import { ChallengeNudge, ChallengeOffers, MapGlance, NowCard, SkipNotice, stateWords, UpNext } from "./guidance-rail";
 import {
@@ -73,6 +74,12 @@ const CONFIDENCE_WORDS: Record<ConfidenceSignal, string> = {
   confident: "Confident",
 };
 const AUTO_SKIP_KEY = "broadly-study-auto-skip";
+/**
+ * On large screens the video is sized by height as well as width, so the
+ * stage never crowds the outline out of a short window. The 20rem is the top
+ * bar, the ribbon and its legend, and a glimpse of what's beneath.
+ */
+const STAGE_WIDTH = "lg:mx-auto lg:w-full lg:max-w-[max(28rem,calc((100dvh-20rem)*16/9))]";
 
 export function StudyView({ data }: { data: StudyData }) {
   const router = useRouter();
@@ -269,47 +276,51 @@ export function StudyView({ data }: { data: StudyData }) {
         />
       </AppHeader>
 
-      <main className="mx-auto max-w-[88rem] px-4 pb-20 sm:px-6">
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-x-10">
+      {/* On large screens the view is a fixed frame: the stage holds still, the
+          outline beneath it and the guidance beside it scroll on their own. */}
+      <main className="mx-auto max-w-[88rem] px-4 pb-20 sm:px-6 lg:h-[calc(100dvh-3rem)] lg:pb-0">
+        <div className="grid lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-x-10">
           {/* The stage: on small screens it stays put while the guidance scrolls beneath. */}
-          <div className="sticky top-12 z-20 -mx-4 bg-paper px-4 pt-3 pb-3 sm:-mx-6 sm:px-6 lg:static lg:col-start-1 lg:row-start-1 lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-4 [@media(max-height:560px)]:static">
-            <VideoStage
-              containerRef={player.containerRef}
-              status={player.status}
-              error={player.error}
-              thumbnailUrl={resource.thumbnailUrl}
-              title={resource.title}
-              watchUrl={resource.url}
-              onRetry={player.retry}
-              skip={
-                skipOffered && run
-                  ? {
-                      label: run.targetIndex === null ? "Skip to the end" : `Skip ${spanWords(run.endsAt - time)}`,
-                      onSkip: skipNow,
-                      onStay: () => setHoldRun(run.endsAt),
-                    }
-                  : null
-              }
-            />
-            <FitRibbon
-              className="mt-3"
-              segments={segments}
-              total={total}
-              time={time}
-              coverage={coverage}
-              currentIndex={current.index}
-              playing={playing}
-              focus={attachment.focus}
-              onSeek={seekTo}
-            />
+          <div className="sticky top-12 z-20 -mx-4 bg-paper px-4 pt-3 pb-3 sm:-mx-6 sm:px-6 lg:static lg:col-start-1 lg:row-start-1 lg:mx-0 lg:bg-transparent lg:px-0 lg:pt-4 lg:pb-0 [@media(max-height:560px)]:static">
+            <div className={cn(STAGE_WIDTH, "lg:border-b lg:border-rule-soft lg:pb-3")}>
+              <VideoStage
+                containerRef={player.containerRef}
+                status={player.status}
+                error={player.error}
+                thumbnailUrl={resource.thumbnailUrl}
+                title={resource.title}
+                watchUrl={resource.url}
+                onRetry={player.retry}
+                skip={
+                  skipOffered && run
+                    ? {
+                        label: run.targetIndex === null ? "Skip to the end" : `Skip ${spanWords(run.endsAt - time)}`,
+                        onSkip: skipNow,
+                        onStay: () => setHoldRun(run.endsAt),
+                      }
+                    : null
+                }
+              />
+              <FitRibbon
+                className="mt-3"
+                segments={segments}
+                total={total}
+                time={time}
+                coverage={coverage}
+                currentIndex={current.index}
+                playing={playing}
+                focus={attachment.focus}
+                onSeek={seekTo}
+              />
+            </div>
           </div>
 
           {/* Guidance follows the playhead. */}
           <aside
             aria-label="Guidance for what you're watching"
-            className="pt-5 pb-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-l lg:border-rule-soft lg:pt-4 lg:pl-6"
+            className="pt-5 pb-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:relative lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:border-rule-soft lg:pt-4 lg:pb-0 lg:pl-6"
           >
-            <div className="flex flex-col gap-5 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto lg:pr-1 lg:pb-6 [&>*+*]:border-t [&>*+*]:border-rule-soft [&>*+*]:pt-5">
+            <div className="flex flex-col gap-5 lg:pr-1 lg:pb-6 [&>*+*]:border-t [&>*+*]:border-rule-soft [&>*+*]:pt-5">
               <div>
                 <NowCard
                   segment={current}
@@ -363,85 +374,87 @@ export function StudyView({ data }: { data: StudyData }) {
           </aside>
 
           {/* Everything beneath the video. */}
-          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-            <AnimatePresence initial={false}>
-              {nudge && (
-                <ChallengeNudge
-                  key={nudge.challenge.id}
-                  offer={nudge}
-                  onOpen={() => openChallenge(nudge)}
-                  onDismiss={() => setDismissed((d) => new Set(d).add(nudge.challenge.id))}
-                />
-              )}
-            </AnimatePresence>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:relative lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+            <div className={cn(STAGE_WIDTH, "lg:pb-10")}>
+              <AnimatePresence initial={false}>
+                {nudge && (
+                  <ChallengeNudge
+                    key={nudge.challenge.id}
+                    offer={nudge}
+                    onOpen={() => openChallenge(nudge)}
+                    onDismiss={() => setDismissed((d) => new Set(d).add(nudge.challenge.id))}
+                  />
+                )}
+              </AnimatePresence>
 
-            <AnimatePresence initial={false}>
-              {startNote && (
-                <motion.div
-                  key="start"
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                  animate={reduce ? { opacity: 1 } : { opacity: 1, height: "auto" }}
-                  exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                  className="overflow-hidden"
-                >
-                  <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-ink-soft">
-                    <History className="size-3.5 text-ink-faint" aria-hidden />
-                    {data.start.source === "resume"
-                      ? `Picked up at ${formatTime(data.start.at)}, where you left off.`
-                      : `Jumped to ${formatTime(data.start.at)} — where your queue pointed.`}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        seekTo(0);
-                        setStartNote(false);
-                      }}
-                      className="font-medium text-ink underline underline-offset-4 hover:text-living"
-                    >
-                      Start from the top
-                    </button>
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+              <AnimatePresence initial={false}>
+                {startNote && (
+                  <motion.div
+                    key="start"
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                    animate={reduce ? { opacity: 1 } : { opacity: 1, height: "auto" }}
+                    exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] text-ink-soft">
+                      <History className="size-3.5 text-ink-faint" aria-hidden />
+                      {data.start.source === "resume"
+                        ? `Picked up at ${formatTime(data.start.at)}, where you left off.`
+                        : `Jumped to ${formatTime(data.start.at)} — where your queue pointed.`}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          seekTo(0);
+                          setStartNote(false);
+                        }}
+                        className="font-medium text-ink underline underline-offset-4 hover:text-living"
+                      >
+                        Start from the top
+                      </button>
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-            <header className="mt-6 border-t border-rule-soft pt-5">
-              <h1 className="display text-[clamp(1.125rem,2vw,1.375rem)] leading-snug font-medium">{resource.title}</h1>
-              <p className="mt-1 text-[0.75rem] text-ink-soft">
-                {resource.author && <span>{resource.author}</span>}
-                {resource.author && worth && <span aria-hidden> · </span>}
-                {worth && <span>{worth}</span>}
-              </p>
-              <p className="display-italic mt-3 max-w-2xl text-[1rem] leading-snug">{plan.fit.headline}</p>
-              <details className="group mt-2 max-w-2xl">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-                  <span className="underline underline-offset-4">Why we think so</span>
-                  <span aria-hidden className="transition-transform duration-200 group-open:rotate-90">›</span>
-                </summary>
-                <div className="mt-2 space-y-2 text-[0.8125rem] leading-relaxed text-ink-soft">
-                  <p>{plan.fit.rationale}</p>
-                  {plan.fit.salvage && <p>{plan.fit.salvage}</p>}
-                  <p className="eyebrow">{CONFIDENCE_WORDS[plan.fit.confidence]}</p>
-                </div>
-              </details>
-              {attachment.planStale && (
-                <p className="mt-3 max-w-2xl text-[0.75rem] text-ink-soft">
-                  This plan was made for your earlier wording of the outcome.{" "}
-                  <Link href={`/o/${outcome.id}`} className="font-medium text-ink underline underline-offset-4 hover:text-living">
-                    Refresh it from your workspace
-                  </Link>
-                  .
+              <header className="mt-6 border-t border-rule-soft pt-5 lg:mt-5 lg:border-t-0 lg:pt-0">
+                <h1 className="display text-[clamp(1.125rem,2vw,1.375rem)] leading-snug font-medium">{resource.title}</h1>
+                <p className="mt-1 text-[0.75rem] text-ink-soft">
+                  {resource.author && <span>{resource.author}</span>}
+                  {resource.author && worth && <span aria-hidden> · </span>}
+                  {worth && <span>{worth}</span>}
                 </p>
-              )}
-            </header>
+                <p className="display-italic mt-3 max-w-2xl text-[1rem] leading-snug">{plan.fit.headline}</p>
+                <details className="group mt-2 max-w-2xl">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md text-[0.75rem] font-medium text-ink-soft transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+                    <span className="underline underline-offset-4">Why we think so</span>
+                    <span aria-hidden className="transition-transform duration-200 group-open:rotate-90">›</span>
+                  </summary>
+                  <div className="mt-2 space-y-2 text-[0.8125rem] leading-relaxed text-ink-soft">
+                    <p>{plan.fit.rationale}</p>
+                    {plan.fit.salvage && <p>{plan.fit.salvage}</p>}
+                    <p className="eyebrow">{CONFIDENCE_WORDS[plan.fit.confidence]}</p>
+                  </div>
+                </details>
+                {attachment.planStale && (
+                  <p className="mt-3 max-w-2xl text-[0.75rem] text-ink-soft">
+                    This plan was made for your earlier wording of the outcome.{" "}
+                    <Link href={`/o/${outcome.id}`} className="font-medium text-ink underline underline-offset-4 hover:text-living">
+                      Refresh it from your workspace
+                    </Link>
+                    .
+                  </p>
+                )}
+              </header>
 
-            <div className="mt-8">
-              <SegmentOutline
-                segments={segments}
-                coverage={coverage}
-                currentIndex={current.index}
-                playing={playing}
-                onJump={jumpTo}
-              />
+              <div className="mt-8">
+                <SegmentOutline
+                  segments={segments}
+                  coverage={coverage}
+                  currentIndex={current.index}
+                  playing={playing}
+                  onJump={jumpTo}
+                />
+              </div>
             </div>
           </div>
         </div>

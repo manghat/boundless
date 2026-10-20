@@ -10,9 +10,9 @@ export default function Loading() {
           <Wordmark />
         </div>
       </header>
-      <main className="mx-auto max-w-[88rem] px-4 pb-20 sm:px-6">
-        <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-x-10">
-          <div className="pt-3 lg:pt-4">
+      <main className="mx-auto max-w-[88rem] px-4 pb-20 sm:px-6 lg:h-[calc(100dvh-3rem)] lg:overflow-hidden lg:pb-0">
+        <div className="grid gap-y-8 lg:h-full lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-8 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-x-10">
+          <div className="pt-3 lg:mx-auto lg:w-full lg:max-w-[max(28rem,calc((100dvh-20rem)*16/9))] lg:pt-4">
             <div className="relative aspect-video overflow-hidden rounded-[var(--radius-card)] bg-paper-deep">
               <div className="shimmer absolute inset-0" />
             </div>
