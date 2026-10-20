@@ -141,7 +141,10 @@ ${VOICE}
 `.trim();
 }
 
-export const COACH_PROMPT_VERSION = "2.2.0";
+/** Coach turns and reads render as plain text, so LaTeX would show raw. */
+const PLAIN_MATHS = `- Write maths as plain text or Unicode, never LaTeX or $ delimiters: δ₂, W₂ᵀ, 3 × 1, dC/dz, σ(z).`;
+
+export const COACH_PROMPT_VERSION = "2.3.0";
 
 export function coachSystemPrompt(input: {
   outcomeLabel: string;
@@ -175,12 +178,13 @@ How to coach:
 - Notice and name specific good moves ("Nice — you connected X to Y.").
 - Don't declare the challenge complete or praise broadly. Name one specific thing they did well, then ask the next question.
 - Only when the rubric is genuinely covered (usually 3-5 exchanges), say so plainly and suggest they tap "See what I showed".
+${PLAIN_MATHS}
 
 ${VOICE}
 `.trim();
 }
 
-export const ASSESS_PROMPT_VERSION = "2.2.0";
+export const ASSESS_PROMPT_VERSION = "2.3.0";
 
 /**
  * The evidence reader. A Follow-up Challenge reads a node the learner already
@@ -214,6 +218,7 @@ Rules:
 - Only mark a node demonstrated when the learner explained, applied or created with it — not when the coach said it.
 - Misconceptions are suspected, stated neutrally, each with a positive repair activity.
 - Propose map updates the learner can accept or decline.
+${PLAIN_MATHS}
 ${input.followUp ? `\n${followUpReadRules(input.followUp)}\n` : ""}
 ${VOICE}
 `.trim();
