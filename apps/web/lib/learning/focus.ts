@@ -52,3 +52,24 @@ export function gapKey(attachmentId: string, gapId: string): string {
 export function coveringAttachment<T extends { focus: AttachmentFocus | null }>(attachments: readonly T[], sourceAttachmentId: string, gapId: string): T | undefined {
   return attachments.find((a) => a.focus?.sourceAttachmentId === sourceAttachmentId && a.focus.gapId === gapId);
 }
+
+/** A queue entry as the outcome sees it: which attachment it belongs to, and the segment it points at. */
+export type OutcomeQueueEntry = { attachmentId: string | null; item: { segmentIndex: number | null } };
+
+/**
+ * Across the outcome's queue, a focused attachment's window leads: entries
+ * about segments inside it move to the front, in queue order; every other
+ * entry keeps its relative order behind them. Repairs go in front of this.
+ */
+export function withFocusedWindowsFirst<T extends OutcomeQueueEntry>(
+  queue: readonly T[],
+  attachments: readonly { id: string; focus: AttachmentFocus | null; segments: readonly ResourceSegment[] }[],
+): T[] {
+  const byId = new Map(attachments.map((a) => [a.id, a]));
+  const leads = (e: T) => {
+    const a = e.attachmentId ? byId.get(e.attachmentId) : undefined;
+    const seg = a?.focus && e.item.segmentIndex !== null ? a.segments[e.item.segmentIndex] : undefined;
+    return Boolean(seg && overlap(seg, a!.focus!.window) > 0);
+  };
+  return [...queue.filter(leads), ...queue.filter((e) => !leads(e))];
+}
