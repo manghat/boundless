@@ -82,6 +82,22 @@ export function layoutFrame(size: number): number {
   return Math.round(f);
 }
 
+/** How long a quiet map waits before settling, for callers that can't say when growth ends. */
+export const SETTLE_QUIET_MS = 1400;
+/** The beat between a stream finishing and the map settling. */
+export const SETTLE_BEAT_MS = 350;
+
+/**
+ * When a map laid out while growing should glide onto its canonical layout:
+ * never while the caller says it is still growing, a short beat after it says
+ * growth is done, and after a quiet spell when the caller doesn't say.
+ * `null` = not yet.
+ */
+export function settleDelay(growing: boolean | undefined): number | null {
+  if (growing === undefined) return SETTLE_QUIET_MS;
+  return growing ? null : SETTLE_BEAT_MS;
+}
+
 /** Stretch a layout to a (slightly larger) frame without moving anything relative to anything else. */
 export function fitLayout(layout: Layout, width: number, height: number): Layout {
   if (layout.width === width && layout.height === height) return layout;

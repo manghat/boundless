@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "@/lib/learning/fixtures";
-import { computeLayout, fitLayout, layoutFrame, type Layout } from "./layout";
+import { computeLayout, fitLayout, layoutFrame, SETTLE_BEAT_MS, SETTLE_QUIET_MS, settleDelay, type Layout } from "./layout";
 
 const nodes = samplePlan.map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label }));
 const edges = samplePlan.map.edges;
@@ -154,5 +154,20 @@ describe("layoutFrame + fitLayout", () => {
           expect(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, `${a.id} overlaps ${b.id}`).toBe(false);
         }
     }
+  });
+});
+
+describe("settleDelay", () => {
+  it("never settles while the caller says the map is still growing, however long the gap", () => {
+    expect(settleDelay(true)).toBeNull();
+  });
+
+  it("settles a short beat after growth ends", () => {
+    expect(settleDelay(false)).toBe(SETTLE_BEAT_MS);
+    expect(SETTLE_BEAT_MS).toBeLessThan(SETTLE_QUIET_MS);
+  });
+
+  it("falls back to a quiet spell when the caller doesn't say", () => {
+    expect(settleDelay(undefined)).toBe(SETTLE_QUIET_MS);
   });
 });

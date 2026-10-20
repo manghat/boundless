@@ -57,6 +57,7 @@ export function MapPanel({
             celebrate={map.celebrate}
             gapNodeIds={map.gapNodeIds}
             heldUpIds={map.heldUpIds}
+            growing={working}
             selectedId={map.selectedId}
             onSelect={map.onSelect}
             className={cn("w-full", fill && "min-h-0 flex-1")}

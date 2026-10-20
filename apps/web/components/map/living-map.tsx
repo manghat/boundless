@@ -25,7 +25,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { cn } from "@/lib/cn";
 import { cleanMap } from "./map-data";
-import { computeLayout, fitLayout, layoutFrame, type Layout } from "./layout";
+import { computeLayout, fitLayout, layoutFrame, settleDelay, type Layout } from "./layout";
 import { MapMotion, type EdgeEls } from "./motion-engine";
 import { round1 } from "./geometry";
 import { NodeVisual } from "./node-visual";
@@ -63,6 +63,12 @@ export type LivingMapProps = {
   fill?: boolean;
   /** Full variant only: show the node card over the map. Off when the host shows details elsewhere. */
   details?: boolean;
+  /**
+   * Full variant only: nodes are still streaming in. While true the map keeps
+   * its shape as it grows; when it turns false the map settles once onto its
+   * canonical layout. Without it, the map settles after a quiet spell.
+   */
+  growing?: boolean;
 };
 
 export function LivingMap(props: LivingMapProps) {
@@ -74,8 +80,6 @@ export function LivingMap(props: LivingMapProps) {
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const DOCK_BREAKPOINT = 640;
 const CARD_W = 316;
-/** How long a growing map must sit still before it settles onto its canonical layout. */
-const SETTLE_MS = 1400;
 
 function heightFor(w: number) {
   if (w < 480) return Math.round(Math.min(600, Math.max(440, w * 1.42)));
@@ -99,6 +103,7 @@ function FullMap({
   ariaLabel,
   fill = false,
   details = true,
+  growing,
 }: LivingMapProps) {
   const reduced = useReducedMotion() ?? false;
   const gid = useId().replace(/:/g, "");
@@ -160,17 +165,18 @@ function FullMap({
     base = computeLayout({ ...layoutInput(frameW, frameH), previous: grows ? laid.layout.normalized : undefined });
     setLaid({ key: layoutKey, frame, layout: base, canonical: !grows });
   }
-  // Once growth pauses, settle once onto the canonical picture, so a reload shows the same map.
+  // Once growth is over, settle once onto the canonical picture, so a reload shows the same map.
   useEffect(() => {
-    if (!laid || laid.canonical) return;
+    const delay = settleDelay(growing);
+    if (!laid || laid.canonical || delay === null) return;
     const t = setTimeout(
       () => setLaid({ ...laid, layout: computeLayout(layoutInput(laid.layout.width, laid.layout.height)), canonical: true }),
-      SETTLE_MS,
+      delay,
     );
     return () => clearTimeout(t);
     // layoutInput reads `map`, whose signature is part of laid.key
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [laid]);
+  }, [laid, growing]);
   const layout = useMemo(() => (base && width ? fitLayout(base, width, height) : null), [base, width, height]);
 
   // --- motion -------------------------------------------------------------

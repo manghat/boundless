@@ -256,6 +256,7 @@ export function MapPlayground() {
           <LivingMap
             nodes={nodes}
             edges={fixture.edges}
+            growing={streamN !== null}
             states={states}
             highlight={highlight}
             celebrate={celebrate}
