@@ -321,9 +321,14 @@ export type CandidateStatus = z.infer<typeof candidateStatus>;
  * close one gap, by watching one window of it. Gap ids are only unique within
  * one plan, so the gap is named together with the attachment whose plan
  * raised it. The gap itself is copied in so the focus survives a re-plan.
+ *
+ * A candidate found for a Repair Activity has no source attachment: its
+ * `repairId` is set, `gapId` holds the repair's id, and `gap` describes the
+ * idea being revised.
  */
 export const attachmentFocus = z.object({
-  sourceAttachmentId: z.string(),
+  sourceAttachmentId: z.string().nullable(),
+  repairId: z.string().nullable().optional(),
   gapId: z.string(),
   candidateId: z.string().nullable(),
   gap: z.object({ title: z.string(), closureTarget: z.string(), nodeId: z.string().nullable() }),

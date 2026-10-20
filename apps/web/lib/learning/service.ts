@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
 import {
   attachments,
   conceptLedger,
@@ -19,6 +19,7 @@ import {
   type Outcome,
   type Repair,
   type Resource,
+  type ResourceCandidateRow,
 } from "@/lib/db";
 import { newId } from "@/lib/id";
 import type {
@@ -42,7 +43,7 @@ import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, withoutKnownGaps, t
 import { focusPlan } from "./focus";
 import { deskFollowUps, followUpsToSchedule, newlyDemonstrated } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
-import { recheckClears, repairsToCreate } from "./repairs";
+import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
 
@@ -297,32 +298,49 @@ export async function getFinderGap(learnerId: string, attachmentId: string, gapI
   const gap = attachment.plan?.gaps.find((g) => g.id === gapId);
   if (!gap) throw new LearningError("That gap isn't on this outcome any more.", 404);
   if (!canFind(gap)) throw new LearningError("This gap is best closed by a challenge, not another resource.", 409);
+  return {
+    outcome,
+    gap: gap as LearningGap & { resourceCriteria: string },
+    hash: gapTargetHash(gap),
+    avoid: await finderAvoid(outcome.id, and(eq(resourceCandidates.attachmentId, attachmentId), eq(resourceCandidates.gapId, gapId))!),
+  };
+}
+
+/**
+ * An open repair as the finder's target: the idea it revises, shaped like a
+ * gap. Only offered when nothing attached teaches it, but the finder doesn't
+ * re-check that — a learner who asks may look.
+ */
+export async function getFinderRepair(learnerId: string, repairId: string) {
+  const { repair, outcome } = await getRepair(learnerId, repairId);
+  if (repair.status !== "open") throw new LearningError("That repair is already cleared up.", 409);
+  const node = repair.nodeId ? outcome.mapNodes.find((n) => n.id === repair.nodeId) : undefined;
+  const gap = repairFinderTarget(repair, node?.label ?? null);
+  return { outcome, repair, gap, hash: gapTargetHash(gap), avoid: await finderAvoid(outcome.id, eq(resourceCandidates.repairId, repairId)) };
+}
+
+/** Videos the finder must not offer again: already attached to the outcome, or turned down for this target. */
+async function finderAvoid(outcomeId: string, target: SQL): Promise<string[]> {
   const [attached, dismissed] = await Promise.all([
     db
       .select({ externalId: resources.externalId })
       .from(attachments)
       .innerJoin(resources, eq(resources.id, attachments.resourceId))
-      .where(eq(attachments.outcomeId, outcome.id)),
+      .where(eq(attachments.outcomeId, outcomeId)),
     db
       .select({ externalId: resourceCandidates.externalId })
       .from(resourceCandidates)
-      .where(and(eq(resourceCandidates.attachmentId, attachmentId), eq(resourceCandidates.gapId, gapId), eq(resourceCandidates.status, "dismissed"))),
+      .where(and(target, eq(resourceCandidates.status, "dismissed"))),
   ]);
-  return {
-    outcome,
-    gap: gap as LearningGap & { resourceCriteria: string },
-    hash: gapTargetHash(gap),
-    avoid: [...new Set([...attached.map((r) => r.externalId), ...dismissed.map((d) => d.externalId)])],
-  };
+  return [...new Set([...attached.map((r) => r.externalId), ...dismissed.map((d) => d.externalId)])];
 }
 
 export type StoredCandidate = ResourceCandidate & { status: CandidateStatus };
 export type GapFindView = { attachmentId: string; gapId: string; gapTargetHash: string; searchedFor: string[]; createdAt: string; candidates: StoredCandidate[] };
+export type RepairFindView = Omit<GapFindView, "attachmentId" | "gapId"> & { repairId: string };
 
-function viewOfFind(find: GapFind & { attachmentId: string }, rows: { candidate: ResourceCandidate; status: CandidateStatus }[]): GapFindView {
+function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status: CandidateStatus }[]) {
   return {
-    attachmentId: find.attachmentId,
-    gapId: find.gapId,
     gapTargetHash: find.gapTargetHash,
     searchedFor: find.searchedFor,
     createdAt: find.createdAt.toISOString(),
@@ -330,19 +348,34 @@ function viewOfFind(find: GapFind & { attachmentId: string }, rows: { candidate:
   };
 }
 
-/** The most recent finder run for each gap of an outcome, with its candidates. */
-export async function listGapFinds(learnerId: string, outcomeId: string): Promise<GapFindView[]> {
-  await getOutcome(learnerId, outcomeId);
-  const rows = await db.query.gapFinds.findMany({ where: eq(gapFinds.outcomeId, outcomeId), orderBy: desc(gapFinds.createdAt) });
-  // Runs from before gaps were scoped by attachment can't be matched to a gap.
-  const finds = rows.filter((f): f is GapFind & { attachmentId: string } => f.attachmentId !== null);
-  const latest = finds.filter((f, i) => finds.findIndex((x) => x.attachmentId === f.attachmentId && x.gapId === f.gapId) === i);
+/** The newest run per target (runs come newest first), each with its candidates. */
+async function latestFinds<T extends GapFind>(runs: T[], sameTarget: (a: T, b: T) => boolean) {
+  const latest = runs.filter((f, i) => runs.findIndex((x) => sameTarget(x, f)) === i);
   if (!latest.length) return [];
   const candidates = await db.query.resourceCandidates.findMany({
     where: inArray(resourceCandidates.findId, latest.map((f) => f.id)),
     orderBy: resourceCandidates.createdAt,
   });
-  return latest.map((f) => viewOfFind(f, candidates.filter((r) => r.findId === f.id)));
+  return latest.map((f) => ({ find: f, view: viewOfFind(f, candidates.filter((r) => r.findId === f.id)) }));
+}
+
+/** The most recent finder run for each gap of an outcome, with its candidates. */
+export async function listGapFinds(learnerId: string, outcomeId: string): Promise<GapFindView[]> {
+  await getOutcome(learnerId, outcomeId);
+  const rows = await db.query.gapFinds.findMany({ where: eq(gapFinds.outcomeId, outcomeId), orderBy: desc(gapFinds.createdAt) });
+  // Runs from before gaps were scoped by attachment can't be matched to a gap; repair runs have no attachment either.
+  const finds = rows.filter((f): f is GapFind & { attachmentId: string } => f.attachmentId !== null);
+  const latest = await latestFinds(finds, (a, b) => a.attachmentId === b.attachmentId && a.gapId === b.gapId);
+  return latest.map(({ find, view }) => ({ attachmentId: find.attachmentId, gapId: find.gapId, ...view }));
+}
+
+/** The most recent finder run for each repair of an outcome, with its candidates. */
+export async function listRepairFinds(learnerId: string, outcomeId: string): Promise<RepairFindView[]> {
+  await getOutcome(learnerId, outcomeId);
+  const rows = await db.query.gapFinds.findMany({ where: and(eq(gapFinds.outcomeId, outcomeId), isNotNull(gapFinds.repairId)), orderBy: desc(gapFinds.createdAt) });
+  const finds = rows.filter((f): f is GapFind & { repairId: string } => f.repairId !== null);
+  const latest = await latestFinds(finds, (a, b) => a.repairId === b.repairId);
+  return latest.map(({ find, view }) => ({ repairId: find.repairId, ...view }));
 }
 
 /** The latest run for a gap, only if it was made for the gap's current target. */
@@ -352,10 +385,30 @@ export async function getFreshFind(learnerId: string, outcomeId: string, attachm
   return find && find.gapTargetHash === hash ? find : null;
 }
 
-/** Persist a finished run — even an empty one, so the pocket can say so without searching again. */
+/** The latest run for a repair, only if it was made for the repair's current target. */
+export async function getFreshRepairFind(learnerId: string, outcomeId: string, repairId: string, hash: string): Promise<RepairFindView | null> {
+  const finds = await listRepairFinds(learnerId, outcomeId);
+  const find = finds.find((f) => f.repairId === repairId);
+  return find && find.gapTargetHash === hash ? find : null;
+}
+
+/**
+ * Persist a finished run — even an empty one, so the pocket can say so without
+ * searching again. A repair's run has no attachment; its `gapId` is the repair's id.
+ */
 export async function saveGapFind(
   learnerId: string,
-  input: { outcomeId: string; attachmentId: string; gapId: string; gapTargetHash: string; searchedFor: string[]; checked: number; model: string; candidates: ResourceCandidate[] },
+  input: {
+    outcomeId: string;
+    attachmentId: string | null;
+    gapId: string;
+    repairId?: string | null;
+    gapTargetHash: string;
+    searchedFor: string[];
+    checked: number;
+    model: string;
+    candidates: ResourceCandidate[];
+  },
 ) {
   await getOutcome(learnerId, input.outcomeId);
   const findId = newId("find");
@@ -365,6 +418,7 @@ export async function saveGapFind(
       outcomeId: input.outcomeId,
       attachmentId: input.attachmentId,
       gapId: input.gapId,
+      repairId: input.repairId ?? null,
       gapTargetHash: input.gapTargetHash,
       searchedFor: input.searchedFor,
       checked: input.checked,
@@ -378,6 +432,7 @@ export async function saveGapFind(
           outcomeId: input.outcomeId,
           attachmentId: input.attachmentId,
           gapId: input.gapId,
+          repairId: input.repairId ?? null,
           gapTargetHash: input.gapTargetHash,
           externalId: c.resource.externalId,
           candidate: c,
@@ -391,6 +446,7 @@ export async function saveGapFind(
     {
       attachmentId: input.attachmentId,
       gapId: input.gapId,
+      repairId: input.repairId ?? null,
       searches: input.searchedFor.length,
       checked: input.checked,
       offered: input.candidates.length,
@@ -411,26 +467,33 @@ async function getCandidate(learnerId: string, candidateId: string) {
   return row;
 }
 
-/**
- * Attach a Resource Candidate: import its video (or reuse it), attach it to
- * the outcome with a focus on the gap and window it was found for, and mark
- * the candidate attached. The plan then streams in the workspace as usual.
- */
-export async function attachCandidate(learnerId: string, candidateId: string) {
-  const { candidate: row, outcomeId } = await getCandidate(learnerId, candidateId);
+/** What a candidate was found for — a gap in one plan, or a repair — as an attachment's focus. */
+async function focusOf(learnerId: string, row: ResourceCandidateRow): Promise<AttachmentFocus> {
+  const base = { gapId: row.gapId, candidateId: row.id, window: row.candidate.window };
+  if (row.repairId) {
+    // A repair cleared in the meantime still names the idea the video was found for.
+    const { repair, outcome } = await getRepair(learnerId, row.repairId);
+    const node = repair.nodeId ? outcome.mapNodes.find((n) => n.id === repair.nodeId) : undefined;
+    const gap = repairFinderTarget(repair, node?.label ?? null);
+    return { ...base, sourceAttachmentId: null, repairId: row.repairId, gap: { title: gap.title, closureTarget: gap.closureTarget, nodeId: gap.nodeId } };
+  }
   if (!row.attachmentId) throw new LearningError("This suggestion was found for an older plan. Look again for this gap.", 409);
   const { attachment: source } = await getAttachment(learnerId, row.attachmentId);
   const gap = source.plan?.gaps.find((g) => g.id === row.gapId);
   if (!gap) throw new LearningError("That gap isn't on this outcome any more.", 404);
+  return { ...base, sourceAttachmentId: row.attachmentId, gap: { title: gap.title, closureTarget: gap.closureTarget, nodeId: gap.nodeId } };
+}
 
+/**
+ * Attach a Resource Candidate: import its video (or reuse it), attach it to
+ * the outcome with a focus on the gap (or repair) and window it was found
+ * for, and mark the candidate attached. The plan then streams in the
+ * workspace as usual.
+ */
+export async function attachCandidate(learnerId: string, candidateId: string) {
+  const { candidate: row, outcomeId } = await getCandidate(learnerId, candidateId);
+  const focus = await focusOf(learnerId, row);
   const resource = await importResource(learnerId, row.candidate.resource.url);
-  const focus: AttachmentFocus = {
-    sourceAttachmentId: row.attachmentId,
-    gapId: row.gapId,
-    candidateId: row.id,
-    gap: { title: gap.title, closureTarget: gap.closureTarget, nodeId: gap.nodeId },
-    window: row.candidate.window,
-  };
   const existing = await db.query.attachments.findFirst({
     where: and(eq(attachments.outcomeId, outcomeId), eq(attachments.resourceId, resource.id)),
   });
@@ -447,17 +510,26 @@ export async function attachCandidate(learnerId: string, candidateId: string) {
   await recordEvent(
     learnerId,
     "ResourceCandidateAttached",
-    { candidateId: row.id, resourceId: resource.id, attachmentId: attachment.id, sourceAttachmentId: row.attachmentId, gapId: row.gapId, window: row.candidate.window, reused: Boolean(existing) },
+    {
+      candidateId: row.id,
+      resourceId: resource.id,
+      attachmentId: attachment.id,
+      sourceAttachmentId: row.attachmentId,
+      gapId: row.gapId,
+      repairId: row.repairId,
+      window: row.candidate.window,
+      reused: Boolean(existing),
+    },
     outcomeId,
   );
   return attachment;
 }
 
-/** "Not for me": the candidate is set aside and never offered again for this gap. */
+/** "Not for me": the candidate is set aside and never offered again for this gap (or repair). */
 export async function dismissCandidate(learnerId: string, candidateId: string) {
   const { candidate: row, outcomeId } = await getCandidate(learnerId, candidateId);
   await db.update(resourceCandidates).set({ status: "dismissed" }).where(eq(resourceCandidates.id, row.id));
-  await recordEvent(learnerId, "ResourceCandidateDismissed", { candidateId: row.id, attachmentId: row.attachmentId, gapId: row.gapId, externalId: row.externalId }, outcomeId);
+  await recordEvent(learnerId, "ResourceCandidateDismissed", { candidateId: row.id, attachmentId: row.attachmentId, gapId: row.gapId, repairId: row.repairId, externalId: row.externalId }, outcomeId);
 }
 
 // ---------------------------------------------------------------------------

@@ -62,6 +62,7 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
     ledger: [],
     finds: [],
     repairs: [],
+    repairFinds: [],
   };
 }
 
@@ -85,6 +86,7 @@ describe("Workspace (server render)", () => {
         nodeId: node.id,
         activity: "Nudge only the bias and watch what moves.",
         recheck: { id: "rep_1", kind: "explain-back", title: "A fresh take", prompt: "p", payoff: "y", nodeIds: [node.id], rubric: [] },
+        finder: { hash: "abc12345", resourceCriteria: "A short, clear explanation." },
       },
     ];
     const html = renderToString(createElement(Workspace, { data: d }));
@@ -97,6 +99,25 @@ describe("Workspace (server render)", () => {
     // The core segment that teaches the bias most directly.
     expect(html).toContain(`/o/out_1/watch/att_1?t=${sampleUnderstanding.segments[4]!.start}`);
     expect(html).toContain("cleared this up");
+    // Something attached teaches it, so no finder.
+    expect(html).not.toContain("None of your resources really teach this");
+  });
+
+  it("offers the finder on a repair that nothing attached teaches", () => {
+    const d = data();
+    d.repairs = [
+      {
+        id: "rep_2",
+        nodeId: "not-on-any-segment",
+        activity: "Try one weight update by hand.",
+        recheck: { id: "rep_2", kind: "explain-back", title: "A fresh take", prompt: "p", payoff: "y", nodeIds: [], rubric: [] },
+        finder: { hash: "abc12345", resourceCriteria: "A short, clear explanation." },
+      },
+    ];
+    const html = renderToString(createElement(Workspace, { data: d }));
+    expect(html).not.toContain("Take another look at");
+    expect(html).toContain("None of your resources really teach this. Want me to find a short one?");
+    expect(html).toContain("Find something for this");
   });
 
   it("offers a refresh when the plan was made for earlier wording", () => {

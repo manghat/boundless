@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { gapTargetHash } from "@/lib/learning/finder";
 import type { ResourceCandidate } from "@/lib/learning/schemas";
-import { CandidateFinder, previewSrc } from "./candidate-finder";
+import { CandidateFinder, gapFinderTarget, previewSrc } from "./candidate-finder";
 import type { WorkspaceFind } from "./types";
 
 const esc = (text: string) => text.replaceAll("'", "&#x27;").replaceAll("&", "&amp;");
@@ -44,7 +44,7 @@ function find(over: Partial<WorkspaceFind> = {}): WorkspaceFind {
   return { attachmentId: gap.attachmentId, gapId: gap.id, gapTargetHash: gapTargetHash(gap), searchedFor: ["backprop chain rule visual"], createdAt: "2026-10-01T10:00:00.000Z", candidates: [], ...over };
 }
 
-const render = (saved?: WorkspaceFind) => renderToString(createElement(CandidateFinder, { gap, saved, onAttached: () => {} }));
+const render = (saved?: WorkspaceFind) => renderToString(createElement(CandidateFinder, { target: gapFinderTarget(gap), saved, onAttached: () => {} }));
 
 describe("CandidateFinder (server render)", () => {
   it("offers to search when nothing has been found yet", () => {

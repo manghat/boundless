@@ -57,6 +57,13 @@
       "when": 1792472837766,
       "tag": "0007_follow_up_challenges",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792487181193,
+      "tag": "0008_repair_finds",
+      "breakpoints": true
     }
   ]
 }

@@ -100,6 +100,30 @@ function compare(a: number[], b: number[]) {
   return 0;
 }
 
+/**
+ * A repair falls through to the Gap-Closing Finder when nothing attached
+ * really teaches its node — including when it has no node to look for.
+ */
+export function offersFinder(repair: Pick<RepairLike, "nodeId">, sources: TeachingSource[]): boolean {
+  return teachingSegment(repair.nodeId, sources) === null;
+}
+
+/**
+ * What the finder looks for on a repair's behalf, shaped like a gap. The
+ * suspected belief only goes to the model, in the description; the learner
+ * may see the criteria (when nothing passes), so they carry the way forward.
+ */
+export function repairFinderTarget(repair: Pick<RepairLike, "nodeId" | "belief" | "activity">, nodeLabel: string | null) {
+  const idea = nodeLabel ?? "this idea";
+  return {
+    title: `A fresh look at ${idea}`,
+    description: `The learner may be picturing it this way: "${repair.belief.trim()}". The right resource builds the accurate picture rather than dwelling on that one.`,
+    closureTarget: repair.activity.trim(),
+    resourceCriteria: `A short, clear explanation of ${idea} that shows it at work, not just states it.`,
+    nodeId: repair.nodeId,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The queue
 // ---------------------------------------------------------------------------

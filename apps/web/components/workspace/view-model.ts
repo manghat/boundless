@@ -1,11 +1,13 @@
 import { recheckChallenge } from "@/lib/ai/prompts";
+import { gapTargetHash } from "@/lib/learning/finder";
+import { repairFinderTarget } from "@/lib/learning/repairs";
 import type { getOutcomeWorkspace } from "@/lib/learning/service";
-import type { WorkspaceData, WorkspaceFind } from "./types";
+import type { WorkspaceData, WorkspaceFind, WorkspaceRepairFind } from "./types";
 
 type Loaded = Awaited<ReturnType<typeof getOutcomeWorkspace>>;
 
 /** Server rows -> the slim, serialisable workspace the client renders. */
-export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = []): WorkspaceData {
+export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = [], repairFinds: WorkspaceRepairFind[] = []): WorkspaceData {
   const { outcome } = ws;
   return {
     outcome: {
@@ -46,11 +48,17 @@ export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = []): Worksp
     })),
     ledger: ws.ledger.filter((l) => l.state === "demonstrated" && l.outcomeId !== outcome.id),
     finds,
-    repairs: ws.repairs.map((r) => ({
-      id: r.id,
-      nodeId: r.nodeId,
-      activity: r.activity,
-      recheck: recheckChallenge(r, outcome.mapNodes.find((n) => n.id === r.nodeId) ?? null),
-    })),
+    repairs: ws.repairs.map((r) => {
+      const node = outcome.mapNodes.find((n) => n.id === r.nodeId) ?? null;
+      const target = repairFinderTarget(r, node?.label ?? null);
+      return {
+        id: r.id,
+        nodeId: r.nodeId,
+        activity: r.activity,
+        recheck: recheckChallenge(r, node),
+        finder: { hash: gapTargetHash(target), resourceCriteria: target.resourceCriteria },
+      };
+    }),
+    repairFinds,
   };
 }

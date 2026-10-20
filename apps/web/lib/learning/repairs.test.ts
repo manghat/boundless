@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EvidenceAssessment, ResourceSegment } from "./schemas";
-import { MAX_REPAIRS_PER_READ, recheckClears, repairQueueItems, repairsToCreate, teachingSegment, withRepairsFirst, type TeachingSource } from "./repairs";
+import { gapTargetHash } from "./finder";
+import { MAX_REPAIRS_PER_READ, offersFinder, recheckClears, repairFinderTarget, repairQueueItems, repairsToCreate, teachingSegment, withRepairsFirst, type TeachingSource } from "./repairs";
 
 const seg = (start: number, end: number, conceptIds: string[]): ResourceSegment => ({
   start,
@@ -95,6 +96,52 @@ describe("teachingSegment", () => {
     expect(teachingSegment(null, sources)).toBeNull();
     expect(teachingSegment("a", [{ ...sources[0]!, plan: null }])).toBeNull();
     expect(teachingSegment("nowhere", sources)).toBeNull();
+  });
+});
+
+describe("offersFinder", () => {
+  const source = (fit: "core" | "useful" | "skip", conceptIds: string[]): TeachingSource => ({
+    attachmentId: "att-1",
+    resourceTitle: "One",
+    plan: { segments: [{ index: 0, fit }] },
+    segments: [seg(0, 60, conceptIds)],
+  });
+
+  it("stays quiet when an attached segment teaches the node", () => {
+    expect(offersFinder({ nodeId: "a" }, [source("core", ["a"])])).toBe(false);
+    expect(offersFinder({ nodeId: "a" }, [source("useful", ["a", "b"])])).toBe(false);
+  });
+
+  it("offers the finder when the only segment on the node is a skip", () => {
+    expect(offersFinder({ nodeId: "a" }, [source("skip", ["a"])])).toBe(true);
+  });
+
+  it("offers the finder when nothing attached touches the node, or nothing is planned yet", () => {
+    expect(offersFinder({ nodeId: "a" }, [source("core", ["b"])])).toBe(true);
+    expect(offersFinder({ nodeId: "a" }, [{ ...source("core", ["a"]), plan: null }])).toBe(true);
+    expect(offersFinder({ nodeId: "a" }, [])).toBe(true);
+  });
+
+  it("offers the finder for a repair with no node to look for", () => {
+    expect(offersFinder({ nodeId: null }, [source("core", ["a"])])).toBe(true);
+  });
+});
+
+describe("repairFinderTarget", () => {
+  const repair = { nodeId: "a", belief: "Weights never change after setup", activity: "Watch one weight update during a training step." };
+
+  it("aims at the activity and keeps the belief out of what the learner sees", () => {
+    const t = repairFinderTarget(repair, "Gradient descent");
+    expect(t.closureTarget).toBe(repair.activity);
+    expect(t.title).toContain("Gradient descent");
+    expect(t.description).toContain(repair.belief);
+    expect(t.resourceCriteria).not.toContain(repair.belief);
+    expect(t.nodeId).toBe("a");
+  });
+
+  it("has a stable fingerprint, so a saved run is reused", () => {
+    expect(gapTargetHash(repairFinderTarget(repair, "Gradient descent"))).toBe(gapTargetHash(repairFinderTarget({ ...repair }, "Gradient descent")));
+    expect(repairFinderTarget({ ...repair, nodeId: null }, null).title).toBe("A fresh look at this idea");
   });
 });
 

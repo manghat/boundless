@@ -217,7 +217,7 @@ A description of what kind of learning resource would help close an exploration 
 _Avoid_: Search query, recommendation
 
 **Resource Candidate**:
-A suggested learning resource that may help close an exploration pocket.
+A suggested learning resource that may help close an exploration pocket, or teach the idea a repair activity revises when nothing attached does.
 _Avoid_: Recommendation, result
 
 **Attachment Focus**:

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
-import { getFollowUp, getOutcomeWorkspace, LearningError, listGapFinds } from "@/lib/learning/service";
+import { getFollowUp, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { Workspace } from "@/components/workspace/workspace";
@@ -17,8 +17,8 @@ const load = cache(async (outcomeId: string) => {
   const learner = await getLearner();
   if (!learner) return { learner: null, data: null };
   try {
-    const [ws, finds] = await Promise.all([getOutcomeWorkspace(learner.id, outcomeId), listGapFinds(learner.id, outcomeId)]);
-    return { learner, data: toWorkspaceData(ws, finds) };
+    const [ws, finds, repairFinds] = await Promise.all([getOutcomeWorkspace(learner.id, outcomeId), listGapFinds(learner.id, outcomeId), listRepairFinds(learner.id, outcomeId)]);
+    return { learner, data: toWorkspaceData(ws, finds, repairFinds) };
   } catch (err) {
     if (err instanceof LearningError && err.status === 404) return { learner, data: null };
     throw err;
