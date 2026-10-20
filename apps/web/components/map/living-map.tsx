@@ -74,6 +74,8 @@ export function LivingMap(props: LivingMapProps) {
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const DOCK_BREAKPOINT = 640;
 const CARD_W = 316;
+/** How long a growing map must sit still before it settles onto its canonical layout. */
+const SETTLE_MS = 1400;
 
 function heightFor(w: number) {
   if (w < 480) return Math.round(Math.min(600, Math.max(440, w * 1.42)));
@@ -141,18 +143,34 @@ function FullMap({
   // Laid out in a snapped frame, then stretched to the real size: small resizes rescale, never reshuffle.
   const frameW = width ? layoutFrame(width) : 0;
   const frameH = layoutFrame(height);
-  const layoutKey = width ? `${frameW}x${frameH}|${map.signature}` : null;
-  const [laid, setLaid] = useState<{ key: string; layout: Layout } | null>(null);
+  const frame = `${frameW}x${frameH}`;
+  const layoutKey = width ? `${frame}|${map.signature}` : null;
+  const [laid, setLaid] = useState<{ key: string; frame: string; layout: Layout; canonical: boolean } | null>(null);
+  const layoutInput = (w: number, h: number) => ({
+    nodes: map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label })),
+    edges: map.edges,
+    width: w,
+    height: h,
+  });
   let base = laid?.layout ?? null;
   if (width && layoutKey && laid?.key !== layoutKey) {
-    base = computeLayout({
-      nodes: map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label })),
-      edges: map.edges,
-      width: frameW,
-      height: frameH,
-    });
-    setLaid({ key: layoutKey, layout: base });
+    // A map growing on screen keeps the picture already shown, so existing nodes barely move.
+    // Anything else — first paint, a new frame, nodes leaving — is laid out canonically.
+    const grows = laid?.frame === frame && [...laid.layout.nodes.keys()].every((id) => map.byId.has(id));
+    base = computeLayout({ ...layoutInput(frameW, frameH), previous: grows ? laid.layout.normalized : undefined });
+    setLaid({ key: layoutKey, frame, layout: base, canonical: !grows });
   }
+  // Once growth pauses, settle once onto the canonical picture, so a reload shows the same map.
+  useEffect(() => {
+    if (!laid || laid.canonical) return;
+    const t = setTimeout(
+      () => setLaid({ ...laid, layout: computeLayout(layoutInput(laid.layout.width, laid.layout.height)), canonical: true }),
+      SETTLE_MS,
+    );
+    return () => clearTimeout(t);
+    // layoutInput reads `map`, whose signature is part of laid.key
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [laid]);
   const layout = useMemo(() => (base && width ? fitLayout(base, width, height) : null), [base, width, height]);
 
   // --- motion -------------------------------------------------------------

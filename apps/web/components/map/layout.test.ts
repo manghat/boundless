@@ -71,6 +71,39 @@ describe("computeLayout", () => {
     expect(along("gradient-descent-training")).toBeGreaterThan(along("pixel-to-digit-forward-pass"));
   });
 
+  it("keeps existing nodes close when the map grows", () => {
+    const base = computeLayout({ nodes: nodes.slice(0, 6), edges, width: 900, height: 520 });
+    const grown = computeLayout({ nodes, edges, width: 900, height: 520, previous: base.normalized });
+    let moved = 0;
+    for (const n of nodes.slice(0, 6)) {
+      const a = base.nodes.get(n.id)!;
+      const b = grown.nodes.get(n.id)!;
+      moved = Math.max(moved, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+    expect(moved).toBeLessThan(260);
+  });
+
+  it("barely moves what is already there as nodes stream in one by one", () => {
+    let prev: Layout | null = null;
+    for (let k = 2; k <= nodes.length; k++) {
+      const l = computeLayout({ nodes: nodes.slice(0, k), edges, width: 900, height: 520, previous: prev?.normalized });
+      if (prev) {
+        for (const n of prev.nodes.values()) {
+          const m = l.nodes.get(n.id)!;
+          expect(Math.hypot(n.x - m.x, n.y - m.y), `${n.id} at ${k} nodes`).toBeLessThan(90);
+        }
+      }
+      const bs = boxes(l);
+      for (let i = 0; i < bs.length; i++)
+        for (let j = i + 1; j < bs.length; j++) {
+          const a = bs[i]!;
+          const b = bs[j]!;
+          expect(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, `${a.id} overlaps ${b.id} at ${k} nodes`).toBe(false);
+        }
+      prev = l;
+    }
+  });
+
   it("handles empty and single-node maps", () => {
     expect(computeLayout({ nodes: [], edges: [], width: 400, height: 300 }).nodes.size).toBe(0);
     const one = computeLayout({ nodes: [nodes[0]!], edges: [], width: 400, height: 300 });

@@ -3,10 +3,11 @@
  *
  * d3-force does the relaxing, but nothing about it is left to chance: input is
  * put in canonical (id) order, initial positions are seeded from node ids, and
- * the simulation is stepped synchronously a fixed number of times. The result
- * depends on the map and the frame size alone — never on what was shown
- * before — so the same input is the same picture, on server and client, on
- * every load.
+ * the simulation is stepped synchronously a fixed number of times. Without
+ * `previous`, the result depends on the map and the frame size alone, so the
+ * same input is the same picture, on server and client, on every load.
+ * `previous` is only for a map growing on screen: seeded from the picture
+ * already shown, existing nodes barely move as new ones arrive.
  *
  * Frame sizes are snapped to a coarse grid (layoutFrame) and the result is
  * stretched to the real size (fitLayout), so a container that grows or shrinks
@@ -45,7 +46,7 @@ export type Layout = {
   /** Half-length of the before→beyond axis in px. */
   reach: number;
   center: Pt;
-  /** Node positions as fractions of width/height. */
+  /** Node positions as fractions of width/height, to seed a growing map's next layout. */
   normalized: Record<string, Pt>;
 };
 
@@ -119,6 +120,7 @@ type SimNode = SimulationNodeDatum & {
   lineHeight: number;
   labelW: number;
   labelH: number;
+  home?: Pt;
 };
 
 export function computeLayout(input: {
@@ -128,8 +130,10 @@ export function computeLayout(input: {
   height: number;
   /** Mini maps: no labels reserved, tiny radii. */
   compact?: boolean;
+  /** A growing map: the picture already on screen (Layout.normalized) to keep. */
+  previous?: Record<string, Pt>;
 }): Layout {
-  const { width: W, height: H, compact = false } = input;
+  const { width: W, height: H, compact = false, previous } = input;
   // canonical order: d3's forces and the separation pass are order-sensitive
   const inputNodes = [...input.nodes].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || cmp(a.id, b.id));
   const inputEdges = [...input.edges].sort((a, b) => cmp(a.from, b.from) || cmp(a.to, b.to) || cmp(a.type, b.type));
@@ -194,6 +198,13 @@ export function computeLayout(input: {
   // seeded starting positions
   const roleCount = new Map<MapNodeRole, number>();
   sim.forEach((s, i) => {
+    const prev = previous?.[s.id];
+    if (prev) {
+      s.x = prev.x * W;
+      s.y = prev.y * H;
+      s.home = { x: s.x, y: s.y };
+      return;
+    }
     const k = roleCount.get(s.role) ?? 0;
     roleCount.set(s.role, k + 1);
     const h1 = hash01(s.id + "·a");
@@ -216,6 +227,21 @@ export function computeLayout(input: {
       s.y = C.y + dir.y * u + perp.y * v;
     }
   });
+
+  // new nodes born near an already-placed neighbour keep a growing map organic
+  if (previous) {
+    for (const s of sim) {
+      if (previous[s.id]) continue;
+      for (const e of inputEdges) {
+        const other = e.from === s.id ? e.to : e.to === s.id ? e.from : null;
+        if (other && previous[other]) {
+          s.x = previous[other]!.x * W + (hash01(s.id + "·a") - 0.5) * 60;
+          s.y = previous[other]!.y * H + (hash01(s.id + "·b") - 0.5) * 60;
+          break;
+        }
+      }
+    }
+  }
 
   const links: SimulationLinkDatum<SimNode>[] = inputEdges
     .filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to)
@@ -269,6 +295,10 @@ export function computeLayout(input: {
       }
       s.vx = (s.vx ?? 0) + (tx - s.x) * k * alpha;
       s.vy = (s.vy ?? 0) + (ty - s.y) * k * alpha;
+      if (s.home) {
+        s.vx += (s.home.x - s.x) * 0.035 * alpha;
+        s.vy += (s.home.y - s.y) * 0.035 * alpha;
+      }
     }
   }
 
@@ -340,8 +370,9 @@ export function computeLayout(input: {
     sim[0].y = C.y - (sim[0].bottom - sim[0].top) / 2;
   }
 
-  // let the constellation use the room it has: spread uniformly (never shrink)
-  if (sim.length > 2) {
+  // let the constellation use the room it has: spread uniformly (never shrink).
+  // Not while growing: re-spreading on every arrival would move every node.
+  if (sim.length > 2 && !previous) {
     const xs = sim.map((s) => s.x);
     const ys = sim.map((s) => s.y);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
