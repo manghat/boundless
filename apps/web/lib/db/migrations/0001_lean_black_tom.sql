@@ -1,0 +1,1 @@
+ALTER TABLE "broadly"."evidence" ADD COLUMN "challenge_source" text;

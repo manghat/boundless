@@ -4,6 +4,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { googleOptions, models } from "@/lib/ai/models";
 import { coachSystemPrompt, planSummaryForCoach } from "@/lib/ai/prompts";
+import { challengeSource } from "@/lib/learning/schemas";
 import { LearningError } from "@/lib/learning/service";
 import { loadChallengeContext } from "./context";
 import { learnerTurnCount, MAX_LEARNER_TURNS, toModelTurns } from "./messages";
@@ -14,6 +15,7 @@ const body = z.object({
   outcomeId: z.string().min(1).max(64),
   attachmentId: z.string().min(1).max(64).nullish(),
   challengeId: z.string().min(1).max(128),
+  source: challengeSource.nullish(),
   segmentIndex: z.number().int().min(0).max(10_000).nullish(),
   messages: z.array(z.unknown()).max(200),
 });
@@ -27,7 +29,7 @@ export const POST = route(async (req: Request) => {
   const learner = await requireLearner();
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new LearningError("That message didn't reach me in one piece. Try sending it again.");
-  const { outcomeId, attachmentId, challengeId, segmentIndex, messages } = parsed.data;
+  const { outcomeId, attachmentId, challengeId, source, segmentIndex, messages } = parsed.data;
 
   const turns = toModelTurns(messages);
   if (turns.at(-1)?.role !== "user") throw new LearningError("Say a little something and I'll pick it up from there.");
@@ -35,10 +37,10 @@ export const POST = route(async (req: Request) => {
     throw new LearningError("We've covered a lot of ground. Tap “See what I showed” and I'll read it all back to you.");
   }
 
-  const ctx = await loadChallengeContext(learner.id, { outcomeId, attachmentId, challengeId });
-  const plan = ctx.attachment.plan;
+  const ctx = await loadChallengeContext(learner.id, { outcomeId, attachmentId, challengeId, source });
+  const plan = ctx.attachment?.plan;
   const segmentContext =
-    plan && segmentIndex != null ? planSummaryForCoach(plan, segmentIndex, ctx.resource.understanding ?? null) : null;
+    plan && segmentIndex != null ? planSummaryForCoach(plan, segmentIndex, ctx.resource?.understanding ?? null) : null;
 
   const result = streamText({
     model: models.coach,
@@ -46,7 +48,7 @@ export const POST = route(async (req: Request) => {
       outcomeLabel: ctx.outcome.label,
       challenge: ctx.challenge,
       nodes: ctx.nodes,
-      resourceTitle: ctx.resource.title,
+      resourceTitle: ctx.resource?.title ?? null,
       segmentContext,
     }),
     messages: turns,

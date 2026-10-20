@@ -242,13 +242,13 @@ export async function recordPlayback(learnerId: string, attachmentId: string, ra
 
 export async function saveEvidence(
   learnerId: string,
-  input: { id?: string; outcomeId: string; attachmentId: string | null; challengeId: string; messages: { role: "coach" | "learner"; text: string }[]; assessment: import("./schemas").EvidenceAssessment },
+  input: { id?: string; outcomeId: string; attachmentId: string | null; challengeId: string; challengeSource: import("./schemas").ChallengeSource; messages: { role: "coach" | "learner"; text: string }[]; assessment: import("./schemas").EvidenceAssessment },
 ) {
   await getOutcome(learnerId, input.outcomeId);
   const { id: givenId, ...rest } = input;
   const id = givenId ?? newId("evd");
   await db.insert(evidence).values({ id, ...rest });
-  await recordEvent(learnerId, "EvidenceAssessed", { evidenceId: id, challengeId: rest.challengeId, demonstrated: rest.assessment.demonstrated.length }, rest.outcomeId);
+  await recordEvent(learnerId, "EvidenceAssessed", { evidenceId: id, challengeId: rest.challengeId, challengeSource: rest.challengeSource, demonstrated: rest.assessment.demonstrated.length }, rest.outcomeId);
   return id;
 }
 

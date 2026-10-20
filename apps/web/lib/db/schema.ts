@@ -10,6 +10,7 @@
 import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type {
   Calibration,
+  ChallengeSource,
   CoverageRanges,
   EvidenceAssessment,
   MapEdge,
@@ -170,6 +171,8 @@ export const evidence = broadly.table(
       .references(() => outcomes.id, { onDelete: "cascade" }),
     attachmentId: text("attachment_id").references(() => attachments.id, { onDelete: "set null" }),
     challengeId: text("challenge_id"),
+    /** Null on rows written before challenge sources existed; read as "plan". */
+    challengeSource: text("challenge_source").$type<ChallengeSource>(),
     messages: jsonb("messages").$type<EvidenceMessage[]>().notNull().default([]),
     assessment: jsonb("assessment").$type<EvidenceAssessment>(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),

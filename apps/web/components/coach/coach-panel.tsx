@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, useDragControls, useReducedMotion } from "motion/react";
-import type { Challenge, MapNode, ProgressState } from "@/lib/learning/schemas";
+import type { Challenge, ChallengeSource, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { cn } from "@/lib/cn";
 import { CoachSession } from "./coach-session";
 import { useIsClient, useKeyboardInset, useMediaQuery } from "./use-env";
@@ -23,6 +23,8 @@ export type CoachPanelProps = {
   /** The attachment the learner is working from, if any (gives the coach segment context). */
   attachmentId: string | null;
   challenge: Challenge;
+  /** Where the challenge comes from. Defaults to the attachment's Outcome Plan. */
+  source?: ChallengeSource;
   nodes: MapNode[];
   /** Index of the segment being watched, when opened from the Study View. */
   segmentIndex?: number | null;
@@ -159,7 +161,7 @@ function PanelShell(props: CoachPanelProps) {
           </div>
         )}
         <CoachSession
-          key={`${outcomeId}:${challenge.id}`}
+          key={`${props.source ?? "plan"}:${outcomeId}:${challenge.id}`}
           {...props}
           onClose={close}
           titleId={titleId}

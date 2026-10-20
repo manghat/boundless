@@ -41,15 +41,16 @@ const postAccept = (evidenceId: string, updates: ProgressUpdate[]) =>
  * keep watching never loses your place.
  */
 export function CoachSession(props: Props) {
-  const { outcomeId, attachmentId, challenge, nodes, nodeStates, segmentIndex, open, onProgressAccepted, onClose, titleId, headingRef } = props;
+  const { outcomeId, attachmentId, challenge, source = "plan", nodes, nodeStates, segmentIndex, open, onProgressAccepted, onClose, titleId, headingRef } = props;
   const router = useRouter();
-  const storageKey = `${outcomeId}:${challenge.id}`;
+  // Plan conversations keep their original key so saved chats survive.
+  const storageKey = source === "plan" ? `${outcomeId}:${challenge.id}` : `${source}:${outcomeId}:${challenge.id}`;
 
   // The server loads the challenge and map itself; we only say which and what was said.
-  const request = useRef({ outcomeId, attachmentId, challengeId: challenge.id, segmentIndex: segmentIndex ?? null });
+  const request = useRef({ outcomeId, attachmentId, challengeId: challenge.id, source, segmentIndex: segmentIndex ?? null });
   useEffect(() => {
-    request.current = { outcomeId, attachmentId, challengeId: challenge.id, segmentIndex: segmentIndex ?? null };
-  }, [outcomeId, attachmentId, challenge.id, segmentIndex]);
+    request.current = { outcomeId, attachmentId, challengeId: challenge.id, source, segmentIndex: segmentIndex ?? null };
+  }, [outcomeId, attachmentId, challenge.id, source, segmentIndex]);
 
   // ---- chat -----------------------------------------------------------------
   const [transport] = useState(
@@ -149,8 +150,8 @@ export function CoachSession(props: Props) {
   );
 
   const fetchLatest = useCallback(async (): Promise<SavedEvidence | null> => {
-    const { outcomeId: o, challengeId: c } = request.current;
-    const res = await fetch(`/api/evidence?outcomeId=${encodeURIComponent(o)}&challengeId=${encodeURIComponent(c)}`, { cache: "no-store" });
+    const { outcomeId: o, challengeId: c, source: src } = request.current;
+    const res = await fetch(`/api/evidence?outcomeId=${encodeURIComponent(o)}&challengeId=${encodeURIComponent(c)}&source=${src}`, { cache: "no-store" });
     if (!res.ok) return null;
     const data = (await res.json()) as { evidence: SavedEvidence | null };
     return data.evidence;
