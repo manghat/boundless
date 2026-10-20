@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "@/lib/learning/fixtures";
-import { computeLayout, type Layout } from "./layout";
+import { computeLayout, fitLayout, layoutFrame, SETTLE_BEAT_MS, SETTLE_QUIET_MS, settleDelay, type Layout } from "./layout";
 
 const nodes = samplePlan.map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label }));
 const edges = samplePlan.map.edges;
+
+const positions = (l: Layout) => Object.fromEntries([...l.nodes.values()].map((n) => [n.id, { x: n.x, y: n.y }]));
+const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+
+/** What the Living Map draws at a given container size. */
+const shown = (w: number, h: number) => fitLayout(computeLayout({ nodes, edges, width: layoutFrame(w), height: layoutFrame(h) }), w, h);
 
 function boxes(l: Layout) {
   return [...l.nodes.values()].map((n) => ({
@@ -44,9 +50,17 @@ describe("computeLayout", () => {
   it("is deterministic", () => {
     const a = computeLayout({ nodes, edges, width: 800, height: 500 });
     const b = computeLayout({ nodes, edges, width: 800, height: 500 });
-    expect(a.normalized).toEqual(b.normalized);
+    expect(positions(a)).toEqual(positions(b));
   });
 
+  it("does not depend on the order nodes and edges arrive in", () => {
+    const a = computeLayout({ nodes, edges, width: 960, height: 540 });
+    const b = computeLayout({ nodes: [...nodes].reverse(), edges: [...edges].reverse(), width: 960, height: 540 });
+    const shuffled = [...nodes].sort((x, y) => hash(x.id) - hash(y.id));
+    const c = computeLayout({ nodes: shuffled, edges, width: 960, height: 540 });
+    expect(positions(b)).toEqual(positions(a));
+    expect(positions(c)).toEqual(positions(a));
+  });
   it("puts prerequisites before the goal and next-level nodes beyond it", () => {
     const l = computeLayout({ nodes, edges, width: 960, height: 540 });
     const along = (id: string) => {
@@ -69,9 +83,91 @@ describe("computeLayout", () => {
     expect(moved).toBeLessThan(260);
   });
 
+  it("barely moves what is already there as nodes stream in one by one", () => {
+    let prev: Layout | null = null;
+    for (let k = 2; k <= nodes.length; k++) {
+      const l = computeLayout({ nodes: nodes.slice(0, k), edges, width: 900, height: 520, previous: prev?.normalized });
+      if (prev) {
+        for (const n of prev.nodes.values()) {
+          const m = l.nodes.get(n.id)!;
+          expect(Math.hypot(n.x - m.x, n.y - m.y), `${n.id} at ${k} nodes`).toBeLessThan(90);
+        }
+      }
+      const bs = boxes(l);
+      for (let i = 0; i < bs.length; i++)
+        for (let j = i + 1; j < bs.length; j++) {
+          const a = bs[i]!;
+          const b = bs[j]!;
+          expect(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, `${a.id} overlaps ${b.id} at ${k} nodes`).toBe(false);
+        }
+      prev = l;
+    }
+  });
+
   it("handles empty and single-node maps", () => {
     expect(computeLayout({ nodes: [], edges: [], width: 400, height: 300 }).nodes.size).toBe(0);
     const one = computeLayout({ nodes: [nodes[0]!], edges: [], width: 400, height: 300 });
     expect(one.nodes.size).toBe(1);
+  });
+});
+
+describe("layoutFrame + fitLayout", () => {
+  it("snaps sizes to a stable grid", () => {
+    for (let n = 200; n <= 1600; n++) {
+      const f = layoutFrame(n);
+      expect(f).toBeLessThanOrEqual(n);
+      expect(f).toBeGreaterThan(n / 1.13);
+      expect(layoutFrame(f)).toBe(f);
+      expect(layoutFrame(n + 1)).toBeGreaterThanOrEqual(f);
+    }
+  });
+
+  it("does not reshuffle the map for a small resize", () => {
+    const a = shown(1000, 540);
+    const b = shown(1016, 548);
+    expect([layoutFrame(1000), layoutFrame(540)]).toEqual([layoutFrame(1016), layoutFrame(548)]);
+    for (const n of a.nodes.values()) {
+      const m = b.nodes.get(n.id)!;
+      // a pure stretch: every node keeps its place relative to the frame
+      expect(m.x / b.width).toBeCloseTo(n.x / a.width, 9);
+      expect(m.y / b.height).toBeCloseTo(n.y / a.height, 9);
+    }
+  });
+
+  it("keeps a stretched map inside its frame without overlaps", () => {
+    for (const [w, h] of [
+      [1110, 600],
+      [700, 500],
+      [400, 560],
+    ] as const) {
+      const bs = boxes(shown(w, h));
+      for (const b of bs) {
+        expect(b.x0).toBeGreaterThanOrEqual(0);
+        expect(b.x1).toBeLessThanOrEqual(w);
+        expect(b.y0).toBeGreaterThanOrEqual(0);
+        expect(b.y1).toBeLessThanOrEqual(h);
+      }
+      for (let i = 0; i < bs.length; i++)
+        for (let j = i + 1; j < bs.length; j++) {
+          const a = bs[i]!;
+          const b = bs[j]!;
+          expect(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, `${a.id} overlaps ${b.id}`).toBe(false);
+        }
+    }
+  });
+});
+
+describe("settleDelay", () => {
+  it("never settles while the caller says the map is still growing, however long the gap", () => {
+    expect(settleDelay(true)).toBeNull();
+  });
+
+  it("settles a short beat after growth ends", () => {
+    expect(settleDelay(false)).toBe(SETTLE_BEAT_MS);
+    expect(SETTLE_BEAT_MS).toBeLessThan(SETTLE_QUIET_MS);
+  });
+
+  it("falls back to a quiet spell when the caller doesn't say", () => {
+    expect(settleDelay(undefined)).toBe(SETTLE_QUIET_MS);
   });
 });

@@ -5,9 +5,9 @@
  * SVG attributes directly) so a 30-node map never triggers React renders per
  * frame. Each node chases its layout target with a lightly under-damped
  * spring — new nodes glide out from their neighbour, a re-laid map settles
- * rather than snaps — and, on top of that, drifts a few pixels along slow,
- * per-node sine paths. That drift is the "breathing". Edges are recomputed
- * from live positions every frame so they stay glued to their nodes.
+ * rather than snaps. Once every node has arrived the loop stops: there is no
+ * idle drift, so a settled map is perfectly still. Edges are recomputed from
+ * live positions every frame so they stay glued to their nodes.
  */
 import { ARROW_TYPES, edgeGeometry, hash01, round1, type Pt } from "./geometry";
 import type { Layout } from "./layout";
@@ -28,12 +28,6 @@ type Body = {
   tx: number;
   ty: number;
   r: number;
-  // drift
-  phaseX: number;
-  phaseY: number;
-  freqX: number;
-  freqY: number;
-  amp: number;
 };
 
 export type EdgeEls = {
@@ -53,12 +47,9 @@ export class MapMotion {
   private bows = new Map<string, number>();
   private raf = 0;
   private last = 0;
-  private time = 0;
   private running = false;
   private visible = true;
   reduced = false;
-  /** Drift (breathing) enabled — full variant only. */
-  breathe = true;
 
   registerNode = (id: string, el: SVGGElement | null) => {
     if (el) {
@@ -113,11 +104,6 @@ export class MapMotion {
           tx: n.x,
           ty: n.y,
           r: n.r,
-          phaseX: hash01(n.id + "px") * Math.PI * 2,
-          phaseY: hash01(n.id + "py") * Math.PI * 2,
-          freqX: 0.32 + hash01(n.id + "fx") * 0.3,
-          freqY: 0.28 + hash01(n.id + "fy") * 0.3,
-          amp: n.role === "goal" ? 1.6 : 2.6 + hash01(n.id + "amp") * 1.6,
         };
         this.bodies.set(n.id, b);
       }
@@ -157,7 +143,6 @@ export class MapMotion {
     if (!this.running) return;
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0.016;
     this.last = now;
-    this.time += dt;
 
     let moving = false;
     for (const b of this.bodies.values()) {
@@ -178,30 +163,26 @@ export class MapMotion {
       }
       if (Math.abs(b.tx - b.x) > 0.04 || Math.abs(b.ty - b.y) > 0.04 || Math.abs(b.vx) > 0.05 || Math.abs(b.vy) > 0.05) moving = true;
     }
+    // Arrived: land exactly on target and rest until something changes.
+    if (!moving) {
+      for (const b of this.bodies.values()) {
+        b.x = b.tx;
+        b.y = b.ty;
+        b.vx = b.vy = 0;
+      }
+    }
     this.writeAll();
-
-    // With nothing to breathe or travel, rest until something changes.
-    if (!moving && (this.reduced || !this.breathe)) {
+    if (!moving) {
       this.running = false;
       return;
     }
     this.raf = requestAnimationFrame(this.frame);
   };
 
-  private drawn(b: Body): Pt {
-    if (this.reduced || !this.breathe) return { x: b.x, y: b.y };
-    const t = this.time;
-    return {
-      x: b.x + Math.sin(t * b.freqX + b.phaseX) * b.amp,
-      y: b.y + Math.cos(t * b.freqY + b.phaseY) * b.amp * 0.85,
-    };
-  }
-
   private writeNode(id: string, b: Body) {
     const el = this.nodeEls.get(id);
     if (!el) return;
-    const p = this.drawn(b);
-    el.setAttribute("transform", `translate(${round1(p.x)} ${round1(p.y)})`);
+    el.setAttribute("transform", `translate(${round1(b.x)} ${round1(b.y)})`);
   }
 
   private writeAll() {
@@ -215,7 +196,7 @@ export class MapMotion {
     const a = this.bodies.get(e.from);
     const b = this.bodies.get(e.to);
     if (!a || !b) return;
-    const g = edgeGeometry(this.drawn(a), this.drawn(b), a.r, b.r, this.bows.get(e.key) ?? 0.1, ARROW_TYPES.has(e.type));
+    const g = edgeGeometry(a, b, a.r, b.r, this.bows.get(e.key) ?? 0.1, ARROW_TYPES.has(e.type));
     els.path?.setAttribute("d", g.d);
     els.spark?.setAttribute("d", g.d);
     els.label?.setAttribute("transform", `translate(${round1(g.mid.x)} ${round1(g.mid.y)})`);

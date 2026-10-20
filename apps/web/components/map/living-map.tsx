@@ -5,8 +5,9 @@
  * An organic, force-laid concept graph: the goal at the centre, what comes
  * before gathered one side, what lies beyond the other, core ideas wrapped
  * around the heart. Progress fills each node; coverage rings its edge (a
- * dashed dusk ring means no resource covers it yet). The whole thing drifts
- * almost imperceptibly, and when the learner's progress changes it grows.
+ * dashed dusk ring means no resource covers it yet). It comes to rest and
+ * stays still; it only moves to mean something — a node arriving, a state
+ * changing, a celebration.
  *
  * Variants
  *   full — interactive hero: hover / focus / tap for detail, arrow keys to travel
@@ -24,7 +25,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { cn } from "@/lib/cn";
 import { cleanMap } from "./map-data";
-import { computeLayout, type Layout } from "./layout";
+import { computeLayout, fitLayout, layoutFrame, settleDelay, type Layout } from "./layout";
 import { MapMotion, type EdgeEls } from "./motion-engine";
 import { round1 } from "./geometry";
 import { NodeVisual } from "./node-visual";
@@ -62,6 +63,12 @@ export type LivingMapProps = {
   fill?: boolean;
   /** Full variant only: show the node card over the map. Off when the host shows details elsewhere. */
   details?: boolean;
+  /**
+   * Full variant only: nodes are still streaming in. While true the map keeps
+   * its shape as it grows; when it turns false the map settles once onto its
+   * canonical layout. Without it, the map settles after a quiet spell.
+   */
+  growing?: boolean;
 };
 
 export function LivingMap(props: LivingMapProps) {
@@ -96,6 +103,7 @@ function FullMap({
   ariaLabel,
   fill = false,
   details = true,
+  growing,
 }: LivingMapProps) {
   const reduced = useReducedMotion() ?? false;
   const gid = useId().replace(/:/g, "");
@@ -137,28 +145,49 @@ function FullMap({
   const docked = !fill && (width ?? 1000) < DOCK_BREAKPOINT;
 
   // --- layout (derived during render so the first paint is already laid out) ---
-  const layoutKey = width ? `${width}x${height}|${map.signature}` : null;
-  const [laid, setLaid] = useState<{ key: string; layout: Layout } | null>(null);
-  let layout = laid?.layout ?? null;
+  // Laid out in a snapped frame, then stretched to the real size: small resizes rescale, never reshuffle.
+  const frameW = width ? layoutFrame(width) : 0;
+  const frameH = layoutFrame(height);
+  const frame = `${frameW}x${frameH}`;
+  const layoutKey = width ? `${frame}|${map.signature}` : null;
+  const [laid, setLaid] = useState<{ key: string; frame: string; layout: Layout; canonical: boolean } | null>(null);
+  const layoutInput = (w: number, h: number) => ({
+    nodes: map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label })),
+    edges: map.edges,
+    width: w,
+    height: h,
+  });
+  let base = laid?.layout ?? null;
   if (width && layoutKey && laid?.key !== layoutKey) {
-    layout = computeLayout({
-      nodes: map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label })),
-      edges: map.edges,
-      width,
-      height,
-      previous: laid?.layout.normalized,
-    });
-    setLaid({ key: layoutKey, layout });
+    // A map growing on screen keeps the picture already shown, so existing nodes barely move.
+    // Anything else — first paint, a new frame, nodes leaving — is laid out canonically.
+    const grows = laid?.frame === frame && [...laid.layout.nodes.keys()].every((id) => map.byId.has(id));
+    base = computeLayout({ ...layoutInput(frameW, frameH), previous: grows ? laid.layout.normalized : undefined });
+    setLaid({ key: layoutKey, frame, layout: base, canonical: !grows });
   }
+  // Once growth is over, settle once onto the canonical picture, so a reload shows the same map.
+  useEffect(() => {
+    const delay = settleDelay(growing);
+    if (!laid || laid.canonical || delay === null) return;
+    const t = setTimeout(
+      () => setLaid({ ...laid, layout: computeLayout(layoutInput(laid.layout.width, laid.layout.height)), canonical: true }),
+      delay,
+    );
+    return () => clearTimeout(t);
+    // layoutInput reads `map`, whose signature is part of laid.key
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [laid, growing]);
+  const layout = useMemo(() => (base && width ? fitLayout(base, width, height) : null), [base, width, height]);
 
   // --- motion -------------------------------------------------------------
-  const firstLayout = useRef(true);
+  // Glide only when the picture really changed (new nodes, a new frame); a stretch or the first paint jumps.
+  const shownBase = useRef<Layout | null>(null);
   useIsoLayoutEffect(() => {
     if (!layout) return;
     engine.reduced = reduced;
-    engine.setLayout(layout, map.edges, firstLayout.current || reduced);
-    firstLayout.current = false;
-  }, [engine, layout, map.edges, reduced]);
+    engine.setLayout(layout, map.edges, !shownBase.current || shownBase.current === base || reduced);
+    shownBase.current = base;
+  }, [engine, layout, base, map.edges, reduced]);
 
   useEffect(() => {
     const el = wrapRef.current;
