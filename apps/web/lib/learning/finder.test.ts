@@ -10,6 +10,7 @@ import {
   pickToCheck,
   plainQueries,
   rankCandidates,
+  savedCandidates,
   toCandidate,
   visibleCandidates,
   youTubeIdsIn,
@@ -157,6 +158,19 @@ describe("ranking", () => {
       { ...closesUnsure, status: "offered" as const },
     ]);
     expect(shown.map((c) => c.id)).toEqual(["cs", "cu"]);
+  });
+
+  it("ranks a saved run's candidates, whatever order their checks finished in", () => {
+    const rows = [
+      { candidate: candidate({ id: "late-partly", verdict: "partly" }), status: "offered" as const },
+      { candidate: candidate({ id: "tentative", confidence: "tentative" }), status: "dismissed" as const },
+      { candidate: candidate({ id: "best" }), status: "offered" as const },
+    ];
+    expect(savedCandidates(rows).map((c) => [c.id, c.status])).toEqual([
+      ["best", "offered"],
+      ["tentative", "dismissed"],
+      ["late-partly", "offered"],
+    ]);
   });
 
   it("treats streamed candidates without a status as offered", () => {

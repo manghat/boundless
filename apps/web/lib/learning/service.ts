@@ -38,7 +38,7 @@ import type {
   ResourceCandidate,
   ResourceUnderstanding,
 } from "./schemas";
-import { canFind, gapTargetHash, type FindStore } from "./finder";
+import { canFind, gapTargetHash, savedCandidates, type FindStore } from "./finder";
 import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, withoutKnownGaps, type LedgerEntry, type LedgerOffer } from "./ledger";
 import { focusPlan } from "./focus";
 import {
@@ -353,7 +353,7 @@ function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status:
     gapTargetHash: find.gapTargetHash,
     searchedFor: find.searchedFor,
     createdAt: find.createdAt.toISOString(),
-    candidates: rows.map((r) => ({ ...r.candidate, status: r.status })),
+    candidates: savedCandidates(rows),
   };
 }
 

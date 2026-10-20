@@ -121,6 +121,11 @@ export function rankCandidates<T extends Pick<ResourceCandidate, "verdict" | "co
     .map(({ c }) => c);
 }
 
+/** A saved run's candidates, best first. Rows are saved in check-finish order, not ranked. */
+export function savedCandidates(rows: readonly { candidate: ResourceCandidate; status: CandidateStatus }[]) {
+  return rankCandidates(rows.map((r) => ({ ...r.candidate, status: r.status })));
+}
+
 /** What a pocket shows: the best offered candidates, at most SHOW_LIMIT. */
 export function visibleCandidates<T extends Pick<ResourceCandidate, "verdict" | "confidence" | "window"> & { status?: CandidateStatus }>(
   list: readonly T[],
