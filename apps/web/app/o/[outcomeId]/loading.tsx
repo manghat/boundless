@@ -17,12 +17,11 @@ export default function Loading() {
         </div>
       </header>
       <main className="flex flex-col lg:h-[calc(100dvh-3rem)]" aria-busy="true" aria-label="Opening your outcome workspace">
-        <div className="shrink-0 space-y-2 border-b border-rule-soft px-4 py-4 sm:px-6" role="status" aria-label="Loading your outcome">
-          <div className={`${bar} h-6 w-[min(32rem,90%)]`}>
+        <div className="flex min-h-[3.3125rem] shrink-0 items-center gap-3 border-b border-rule-soft px-4 py-2 sm:px-6" role="status" aria-label="Loading your outcome">
+          <div className={`${bar} h-5 w-[min(28rem,70%)]`}>
             <div className="shimmer absolute inset-0" />
           </div>
-          <div className={`${bar} h-3.5 w-[min(24rem,70%)]`} />
-          <div className={`${bar} h-2.5 w-48`} />
+          <div className={`${bar} h-5 w-24 rounded-full`} />
         </div>
         <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_27rem]">
           <div className="grid min-h-[22rem] place-items-center px-4 py-4 sm:px-6">

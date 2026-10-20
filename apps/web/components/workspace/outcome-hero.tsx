@@ -1,11 +1,12 @@
 "use client";
 /**
- * The outcome, in the learner's words, as a headline they can refine in
- * place. Origin candidate and Bloom lens are quiet metadata beneath it.
+ * The outcome, in the learner's words, as a one-line headline they can refine
+ * in place. The Bloom lens rides beside it; the lede and the rest of the
+ * metadata sit behind "About".
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, Pencil } from "lucide-react";
+import { Check, Info, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Calibration, OutcomeCandidate } from "@/lib/learning/schemas";
@@ -114,16 +115,17 @@ export function OutcomeHero({
   }
 
   const beganAs = origin && origin.label.trim() !== label.trim() ? origin.label : null;
+  const support = origin ? (origin.support === "extension" ? "Stretches beyond one video" : "Within reach of the video") : "In your own words from the start";
 
   return (
-    <header className="animate-rise">
-
+    <header className="min-w-0 flex-1 animate-rise">
       {editing ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
+          className="py-1"
         >
           <label htmlFor={`${hintId}-field`} className="sr-only">
             Your outcome, in your own words
@@ -149,7 +151,7 @@ export function OutcomeHero({
               }
             }}
             className={cn(
-              "display block w-full max-w-3xl resize-none overflow-hidden rounded-none border-0 border-b-2 bg-transparent px-0 pb-1 text-display-lg leading-snug outline-none",
+              "display block w-full max-w-3xl resize-none overflow-hidden rounded-none border-0 border-b-2 bg-transparent px-0 pb-1 text-display leading-snug outline-none",
               "placeholder:text-ink-faint disabled:opacity-60",
               error ? "border-danger/60" : "border-living",
             )}
@@ -172,26 +174,41 @@ export function OutcomeHero({
           ) : null}
         </form>
       ) : (
-        <div className="flex items-start gap-2">
-          <h1 className="display max-w-3xl text-display-lg leading-snug font-medium [text-wrap:balance]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 lg:flex-nowrap">
+          <div className="flex min-w-0 max-w-full items-center gap-1">
+            <h1 className="display min-w-0 text-display leading-tight font-medium">
+              <button
+                type="button"
+                onClick={begin}
+                title={label}
+                className="line-clamp-2 rounded-md text-left transition-colors duration-200 hover:text-living focus-visible:text-living lg:line-clamp-none lg:block lg:max-w-full lg:truncate"
+              >
+                {label}
+              </button>
+            </h1>
             <button
               type="button"
               onClick={begin}
-              title="Refine in your own words"
-              className="rounded-md text-left transition-colors duration-200 hover:text-living focus-visible:text-living"
+              aria-label="Refine in your words"
+              title="Refine in your words"
+              className="relative grid size-6 shrink-0 place-items-center rounded-md text-ink-faint after:absolute after:-inset-1.5 after:content-[''] transition-colors hover:bg-paper-sunk hover:text-ink"
             >
-              {label}
+              <Pencil className="size-3" aria-hidden />
             </button>
-          </h1>
-          <button
-            type="button"
-            onClick={begin}
-            aria-label="Refine in your words"
-            title="Refine in your words"
-            className="relative mt-1 grid size-6 shrink-0 place-items-center rounded-md text-ink-faint after:absolute after:-inset-1.5 after:content-[''] transition-colors hover:bg-paper-sunk hover:text-ink"
-          >
-            <Pencil className="size-3" aria-hidden />
-          </button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {origin ? (
+              <span className={chip} title={`${BLOOM_WORDS[origin.bloom]} lens`}>
+                <BloomMark level={origin.bloom} className="h-3 w-5" />
+                <span>
+                  <span className="text-ink">{BLOOM_WORDS[origin.bloom]}</span> lens
+                </span>
+              </span>
+            ) : null}
+            <span className={cn(chip, "hidden xl:inline-flex")}>{support}</span>
+            <About origin={origin} calibration={calibration} beganAs={beganAs} support={support} />
+          </div>
         </div>
       )}
 
@@ -204,7 +221,7 @@ export function OutcomeHero({
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <span className="mt-2 flex items-start gap-1.5 text-small text-living">
+              <span className="mt-1 flex items-start gap-1.5 text-small text-living">
                 <Check className="mt-px size-3.5 shrink-0" aria-hidden />
                 Your words stand. Plans made for the old wording will offer a refresh — only when you’re ready.
               </span>
@@ -212,41 +229,90 @@ export function OutcomeHero({
           ) : null}
         </AnimatePresence>
       </div>
-
-      {origin?.payoff ? <p className="display-italic mt-1 max-w-3xl text-body leading-snug text-ink-soft">{origin.payoff}</p> : null}
-
-      <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-faint">
-        {origin ? (
-          <div className="flex items-center gap-2">
-            <dt className="sr-only">Bloom lens</dt>
-            <dd className="flex items-center gap-2">
-              <BloomMark level={origin.bloom} />
-              <span>
-                <span className="text-ink-soft">{BLOOM_WORDS[origin.bloom]}</span> lens
-              </span>
-            </dd>
-          </div>
-        ) : null}
-        <div className="flex items-center gap-2">
-          <dt className="sr-only">Where it began</dt>
-          <dd>
-            {origin ? (
-              <>
-                {origin.support === "extension" ? "Stretches beyond one video" : "Within reach of the video"}
-                {beganAs ? <span className="text-ink-faint"> · began as “{beganAs}”</span> : null}
-              </>
-            ) : (
-              "In your own words from the start"
-            )}
-          </dd>
-        </div>
-        <div className="flex items-center gap-2">
-          <dt className="sr-only">What you told us</dt>
-          <dd>
-            {FAMILIARITY[calibration.familiarity]} · {INTENT[calibration.intent]} · {PATH[calibration.path]}
-          </dd>
-        </div>
-      </dl>
     </header>
+  );
+}
+
+const chip = "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-rule-soft px-2 text-caption text-ink-soft";
+
+/** The lede and the quiet metadata, one tap away so the map keeps its height. */
+function About({
+  origin,
+  calibration,
+  beganAs,
+  support,
+}: {
+  origin: OutcomeCandidate | null;
+  calibration: Calibration;
+  beganAs: string | null;
+  support: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="lg:relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(chip, "transition-colors hover:border-rule hover:text-ink", open && "border-rule text-ink")}
+      >
+        <Info className="size-3" aria-hidden />
+        About
+      </button>
+      {open ? (
+        <div
+          id={panelId}
+          className="card absolute inset-x-4 top-full z-30 mt-1 p-3.5 shadow-[var(--shadow-float)] sm:inset-x-6 lg:inset-x-auto lg:right-0 lg:mt-2 lg:w-[22rem]"
+        >
+          {origin?.payoff ? <p className="display-italic text-body leading-snug text-ink">{origin.payoff}</p> : null}
+          <dl className={cn("space-y-1.5 text-small text-ink-soft", origin?.payoff && "mt-3 border-t border-rule-soft pt-3")}>
+            {origin ? (
+              <div className="flex items-center gap-2">
+                <dt className="sr-only">Bloom lens</dt>
+                <dd className="flex items-center gap-2">
+                  <BloomMark level={origin.bloom} />
+                  <span>
+                    <span className="text-ink">{BLOOM_WORDS[origin.bloom]}</span> lens
+                  </span>
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt className="sr-only">Where it began</dt>
+              <dd>
+                {support}
+                {beganAs ? <span className="text-ink-faint"> · began as “{beganAs}”</span> : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="sr-only">What you told us</dt>
+              <dd>
+                {FAMILIARITY[calibration.familiarity]} · {INTENT[calibration.intent]} · {PATH[calibration.path]}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : null}
+    </div>
   );
 }
