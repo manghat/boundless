@@ -64,6 +64,13 @@
       "when": 1792487181193,
       "tag": "0008_repair_finds",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792502649601,
+      "tag": "0009_finds_in_progress",
+      "breakpoints": true
     }
   ]
 }

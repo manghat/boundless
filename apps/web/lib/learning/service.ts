@@ -38,7 +38,7 @@ import type {
   ResourceCandidate,
   ResourceUnderstanding,
 } from "./schemas";
-import { canFind, gapTargetHash } from "./finder";
+import { canFind, gapTargetHash, savedCandidates, type FindStore } from "./finder";
 import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, withoutKnownGaps, type LedgerEntry, type LedgerOffer } from "./ledger";
 import { focusPlan } from "./focus";
 import {
@@ -353,12 +353,14 @@ function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status:
     gapTargetHash: find.gapTargetHash,
     searchedFor: find.searchedFor,
     createdAt: find.createdAt.toISOString(),
-    candidates: rows.map((r) => ({ ...r.candidate, status: r.status })),
+    candidates: savedCandidates(rows),
   };
 }
 
-/** The newest run per target (runs come newest first), each with its candidates. */
-async function latestFinds<T extends GapFind>(runs: T[], sameTarget: (a: T, b: T) => boolean) {
+/** The newest finished run per target (runs come newest first), each with its candidates. */
+async function latestFinds<T extends GapFind>(all: T[], sameTarget: (a: T, b: T) => boolean) {
+  // A run still checking — here or on another server — isn't a result yet.
+  const runs = all.filter((f) => !f.inProgress);
   const latest = runs.filter((f, i) => runs.findIndex((x) => sameTarget(x, f)) === i);
   if (!latest.length) return [];
   const candidates = await db.query.resourceCandidates.findMany({
@@ -402,68 +404,47 @@ export async function getFreshRepairFind(learnerId: string, outcomeId: string, r
 }
 
 /**
- * Persist a finished run — even an empty one, so the pocket can say so without
- * searching again. A repair's run has no attachment; its `gapId` is the repair's id.
+ * Save a run as it streams (see `findStream`): the run when it opens, each
+ * candidate as it passes, and the summary once it finishes — even an empty
+ * one, so the pocket can say so without searching again. Until then the run
+ * is in progress and never served as fresh. A repair's run has no attachment;
+ * its `gapId` is the repair's id.
  */
-export async function saveGapFind(
+export function gapFindStore(
   learnerId: string,
-  input: {
-    outcomeId: string;
-    attachmentId: string | null;
-    gapId: string;
-    repairId?: string | null;
-    gapTargetHash: string;
-    searchedFor: string[];
-    checked: number;
-    model: string;
-    candidates: ResourceCandidate[];
-  },
-) {
-  await getOutcome(learnerId, input.outcomeId);
-  const findId = newId("find");
-  await db.transaction(async (tx) => {
-    await tx.insert(gapFinds).values({
-      id: findId,
-      outcomeId: input.outcomeId,
-      attachmentId: input.attachmentId,
-      gapId: input.gapId,
-      repairId: input.repairId ?? null,
-      gapTargetHash: input.gapTargetHash,
-      searchedFor: input.searchedFor,
-      checked: input.checked,
-      model: input.model,
-    });
-    if (input.candidates.length) {
-      await tx.insert(resourceCandidates).values(
-        input.candidates.map((c) => ({
-          id: c.id,
-          findId,
-          outcomeId: input.outcomeId,
-          attachmentId: input.attachmentId,
-          gapId: input.gapId,
-          repairId: input.repairId ?? null,
-          gapTargetHash: input.gapTargetHash,
-          externalId: c.resource.externalId,
-          candidate: c,
-        })),
-      );
-    }
-  });
-  await recordEvent(
-    learnerId,
-    "ResourceCandidatesFound",
-    {
-      attachmentId: input.attachmentId,
-      gapId: input.gapId,
-      repairId: input.repairId ?? null,
-      searches: input.searchedFor.length,
-      checked: input.checked,
-      offered: input.candidates.length,
-      closes: input.candidates.filter((c) => c.verdict === "closes").length,
-      model: input.model,
+  target: { outcomeId: string; attachmentId: string | null; gapId: string; repairId?: string | null; gapTargetHash: string },
+): FindStore {
+  const { outcomeId, attachmentId, gapId, gapTargetHash } = target;
+  const repairId = target.repairId ?? null;
+  return {
+    open: async (run) => {
+      await getOutcome(learnerId, outcomeId);
+      const findId = newId("find");
+      await db.insert(gapFinds).values({ id: findId, outcomeId, attachmentId, gapId, repairId, gapTargetHash, ...run, inProgress: true });
+      return findId;
     },
-    input.outcomeId,
-  );
+    add: async (findId, c) => {
+      await db.insert(resourceCandidates).values({ id: c.id, findId, outcomeId, attachmentId, gapId, repairId, gapTargetHash, externalId: c.resource.externalId, candidate: c });
+    },
+    finish: async (findId, candidates) => {
+      const [find] = await db.update(gapFinds).set({ inProgress: null }).where(eq(gapFinds.id, findId)).returning();
+      await recordEvent(
+        learnerId,
+        "ResourceCandidatesFound",
+        {
+          attachmentId,
+          gapId,
+          repairId,
+          searches: find?.searchedFor.length ?? 0,
+          checked: find?.checked ?? 0,
+          offered: candidates.length,
+          closes: candidates.filter((c) => c.verdict === "closes").length,
+          model: find?.model ?? null,
+        },
+        outcomeId,
+      );
+    },
+  };
 }
 
 async function getCandidate(learnerId: string, candidateId: string) {

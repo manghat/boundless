@@ -1,0 +1,1 @@
+ALTER TABLE "broadly"."gap_finds" ADD COLUMN "in_progress" boolean;
