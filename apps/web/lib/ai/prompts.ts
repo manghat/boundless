@@ -180,14 +180,20 @@ ${VOICE}
 `.trim();
 }
 
-export const ASSESS_PROMPT_VERSION = "2.1.0";
+export const ASSESS_PROMPT_VERSION = "2.2.0";
 
+/**
+ * The evidence reader. A Follow-up Challenge reads a node the learner already
+ * demonstrated, so its variant says what "held up" looks like and only
+ * proposes moving the node back when the conversation clearly warrants it.
+ */
 export function assessPrompt(input: {
   outcomeLabel: string;
   challenge: Challenge;
   nodes: MapNode[];
   transcript: string;
   guidance?: string | null;
+  followUp?: { nodeId: string; label: string } | null;
 }) {
   return `
 You are Broadly's evidence reader. Read this Evidence Conversation and give the learner a reasoned, specific read of what they showed. This is not a grade.
@@ -208,8 +214,17 @@ Rules:
 - Only mark a node demonstrated when the learner explained, applied or created with it — not when the coach said it.
 - Misconceptions are suspected, stated neutrally, each with a positive repair activity.
 - Propose map updates the learner can accept or decline.
-
+${input.followUp ? `\n${followUpReadRules(input.followUp)}\n` : ""}
 ${VOICE}
+`.trim();
+}
+
+function followUpReadRules({ nodeId, label }: { nodeId: string; label: string }) {
+  return `
+This is a Follow-up Challenge. The learner already demonstrated ${label} (id: ${nodeId}) and met it again here, in a situation they hadn't seen.
+- If their reasoning in this new situation shows it, list ${nodeId} in demonstrated as solid or strong. It held up — no map update is needed for it.
+- Only if the conversation clearly shows the idea didn't carry over — not a slip, a slow start, a thin answer or a different but reasonable approach — propose moving ${nodeId} back to 'engaged'. The reason is gentle and specific: what the new situation surfaced, never that they forgot or failed. Pair it with a misconception for ${nodeId} whose repair is short, positive and concrete.
+- When in doubt, propose nothing for ${nodeId}. It stays demonstrated and comes back another day.
 `.trim();
 }
 

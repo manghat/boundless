@@ -12,7 +12,9 @@ import { ArrowUpRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { LedgerOffer } from "@/lib/learning/ledger";
+import { heldUpLine } from "@/lib/learning/follow-ups";
 import { formatTime } from "@/lib/learning/map";
+import { HeldUpMark } from "@/components/map/state-glyph";
 import type { Challenge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
 import type { GapView } from "./derive";
 import type { AttachmentEntry } from "./types";
@@ -27,6 +29,7 @@ export function NodeInspector({
   challenges,
   carryOver,
   carriedFrom,
+  heldUp,
   onCarryOver,
   onOpenChallenge,
   onClear,
@@ -41,6 +44,8 @@ export function NodeInspector({
   carryOver: LedgerOffer | null;
   /** Accepted progress that was carried over from another outcome. */
   carriedFrom: MapProgress[string]["carriedFrom"];
+  /** The latest Follow-up Challenge round this demonstrated idea held up in. */
+  heldUp?: MapProgress[string]["heldUp"];
   onCarryOver: (nodeId: string) => Promise<void>;
   onOpenChallenge: (challenge: Challenge, attachmentId: string) => void;
   onClear: () => void;
@@ -99,6 +104,13 @@ export function NodeInspector({
                   ‘{carriedFrom.outcomeLabel}’
                 </Link>
                 , where you showed it.
+              </p>
+            ) : null}
+
+            {heldUp ? (
+              <p className="mt-2 flex items-start gap-1.5 text-[0.75rem] leading-relaxed text-ink-soft">
+                <HeldUpMark size={13} className="mt-0.5" />
+                <span>{heldUpLine(heldUp.round)}</span>
               </p>
             ) : null}
 

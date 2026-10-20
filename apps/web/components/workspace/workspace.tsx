@@ -201,6 +201,9 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
     [liveMap, outcome.progress, segmentSig, coverageSig],
   );
 
+  // Demonstrated nodes that held up in a Follow-up Challenge.
+  const heldUpIds = useMemo(() => Object.entries(outcome.progress).flatMap(([id, p]) => (p.heldUp && p.state === "demonstrated" ? [id] : [])), [outcome.progress]);
+
   // Challenges, gaps and the queue, across every attachment.
   const challenges = useMemo<ChallengeEntry[]>(() => {
     const seen = new Set<string>();
@@ -513,6 +516,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               highlight,
               celebrate,
               gapNodeIds,
+              heldUpIds,
               selectedId,
               onSelect: setSelectedId,
             }}
@@ -568,6 +572,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                 challenges={challenges}
                 carryOver={carryOver}
                 carriedFrom={outcome.progress[selectedNode.id]?.carriedFrom}
+                heldUp={outcome.progress[selectedNode.id]?.state === "demonstrated" ? outcome.progress[selectedNode.id]?.heldUp : undefined}
                 onCarryOver={acceptCarryOver}
                 onOpenChallenge={openChallenge}
                 onClear={() => setSelectedId(null)}

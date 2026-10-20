@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
+import type { FollowUpResult, ReopenProposal } from "@/lib/learning/follow-ups";
 import type { MapNode, ProgressState } from "@/lib/learning/schemas";
+import { HeldUpMark } from "@/components/map/state-glyph";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { humanizeId, type PartialAssessment, type ProgressUpdate } from "./assessment";
@@ -11,6 +13,19 @@ import { BloomGlyph, CoachMark, RubricGlyph, StateGlyph, StrengthPips } from "./
 
 export type AssessPhase = "idle" | "reading" | "done" | "failed";
 export type SaveState = "pending" | "saved" | "failed";
+/** How accepting a Follow-up Challenge's read settled its round (from the server). */
+export type FollowUpOutcome = { nodeId: string; round: number; result: FollowUpResult; nextRound: number | null };
+
+/** A Follow-up Challenge's read: did its node hold up, and is a move back on offer? */
+export type FollowUpRead = {
+  nodeId: string;
+  held: boolean;
+  reopen: ReopenProposal | null;
+  /** The learner opts in to moving it back; never on by default. */
+  reopenOn: boolean;
+  onToggleReopen: () => void;
+  outcome: FollowUpOutcome | null;
+};
 
 type Props = {
   assessment: PartialAssessment | undefined;
@@ -33,6 +48,8 @@ type Props = {
   alreadyDecided: boolean;
   /** Accepting this re-check cleared the repair it came from. */
   repairCleared?: boolean;
+  /** Set for a Follow-up Challenge: every read settles its round, so there is always something to decide. */
+  followUp?: FollowUpRead | null;
   onAccept: () => void;
   onRetryAssess: () => void;
   onRetrySave: () => void;
@@ -45,13 +62,15 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function AssessmentView(props: Props) {
   const { assessment, phase, error, nodes, nodeStates, save, proposals, decisions, onToggle, accepting, acceptError, accepted, alreadyDecided } = props;
+  const followUp = props.followUp ?? null;
   const reduce = useReducedMotion();
   const done = phase === "done" || phase === "idle";
   const labelOf = (id: string) => nodes.find((n) => n.id === id)?.label ?? humanizeId(id);
 
   const demonstrated = (assessment?.demonstrated ?? []).filter((d) => d?.nodeId);
   const rubric = (assessment?.rubric ?? []).filter((r) => r?.criterion);
-  const misconceptions = (assessment?.misconceptions ?? []).filter((m) => m?.belief);
+  // A follow-up's own node is only repaired if the learner re-opens it, so it's offered there instead.
+  const misconceptions = (assessment?.misconceptions ?? []).filter((m) => m?.belief && !(followUp && m.nodeId === followUp.nodeId));
   const chosen = proposals.filter((p) => decisions[p.nodeId] !== false);
   const decided = accepted !== null || alreadyDecided;
   // Suspected misconceptions become Repair Activities when the learner accepts the read.
@@ -198,10 +217,11 @@ export function AssessmentView(props: Props) {
                 </section>
               )}
 
-              {done && (proposals.length > 0 || accepted !== null) && !alreadyDecided && (
-                <div ref={momentRef} className="scroll-mt-6">
+              {done && (proposals.length > 0 || accepted !== null || followUp) && !alreadyDecided && (
+                <div ref={momentRef} className="scroll-mt-6 space-y-10">
+                  {accepted === null && followUp && <FollowUpDecision followUp={followUp} label={labelOf(followUp.nodeId)} />}
                   {accepted === null ? (
-                    <Section title="Your map" lead="Want to move it?">
+                    proposals.length > 0 && <Section title="Your map" lead={followUp ? "Anything else to move?" : "Want to move it?"}>
                       <p className="-mt-1 mb-5 text-sm leading-relaxed text-ink-soft">
                         These are offers, not verdicts. Only what you switch on will change.
                       </p>
@@ -238,7 +258,7 @@ export function AssessmentView(props: Props) {
                       </ul>
                     </Section>
                   ) : (
-                    <GrowthMoment accepted={accepted} labelOf={labelOf} repairCleared={props.repairCleared ?? false} />
+                    <GrowthMoment accepted={accepted} labelOf={labelOf} repairCleared={props.repairCleared ?? false} followUp={followUp?.outcome ?? null} />
                   )}
                 </div>
               )}
@@ -266,6 +286,7 @@ export function AssessmentView(props: Props) {
         decided={decided}
         hasProposals={proposals.length > 0}
         hasRepairs={hasRepairs}
+        settleLabel={followUp ? settleLabel(followUp, chosen.length) : null}
         chosenCount={chosen.length}
         accepting={accepting}
         acceptError={acceptError}
@@ -354,33 +375,137 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: () =
   );
 }
 
+/** What a follow-up's read found, and — when it didn't hold — the learner's choice to move it back. */
+function FollowUpDecision({ followUp, label }: { followUp: FollowUpRead; label: string }) {
+  const { held, reopen } = followUp;
+  if (held) {
+    return (
+      <Section title="Worth revisiting" lead={`${label} held up.`}>
+        <p className="flex items-start gap-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+          <HeldUpMark size={16} className="mt-1" />
+          <span>Your reasoning carried into a situation you hadn&rsquo;t seen. Mark it, and your map will show it held up.</span>
+        </p>
+      </Section>
+    );
+  }
+  if (!reopen) {
+    return (
+      <Section title="Worth revisiting" lead={`${label} stays demonstrated.`}>
+        <p className="text-[0.9375rem] leading-relaxed text-ink-soft">
+          This one didn&rsquo;t settle it either way, and that&rsquo;s fine. I&rsquo;ll bring a fresh situation back another day.
+        </p>
+      </Section>
+    );
+  }
+  return (
+    <section className="-mx-5 bg-ember-wash/60 px-5 py-4" aria-labelledby="reopen">
+      <h3 id="reopen" className="eyebrow">
+        Worth revisiting
+      </h3>
+      <p className="display mt-1.5 text-[1.125rem] leading-snug">Give {label} another pass?</p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">{reopen.reason}</p>
+      <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink-soft">
+        <span className="font-medium text-ink">Try this: </span>
+        {reopen.repair}
+      </p>
+      <div className="mt-4 flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.8125rem] text-ink-soft">
+            <StateGlyph state="demonstrated" className="size-3.5" />
+            {STATE_LABEL.demonstrated}
+            <ArrowRight className="size-3 text-ink-faint" aria-hidden />
+            <StateGlyph state="engaged" className="size-3.5" />
+            <span className={cn(followUp.reopenOn && "font-medium text-ink")}>{STATE_LABEL.engaged}</span>
+          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">
+            {followUp.reopenOn
+              ? "It moves back to engaged, with the repair at the top of your Next up. Show it again and its follow-up picks back up."
+              : "Leave it off and it stays demonstrated — I\u2019ll bring a fresh situation back another day."}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
+          <Switch checked={followUp.reopenOn} onChange={followUp.onToggleReopen} label={`Move ${label} back to ${STATE_LABEL.engaged} on my map`} />
+          <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink-faint" aria-hidden>
+            {followUp.reopenOn ? "Move" : "Keep"}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The main button for a follow-up's read: always something to settle. */
+function settleLabel(followUp: FollowUpRead, chosenCount: number): string {
+  if (followUp.reopen && followUp.reopenOn) return chosenCount > 0 ? "Update my map" : "Move it back to engaged";
+  if (chosenCount > 0) return `Add ${chosenCount} to my map`;
+  if (followUp.held) return "Mark it held up";
+  return followUp.reopen ? "Keep it demonstrated" : "Bring it back another day";
+}
+
 /** The earned moment: the map moved because the learner said so. */
-function GrowthMoment({ accepted, labelOf, repairCleared }: { accepted: ProgressUpdate[]; labelOf: (id: string) => string; repairCleared: boolean }) {
-  const none = accepted.length === 0;
+function GrowthMoment({
+  accepted,
+  labelOf,
+  repairCleared,
+  followUp,
+}: {
+  accepted: ProgressUpdate[];
+  labelOf: (id: string) => string;
+  repairCleared: boolean;
+  followUp: FollowUpOutcome | null;
+}) {
+  // Moving a follow-up's node back is the learner's call, but it isn't growth to bloom over.
+  const grew = accepted.filter((u) => !(followUp?.result === "reopened" && u.nodeId === followUp.nodeId));
+  const none = grew.length === 0;
+  const label = followUp ? labelOf(followUp.nodeId) : "";
+  const title = followUp
+    ? followUp.result === "held-up"
+      ? `${label} held up.`
+      : followUp.result === "reopened"
+        ? `${label} is back to engaged.`
+        : `${label} stays demonstrated.`
+    : none
+      ? "Your map stays just as it is."
+      : "Your map just grew.";
+  const body = followUp
+    ? followUp.result === "held-up"
+      ? followUp.nextRound
+        ? "Your map shows it held up. One more fresh situation will come round, further out."
+        : "Your map shows it held up. That was its last follow-up — it\u2019s yours."
+      : followUp.result === "reopened"
+        ? "Your call. The repair is at the top of your Next up — show it again and its follow-up picks back up."
+        : "Nothing changed. A fresh situation will come round another day."
+    : none
+      ? "No pressure — the read is saved, and you can come back to it any time."
+      : "Your words, your call. Here\u2019s what moved:";
   return (
     <section aria-labelledby="growth" role="status">
       <h3 id="growth" className="eyebrow !text-living">
-        {none ? "Your map" : "Done"}
+        {followUp?.result === "held-up" ? "Held up" : none ? "Your map" : "Done"}
       </h3>
-      <p className="display mt-2 text-[1.375rem] leading-snug">{none ? "Your map stays just as it is." : "Your map just grew."}</p>
-      <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">
-        {none ? "No pressure — the read is saved, and you can come back to it any time." : "Your words, your call. Here’s what moved:"}
+      <p className="display mt-2 flex items-center gap-2 text-[1.375rem] leading-snug">
+        {followUp?.result === "held-up" && <HeldUpMark size={20} />}
+        {title}
       </p>
+      <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">{body}</p>
       {repairCleared && (
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink">That idea’s cleared up — it’s off your Next up.</p>
       )}
       {!none && (
-        <ul className="mt-5 space-y-3.5">
-          {accepted.map((u, i) => (
-            <li key={u.nodeId} className="flex items-center gap-3.5">
-              <BloomGlyph delay={0.15 + i * 0.22} />
-              <div className="min-w-0">
-                <p className="text-[0.9375rem] font-medium text-ink">{labelOf(u.nodeId)}</p>
-                <p className="text-[0.8125rem] text-ink-soft">Now {STATE_LABEL[u.to].toLowerCase()}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          {followUp && <p className="mt-5 text-[0.9375rem] text-ink-soft">Also moved:</p>}
+          <ul className={cn(followUp ? "mt-3" : "mt-5", "space-y-3.5")}>
+            {grew.map((u, i) => (
+              <li key={u.nodeId} className="flex items-center gap-3.5">
+                <BloomGlyph delay={0.15 + i * 0.22} />
+                <div className="min-w-0">
+                  <p className="text-[0.9375rem] font-medium text-ink">{labelOf(u.nodeId)}</p>
+                  <p className="text-[0.8125rem] text-ink-soft">Now {STATE_LABEL[u.to].toLowerCase()}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -392,6 +517,7 @@ function Actions({
   decided,
   hasProposals,
   hasRepairs,
+  settleLabel,
   chosenCount,
   accepting,
   acceptError,
@@ -407,6 +533,8 @@ function Actions({
   decided: boolean;
   hasProposals: boolean;
   hasRepairs: boolean;
+  /** A follow-up's read always has something to settle; this names it. */
+  settleLabel: string | null;
   chosenCount: number;
   accepting: boolean;
   acceptError: string | null;
@@ -457,7 +585,7 @@ function Actions({
     );
   }
 
-  if (!hasProposals && !hasRepairs) {
+  if (!hasProposals && !hasRepairs && !settleLabel) {
     return (
       <div className={cn(shell, "flex items-center gap-2")}>
         <Button onClick={onBack} className="flex-1">
@@ -495,7 +623,9 @@ function Actions({
         <Button onClick={onAccept} disabled={save !== "saved" || accepting} className="flex-1">
           {accepting
             ? "Moving your map…"
-            : chosenCount > 0
+            : settleLabel
+              ? settleLabel
+              : chosenCount > 0
               ? `Add ${chosenCount} to my map`
               : hasProposals
                 ? "Keep my map as it is"

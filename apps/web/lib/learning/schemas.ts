@@ -346,8 +346,12 @@ export type RepairStatus = z.infer<typeof repairStatus>;
 export const repairClearedBy = z.enum(["recheck", "learner"]);
 export type RepairClearedBy = z.infer<typeof repairClearedBy>;
 
-/** A Follow-up Challenge is scheduled until the learner finishes its conversation. */
-export const followUpStatus = z.enum(["scheduled", "done"]);
+/**
+ * A Follow-up Challenge is scheduled until the learner settles its read: done
+ * when the node held up, reopened when the learner moved it back to engaged
+ * (it is scheduled again once they show it anew).
+ */
+export const followUpStatus = z.enum(["scheduled", "done", "reopened"]);
 export type FollowUpStatus = z.infer<typeof followUpStatus>;
 
 /** nodeId -> current progress state + the evidence that moved it */
@@ -359,6 +363,8 @@ export const mapProgress = z.record(
     updatedAt: z.string(),
     /** Set when the learner counted progress shown in another outcome (Concept Ledger carry-over). */
     carriedFrom: z.object({ outcomeId: z.string(), outcomeLabel: z.string() }).optional(),
+    /** Set when a Follow-up Challenge showed a demonstrated node still holds: the latest round that held. */
+    heldUp: z.object({ round: z.number(), at: z.string() }).optional(),
   }),
 );
 export type MapProgress = z.infer<typeof mapProgress>;

@@ -41,7 +41,16 @@ import type {
 import { canFind, gapTargetHash } from "./finder";
 import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, withoutKnownGaps, type LedgerEntry, type LedgerOffer } from "./ledger";
 import { focusPlan } from "./focus";
-import { deskFollowUps, followUpsToSchedule, newlyDemonstrated } from "./follow-ups";
+import {
+  deskFollowUps,
+  followUpsToRevive,
+  followUpsToSchedule,
+  laterDueAt,
+  markHeldUp,
+  newlyDemonstrated,
+  nextRound,
+  type FollowUpResult,
+} from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
@@ -548,13 +557,21 @@ export async function saveEvidence(
   return id;
 }
 
-/** The learner accepts some proposed map updates. Only their choice moves the map. */
-export async function acceptProgress(learnerId: string, evidenceId: string, updates: { nodeId: string; to: ProgressState }[]) {
+/**
+ * The learner accepts some proposed map updates. Only their choice moves the
+ * map. A Follow-up Challenge whose node held up also records the round it held.
+ */
+export async function acceptProgress(
+  learnerId: string,
+  evidenceId: string,
+  updates: { nodeId: string; to: ProgressState }[],
+  heldUp?: { nodeId: string; round: number },
+) {
   const ev = await db.query.evidence.findFirst({ where: eq(evidence.id, evidenceId) });
   if (!ev) throw new LearningError("Evidence not found", 404);
   const outcome = await getOutcome(learnerId, ev.outcomeId);
   const now = new Date().toISOString();
-  const progress: MapProgress = { ...outcome.progress };
+  let progress: MapProgress = { ...outcome.progress };
   const moved: string[] = [];
   for (const u of updates) {
     if (!outcome.mapNodes.some((n) => n.id === u.nodeId)) continue;
@@ -562,6 +579,7 @@ export async function acceptProgress(learnerId: string, evidenceId: string, upda
     progress[u.nodeId] = { state: u.to, evidenceIds: [...new Set([...(prev?.evidenceIds ?? []), evidenceId])], updatedAt: now };
     moved.push(u.nodeId);
   }
+  if (heldUp) progress = markHeldUp(progress, heldUp.nodeId, heldUp.round, evidenceId, now);
   await db.transaction(async (tx) => {
     await commitProgress(tx, learnerId, outcome, progress, moved);
     await tx.update(evidence).set({ acceptedAt: new Date() }).where(eq(evidence.id, evidenceId));
@@ -743,31 +761,77 @@ async function scheduleFollowUps(learnerId: string, outcomeId: string, nodeIds: 
   return rows.map((r) => r.id);
 }
 
+/** A re-opened node shown again picks its round back up, with a fresh situation. */
+async function reviveFollowUps(learnerId: string, outcomeId: string, nodeIds: string[], from: Date) {
+  if (!nodeIds.length) return [];
+  const existing = await db.query.followUps.findMany({ where: and(eq(followUps.outcomeId, outcomeId), inArray(followUps.nodeId, nodeIds)) });
+  const revived: string[] = [];
+  for (const f of followUpsToRevive(nodeIds, existing)) {
+    const dueAt = laterDueAt(f.round, from);
+    const [row] = await db
+      .update(followUps)
+      .set({ status: "scheduled", dueAt, challenge: null, evidenceId: null, completedAt: null })
+      .where(and(eq(followUps.id, f.id), eq(followUps.status, "reopened")))
+      .returning({ id: followUps.id });
+    if (!row) continue;
+    revived.push(row.id);
+    await recordEvent(learnerId, "FollowUpScheduled", { followUpId: f.id, nodeId: f.nodeId, round: f.round, dueAt: dueAt.toISOString(), revived: true }, outcomeId);
+  }
+  return revived;
+}
+
+/** A follow-up the learner can still settle: theirs, on this outcome, and still scheduled. */
+export async function getOpenFollowUp(learnerId: string, outcomeId: string, followUpId: string | null): Promise<FollowUp | null> {
+  if (!followUpId) return null;
+  const row = await db.query.followUps.findFirst({ where: and(eq(followUps.id, followUpId), eq(followUps.learnerId, learnerId), eq(followUps.outcomeId, outcomeId)) });
+  return row?.status === "scheduled" ? row : null;
+}
+
+export type SettledFollowUp = { id: string; nodeId: string; round: number; result: FollowUpResult; nextRound: number | null };
+
 /**
- * After the learner accepts a read: nodes it newly demonstrates get their first
- * follow-up, and finishing a follow-up's conversation earns the next round.
+ * After the learner accepts a read: nodes it newly demonstrates get their
+ * first follow-up (or pick a re-opened round back up). A follow-up's own read
+ * settles its round — held up earns the next round, re-opened waits for the
+ * node to be shown again, and anything else brings the same round back later.
  */
 export async function settleFollowUps(
   learnerId: string,
-  input: { outcomeId: string; evidenceId: string; challengeId: string | null; source: ChallengeSource; before: MapProgress; accepted: { nodeId: string; to: ProgressState }[] },
+  input: {
+    outcomeId: string;
+    evidenceId: string;
+    before: MapProgress;
+    accepted: { nodeId: string; to: ProgressState }[];
+    followUp: { row: FollowUp; result: FollowUpResult } | null;
+  },
 ) {
   const now = new Date();
-  const scheduled = await scheduleFollowUps(learnerId, input.outcomeId, newlyDemonstrated(input.before, input.accepted), 1, now);
+  const fresh = newlyDemonstrated(input.before, input.accepted);
+  const scheduled = [
+    ...(await reviveFollowUps(learnerId, input.outcomeId, fresh, now)),
+    ...(await scheduleFollowUps(learnerId, input.outcomeId, fresh, 1, now)),
+  ];
 
-  let completed: string | null = null;
-  if (input.source === "follow-up" && input.challengeId) {
-    const [row] = await db
-      .update(followUps)
-      .set({ status: "done", evidenceId: input.evidenceId, completedAt: now })
-      .where(and(eq(followUps.id, input.challengeId), eq(followUps.learnerId, learnerId), eq(followUps.status, "scheduled")))
-      .returning();
+  let settled: SettledFollowUp | null = null;
+  if (input.followUp) {
+    const { row: f, result } = input.followUp;
+    const open = and(eq(followUps.id, f.id), eq(followUps.learnerId, learnerId), eq(followUps.status, "scheduled"));
+    const patch =
+      result === "held-up"
+        ? { status: "done" as const, evidenceId: input.evidenceId, completedAt: now }
+        : result === "reopened"
+          ? { status: "reopened" as const, evidenceId: input.evidenceId, completedAt: now }
+          : { dueAt: laterDueAt(f.round, now), challenge: null };
+    const [row] = await db.update(followUps).set(patch).where(open).returning();
     if (row) {
-      completed = row.id;
-      await recordEvent(learnerId, "FollowUpCompleted", { followUpId: row.id, nodeId: row.nodeId, round: row.round, evidenceId: input.evidenceId }, row.outcomeId);
-      scheduled.push(...(await scheduleFollowUps(learnerId, row.outcomeId, [row.nodeId], row.round + 1, now)));
+      const next = result === "held-up" ? nextRound(row.round) : null;
+      settled = { id: row.id, nodeId: row.nodeId, round: row.round, result, nextRound: next };
+      const type = result === "held-up" ? "FollowUpHeldUp" : result === "reopened" ? "FollowUpReopened" : "FollowUpRescheduled";
+      await recordEvent(learnerId, type, { followUpId: row.id, nodeId: row.nodeId, round: row.round, evidenceId: input.evidenceId, dueAt: row.dueAt.toISOString() }, row.outcomeId);
+      if (next) scheduled.push(...(await scheduleFollowUps(learnerId, row.outcomeId, [row.nodeId], next, now)));
     }
   }
-  return { scheduled, completed };
+  return { scheduled, settled };
 }
 
 export async function getFollowUp(learnerId: string, followUpId: string): Promise<{ followUp: FollowUp; outcome: Outcome }> {

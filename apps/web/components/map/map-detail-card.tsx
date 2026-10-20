@@ -43,6 +43,8 @@ export const MapDetailCard = forwardRef<
     node: MapNode;
     state: ProgressState;
     isGap: boolean;
+    /** Demonstrated and held up in a Follow-up Challenge. */
+    heldUp?: boolean;
     connections: Connection[];
     pinned: boolean;
     onClose: () => void;
@@ -55,7 +57,7 @@ export const MapDetailCard = forwardRef<
     onPointerLeave?: () => void;
   }
 >(function MapDetailCard(
-  { id, node, state, isGap, connections, pinned, onClose, onPick, states, extra, className, style, onPointerEnter, onPointerLeave },
+  { id, node, state, isGap, heldUp = false, connections, pinned, onClose, onPick, states, extra, className, style, onPointerEnter, onPointerLeave },
   ref,
 ) {
   const cov = coverageCopy(node.coverage, isGap);
@@ -95,10 +97,13 @@ export const MapDetailCard = forwardRef<
           <dt className="eyebrow w-[4.75rem] shrink-0 pt-0.5">Progress</dt>
           <dd className="min-w-0">
             <span className="flex items-center gap-1.5 font-medium">
-              <StateGlyph state={state} gap={isGap} partial={node.coverage === "partial"} size={16} />
+              <StateGlyph state={state} gap={isGap} partial={node.coverage === "partial"} heldUp={heldUp} size={16} />
               {STATE_COPY[state].label}
+              {heldUp && state === "demonstrated" && <span className="font-normal text-ink-soft">· held up</span>}
             </span>
-            <span className="mt-0.5 block text-[0.8125rem] text-ink-faint">{STATE_COPY[state].gloss}</span>
+            <span className="mt-0.5 block text-[0.8125rem] text-ink-faint">
+              {heldUp && state === "demonstrated" ? "You've shown it, and it held up in a situation you hadn't seen." : STATE_COPY[state].gloss}
+            </span>
           </dd>
         </div>
         <div className="flex items-start gap-3 py-2.5">

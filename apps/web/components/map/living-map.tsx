@@ -47,6 +47,8 @@ export type LivingMapProps = {
   celebrate?: string[];
   /** Node ids that are learning gaps (rendered with the dusk gap treatment). */
   gapNodeIds?: string[];
+  /** Demonstrated node ids that held up in a Follow-up Challenge (a small seal, named in the legend). */
+  heldUpIds?: string[];
   selectedId?: string | null;
   onSelect?: (nodeId: string | null) => void;
   className?: string;
@@ -85,6 +87,7 @@ function FullMap({
   highlight,
   celebrate,
   gapNodeIds,
+  heldUpIds,
   selectedId,
   onSelect,
   className,
@@ -105,6 +108,7 @@ function FullMap({
   const lit = useMemo(() => new Set(highlight ?? []), [highlight]);
   const burst = useMemo(() => new Set(celebrate ?? []), [celebrate]);
   const gaps = useMemo(() => new Set(gapNodeIds ?? []), [gapNodeIds]);
+  const held = useMemo(() => new Set((heldUpIds ?? []).filter((id) => states[id] === "demonstrated")), [heldUpIds, states]);
   const isGap = useCallback((n: MapNode) => gaps.has(n.id) || n.coverage === "not-covered", [gaps]);
 
   // --- size ---------------------------------------------------------------
@@ -288,6 +292,7 @@ function FullMap({
       node={detailNode}
       state={states[detailNode.id] ?? "not-yet"}
       isGap={isGap(detailNode)}
+      heldUp={held.has(detailNode.id)}
       connections={connectionsFor(detailNode.id, map.edges, map.byId)}
       pinned={pinned}
       states={states}
@@ -440,7 +445,7 @@ function FullMap({
                   data-node={n.id}
                   role="button"
                   tabIndex={0}
-                  aria-label={nodeAriaLabel(n, state, gap)}
+                  aria-label={nodeAriaLabel(n, state, gap, held.has(n.id))}
                   aria-pressed={selected === n.id}
                   aria-describedby={isActive && detailNode ? cardId : undefined}
                   className="cursor-pointer outline-none transition-opacity duration-300"
@@ -479,6 +484,7 @@ function FullMap({
                     selected={selected === n.id}
                     active={isActive}
                     focusRing={focusVisible && focusId === n.id}
+                    heldUp={held.has(n.id)}
                     animated={!reduced}
                     glowId={glowId(gid)}
                     delay={delay}
@@ -553,7 +559,7 @@ function FullMap({
         </AnimatePresence>
       )}
 
-      {legend && <MapLegend showGap={hasGap} showPartial={hasPartial} edgeTypes={edgeTypes} />}
+      {legend && <MapLegend showGap={hasGap} showPartial={hasPartial} showHeldUp={held.size > 0} edgeTypes={edgeTypes} />}
 
       <p className="sr-only" aria-live="polite">
         {selected && map.byId.get(selected)
