@@ -97,6 +97,35 @@ describe("teachingSegment", () => {
     expect(teachingSegment("a", [{ ...sources[0]!, plan: null }])).toBeNull();
     expect(teachingSegment("nowhere", sources)).toBeNull();
   });
+
+  describe("through plan coverage, when resource concept ids differ from map node ids", () => {
+    const video = (coverage: "covered" | "partial" | "not-covered"): TeachingSource => ({
+      attachmentId: "att-bp",
+      resourceTitle: "Backpropagation calculus",
+      plan: {
+        segments: [{ index: 0, fit: "skip" }, { index: 1, fit: "useful" }, { index: 2, fit: "core" }, { index: 3, fit: "core" }],
+        nodes: [{ id: "multivariate-chain-rule", coverage }],
+      },
+      segments: [seg(0, 30, ["intro"]), seg(30, 90, ["cost"]), seg(90, 200, ["chain-rule-many-paths"]), seg(200, 300, ["sensitivity"])],
+    });
+
+    it("points at the first core segment of a resource whose plan covers the node", () => {
+      expect(teachingSegment("multivariate-chain-rule", [video("covered")])).toMatchObject({ attachmentId: "att-bp", index: 2, resourceTitle: "Backpropagation calculus" });
+      expect(teachingSegment("multivariate-chain-rule", [video("partial")])?.index).toBe(2);
+      expect(offersFinder({ nodeId: "multivariate-chain-rule" }, [video("covered")])).toBe(false);
+    });
+
+    it("still prefers a segment tagged with the node itself", () => {
+      const tagged: TeachingSource = { ...video("covered"), attachmentId: "att-t", plan: { segments: [{ index: 0, fit: "useful" }] }, segments: [seg(0, 60, ["multivariate-chain-rule"])] };
+      expect(teachingSegment("multivariate-chain-rule", [video("covered"), tagged])?.attachmentId).toBe("att-t");
+    });
+
+    it("offers the finder when the plan says the resource doesn't cover the node", () => {
+      expect(teachingSegment("multivariate-chain-rule", [video("not-covered")])).toBeNull();
+      expect(offersFinder({ nodeId: "multivariate-chain-rule" }, [video("not-covered")])).toBe(true);
+      expect(offersFinder({ nodeId: "something-else" }, [video("covered")])).toBe(true);
+    });
+  });
 });
 
 describe("offersFinder", () => {

@@ -255,7 +255,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
     const sources = entries.map((e) => ({
       attachmentId: e.attachment.id,
       resourceTitle: e.attachment.resource.title,
-      plan: { segments: e.view.segments },
+      plan: { segments: e.view.segments, nodes: e.view.nodes },
       segments: e.attachment.resource.segments,
     }));
     return data.repairs

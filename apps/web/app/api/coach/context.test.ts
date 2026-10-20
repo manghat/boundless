@@ -11,7 +11,7 @@ const att = (id: string, challengeIds: string[]) => ({
     title: `Resource ${id}`,
     understanding: { segments: [{ start: 30, end: 90, conceptIds: id === "a2" ? ["n1"] : [] }] },
   },
-  plan: { challenges: challengeIds.map(challenge), segments: [{ index: 0, fit: "core" }] } as unknown as OutcomePlan,
+  plan: { challenges: challengeIds.map(challenge), segments: [{ index: 0, fit: "core" }], map: { nodes: [], edges: [] } } as unknown as OutcomePlan,
 });
 const outcome = { id: "out-1", mapNodes: [{ id: "n1", label: "Activations", description: "What a neuron passes on." }] };
 const followUpRow = (id: string, outcomeId: string, generated: boolean) => ({
