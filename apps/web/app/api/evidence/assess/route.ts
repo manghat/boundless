@@ -54,6 +54,7 @@ export const POST = route(async (req: Request) => {
       nodes: ctx.nodes,
       transcript: transcriptFor(messages),
       guidance: ctx.guidance,
+      followUp: ctx.followUp,
     }),
   });
 

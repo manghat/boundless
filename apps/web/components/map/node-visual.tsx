@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import type { MapNode, MapNodeRole, ProgressState } from "@/lib/learning/schemas";
+import { HeldUpBadge } from "./state-glyph";
 import { bodyClass, innerClass, STATE_COPY } from "./visual-language";
 
 /**
@@ -23,6 +24,8 @@ export type NodeVisualProps = {
   selected: boolean;
   active: boolean;
   focusRing: boolean;
+  /** Demonstrated and held up in a Follow-up Challenge: a small seal on its shoulder. */
+  heldUp?: boolean;
   /** false when the learner prefers reduced motion. */
   animated: boolean;
   /** Mini thumbnail rendering: thinner strokes, no ornaments. */
@@ -45,6 +48,7 @@ export function NodeVisual({
   selected,
   active,
   focusRing,
+  heldUp = false,
   animated,
   compact = false,
   pulse = animated,
@@ -208,6 +212,7 @@ export function NodeVisual({
           />
         )}
         {isGoal && fill === 0 && !compact && <circle r={r * 0.28} className="fill-ink-faint/40" />}
+        {heldUp && state === "demonstrated" && !compact && <HeldUpBadge x={r * 0.74} y={-r * 0.74} r={Math.max(4.4, r * 0.34)} />}
       </motion.g>
 
       {selected && (

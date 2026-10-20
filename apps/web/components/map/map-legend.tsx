@@ -30,7 +30,17 @@ function EdgeSample({ type }: { type: RelationshipType }) {
  * The key. Progress and coverage are always visible (they carry the map's main
  * message); the typed lines tuck away behind a quiet toggle.
  */
-export function MapLegend({ showGap, showPartial, edgeTypes }: { showGap: boolean; showPartial: boolean; edgeTypes: RelationshipType[] }) {
+export function MapLegend({
+  showGap,
+  showPartial,
+  showHeldUp = false,
+  edgeTypes,
+}: {
+  showGap: boolean;
+  showPartial: boolean;
+  showHeldUp?: boolean;
+  edgeTypes: RelationshipType[];
+}) {
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
   const panelId = useId();
@@ -45,6 +55,12 @@ export function MapLegend({ showGap, showPartial, edgeTypes }: { showGap: boolea
             <span>{STATE_COPY[s].label}</span>
           </li>
         ))}
+        {showHeldUp && (
+          <li className="flex items-center gap-1.5">
+            <StateGlyph state="demonstrated" heldUp size={17} />
+            <span>Held up</span>
+          </li>
+        )}
         {showPartial && (
           <li className="flex items-center gap-1.5">
             <StateGlyph state="not-yet" partial size={17} />

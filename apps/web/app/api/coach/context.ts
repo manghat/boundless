@@ -22,6 +22,8 @@ export type ChallengeContext = {
   nodes: MapNode[];
   /** Private guidance for the coach and the evidence reader (e.g. what a re-check is probing). */
   guidance?: string | null;
+  /** A Follow-up Challenge's node, which the evidence reader reads as held up or not. */
+  followUp?: { nodeId: string; label: string } | null;
 };
 
 export type ChallengeRequest = {
@@ -103,6 +105,7 @@ const fromFollowUp: Resolver = async (learnerId, input) => {
     challenge: followUp.challenge,
     nodes: outcome.mapNodes,
     guidance: followUpGuidance(node?.label ?? "this idea"),
+    followUp: { nodeId: followUp.nodeId, label: node?.label ?? "this idea" },
   };
 };
 

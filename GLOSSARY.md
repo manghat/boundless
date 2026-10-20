@@ -176,6 +176,10 @@ _Avoid_: Assignment, homework
 A later evidence prompt that helps the learner revisit or transfer prior learning.
 _Avoid_: Reminder, spaced repetition
 
+**Held Up**:
+What a demonstrated node is when a **Follow-up Challenge** shows it again, solidly, in a new situation. When it doesn't hold, the read may propose re-opening the node (back to engaged, with a **Repair Activity**); the learner decides.
+_Avoid_: Passed, retained, mastered
+
 **Learning Coach**:
 An AI-guided interaction that helps the learner reflect, clarify, practice, or choose next actions.
 _Avoid_: Chatbot, tutor

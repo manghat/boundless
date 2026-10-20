@@ -16,7 +16,7 @@ export function MapPanel({
   hasAttachments,
   className,
 }: {
-  map: Pick<LivingMapProps, "nodes" | "edges" | "states" | "highlight" | "celebrate" | "gapNodeIds" | "selectedId" | "onSelect">;
+  map: Pick<LivingMapProps, "nodes" | "edges" | "states" | "highlight" | "celebrate" | "gapNodeIds" | "heldUpIds" | "selectedId" | "onSelect">;
   working: boolean;
   stageLabel: string | null;
   hasAttachments: boolean;
@@ -56,6 +56,7 @@ export function MapPanel({
             highlight={map.highlight}
             celebrate={map.celebrate}
             gapNodeIds={map.gapNodeIds}
+            heldUpIds={map.heldUpIds}
             selectedId={map.selectedId}
             onSelect={map.onSelect}
             className={cn("w-full", fill && "min-h-0 flex-1")}

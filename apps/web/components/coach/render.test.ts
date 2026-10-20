@@ -118,6 +118,50 @@ describe("AssessmentView renders every stage of a stream", () => {
   });
 });
 
+describe("AssessmentView settles a Follow-up Challenge", () => {
+  const nodeId = nodes[1]!.id;
+  const label = nodes[1]!.label;
+  const followUp = (over: Record<string, unknown>) => ({ nodeId, held: false, reopen: null, reopenOn: false, onToggleReopen: noop, outcome: null, ...over });
+  const reopen = { nodeId, to: "engaged" as const, reason: "The new setting surfaced a fuzzier picture.", repair: "Sketch one neuron again." };
+  const quiet = { ...full, proposedUpdates: [], misconceptions: [] };
+
+  it("held up: always something to settle, even with nothing to move", () => {
+    const html = view({ assessment: quiet, proposals: [], followUp: followUp({ held: true }) });
+    expect(html).toContain(`${label} held up.`);
+    expect(html).toContain("Mark it held up");
+    expect(html).not.toContain("Keep talking it through");
+  });
+
+  it("a proposed move back is gentle, off by default, and its repair lives with it", () => {
+    const html = view({
+      assessment: { ...full, misconceptions: [{ nodeId, belief: "Bias is a weight.", repair: reopen.repair }] },
+      proposals: [],
+      followUp: followUp({ reopen }),
+    });
+    expect(html).toContain(`Give ${label} another pass?`);
+    expect(html).toContain(reopen.reason);
+    expect(html).toContain('aria-checked="false"');
+    expect(html).toContain("Keep it demonstrated");
+    expect(html).not.toContain("Bias is a weight."); // not offered as a separate repair
+    expect(view({ assessment: quiet, proposals: [], followUp: followUp({ reopen, reopenOn: true }) })).toContain("Move it back to engaged");
+  });
+
+  it("a read that settles nothing brings it back another day", () => {
+    expect(view({ assessment: quiet, proposals: [], followUp: followUp({}) })).toContain("Bring it back another day");
+  });
+
+  it("after deciding: held up, re-opened, or later — in words", () => {
+    const after = (result: string, nextRound: number | null, accepted: unknown[] = []) =>
+      view({ assessment: quiet, proposals: [], accepted, followUp: followUp({ outcome: { nodeId, round: 3, result, nextRound } }) });
+    expect(after("held-up", null)).toContain("last follow-up");
+    expect(after("held-up", 2)).toContain("One more fresh situation");
+    const back = after("reopened", null, [{ nodeId, to: "engaged" }]);
+    expect(back).toContain(`${label} is back to engaged.`);
+    expect(back).not.toContain("Now engaged"); // a move back isn't a bloom
+    expect(after("later", null)).toContain(`${label} stays demonstrated.`);
+  });
+});
+
 const msg = (role: "user" | "assistant", text: string, id = text.slice(0, 6)): UIMessage => ({ id, role, parts: [{ type: "text", text }] });
 const convo = (over: Record<string, unknown>) =>
   renderToStaticMarkup(

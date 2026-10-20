@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useChat, useObject } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { X } from "lucide-react";
+import { heldUp, reopenProposal } from "@/lib/learning/follow-ups";
 import { evidenceAssessment } from "@/lib/learning/schemas";
 import { completeProposals, normalizeAssessment, STATE_RANK, type PartialAssessment, type ProgressUpdate } from "./assessment";
-import { AssessmentView, type AssessPhase, type SaveState } from "./assessment-view";
+import { AssessmentView, type AssessPhase, type FollowUpOutcome, type SaveState } from "./assessment-view";
 import { Conversation } from "./conversation";
 import { KIND_LABEL } from "./copy";
 import { friendlyError, readError } from "./errors";
@@ -93,6 +94,9 @@ export function CoachSession(props: Props) {
   const [decisions, setDecisions] = useState<Record<string, boolean>>({});
   const [accepted, setAccepted] = useState<ProgressUpdate[] | null>(null);
   const [repairCleared, setRepairCleared] = useState(false);
+  // A Follow-up Challenge's read: the learner opts in to moving its node back; it's never the default.
+  const [reopenOn, setReopenOn] = useState(false);
+  const [followUpOutcome, setFollowUpOutcome] = useState<FollowUpOutcome | null>(null);
   const [alreadyDecided, setAlreadyDecided] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [acceptError, setAcceptError] = useState<string | null>(null);
@@ -149,6 +153,13 @@ export function CoachSession(props: Props) {
     () => completeProposals(assessment).filter((p) => STATE_RANK[nodeStates?.[p.nodeId] ?? "not-yet"] < STATE_RANK[p.to]),
     [assessment, nodeStates],
   );
+  const followUpNodeId = source === "follow-up" ? (challenge.nodeIds[0] ?? null) : null;
+  const followUp = useMemo(() => {
+    if (!followUpNodeId) return null;
+    const reopen = reopenProposal(followUpNodeId, assessment);
+    // Only offer the move back from where the node actually is.
+    return { nodeId: followUpNodeId, held: heldUp(followUpNodeId, assessment), reopen: nodeStates?.[followUpNodeId] === "engaged" ? null : reopen };
+  }, [followUpNodeId, assessment, nodeStates]);
 
   const fetchLatest = useCallback(async (): Promise<SavedEvidence | null> => {
     const { outcomeId: o, challengeId: c, source: src } = request.current;
@@ -220,6 +231,8 @@ export function CoachSession(props: Props) {
     setAssessError(null);
     setAccepted(null);
     setRepairCleared(false);
+    setReopenOn(false);
+    setFollowUpOutcome(null);
     setAlreadyDecided(false);
     setDecisions({});
     setAcceptError(null);
@@ -249,6 +262,8 @@ export function CoachSession(props: Props) {
   async function accept() {
     if (!evidenceId || accepting) return;
     const updates = proposals.filter((p) => decisions[p.nodeId] !== false).map(({ nodeId, to }) => ({ nodeId, to }));
+    const reopen = followUp?.reopen && reopenOn ? followUp.reopen : null;
+    if (reopen) updates.push({ nodeId: reopen.nodeId, to: reopen.to });
     setAccepting(true);
     setAcceptError(null);
     try {
@@ -263,13 +278,21 @@ export function CoachSession(props: Props) {
       } else if (!res.ok) {
         setAcceptError(await readError(res, "I couldn't move your map just now. Nothing changed — try again."));
       } else {
-        const data = (await res.json()) as { accepted?: ProgressUpdate[]; repairs?: { cleared: string | null; created: string[] } | null };
+        const data = (await res.json()) as {
+          accepted?: ProgressUpdate[];
+          repairs?: { cleared: string | null; created: string[] } | null;
+          followUps?: { settled: FollowUpOutcome | null };
+        };
         const applied = data.accepted ?? updates;
+        const settled = data.followUps?.settled ?? null;
         setAccepted(applied);
         setRepairCleared(Boolean(data.repairs?.cleared));
-        if (applied.length) onProgressAccepted?.(applied);
-        // Repairs reorder the queue even when the map stays as it is.
-        if (applied.length || data.repairs?.cleared || data.repairs?.created.length) router.refresh();
+        setFollowUpOutcome(settled);
+        // Moving back is the learner's call too, but it's no growth moment to celebrate.
+        const grew = applied.filter((u) => !(settled?.result === "reopened" && u.nodeId === settled.nodeId));
+        if (grew.length) onProgressAccepted?.(grew);
+        // Repairs and follow-ups reorder the queue and the Desk even when the map stays as it is.
+        if (applied.length || settled || data.repairs?.cleared || data.repairs?.created.length) router.refresh();
       }
     } catch {
       setAcceptError("The connection dropped before I could move your map. Nothing changed — try again.");
@@ -291,6 +314,8 @@ export function CoachSession(props: Props) {
     setAssessedCount(null);
     setAccepted(null);
     setRepairCleared(false);
+    setReopenOn(false);
+    setFollowUpOutcome(null);
     setAlreadyDecided(false);
     setView("chat");
   }
@@ -361,6 +386,7 @@ export function CoachSession(props: Props) {
           accepted={accepted}
           alreadyDecided={alreadyDecided}
           repairCleared={repairCleared}
+          followUp={followUp ? { ...followUp, reopenOn, onToggleReopen: () => setReopenOn((on) => !on), outcome: followUpOutcome } : null}
           onAccept={() => void accept()}
           onRetryAssess={() => void startAssess()}
           onRetrySave={() => void resolveEvidence(run.current)}

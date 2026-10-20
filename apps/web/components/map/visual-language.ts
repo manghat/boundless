@@ -106,7 +106,8 @@ export function relationPhrase(type: RelationshipType, selfIsFrom: boolean): str
   }
 }
 
-export function nodeAriaLabel(node: MapNode, state: ProgressState, isGap: boolean): string {
+export function nodeAriaLabel(node: MapNode, state: ProgressState, isGap: boolean, heldUp = false): string {
   const cov = coverageCopy(node.coverage, isGap).label.toLowerCase();
-  return `${node.label}. ${ROLE_COPY[node.role]}. ${STATE_COPY[state].label}. ${cov}.`;
+  const held = heldUp && state === "demonstrated" ? " Held up." : "";
+  return `${node.label}. ${ROLE_COPY[node.role]}. ${STATE_COPY[state].label}.${held} ${cov}.`;
 }
