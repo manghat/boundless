@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
-import { getResource, LearningError } from "@/lib/learning/service";
+import { getResource, LearningError, listLedger } from "@/lib/learning/service";
 import { loadLibrary } from "@/components/shell/nav-data";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { AppShell } from "@/components/shell/app-shell";
@@ -27,7 +27,8 @@ export default async function ReadPage({ params }: Params) {
     throw err;
   }
 
-  const outcomes = (await loadLibrary(learner.id)).outcomes.filter((o) => o.resources.some((r) => r.id === resource.id));
+  const [library, ledger] = await Promise.all([loadLibrary(learner.id), listLedger(learner.id)]);
+  const outcomes = library.outcomes.filter((o) => o.resources.some((r) => r.id === resource.id));
 
   return (
     <AppShell
@@ -62,6 +63,7 @@ export default async function ReadPage({ params }: Params) {
             durationSeconds: resource.durationSeconds,
             understanding: resource.status === "ready" ? resource.understanding : null,
           }}
+          ledger={ledger.map(({ conceptId, label, state, outcomeLabel }) => ({ conceptId, label, state, outcomeLabel }))}
           existing={<ExistingOutcomes outcomes={outcomes} />}
         />
       </main>
