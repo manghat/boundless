@@ -80,12 +80,11 @@ export function NodeVisual({
 
   return (
     <>
-      {/* a demonstrated node glows, and softly breathes */}
+      {/* a demonstrated node glows */}
       {state === "demonstrated" && (
         <motion.circle
           r={r * (compact ? 2.2 : 2.4)}
           fill={`url(#${glowId})`}
-          className={animated && !celebrating ? "animate-breathe" : undefined}
           style={ORIGIN}
           initial={animated ? { opacity: 0, scale: 0.4 } : false}
           animate={
@@ -142,25 +141,11 @@ export function NodeVisual({
         animate={{ scale: bodyScale, opacity: 1 }}
         transition={bodyTransition}
       >
-        {/* the goal carries a slow orbit */}
+        {/* the goal carries a dotted orbit */}
         {isGoal && !compact && (
           <>
             <circle r={r + 8} fill="none" className="stroke-ink/10" strokeWidth={1} />
-            {animated ? (
-              <motion.circle
-                r={r + 14}
-                fill="none"
-                className="stroke-living/55"
-                strokeWidth={1.6}
-                strokeDasharray="0.1 7.5"
-                strokeLinecap="round"
-                style={ORIGIN}
-                animate={{ rotate: 360 }}
-                transition={{ duration: 90, repeat: Infinity, ease: "linear" }}
-              />
-            ) : (
-              <circle r={r + 14} fill="none" className="stroke-living/55" strokeWidth={1.6} strokeDasharray="0.1 7.5" strokeLinecap="round" />
-            )}
+            <circle r={r + 14} fill="none" className="stroke-living/55" strokeWidth={1.6} strokeDasharray="0.1 7.5" strokeLinecap="round" />
           </>
         )}
 

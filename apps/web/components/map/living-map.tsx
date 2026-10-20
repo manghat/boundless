@@ -5,8 +5,9 @@
  * An organic, force-laid concept graph: the goal at the centre, what comes
  * before gathered one side, what lies beyond the other, core ideas wrapped
  * around the heart. Progress fills each node; coverage rings its edge (a
- * dashed dusk ring means no resource covers it yet). The whole thing drifts
- * almost imperceptibly, and when the learner's progress changes it grows.
+ * dashed dusk ring means no resource covers it yet). It comes to rest and
+ * stays still; it only moves to mean something — a node arriving, a state
+ * changing, a celebration.
  *
  * Variants
  *   full — interactive hero: hover / focus / tap for detail, arrow keys to travel
@@ -24,7 +25,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { cn } from "@/lib/cn";
 import { cleanMap } from "./map-data";
-import { computeLayout, type Layout } from "./layout";
+import { computeLayout, fitLayout, layoutFrame, type Layout } from "./layout";
 import { MapMotion, type EdgeEls } from "./motion-engine";
 import { round1 } from "./geometry";
 import { NodeVisual } from "./node-visual";
@@ -137,28 +138,32 @@ function FullMap({
   const docked = !fill && (width ?? 1000) < DOCK_BREAKPOINT;
 
   // --- layout (derived during render so the first paint is already laid out) ---
-  const layoutKey = width ? `${width}x${height}|${map.signature}` : null;
+  // Laid out in a snapped frame, then stretched to the real size: small resizes rescale, never reshuffle.
+  const frameW = width ? layoutFrame(width) : 0;
+  const frameH = layoutFrame(height);
+  const layoutKey = width ? `${frameW}x${frameH}|${map.signature}` : null;
   const [laid, setLaid] = useState<{ key: string; layout: Layout } | null>(null);
-  let layout = laid?.layout ?? null;
+  let base = laid?.layout ?? null;
   if (width && layoutKey && laid?.key !== layoutKey) {
-    layout = computeLayout({
+    base = computeLayout({
       nodes: map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label })),
       edges: map.edges,
-      width,
-      height,
-      previous: laid?.layout.normalized,
+      width: frameW,
+      height: frameH,
     });
-    setLaid({ key: layoutKey, layout });
+    setLaid({ key: layoutKey, layout: base });
   }
+  const layout = useMemo(() => (base && width ? fitLayout(base, width, height) : null), [base, width, height]);
 
   // --- motion -------------------------------------------------------------
-  const firstLayout = useRef(true);
+  // Glide only when the picture really changed (new nodes, a new frame); a stretch or the first paint jumps.
+  const shownBase = useRef<Layout | null>(null);
   useIsoLayoutEffect(() => {
     if (!layout) return;
     engine.reduced = reduced;
-    engine.setLayout(layout, map.edges, firstLayout.current || reduced);
-    firstLayout.current = false;
-  }, [engine, layout, map.edges, reduced]);
+    engine.setLayout(layout, map.edges, !shownBase.current || shownBase.current === base || reduced);
+    shownBase.current = base;
+  }, [engine, layout, base, map.edges, reduced]);
 
   useEffect(() => {
     const el = wrapRef.current;

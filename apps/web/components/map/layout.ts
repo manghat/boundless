@@ -1,10 +1,16 @@
 /**
  * Deterministic organic layout for the Living Map.
  *
- * d3-force does the relaxing, but nothing about it is left to chance: initial
- * positions are seeded from node ids (or from the previous layout, so a map
- * that grows keeps its shape), and the simulation is stepped synchronously a
- * fixed number of times. Same input → same picture, on server and client.
+ * d3-force does the relaxing, but nothing about it is left to chance: input is
+ * put in canonical (id) order, initial positions are seeded from node ids, and
+ * the simulation is stepped synchronously a fixed number of times. The result
+ * depends on the map and the frame size alone — never on what was shown
+ * before — so the same input is the same picture, on server and client, on
+ * every load.
+ *
+ * Frame sizes are snapped to a coarse grid (layoutFrame) and the result is
+ * stretched to the real size (fitLayout), so a container that grows or shrinks
+ * a little rescales the picture instead of reshuffling it.
  *
  * Meaning shapes the space. The goal sits at the heart. Prerequisites gather
  * "before" it (lower-left on wide screens, bottom on phones), next-level nodes
@@ -39,7 +45,7 @@ export type Layout = {
   /** Half-length of the before→beyond axis in px. */
   reach: number;
   center: Pt;
-  /** Node positions as fractions of width/height, to seed the next layout. */
+  /** Node positions as fractions of width/height. */
   normalized: Record<string, Pt>;
 };
 
@@ -55,6 +61,45 @@ const LINK_DISTANCE: Record<RelationshipType, number> = {
 };
 
 const TICKS = 340;
+
+/** Canonical simulation order: the heart first, then outward. */
+const ROLE_ORDER: Record<MapNodeRole, number> = { goal: 0, core: 1, prerequisite: 2, supporting: 3, "next-level": 4 };
+
+/** Each frame step is this much larger than the last; within a step the layout only stretches. */
+const FRAME_RATIO = 1.12;
+const FRAME_BASE = 256;
+
+/**
+ * The frame a dimension is laid out in: the largest grid step that fits.
+ * Stretching a layout up to its real size only ever adds air, so nothing
+ * clips or overlaps.
+ */
+export function layoutFrame(size: number): number {
+  if (size <= FRAME_BASE) return Math.floor(size);
+  let f = FRAME_BASE;
+  while (Math.round(f * FRAME_RATIO) <= size) f *= FRAME_RATIO;
+  return Math.round(f);
+}
+
+/** Stretch a layout to a (slightly larger) frame without moving anything relative to anything else. */
+export function fitLayout(layout: Layout, width: number, height: number): Layout {
+  if (layout.width === width && layout.height === height) return layout;
+  const sx = width / layout.width;
+  const sy = height / layout.height;
+  const nodes = new Map<string, LayoutNode>();
+  for (const n of layout.nodes.values()) nodes.set(n.id, { ...n, x: n.x * sx, y: n.y * sy });
+  const d = { x: layout.dir.x * sx, y: layout.dir.y * sy };
+  const dl = Math.hypot(d.x, d.y) || 1;
+  return {
+    ...layout,
+    width,
+    height,
+    nodes,
+    dir: { x: d.x / dl, y: d.y / dl },
+    reach: layout.reach * dl,
+    center: { x: layout.center.x * sx, y: layout.center.y * sy },
+  };
+}
 
 export function nodeRadius(role: MapNodeRole, compact: boolean, scale = 1): number {
   return (compact ? RADIUS_COMPACT[role] : RADIUS[role]) * scale;
@@ -74,7 +119,6 @@ type SimNode = SimulationNodeDatum & {
   lineHeight: number;
   labelW: number;
   labelH: number;
-  home?: Pt;
 };
 
 export function computeLayout(input: {
@@ -84,9 +128,11 @@ export function computeLayout(input: {
   height: number;
   /** Mini maps: no labels reserved, tiny radii. */
   compact?: boolean;
-  previous?: Record<string, Pt>;
 }): Layout {
-  const { width: W, height: H, compact = false, previous } = input;
+  const { width: W, height: H, compact = false } = input;
+  // canonical order: d3's forces and the separation pass are order-sensitive
+  const inputNodes = [...input.nodes].sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || cmp(a.id, b.id));
+  const inputEdges = [...input.edges].sort((a, b) => cmp(a.from, b.from) || cmp(a.to, b.to) || cmp(a.type, b.type));
   const narrow = !compact && W < 520;
   const scale = narrow ? 0.88 : 1;
   const pad = compact ? 10 : narrow ? 14 : 28;
@@ -103,12 +149,12 @@ export function computeLayout(input: {
   const reach = Math.max(20, extent(dir, pad + (compact ? 6 : 52)) * 0.84);
   const spread = Math.max(20, extent(perp, pad + (compact ? 6 : 36)));
 
-  const ids = new Set(input.nodes.map((n) => n.id));
+  const ids = new Set(inputNodes.map((n) => n.id));
   const goalId = input.nodes.find((n) => n.role === "goal")?.id;
 
   const labelFont = (role: MapNodeRole) => (role === "goal" ? 15 : narrow ? 11.5 : 12.5);
 
-  const sim: SimNode[] = input.nodes.map((n) => {
+  const sim: SimNode[] = inputNodes.map((n) => {
     const r = nodeRadius(n.role, compact, scale);
     const fontSize = labelFont(n.role);
     const maxChars = n.role === "goal" ? (narrow ? 14 : 17) : narrow ? 12 : 14;
@@ -148,13 +194,6 @@ export function computeLayout(input: {
   // seeded starting positions
   const roleCount = new Map<MapNodeRole, number>();
   sim.forEach((s, i) => {
-    const prev = previous?.[s.id];
-    if (prev) {
-      s.x = prev.x * W;
-      s.y = prev.y * H;
-      s.home = { x: s.x, y: s.y };
-      return;
-    }
     const k = roleCount.get(s.role) ?? 0;
     roleCount.set(s.role, k + 1);
     const h1 = hash01(s.id + "·a");
@@ -178,22 +217,7 @@ export function computeLayout(input: {
     }
   });
 
-  // new nodes born near an already-placed neighbour keep a growing map organic
-  if (previous) {
-    for (const s of sim) {
-      if (previous[s.id]) continue;
-      for (const e of input.edges) {
-        const other = e.from === s.id ? e.to : e.to === s.id ? e.from : null;
-        if (other && previous[other]) {
-          s.x = previous[other]!.x * W + (hash01(s.id + "·a") - 0.5) * 60;
-          s.y = previous[other]!.y * H + (hash01(s.id + "·b") - 0.5) * 60;
-          break;
-        }
-      }
-    }
-  }
-
-  const links: SimulationLinkDatum<SimNode>[] = input.edges
+  const links: SimulationLinkDatum<SimNode>[] = inputEdges
     .filter((e) => ids.has(e.from) && ids.has(e.to) && e.from !== e.to)
     .map((e) => ({ source: byId.get(e.from)!, target: byId.get(e.to)!, type: e.type }) as SimulationLinkDatum<SimNode> & { type: RelationshipType });
   const linkType = (l: SimulationLinkDatum<SimNode>) => (l as unknown as { type: RelationshipType }).type;
@@ -245,15 +269,17 @@ export function computeLayout(input: {
       }
       s.vx = (s.vx ?? 0) + (tx - s.x) * k * alpha;
       s.vy = (s.vy ?? 0) + (ty - s.y) * k * alpha;
-      if (s.home) {
-        s.vx += (s.home.x - s.x) * 0.035 * alpha;
-        s.vy += (s.home.y - s.y) * 0.035 * alpha;
-      }
     }
   }
 
-  /** Label-aware rectangular separation (circle + caption below it). */
-  function separate(strength: number) {
+  /**
+   * Label-aware rectangular separation (circle + caption below it). Pushes
+   * along the shallower overlap — or, when `vertical`, upright for a pair with
+   * one node pinned against a side wall, since it can only part that way.
+   * Returns whether anything overlapped.
+   */
+  function separate(strength: number, vertical = false) {
+    let any = false;
     for (let i = 0; i < sim.length; i++) {
       const a = sim[i]!;
       for (let j = i + 1; j < sim.length; j++) {
@@ -264,7 +290,8 @@ export function computeLayout(input: {
         if (ox <= 0) continue;
         const oy = Math.min(a.y + a.bottom, b.y + b.bottom) - Math.max(a.y - a.top, b.y - b.top);
         if (oy <= 0) continue;
-        if (ox < oy) {
+        any = true;
+        if (ox < oy && !(vertical && (pinnedX(a) || pinnedX(b)))) {
           const push = (ox / 2) * strength * (dx >= 0 ? 1 : -1) || (hash01(a.id + b.id) < 0.5 ? 1 : -1);
           a.x -= push;
           b.x += push;
@@ -277,10 +304,22 @@ export function computeLayout(input: {
         }
       }
     }
+    return any;
+  }
+  /** Settle any captions still touching; whatever is stuck against a wall parts vertically. */
+  function resolve(iterations: number) {
+    for (let i = 0; i < iterations; i++) {
+      separate(1);
+      clamp();
+    }
+    for (let i = 0; i < iterations && separate(1, true); i++) clamp();
+    clamp();
   }
   function boxForce() {
     separate(0.7);
   }
+
+  const pinnedX = (s: SimNode) => s.x <= pad + s.hw + 0.5 || s.x >= W - pad - s.hw - 0.5;
 
   function clamp() {
     for (const s of sim) {
@@ -295,10 +334,7 @@ export function computeLayout(input: {
       clamp();
     }
     // final guarantee: no overlapping captions
-    for (let i = 0; i < 60; i++) {
-      separate(1);
-      clamp();
-    }
+    resolve(60);
   } else if (sim[0]) {
     sim[0].x = C.x;
     sim[0].y = C.y - (sim[0].bottom - sim[0].top) / 2;
@@ -322,10 +358,7 @@ export function computeLayout(input: {
         s.y = cy + (s.y - cy) * f;
       }
       clamp();
-      for (let i = 0; i < 20; i++) {
-        separate(1);
-        clamp();
-      }
+      resolve(20);
     }
   }
 
@@ -365,6 +398,10 @@ export function computeLayout(input: {
     normalized[s.id] = { x: s.x / W, y: s.y / H };
   }
   return { width: W, height: H, compact, nodes, dir, reach, center: C, normalized };
+}
+
+function cmp(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function dirSign(n: number) {
