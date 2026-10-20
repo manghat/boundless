@@ -28,25 +28,34 @@ export function canonicalYouTubeUrl(id: string) {
   return `https://www.youtube.com/watch?v=${id}`;
 }
 
-export type YouTubeMeta = { title: string; author: string | null; thumbnailUrl: string; durationSeconds: number | null };
+export type YouTubeMeta = {
+  title: string;
+  author: string | null;
+  thumbnailUrl: string;
+  durationSeconds: number | null;
+  /** YYYY-MM-DD, when the watch page says. */
+  publishedAt: string | null;
+};
 
-/** Best effort: the watch page embeds `"lengthSeconds":"1181"`. */
-async function fetchYouTubeDuration(id: string): Promise<number | null> {
+/** Best effort: the watch page embeds `"lengthSeconds":"1181"` and `"publishDate":"2019-10-05…"`. */
+async function fetchWatchPageDetails(id: string): Promise<{ durationSeconds: number | null; publishedAt: string | null }> {
   try {
     const res = await fetch(canonicalYouTubeUrl(id), {
       headers: { "user-agent": "Mozilla/5.0", "accept-language": "en" },
       cache: "no-store",
       signal: AbortSignal.timeout(6000),
     });
-    const m = (await res.text()).match(/"lengthSeconds":"(\d+)"/);
-    return m ? Number(m[1]) : null;
+    const html = await res.text();
+    const length = html.match(/"lengthSeconds":"(\d+)"/);
+    const date = html.match(/"(?:publishDate|uploadDate)":"(\d{4}-\d{2}-\d{2})/);
+    return { durationSeconds: length ? Number(length[1]) : null, publishedAt: date?.[1] ?? null };
   } catch {
-    return null;
+    return { durationSeconds: null, publishedAt: null };
   }
 }
 
 export async function fetchYouTubeMeta(id: string): Promise<YouTubeMeta | null> {
-  const durationPromise = fetchYouTubeDuration(id);
+  const detailsPromise = fetchWatchPageDetails(id);
   const res = await fetch(
     `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(canonicalYouTubeUrl(id))}`,
     { cache: "no-store" },
@@ -57,6 +66,6 @@ export async function fetchYouTubeMeta(id: string): Promise<YouTubeMeta | null> 
     title: data.title ?? "Untitled video",
     author: data.author_name ?? null,
     thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-    durationSeconds: await durationPromise,
+    ...(await detailsPromise),
   };
 }

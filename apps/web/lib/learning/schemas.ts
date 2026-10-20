@@ -243,6 +243,74 @@ export const evidenceAssessment = z.object({
 export type EvidenceAssessment = z.infer<typeof evidenceAssessment>;
 
 // ---------------------------------------------------------------------------
+// 5. Resource Candidates — what the Gap-Closing Finder offers an Exploration Pocket
+// ---------------------------------------------------------------------------
+
+export const candidateVerdict = z
+  .enum(["closes", "partly", "no"])
+  .describe(
+    "Does this video close THIS gap? 'closes' = watching the window would close it. 'partly' = it gets the learner meaningfully closer, with a caveat. 'no' = it doesn't, however good it is otherwise.",
+  );
+export type CandidateVerdict = z.infer<typeof candidateVerdict>;
+
+export const topicPace = z
+  .enum(["settled", "evolving", "fast-moving"])
+  .describe("How quickly this topic changes. 'settled' = maths, fundamentals. 'fast-moving' = tools, APIs, products that change yearly.");
+export type TopicPace = z.infer<typeof topicPace>;
+
+/** What a quick, focused watch of one video concludes about one gap. */
+export const candidateCheck = z.object({
+  verdict: candidateVerdict,
+  start: z.number().describe("Start of the stretch worth watching for this gap, in whole seconds."),
+  end: z.number().describe("End of that stretch, in whole seconds. Usually 2-15 minutes after start, never the whole video unless it is short."),
+  headline: z
+    .string()
+    .describe("One candid sentence a friend would say about this video for this gap, naming the moment, e.g. 'The six minutes from 3:10 are exactly the intuition you're missing.'"),
+  provenance: z
+    .string()
+    .describe("Why Broadly is suggesting it: which part of what the learner is looking for it matches, and how. One sentence."),
+  pace: topicPace,
+  freshnessNote: z
+    .string()
+    .nullable()
+    .describe("Only when the topic moves fast or the video looks dated: what may have changed since. Null otherwise."),
+  confidence: confidenceSignal,
+});
+export type CandidateCheck = z.infer<typeof candidateCheck>;
+
+/**
+ * A Resource Candidate as stored and shown: the video as found, plus the
+ * check that let it through. Never carries verdict 'no' — those are dropped.
+ */
+export const resourceCandidate = z.object({
+  id: z.string(),
+  resource: z.object({
+    provider: z.literal("youtube"),
+    externalId: z.string(),
+    url: z.string(),
+    title: z.string(),
+    author: z.string().nullable(),
+    thumbnailUrl: z.string(),
+    durationSeconds: z.number().nullable(),
+  }),
+  verdict: candidateVerdict,
+  window: z.object({ start: z.number(), end: z.number() }),
+  headline: z.string(),
+  provenance: z.string(),
+  freshness: z.object({
+    /** ISO date the video was published, when YouTube tells us. */
+    publishedAt: z.string().nullable(),
+    pace: topicPace,
+    note: z.string().nullable(),
+  }),
+  confidence: confidenceSignal,
+});
+export type ResourceCandidate = z.infer<typeof resourceCandidate>;
+
+export const candidateStatus = z.enum(["offered", "attached", "dismissed"]);
+export type CandidateStatus = z.infer<typeof candidateStatus>;
+
+// ---------------------------------------------------------------------------
 // Persisted learner-owned state (not AI generated)
 // ---------------------------------------------------------------------------
 

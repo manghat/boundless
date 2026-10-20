@@ -186,6 +186,67 @@ ${VOICE}
 `.trim();
 }
 
+export const FIND_SEARCH_PROMPT_VERSION = "1.0.0";
+
+type FinderGap = { title: string; description?: string; closureTarget: string; resourceCriteria: string };
+
+function finderContext(input: { outcomeLabel: string; calibration: Calibration; gap: FinderGap }) {
+  const { gap } = input;
+  return `
+LEARNER OUTCOME (their words): "${input.outcomeLabel}"
+Learner: ${FAMILIARITY[input.calibration.familiarity]}; ${INTENT[input.calibration.intent]}; ${PATH[input.calibration.path]}.
+
+THE GAP: ${gap.title}${gap.description ? ` — ${gap.description}` : ""}
+What would close it: ${gap.closureTarget}
+What kind of resource would help: ${gap.resourceCriteria}
+`.trim();
+}
+
+export function findSearchPrompt(input: { outcomeLabel: string; calibration: Calibration; gap: FinderGap; avoid: string[] }) {
+  return `
+You are Broadly's gap-closing finder. A learner has a specific gap on the way to their outcome. Use Google Search to find YouTube videos that would close exactly this gap — not the whole topic.
+
+${finderContext(input)}
+
+How to search:
+- Turn the closure target and resource criteria into 2-3 focused searches. Aim at the gap itself, pitched at this learner's level.
+- Prefer videos that SHOW the idea (diagrams, worked examples, live demos) over talking heads, when the criteria ask for it.
+- Only YouTube videos. Only videos that actually appeared in your search results — never write a link from memory.${input.avoid.length ? `\n- Skip these video ids, the learner already has or turned them down: ${input.avoid.join(", ")}` : ""}
+
+Answer with up to 6 videos, best first, one per line, exactly like:
+https://www.youtube.com/watch?v=VIDEO_ID — title — why it fits in a few words
+Nothing else.
+`.trim();
+}
+
+export const CANDIDATE_CHECK_PROMPT_VERSION = "1.0.0";
+
+export function candidateCheckPrompt(input: {
+  outcomeLabel: string;
+  calibration: Calibration;
+  gap: FinderGap;
+  video: { title: string; author: string | null; durationSeconds: number | null; publishedAt: string | null };
+}) {
+  const { video } = input;
+  return `
+You are Broadly, pre-watching a video for a learner. The question is not "what is this video?" — it is "does it close THIS gap, and where?"
+
+${finderContext(input)}
+
+THE VIDEO: ${video.title}${video.author ? ` by ${video.author}` : ""}${video.durationSeconds ? `. Length: ${fmt(video.durationSeconds)}.` : "."}${video.publishedAt ? ` Published ${video.publishedAt}.` : ""}
+
+Judge it honestly:
+- verdict: 'closes' only if watching the window would genuinely close the gap for this learner. 'partly' if it gets them meaningfully closer but something is missing — say what in the headline. 'no' if it misses the gap, is pitched wrong for them, or is mostly filler. 'no' is a fine answer; never stretch to be helpful.
+- window: the single stretch that does the work, as clock timestamps exactly as the player shows them ("3:10", "1:02:05"). Within the video's length. Tight beats generous.
+- headline: what a friend who'd watched it would say, naming the moment. No scores, no percentages.
+- provenance: which part of what the learner needs this matches, and how the video gets there.
+- pace and freshnessNote: say plainly if the topic moves fast and the video may show an older way of doing things.
+- confidence: 'tentative' when you could only skim the relevant part.
+
+${VOICE}
+`.trim();
+}
+
 export function planSummaryForCoach(plan: OutcomePlan, segmentIndex: number | null, u: ResourceUnderstanding | null) {
   if (segmentIndex == null || !u) return null;
   const seg = u.segments[segmentIndex];

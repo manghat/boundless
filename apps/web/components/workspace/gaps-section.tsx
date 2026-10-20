@@ -8,9 +8,12 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Compass, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { canFind } from "@/lib/learning/finder";
 import type { Challenge } from "@/lib/learning/schemas";
 import { AddResourceForm } from "./add-resource";
+import { CandidateFinder } from "./candidate-finder";
 import { GAP_TYPE_WORDS, type GapView } from "./derive";
+import type { WorkspaceFind } from "./types";
 import { SectionHeader, SkeletonLines } from "./ui";
 
 export type PocketEntry = {
@@ -23,6 +26,7 @@ export type PocketEntry = {
 
 export function GapsSection({
   pockets,
+  finds,
   working,
   hasPlan,
   outcomeId,
@@ -34,6 +38,7 @@ export function GapsSection({
   onOpenChallenge,
 }: {
   pockets: PocketEntry[];
+  finds: WorkspaceFind[];
   working: boolean;
   hasPlan: boolean;
   outcomeId: string;
@@ -130,11 +135,18 @@ export function GapsSection({
                             <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink">{g.resourceCriteria}</p>
                           </div>
                         ) : null}
+                        {canFind(g) && !working ? (
+                          <CandidateFinder
+                            outcomeId={outcomeId}
+                            gap={g as GapView & { closureTarget: string; resourceCriteria: string }}
+                            saved={finds.find((f) => f.gapId === g.id)}
+                          />
+                        ) : null}
                         <div className="flex flex-wrap gap-1.5">
                           {g.resourceCriteria ? (
                             <Button size="sm" variant={isAdding ? "ghost" : "secondary"} onClick={() => setAdding(isAdding ? null : g.id)} aria-expanded={isAdding}>
                               <Plus className={cn("size-3.5 transition-transform duration-300", isAdding && "rotate-45")} aria-hidden />
-                              {isAdding ? "Not now" : "Add a resource for this"}
+                              {isAdding ? "Not now" : canFind(g) ? "Paste a link instead" : "Add a resource for this"}
                             </Button>
                           ) : null}
                           {p.challenge ? (

@@ -6,7 +6,7 @@
  * clients keep receiving the canonical numeric `ResourceUnderstanding`.
  */
 import { z } from "zod";
-import { resourceSegment, resourceUnderstanding, type ResourceUnderstanding } from "@/lib/learning/schemas";
+import { candidateCheck, resourceSegment, resourceUnderstanding, type CandidateCheck, type ResourceUnderstanding } from "@/lib/learning/schemas";
 
 const clockString = z
   .string()
@@ -18,6 +18,18 @@ export const modelUnderstanding = resourceUnderstanding.extend({
     .describe("Contiguous, non-overlapping segments covering the full resource, 45s-4min each."),
 });
 export type ModelUnderstanding = z.infer<typeof modelUnderstanding>;
+
+/** A Resource Candidate check, with its window in clock strings like everything else the video model writes. */
+export const modelCandidateCheck = candidateCheck.extend({
+  start: clockString.describe("Start of the stretch worth watching for this gap, as a clock timestamp."),
+  end: clockString.describe("End of that stretch, as a clock timestamp. Usually 2-15 minutes after start, never the whole video unless it is short."),
+});
+export type ModelCandidateCheck = z.infer<typeof modelCandidateCheck>;
+
+/** Clock strings → seconds. Unreadable times become NaN, which the finder drops. */
+export function toCandidateCheck(c: ModelCandidateCheck): CandidateCheck {
+  return { ...c, start: clockToSeconds(c.start), end: clockToSeconds(c.end) };
+}
 
 /** "4:42" → 282, "1:02:05" → 3725, "95" → 95. NaN for anything else. */
 export function clockToSeconds(clock: string): number {

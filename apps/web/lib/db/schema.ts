@@ -9,6 +9,7 @@
  */
 import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type {
+  CandidateStatus,
   Calibration,
   ChallengeSource,
   CoverageRanges,
@@ -19,6 +20,7 @@ import type {
   MapProgress,
   OutcomeCandidate,
   OutcomePlan,
+  ResourceCandidate,
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
 
@@ -210,6 +212,52 @@ export const conceptLedger = broadly.table(
   (t) => [uniqueIndex("concept_ledger_learner_concept").on(t.learnerId, t.conceptId)],
 );
 
+/**
+ * One run of the Gap-Closing Finder for one gap. Kept even when nothing
+ * passed, so reopening the pocket doesn't search again. `gapTargetHash`
+ * fingerprints the gap's closure target and criteria at the time; a re-plan
+ * that moves the target makes the run stale.
+ */
+export const gapFinds = broadly.table(
+  "gap_finds",
+  {
+    id: text("id").primaryKey(),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    gapId: text("gap_id").notNull(),
+    gapTargetHash: text("gap_target_hash").notNull(),
+    /** The searches Broadly ran, in plain words: the honest fallback when nothing passed. */
+    searchedFor: jsonb("searched_for").$type<string[]>().notNull().default([]),
+    checked: integer("checked").notNull().default(0),
+    model: text("model"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("gap_finds_outcome_gap").on(t.outcomeId, t.gapId, t.createdAt)],
+);
+
+/** Resource Candidates offered to an Exploration Pocket. Only ones that passed the check are stored. */
+export const resourceCandidates = broadly.table(
+  "resource_candidates",
+  {
+    id: text("id").primaryKey(),
+    findId: text("find_id")
+      .notNull()
+      .references(() => gapFinds.id, { onDelete: "cascade" }),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    gapId: text("gap_id").notNull(),
+    gapTargetHash: text("gap_target_hash").notNull(),
+    externalId: text("external_id").notNull(),
+    status: text("status").$type<CandidateStatus>().notNull().default("offered"),
+    candidate: jsonb("candidate").$type<ResourceCandidate>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("resource_candidates_outcome_gap").on(t.outcomeId, t.gapId)],
+);
+
 /** A plain learning event log: durable facts for history and future insight. */
 export const learningEvents = broadly.table(
   "learning_events",
@@ -231,3 +279,5 @@ export type Outcome = typeof outcomes.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;
 export type Evidence = typeof evidence.$inferSelect;
 export type ConceptLedgerRow = typeof conceptLedger.$inferSelect;
+export type GapFind = typeof gapFinds.$inferSelect;
+export type ResourceCandidateRow = typeof resourceCandidates.$inferSelect;

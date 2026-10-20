@@ -533,6 +533,7 @@ export function Workspace({ data }: { data: WorkspaceData }) {
             ) : tab === "gaps" ? (
               <GapsSection
                 pockets={pockets}
+                finds={data.finds}
                 working={busy}
                 hasPlan={entries.some((e) => e.view.fit)}
                 outcomeId={outcome.id}
