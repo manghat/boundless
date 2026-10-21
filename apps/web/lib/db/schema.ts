@@ -344,6 +344,20 @@ export const learningEvents = broadly.table(
   (t) => [index("learning_events_learner").on(t.learnerId, t.createdAt)],
 );
 
+/** One metered Gemini call (a coach turn or a finder search), for the daily AI budget. */
+export const aiUsage = broadly.table(
+  "ai_usage",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"coach" | "find">().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_usage_learner_created").on(t.learnerId, t.createdAt)],
+);
+
 export type Resource = typeof resources.$inferSelect;
 export type Outcome = typeof outcomes.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;

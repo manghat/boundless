@@ -43,6 +43,8 @@ export async function findResponse(input: {
   context: { outcomeLabel: string; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
   avoid: string[];
   store: FindStore;
+  /** Called once before a search that would call Gemini; cached and shared runs are free. */
+  spend?: () => Promise<void>;
 }): Promise<Response> {
   const { key, context, avoid } = input;
 
@@ -57,6 +59,8 @@ export async function findResponse(input: {
       return new Response(JSON.stringify(result), { headers: TEXT });
     }
   }
+
+  if (!isInflight(key)) await input.spend?.();
 
   const stream = sharedTextStream(key, () => {
 

@@ -71,6 +71,13 @@
       "when": 1792502649601,
       "tag": "0009_finds_in_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792591833021,
+      "tag": "0010_unknown_cyclops",
+      "breakpoints": true
     }
   ]
 }

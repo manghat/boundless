@@ -5,7 +5,7 @@ import { route } from "@/lib/http";
 import { googleOptions, models } from "@/lib/ai/models";
 import { coachSystemPrompt, planSummaryForCoach } from "@/lib/ai/prompts";
 import { challengeSource } from "@/lib/learning/schemas";
-import { LearningError } from "@/lib/learning/service";
+import { LearningError, spendAiBudget } from "@/lib/learning/service";
 import { loadChallengeContext } from "./context";
 import { learnerTurnCount, MAX_LEARNER_TURNS, toModelTurns } from "./messages";
 
@@ -37,6 +37,7 @@ export const POST = route(async (req: Request) => {
     throw new LearningError("We've covered a lot of ground. Tap “See what I showed” and I'll read it all back to you.");
   }
 
+  await spendAiBudget(learner, "coach");
   const ctx = await loadChallengeContext(learner.id, { outcomeId, attachmentId, challengeId, source });
   const plan = ctx.attachment?.plan;
   const segmentContext =
