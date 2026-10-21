@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { pickReusable, type ReusableCandidate } from "./reuse";
+
+const understanding = { segments: [] } as unknown as NonNullable<ReusableCandidate["understanding"]>;
+const row = (patch: Partial<ReusableCandidate>): ReusableCandidate => ({
+  status: "ready",
+  understanding,
+  model: "m1",
+  durationSeconds: 600,
+  ...patch,
+});
+
+describe("pickReusable", () => {
+  it("returns nothing for no rows", () => {
+    expect(pickReusable([])).toBeNull();
+  });
+
+  it.each(["new", "understanding", "failed"] as const)("ignores %s rows", (status) => {
+    expect(pickReusable([row({ status })])).toBeNull();
+  });
+
+  it("ignores a ready row with no understanding", () => {
+    expect(pickReusable([row({ understanding: null })])).toBeNull();
+  });
+
+  it("picks the ready row past in-progress and failed ones", () => {
+    const good = row({ model: "good" });
+    expect(pickReusable([row({ status: "failed" }), row({ status: "understanding" }), good])).toBe(good);
+  });
+
+  it("takes the first of several ready rows", () => {
+    const a = row({ model: "a" });
+    expect(pickReusable([a, row({ model: "b" })])).toBe(a);
+  });
+});

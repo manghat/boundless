@@ -5,7 +5,7 @@ import { sharedTextStream } from "@/lib/ai/inflight";
 import { MODEL_IDS, models } from "@/lib/ai/models";
 import { understandPrompt } from "@/lib/ai/prompts";
 import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
-import { getResource, markUnderstanding, saveUnderstanding } from "@/lib/learning/service";
+import { getResource, markUnderstanding, reuseUnderstanding, saveUnderstanding } from "@/lib/learning/service";
 
 export const maxDuration = 300;
 
@@ -25,6 +25,10 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
   if (resource.status === "ready" && resource.understanding) {
     return new Response(JSON.stringify(resource.understanding), { headers: TEXT });
   }
+
+  // Rows from before reuse existed, and races: copy rather than watch again.
+  const reused = await reuseUnderstanding(learner.id, resource);
+  if (reused) return new Response(JSON.stringify(reused), { headers: TEXT });
 
   const stream = sharedTextStream(`understand:${resource.id}`, () => {
     void markUnderstanding(resource.id, "understanding");
