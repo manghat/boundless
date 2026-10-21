@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { IMPORT_CAP, decideImport, isOwnerEmail } from "./allowance";
+
+const base = { isOwner: false, isGuest: false, heldCount: 0, alreadyHeld: false, understoodElsewhere: false };
+
+describe("decideImport", () => {
+  it("caps non-owners at 3", () => {
+    expect(IMPORT_CAP).toBe(3);
+  });
+
+  const rows: Array<[string, Partial<typeof base>, string]> = [
+    ["empty shelf watches", {}, "watch"],
+    ["two held watches", { heldCount: 2 }, "watch"],
+    ["exactly at the cap is denied", { heldCount: 3 }, "denied"],
+    ["over the cap is denied", { heldCount: 5 }, "denied"],
+    ["guest at the cap is denied", { isGuest: true, heldCount: 3 }, "denied"],
+    ["guest under the cap watches", { isGuest: true, heldCount: 2 }, "watch"],
+    ["already held at the cap is existing", { alreadyHeld: true, heldCount: 3 }, "existing"],
+    ["already held under the cap is existing", { alreadyHeld: true, heldCount: 1 }, "existing"],
+    ["owner far past the cap watches", { isOwner: true, heldCount: 50 }, "watch"],
+    ["owner re-importing is existing", { isOwner: true, alreadyHeld: true, heldCount: 50 }, "existing"],
+  ];
+  it.each(rows)("%s", (_name, patch, kind) => {
+    expect(decideImport({ ...base, ...patch }).kind).toBe(kind);
+  });
+
+  it("a denial carries a machine reason and a warm message", () => {
+    const d = decideImport({ ...base, heldCount: 3 });
+    if (d.kind !== "denied") throw new Error("expected denial");
+    expect(d.reason).toBe("limit-reached");
+    expect(d.message).toMatch(/3/);
+    expect(d.message).not.toMatch(/error|forbidden|denied/i);
+  });
+});
+
+describe("isOwnerEmail", () => {
+  it.each([
+    ["Me@Example.com", "me@example.com", true],
+    ["me@example.com", " ME@example.com , you@x.io", true],
+    ["you@x.io", "me@example.com,you@x.io", true],
+    ["other@x.io", "me@example.com", false],
+    ["me@example.com", "", false],
+    ["me@example.com", undefined, false],
+    [null, "me@example.com", false],
+  ])("%s in %s -> %s", (email, list, expected) => {
+    expect(isOwnerEmail(email, list)).toBe(expected);
+  });
+});
