@@ -33,6 +33,12 @@ export function decideImport({ isOwner, heldCount, alreadyHeld, understoodElsewh
   return { kind: understoodElsewhere ? "reuse" : "watch" };
 }
 
+/** What the desk shows a learner: videos left under the cap, or null for owners (no limit to show). */
+export function remainingAllowance({ isOwner, heldCount }: { isOwner: boolean; heldCount: number }): { cap: number; remaining: number } | null {
+  if (isOwner) return null;
+  return { cap: IMPORT_CAP, remaining: Math.max(0, IMPORT_CAP - heldCount) };
+}
+
 /** Case-insensitive membership in a comma-separated owner list (BROADLY_OWNER_EMAILS). */
 export function isOwnerEmail(email: string | null | undefined, list: string | undefined): boolean {
   if (!email || !list) return false;

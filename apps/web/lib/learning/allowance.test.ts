@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_CAP, decideImport, isOwnerEmail } from "./allowance";
+import { IMPORT_CAP, decideImport, isOwnerEmail, remainingAllowance } from "./allowance";
 
 const base = { isOwner: false, isGuest: false, heldCount: 0, alreadyHeld: false, understoodElsewhere: false };
 
@@ -44,5 +44,19 @@ describe("isOwnerEmail", () => {
     [null, "me@example.com", false],
   ])("%s in %s -> %s", (email, list, expected) => {
     expect(isOwnerEmail(email, list)).toBe(expected);
+  });
+});
+
+describe("remainingAllowance", () => {
+  it("owners have no limit to show", () => {
+    expect(remainingAllowance({ isOwner: true, heldCount: 50 })).toBeNull();
+  });
+  it("counts down from the cap", () => {
+    expect(remainingAllowance({ isOwner: false, heldCount: 0 })).toEqual({ cap: 3, remaining: 3 });
+    expect(remainingAllowance({ isOwner: false, heldCount: 2 })).toEqual({ cap: 3, remaining: 1 });
+  });
+  it("never goes below zero", () => {
+    expect(remainingAllowance({ isOwner: false, heldCount: 3 })).toEqual({ cap: 3, remaining: 0 });
+    expect(remainingAllowance({ isOwner: false, heldCount: 7 })).toEqual({ cap: 3, remaining: 0 });
   });
 });
