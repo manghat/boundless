@@ -12,6 +12,7 @@ import {
   repairs,
   resourceCandidates,
   resources,
+  user,
   type Attachment,
   type ConceptLedgerRow,
   type FollowUp,
@@ -52,6 +53,7 @@ import {
   type FollowUpResult,
 } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
+import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
@@ -64,6 +66,7 @@ export class LearningError extends Error {
   constructor(
     message: string,
     readonly status = 400,
+    readonly reason?: DenialReason,
   ) {
     super(message);
   }
@@ -85,6 +88,17 @@ export async function importResource(learnerId: string, input: string): Promise<
     where: and(eq(resources.learnerId, learnerId), eq(resources.provider, "youtube"), eq(resources.externalId, videoId)),
   });
   if (existing) return existing;
+
+  const [account] = await db.select({ email: user.email, isAnonymous: user.isAnonymous }).from(user).where(eq(user.id, learnerId));
+  const [counted] = await db.select({ held: sql<number>`count(*)::int` }).from(resources).where(eq(resources.learnerId, learnerId));
+  const decision = decideImport({
+    isOwner: !account?.isAnonymous && isOwnerEmail(account?.email, process.env.BROADLY_OWNER_EMAILS),
+    isGuest: Boolean(account?.isAnonymous),
+    heldCount: counted?.held ?? 0,
+    alreadyHeld: false,
+    understoodElsewhere: false,
+  });
+  if (decision.kind === "denied") throw new LearningError(decision.message, 403, decision.reason);
 
   const meta = await fetchYouTubeMeta(videoId);
   if (!meta) throw new LearningError("We couldn't open that video. It may be private or removed.", 404);

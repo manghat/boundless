@@ -1,18 +1,22 @@
 import "server-only";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
+import { isOwnerEmail } from "@/lib/learning/allowance";
 
-export type Learner = { id: string; name: string; image: string | null; isGuest: boolean };
+export type Learner = { id: string; name: string; image: string | null; email: string; isGuest: boolean; isOwner: boolean };
 
 /** The signed-in learner (guest or Google), or null. */
 export async function getLearner(): Promise<Learner | null> {
   const s = await auth.api.getSession({ headers: await headers() });
   if (!s) return null;
+  const isGuest = Boolean((s.user as { isAnonymous?: boolean | null }).isAnonymous);
   return {
     id: s.user.id,
     name: s.user.name,
     image: s.user.image ?? null,
-    isGuest: Boolean((s.user as { isAnonymous?: boolean | null }).isAnonymous),
+    email: s.user.email,
+    isGuest,
+    isOwner: !isGuest && isOwnerEmail(s.user.email, process.env.BROADLY_OWNER_EMAILS),
   };
 }
 
