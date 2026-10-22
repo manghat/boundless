@@ -14,10 +14,16 @@ import { remainingAllowance } from "@/lib/learning/allowance";
 import { countHeldResources } from "@/lib/learning/held";
 import { listDueFollowUps } from "@/lib/learning/service";
 import { SectionHead } from "@/components/ui/section-head";
+// PROTOTYPE #132 — throwaway branch only.
+import { GuestSamplesPrototype } from "@/components/desk/guest-samples.prototype";
+import { SAMPLES } from "@/components/desk/sample-videos";
+import { formatLength } from "@/components/desk/format";
+import { db, resources as resourcesTable } from "@/lib/db";
+import { and, eq, isNotNull } from "drizzle-orm";
 
 export const metadata: Metadata = { title: { absolute: "Broadly — your desk" } };
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ variant?: string }> }) {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
 
@@ -27,6 +33,21 @@ export default async function HomePage() {
     countHeldResources(learner.id),
   ]);
   const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
+  const variant = (await searchParams).variant;
+  let prototype: React.ReactNode = null;
+  if (variant) {
+    const rows = await db
+      .selectDistinctOn([resourcesTable.externalId], {
+        id: resourcesTable.externalId,
+        title: resourcesTable.title,
+        author: resourcesTable.author,
+        durationSeconds: resourcesTable.durationSeconds,
+      })
+      .from(resourcesTable)
+      .where(and(eq(resourcesTable.status, "ready"), isNotNull(resourcesTable.understanding)));
+    const library = rows.map((r) => ({ id: r.id, title: r.title, author: r.author, length: formatLength(r.durationSeconds) }));
+    prototype = <GuestSamplesPrototype variant={variant} samples={SAMPLES} readyIds={library.map((v) => v.id)} library={library} />;
+  }
   const returning = outcomes.length > 0 || resources.length > 0;
   const firstName = learner.isGuest ? null : learner.name.split(" ")[0];
 
@@ -75,7 +96,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {returning ? (
+        {prototype ?? (returning ? (
           <div className="mt-8 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="min-w-0 space-y-10">
               <WorthRevisiting followUps={followUps} />
@@ -116,7 +137,7 @@ export default async function HomePage() {
               <HowItWorks />
             </div>
           </>
-        )}
+        ))}
       </main>
     </AppShell>
   );

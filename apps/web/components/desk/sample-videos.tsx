@@ -6,10 +6,10 @@ import { cn } from "@/lib/cn";
 import { ImportError, importResource } from "./import-resource";
 import { thumbnailFor } from "./format";
 
-type Sample = { id: string; title: string; creator: string; length: string; why: string };
+export type Sample = { id: string; title: string; creator: string; length: string; why: string };
 
 /** Curated picks: each shows off something different about how Broadly reads. */
-const SAMPLES: Sample[] = [
+export const SAMPLES: Sample[] = [
   {
     id: "aircAruvnKk",
     title: "But what is a neural network?",
