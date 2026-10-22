@@ -10,6 +10,8 @@ import { OutcomeTile } from "@/components/desk/outcome-tile";
 import { ResourceRow } from "@/components/desk/resource-row";
 import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
+import { remainingAllowance } from "@/lib/learning/allowance";
+import { countHeldResources } from "@/lib/learning/held";
 import { listDueFollowUps } from "@/lib/learning/service";
 import { SectionHead } from "@/components/ui/section-head";
 
@@ -19,7 +21,12 @@ export default async function HomePage() {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
 
-  const [{ outcomes, resources }, followUps] = await Promise.all([loadLibrary(learner.id), listDueFollowUps(learner.id)]);
+  const [{ outcomes, resources }, followUps, heldCount] = await Promise.all([
+    loadLibrary(learner.id),
+    listDueFollowUps(learner.id),
+    countHeldResources(learner.id),
+  ]);
+  const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
   const returning = outcomes.length > 0 || resources.length > 0;
   const firstName = learner.isGuest ? null : learner.name.split(" ")[0];
 
@@ -63,7 +70,7 @@ export default async function HomePage() {
               </p>
             )}
             <div className="mt-4">
-              <ImportBar />
+              <ImportBar allowance={allowance} />
             </div>
           </div>
         </section>

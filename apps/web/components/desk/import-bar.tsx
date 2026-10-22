@@ -14,7 +14,8 @@ import { thumbnailFor } from "./format";
  * A recognised link shows its thumbnail straight away and, when pasted,
  * goes without needing a second click.
  */
-export function ImportBar() {
+export function ImportBar({ allowance }: { allowance: { cap: number; remaining: number } | null }) {
+  const full = allowance !== null && allowance.remaining === 0;
   const router = useRouter();
   const reduce = useReducedMotion();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -27,7 +28,7 @@ export function ImportBar() {
   const submit = useCallback(
     async (raw: string) => {
       const url = raw.trim();
-      if (!url || busy) return;
+      if (!url || busy || full) return;
       if (!parseYouTubeId(url)) {
         setError("That doesn’t look like a YouTube link yet. Paste the full address from your browser’s bar — or try one of the examples below.");
         return;
@@ -42,7 +43,7 @@ export function ImportBar() {
         setError(err instanceof ImportError ? err.message : "Something went sideways on our side. Try again in a moment.");
       }
     },
-    [busy, router],
+    [busy, full, router],
   );
 
   // "/" jumps to the input, like search on a good site.
@@ -115,7 +116,7 @@ export function ImportBar() {
             id="resource-url"
             ref={inputRef}
             value={value}
-            disabled={busy}
+            disabled={busy || full}
             onChange={(e) => {
               setValue(e.target.value);
               if (error) setError(null);
@@ -135,12 +136,12 @@ export function ImportBar() {
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            placeholder="Paste a YouTube link…"
+            placeholder={full ? "Your videos are full for now" : "Paste a YouTube link…"}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "import-error" : undefined}
             className="h-9 min-w-0 flex-1 bg-transparent text-body text-ink outline-none placeholder:text-ink-faint focus-visible:outline-none disabled:opacity-60"
           />
-          {!value && !busy && (
+          {!value && !busy && !full && (
             <>
               <Button type="button" variant="ghost" size="sm" onClick={pasteFromClipboard} className="hidden px-2 font-normal sm:inline-flex">
                 <ClipboardPaste className="size-3.5" aria-hidden /> Paste
@@ -151,7 +152,7 @@ export function ImportBar() {
             </>
           )}
         </div>
-        <Button type="submit" size="lg" disabled={busy || !value.trim()} className="shrink-0">
+        <Button type="submit" size="lg" disabled={busy || full || !value.trim()} className="shrink-0">
           {busy ? (
             <>
               <Loader2 className="size-3.5 animate-spin" aria-hidden /> Opening…
@@ -183,9 +184,19 @@ export function ImportBar() {
             <motion.p key="busy" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="text-ink-soft">
               Opening the video — one moment…
             </motion.p>
+          ) : full ? (
+            <motion.p key="full" initial={false} animate={{ opacity: 1 }} className="text-ink-soft">
+              You’ve filled your {allowance.cap} videos for now. Everything you’ve started is still here to keep studying.
+            </motion.p>
           ) : (
             <motion.p key="hint" initial={false} animate={{ opacity: 1 }} className="text-ink-faint">
               Broadly watches the video itself — the diagrams, the code on screen, the demos — not just a transcript.
+              {allowance && (
+                <span className="text-ink-soft">
+                  {" "}
+                  · {allowance.remaining} of {allowance.cap} videos left
+                </span>
+              )}
             </motion.p>
           )}
         </AnimatePresence>
