@@ -85,6 +85,7 @@ export async function recordEvent(learnerId: string, type: string, payload: Reco
 export async function findReusableUnderstanding(videoId: string) {
   const rows = await db.query.resources.findMany({
     where: and(eq(resources.provider, "youtube"), eq(resources.externalId, videoId), eq(resources.status, "ready"), isNotNull(resources.understanding)),
+    limit: 1,
   });
   return pickReusable(rows);
 }
