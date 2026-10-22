@@ -1,6 +1,7 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
 import {
+  aiUsage,
   attachments,
   conceptLedger,
   db,
@@ -23,6 +24,7 @@ import {
   type ResourceCandidateRow,
 } from "@/lib/db";
 import { newId } from "@/lib/id";
+import { AI_DAILY_LIMIT, AI_WINDOW_MS, budgetMessage, withinBudget, type AiUsageKind } from "@/lib/learning/budget";
 import type {
   AttachmentFocus,
   Calibration,
@@ -884,4 +886,26 @@ export async function listDueFollowUps(learnerId: string, now = new Date()): Pro
     nodeLabel: f.nodeLabel!,
     round: f.round,
   }));
+}
+
+/**
+ * Spend one unit of the daily AI budget. Counts this learner's calls in the
+ * rolling window, applies `withinBudget`, and records the call when allowed.
+ * Over the cap it throws a warm 429.
+ */
+export async function spendAiBudget(learner: { id: string; isOwner: boolean }, kind: AiUsageKind): Promise<void> {
+  const now = new Date();
+  if (!learner.isOwner) {
+    const since = new Date(now.getTime() - AI_WINDOW_MS);
+    const [row] = await db
+      .select({ used: sql<number>`count(*)::int`, oldest: sql<Date | null>`min(${aiUsage.createdAt})` })
+      .from(aiUsage)
+      .where(and(eq(aiUsage.learnerId, learner.id), gt(aiUsage.createdAt, since)));
+    const used = row?.used ?? 0;
+    if (!withinBudget({ isOwner: false, usedInWindow: used, limit: AI_DAILY_LIMIT })) {
+      await recordEvent(learner.id, "AiBudgetReached", { kind, used });
+      throw new LearningError(budgetMessage({ oldest: new Date(row?.oldest ?? now), now }), 429);
+    }
+  }
+  await db.insert(aiUsage).values({ id: newId("use"), learnerId: learner.id, kind });
 }
