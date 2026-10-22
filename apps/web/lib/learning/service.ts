@@ -56,6 +56,7 @@ import {
 } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
 import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
+import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
@@ -82,6 +83,27 @@ export async function recordEvent(learnerId: string, type: string, payload: Reco
 // Resources
 // ---------------------------------------------------------------------------
 
+/** An understanding any learner already holds for this video, ready to copy. */
+export async function findReusableUnderstanding(videoId: string) {
+  const rows = await db.query.resources.findMany({
+    where: and(eq(resources.provider, "youtube"), eq(resources.externalId, videoId), eq(resources.status, "ready"), isNotNull(resources.understanding)),
+    limit: 1,
+  });
+  return pickReusable(rows);
+}
+
+/**
+ * If another learner's understanding of this video is ready, copy it onto the
+ * learner's own row and return it; otherwise null (the caller watches).
+ */
+export async function reuseUnderstanding(learnerId: string, resource: Resource) {
+  const reusable = await findReusableUnderstanding(resource.externalId);
+  if (!reusable) return null;
+  const durationSeconds = resource.durationSeconds ?? reusable.durationSeconds;
+  await markUnderstanding(resource.id, "ready", { understanding: reusable.understanding, model: reusable.model, durationSeconds, error: null });
+  return reusable.understanding;
+}
+
 export async function importResource(learnerId: string, input: string): Promise<Resource> {
   const videoId = parseYouTubeId(input);
   if (!videoId) throw new LearningError("That doesn't look like a YouTube link. Try pasting the full video URL.");
@@ -93,12 +115,13 @@ export async function importResource(learnerId: string, input: string): Promise<
 
   const [account] = await db.select({ email: user.email, isAnonymous: user.isAnonymous }).from(user).where(eq(user.id, learnerId));
   const [counted] = await db.select({ held: sql<number>`count(*)::int` }).from(resources).where(eq(resources.learnerId, learnerId));
+  const reusable = await findReusableUnderstanding(videoId);
   const decision = decideImport({
     isOwner: !account?.isAnonymous && isOwnerEmail(account?.email, process.env.BROADLY_OWNER_EMAILS),
     isGuest: Boolean(account?.isAnonymous),
     heldCount: counted?.held ?? 0,
     alreadyHeld: false,
-    understoodElsewhere: false,
+    understoodElsewhere: Boolean(reusable),
   });
   if (decision.kind === "denied") throw new LearningError(decision.message, 403, decision.reason);
 
@@ -116,10 +139,15 @@ export async function importResource(learnerId: string, input: string): Promise<
       title: meta.title,
       author: meta.author,
       thumbnailUrl: meta.thumbnailUrl,
-      durationSeconds: meta.durationSeconds,
+      durationSeconds: meta.durationSeconds ?? reusable?.durationSeconds ?? null,
+      ...(reusable && { status: "ready" as const, understanding: reusable.understanding, model: reusable.model }),
     })
     .returning();
-  await recordEvent(learnerId, "LearningResourceImported", { resourceId: row!.id, provider: "youtube" });
+  await recordEvent(learnerId, "LearningResourceImported", {
+    resourceId: row!.id,
+    provider: "youtube",
+    ...(reusable && { reused: true }),
+  });
   return row!;
 }
 
