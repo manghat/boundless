@@ -8,11 +8,12 @@ import { HowItWorks } from "@/components/desk/how-it-works";
 import { ImportBar } from "@/components/desk/import-bar";
 import { OutcomeTile } from "@/components/desk/outcome-tile";
 import { ResourceRow } from "@/components/desk/resource-row";
+import { SAMPLES } from "@/components/desk/samples";
 import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
 import { remainingAllowance } from "@/lib/learning/allowance";
 import { countHeldResources } from "@/lib/learning/held";
-import { listDueFollowUps } from "@/lib/learning/service";
+import { listDueFollowUps, readyVideoIds } from "@/lib/learning/service";
 import { SectionHead } from "@/components/ui/section-head";
 
 export const metadata: Metadata = { title: { absolute: "Broadly — your desk" } };
@@ -21,11 +22,14 @@ export default async function HomePage() {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
 
-  const [{ outcomes, resources }, followUps, heldCount] = await Promise.all([
+  const [{ outcomes, resources }, followUps, heldCount, readySamples] = await Promise.all([
     loadLibrary(learner.id),
     listDueFollowUps(learner.id),
     countHeldResources(learner.id),
+    learner.isGuest ? readyVideoIds(SAMPLES.map((s) => s.id)) : Promise.resolve([]),
   ]);
+  // Guests can only open what Broadly has already watched; signed-in learners see every sample as before.
+  const lockedIds = learner.isGuest ? SAMPLES.filter((s) => !readySamples.includes(s.id)).map((s) => s.id) : [];
   const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
   const returning = outcomes.length > 0 || resources.length > 0;
   const firstName = learner.isGuest ? null : learner.name.split(" ")[0];
@@ -102,7 +106,7 @@ export default async function HomePage() {
                 <h2 id="samples-heading" className="sr-only">
                   Looking for something to read?
                 </h2>
-                <SampleVideos compact />
+                <SampleVideos compact lockedIds={lockedIds} />
               </section>
             </aside>
           </div>
@@ -110,7 +114,7 @@ export default async function HomePage() {
           <>
             <section aria-labelledby="samples-heading" className="mt-10">
               <SectionHead id="samples-heading" label="Try one" title="No link handy? Start with one of these." className="mb-4" />
-              <SampleVideos />
+              <SampleVideos lockedIds={lockedIds} />
             </section>
             <div className="mt-12">
               <HowItWorks />

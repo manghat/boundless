@@ -26,10 +26,13 @@ export type ImportInputs = {
 
 export const LIMIT_REACHED_MESSAGE = `You've filled your ${IMPORT_CAP} videos for now. Everything you've started is still here to keep studying, and you're welcome to pick any of them back up.`;
 
-export function decideImport({ isOwner, heldCount, alreadyHeld, understoodElsewhere }: ImportInputs): ImportDecision {
+export const GUEST_UNPROCESSED_MESSAGE = "Broadly hasn't watched this one yet. Sign in with Google and it'll watch it for you. Anything you've started comes with you.";
+
+export function decideImport({ isOwner, isGuest, heldCount, alreadyHeld, understoodElsewhere }: ImportInputs): ImportDecision {
   if (alreadyHeld) return { kind: "existing" };
   if (isOwner) return { kind: understoodElsewhere ? "reuse" : "watch" };
   if (heldCount >= IMPORT_CAP) return { kind: "denied", reason: "limit-reached", message: LIMIT_REACHED_MESSAGE };
+  if (isGuest && !understoodElsewhere) return { kind: "denied", reason: "guest-unprocessed", message: GUEST_UNPROCESSED_MESSAGE };
   return { kind: understoodElsewhere ? "reuse" : "watch" };
 }
 
