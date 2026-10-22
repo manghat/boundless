@@ -93,6 +93,19 @@ export async function findReusableUnderstanding(videoId: string) {
 }
 
 /**
+ * Which of these videos already have a reusable understanding. Answers only
+ * for the ids asked about (the curated samples), never a library listing.
+ */
+export async function readyVideoIds(videoIds: string[]): Promise<string[]> {
+  if (videoIds.length === 0) return [];
+  const rows = await db
+    .selectDistinct({ externalId: resources.externalId })
+    .from(resources)
+    .where(and(eq(resources.provider, "youtube"), inArray(resources.externalId, videoIds), eq(resources.status, "ready"), isNotNull(resources.understanding)));
+  return rows.map((r) => r.externalId);
+}
+
+/**
  * If another learner's understanding of this video is ready, copy it onto the
  * learner's own row and return it; otherwise null (the caller watches).
  */
