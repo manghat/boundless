@@ -77,7 +77,7 @@ The learner-facing return point that orients a learner across active outcome wor
 _Avoid_: Dashboard, homepage
 
 **Outcome Refinement**:
-A learner-facing update that narrows, broadens, or redirects a learning outcome while preserving its history.
+A learner-confirmed change to what an outcome statement asks for (its capability, how it is shown, or its Bloom level) that narrows, broadens, or redirects a learning outcome while preserving its history. Rewording that leaves those parts unchanged is not a refinement.
 _Avoid_: Goal edit, rewrite
 
 **Outcome Branching**:
@@ -99,6 +99,22 @@ _Avoid_: Suggested outcome, generated objective
 **Outcome Selection**:
 The learner interaction where outcome candidates are selected or refined into learning outcomes.
 _Avoid_: Goal setup, objective picking
+
+**Outcome Statement**:
+The authoritative wording of a learning outcome, in two parts: the capability (an action verb and what it acts on) and how the learner would show it. It carries a Bloom level, chosen by the learner or inferred from the whole statement, used as a lens on what kind of capability it is. The learner's own words name it.
+_Avoid_: Objective, learning statement, goal text
+
+**Shown By**:
+The part of an outcome statement saying how the learner would show they have the capability, as a demonstration rather than a score.
+_Avoid_: Criterion, success metric, degree
+
+**Outcome Purpose**:
+The learner's own reason for pursuing a learning outcome, kept beside the outcome statement and never drafted for them.
+_Avoid_: Motivation, why-statement
+
+**Outcome Reflection**:
+The tentative restatement of a drafted outcome statement, built from the learner's own answers, that the learner confirms or corrects before it is planned against.
+_Avoid_: Summary, confirmation dialog
 
 **Supported Outcome Candidate**:
 An outcome candidate that a learning resource can substantially help the learner achieve.
@@ -153,7 +169,7 @@ A learner-requested update to a stale analysis snapshot using the current learni
 _Avoid_: Auto-recompute, automatic refresh
 
 **Learner Calibration**:
-A quick, low-effort interaction that helps estimate a learner's current familiarity, intent, and preferred path.
+A quick, learner-reported estimate of how familiar they already are with what an outcome needs, asked as one tap during outcome articulation.
 _Avoid_: Diagnostic test, placement test
 
 **Learning Evidence**:
@@ -313,8 +329,8 @@ A learner-facing change request that updates the learning map or ontology slice 
 _Avoid_: Graph edit, ontology edit
 
 **Bloom Lens**:
-A capability framing used to describe learning outcomes, learning gaps, and next-level progress without forcing a linear path.
-_Avoid_: Bloom ladder, level sequence
+A capability framing used to describe learning outcomes, learning gaps, and next-level progress without forcing a linear path. To the learner it names a kind of capability in plain words (recall it, explain it, use it, take it apart, weigh it up, build with it), never a rank.
+_Avoid_: Bloom ladder, level sequence, level up
 
 **Resource Fit**:
 How useful a learning resource or resource segment is for a learner's selected learning outcome and current learning gaps.
@@ -494,7 +510,7 @@ _Avoid_: Advancement gap
 ## Example dialogue
 
 > **Dev:** "Does the **Learner** create a **Learning Outcome** before adding a YouTube video?"
-> **Domain expert:** "No - the **Learning Resource** comes first, then the app suggests **Learning Outcomes** for the learner to select or refine."
+> **Domain expert:** "Not necessarily - a learner can start from a **Learning Resource** and select or refine an **Outcome Candidate**, or start from intent alone and articulate an **Outcome Statement** before any resource is attached."
 > **Dev:** "Is importing a **Learning Resource** the same as attaching it to an **Outcome Workspace**?"
 > **Domain expert:** "No - import makes the resource available; a **Resource Attachment** places it in one outcome-centered workspace."
 > **Dev:** "If a learner adds a resource to an opened outcome, do we wait for analysis before attaching it?"
