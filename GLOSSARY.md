@@ -93,7 +93,7 @@ A system-suggested outcome branching that the learner can accept, reject, or edi
 _Avoid_: Auto-fork, automatic new goal
 
 **Outcome Candidate**:
-A suggested capability target inferred from a learning resource before the learner selects or refines it.
+A suggested capability target inferred from a learning resource, offered with a few ways the learner could show it, before the learner selects or refines it.
 _Avoid_: Suggested outcome, generated objective
 
 **Outcome Selection**:
@@ -113,8 +113,12 @@ The learner's own reason for pursuing a learning outcome, kept beside the outcom
 _Avoid_: Motivation, why-statement
 
 **Outcome Reflection**:
-The tentative restatement of a drafted outcome statement, built from the learner's own answers, that the learner confirms or corrects before it is planned against.
-_Avoid_: Summary, confirmation dialog
+The tentative restatement of a drafted outcome statement, built from the learner's own answers, that the learner confirms, or corrects by changing any of its parts in place, before it is planned against. It is where an outcome statement is edited, not a step after a form.
+_Avoid_: Summary, confirmation dialog, outcome form
+
+**Outcome Check-in**:
+A single question, asked after the learner's first assessed evidence on an outcome, whether the outcome statement is still what they want; answering "refine it" leads into an outcome refinement.
+_Avoid_: Survey, satisfaction prompt, confirmation
 
 **Supported Outcome Candidate**:
 An outcome candidate that a learning resource can substantially help the learner achieve.
