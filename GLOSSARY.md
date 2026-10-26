@@ -129,8 +129,12 @@ An outcome candidate that is worth pursuing but not substantially achievable fro
 _Avoid_: Stretch outcome
 
 **Learning Map**:
-An evolving representation of a learner's progress toward learning outcomes across resources, gaps, and evidence.
-_Avoid_: Course, playlist, curriculum
+The one evolving representation of everything a learner is learning, across all their outcomes, resources, gaps and evidence. Each learning outcome is a region of it, and an idea held in one region shows as held wherever it appears.
+_Avoid_: Course, playlist, curriculum, outcome map
+
+**First Move**:
+The opening step Broadly suggests once a goal-first outcome statement is confirmed: start from the ground, find your edge, go straight to practice, or find something to watch. It is chosen from the statement's parts and the learner's starting point, with the other moves one tap away.
+_Avoid_: Onboarding, default path
 
 **Shared Learning Snapshot**:
 A learner-approved shareable view of part of a learning map.
@@ -508,6 +512,7 @@ _Avoid_: Advancement gap
 - A **Learner** selects or refines **Learning Outcomes**
 - A **Learning Map** belongs to one **Learner**
 - A **Learning Map** can span many **Learning Resources**
+- A **Learner** has exactly one **Learning Map**; each **Learning Outcome** is a region of it, and regions can share ideas
 - A **Learning Map** is private by default
 - A **Shared Learning Snapshot** can expose learner-approved parts of a **Learning Map**
 

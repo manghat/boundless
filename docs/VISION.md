@@ -61,6 +61,7 @@ A coach panel (not a chatbot page). The coach opens with the challenge, asks one
 ## Design language
 
 See `apps/web/app/globals.css` for tokens. Summary:
+- **Voice: quirky.** Moments get playful names (a teaching session is an *Untangle* or a *Scribble* while we try both; a prediction might be a *Hunch*). Warmth wins over cleverness, and a verdict is always plain, never cute.
 - **Paper & ink**: warm paper surfaces, warm-black ink, hairline rules, subtle grain. Not white SaaS.
 - **Type**: Fraunces (display, editorial, used with restraint for outcome names, headlines and moments) + Geist (UI) + Geist Mono (eyebrows, timestamps).
 - **Meaning colours**: living (viridian) = growth/core/demonstrated/primary; ember (amber) = useful-with-caveats/in progress; dusk (violet) = gaps/extensions/next-level; clay = skip/rest. Always paired with pattern, shape or label.
