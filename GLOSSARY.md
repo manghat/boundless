@@ -140,6 +140,14 @@ _Avoid_: Topic, skill, map node (in learner-facing copy)
 A single true claim that sits under a concept and rests on other facts by reasoning, such as "attention weights each value by how well its key matches the query". Facts are what a teaching step teaches and what practice brings back to mind. "Nugget" and "Claim" are the alternative names, still to be decided.
 _Avoid_: Proposition, statement, atom
 
+**Same Idea**:
+A judgement that two concepts or two facts in a learner's learning map are one idea at the same grain, said in different words. A narrower or broader idea is never the same idea; it is part of it. Broadly or the learner can make the judgement, the learner's always wins, and it can be undone by saying "not the same".
+_Avoid_: Duplicate, match, dedupe, merge (in learner-facing copy)
+
+**Stack**:
+Two ideas in a learning map that might be the same idea, drawn on top of each other until the learner says "same idea" or "not the same". The learner never has to act on a stack. "Twins" is the alternative name, still to be decided in the UI.
+_Avoid_: Conflict, duplicate warning
+
 **Edge Finding**:
 A short, skippable run of questions that locates where a learner's understanding of each part of a goal ends, so that teaching starts at that edge. Its result is a route, never a score. "Edge hunt" is the alternative name, still to be decided in the UI.
 _Avoid_: Probe, diagnostic, test, placement quiz
@@ -525,6 +533,8 @@ _Avoid_: Advancement gap
 - A **Learning Map** belongs to one **Learner**
 - A **Learning Map** can span many **Learning Resources**
 - A **Concept** groups **Facts**; facts rest on other facts, and two concepts connect only through the facts or concepts they share
+- A **Same Idea** judgement belongs to one learner's **Learning Map**; it never changes another learner's map
+- Two concepts with different **Progress States** become one only when the learner says they are the **Same Idea**; until then they show as a **Stack**
 - A **Learner** has exactly one **Learning Map**; each **Learning Outcome** is a region of it, and regions can share ideas
 - A **Learning Map** is private by default
 - A **Shared Learning Snapshot** can expose learner-approved parts of a **Learning Map**
