@@ -168,6 +168,10 @@ _Avoid_: Confidence (unqualified), confidence score, self-assessment
 A question after a teaching step, or a practice question, whose answer Broadly calls plainly: that's it, partly, not quite, or that's the edge (for "I don't know"). The call is about the answer, never the learner, and is never counted up into a score.
 _Avoid_: Quiz, test question, grade
 
+**Route**:
+The ordered stops one Untangle takes toward a goal, each stop a concept, which the learner sees and confirms before teaching starts. A route can change along the way; a stop it drops stays on the learning map. "Route" is a working name.
+_Avoid_: Plan, lesson plan, curriculum, path
+
 **Shared Learning Snapshot**:
 A learner-approved shareable view of part of a learning map.
 _Avoid_: Public profile, transcript
@@ -546,6 +550,8 @@ _Avoid_: Advancement gap
 - A **Learning Map** can span many **Learning Resources**
 - A **Concept** groups **Facts**; facts rest on other facts, and two concepts connect only through the facts or concepts they share
 - A **Same Idea** judgement belongs to one learner's **Learning Map**; it never changes another learner's map
+- A **Route** belongs to one Untangle; its stops join an outcome's region of the **Learning Map** once the learner confirms it, and the map is never rewritten to match it
+- An outcome's region is the set of **Concepts** linked to that outcome, so regions overlap wherever outcomes share a concept
 - Two concepts with different **Progress States** become one only when the learner says they are the **Same Idea**; until then they show as a **Stack**
 - A **Learner** has exactly one **Learning Map**; each **Learning Outcome** is a region of it, and regions can share ideas
 - A **Learning Map** is private by default
