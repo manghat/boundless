@@ -132,6 +132,10 @@ _Avoid_: Stretch outcome
 The one evolving representation of everything a learner is learning, across all their outcomes, resources, gaps and evidence. Each learning outcome is a region of it, and an idea held in one region shows as held wherever it appears.
 _Avoid_: Course, playlist, curriculum, outcome map
 
+**Edge Finding**:
+A short, skippable run of questions that locates where a learner's understanding of each part of a goal ends, so that teaching starts at that edge. Its result is a route, never a score. "Edge hunt" is the alternative name, still to be decided in the UI.
+_Avoid_: Probe, diagnostic, test, placement quiz
+
 **First Move**:
 The opening step Broadly suggests once a goal-first outcome statement is confirmed: start from the ground, find your edge, go straight to practice, or find something to watch. It is chosen from the statement's parts and the learner's starting point, with the other moves one tap away.
 _Avoid_: Onboarding, default path
