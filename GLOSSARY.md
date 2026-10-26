@@ -132,6 +132,14 @@ _Avoid_: Stretch outcome
 The one evolving representation of everything a learner is learning, across all their outcomes, resources, gaps and evidence. Each learning outcome is a region of it, and an idea held in one region shows as held wherever it appears.
 _Avoid_: Course, playlist, curriculum, outcome map
 
+**Concept**:
+A named idea in a learner's learning map, such as "Attention", defined in words that hold across every outcome it appears in. How it matters to a particular outcome belongs to that outcome, not to the concept.
+_Avoid_: Topic, skill, map node (in learner-facing copy)
+
+**Fact**:
+A single true claim that sits under a concept and rests on other facts by reasoning, such as "attention weights each value by how well its key matches the query". Facts are what a teaching step teaches and what practice brings back to mind. "Nugget" and "Claim" are the alternative names, still to be decided.
+_Avoid_: Proposition, statement, atom
+
 **Edge Finding**:
 A short, skippable run of questions that locates where a learner's understanding of each part of a goal ends, so that teaching starts at that edge. Its result is a route, never a score. "Edge hunt" is the alternative name, still to be decided in the UI.
 _Avoid_: Probe, diagnostic, test, placement quiz
@@ -149,7 +157,7 @@ The learner's current state relative to selected learning outcomes, learning gap
 _Avoid_: Completion, consumption
 
 **Progress State**:
-A learner-facing label that describes movement through learning without implying pass or fail.
+A learner-facing label that describes movement through learning without implying pass or fail. A learner holds one progress state per concept, shared by every outcome the concept appears in, and it moves only when the learner accepts it.
 _Avoid_: Grade, mastery level, completion status
 
 **Demonstrated Progress**:
@@ -516,6 +524,7 @@ _Avoid_: Advancement gap
 - A **Learner** selects or refines **Learning Outcomes**
 - A **Learning Map** belongs to one **Learner**
 - A **Learning Map** can span many **Learning Resources**
+- A **Concept** groups **Facts**; facts rest on other facts, and two concepts connect only through the facts or concepts they share
 - A **Learner** has exactly one **Learning Map**; each **Learning Outcome** is a region of it, and regions can share ideas
 - A **Learning Map** is private by default
 - A **Shared Learning Snapshot** can expose learner-approved parts of a **Learning Map**
