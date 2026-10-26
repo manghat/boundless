@@ -156,6 +156,14 @@ _Avoid_: Probe, diagnostic, test, placement quiz
 The opening step Broadly suggests once a goal-first outcome statement is confirmed: start from the ground, find your edge, go straight to practice, or find something to watch. It is chosen from the statement's parts and the learner's starting point, with the other moves one tap away.
 _Avoid_: Onboarding, default path
 
+**Hunch**:
+The learner's guess at what comes next, made before a teaching step. The teaching resolves it in its own words; a hunch is never judged right or wrong and never counts as learning evidence.
+_Avoid_: Prediction quiz, pre-test
+
+**Gut Check**:
+The learner's own read of how sure they are of an answer, given in one optional tap before they see whether it was right. It belongs to the learner; how sure Broadly is stays a **Confidence Signal**.
+_Avoid_: Confidence (unqualified), confidence score, self-assessment
+
 **Shared Learning Snapshot**:
 A learner-approved shareable view of part of a learning map.
 _Avoid_: Public profile, transcript
