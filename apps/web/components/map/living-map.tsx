@@ -34,6 +34,9 @@ import { MapDetailCard, connectionsFor } from "./map-detail-card";
 import { MapLegend } from "./map-legend";
 import { MiniMap } from "./mini-map";
 import { EDGE_STYLE, nodeAriaLabel, ROLE_COPY, STATE_COPY } from "./visual-language";
+import { placeNeighbours } from "./neighbours";
+import { outcomeColor } from "./outcome-color";
+import type { RegionNeighbour } from "@/lib/learning/learner-map-read";
 
 export type LivingMapProps = {
   nodes: MapNode[];
@@ -50,6 +53,8 @@ export type LivingMapProps = {
   gapNodeIds?: string[];
   /** Demonstrated node ids that held up in a Follow-up Challenge (a small seal, named in the legend). */
   heldUpIds?: string[];
+  /** Full variant only: held ideas from other outcomes, drawn as soft glows just past the region's edge. */
+  neighbours?: RegionNeighbour[];
   selectedId?: string | null;
   onSelect?: (nodeId: string | null) => void;
   className?: string;
@@ -95,6 +100,7 @@ function FullMap({
   celebrate,
   gapNodeIds,
   heldUpIds,
+  neighbours,
   selectedId,
   onSelect,
   className,
@@ -178,6 +184,18 @@ function FullMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [laid, growing]);
   const layout = useMemo(() => (base && width ? fitLayout(base, width, height) : null), [base, width, height]);
+  const ghosts = useMemo(() => (layout && neighbours?.length ? placeNeighbours(layout, neighbours) : []), [layout, neighbours]);
+  const rimCaptions = useMemo(() => {
+    const groups = new Map<string, { label: string; xs: number[]; ys: number[] }>();
+    for (const g of ghosts) {
+      const e = groups.get(g.outcome.outcomeId) ?? { label: g.outcome.label, xs: [], ys: [] };
+      e.xs.push(g.at.x);
+      e.ys.push(g.at.y);
+      groups.set(g.outcome.outcomeId, e);
+    }
+    const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+    return [...groups].map(([id, e]) => ({ id, label: e.label, x: mean(e.xs), y: mean(e.ys) }));
+  }, [ghosts]);
 
   // --- motion -------------------------------------------------------------
   // Glide only when the picture really changed (new nodes, a new frame); a stretch or the first paint jumps.
@@ -431,6 +449,32 @@ function FullMap({
               )}
             </g>
 
+            {/* neighbours from other outcomes: a soft glow in that outcome's colour, a whisker back to the idea it links */}
+            {ghosts.length > 0 && (
+              <g aria-hidden pointerEvents="none">
+                <filter id={`${gid}-nb-blur`} x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation={layout.compact ? 6 : 9} />
+                </filter>
+                {ghosts.map((g) => (
+                  <circle key={`glow-${g.nodeId}`} cx={g.at.x} cy={g.at.y} r={layout.compact ? 11 : 16} fill={outcomeColor(g.outcome.outcomeId)} opacity={0.2} filter={`url(#${gid}-nb-blur)`} />
+                ))}
+                {ghosts.map((g) => (
+                  <line
+                    key={`whisker-${g.nodeId}`}
+                    x1={g.from.x}
+                    y1={g.from.y}
+                    x2={g.at.x}
+                    y2={g.at.y}
+                    stroke={outcomeColor(g.outcome.outcomeId)}
+                    strokeWidth={1}
+                    strokeDasharray="1.5 4"
+                    strokeLinecap="round"
+                    opacity={0.35}
+                  />
+                ))}
+              </g>
+            )}
+
             {/* edges */}
             <g fill="none" aria-hidden>
               {map.edges.map((e) => {
@@ -547,6 +591,41 @@ function FullMap({
                 </g>
               );
             })}
+
+            {/* the neighbours themselves, and a quiet caption at the rim for each outcome they're from */}
+            {ghosts.length > 0 && (
+              <g aria-hidden>
+                {ghosts.map((g) => (
+                  <g key={`ghost-${g.nodeId}`}>
+                    <title>{`${g.label}, from ${g.outcome.label}`}</title>
+                    <circle
+                      cx={g.at.x}
+                      cy={g.at.y}
+                      r={layout.compact ? 4.5 : 6.5}
+                      className="fill-paper-raised"
+                      stroke={outcomeColor(g.outcome.outcomeId)}
+                      strokeWidth={1.2}
+                      strokeDasharray="2 2"
+                      opacity={0.75}
+                    />
+                  </g>
+                ))}
+                {rimCaptions.map((c) => (
+                  <text
+                    key={`more-${c.id}`}
+                    x={Math.min(width - 12, Math.max(12, c.x))}
+                    y={Math.min(height - 6, c.y + (layout.compact ? 18 : 24))}
+                    textAnchor={c.x < width * 0.2 ? "start" : c.x > width * 0.8 ? "end" : "middle"}
+                    className="font-display italic"
+                    fill={outcomeColor(c.id)}
+                    pointerEvents="none"
+                    style={{ fontSize: layout.compact ? 9.5 : 11, paintOrder: "stroke", stroke: "var(--color-paper)", strokeWidth: 3, strokeLinejoin: "round" }}
+                  >
+                    more in {shortLabel(c.label)}
+                  </text>
+                ))}
+              </g>
+            )}
           </svg>
         )}
 
@@ -600,6 +679,13 @@ function FullMap({
 }
 
 // ---------------------------------------------------------------------------
+
+/** An outcome's label, short enough for a caption at the map's rim. */
+function shortLabel(label: string, max = 28) {
+  if (label.length <= max) return label;
+  const cut = label.slice(0, max);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 12 ? cut.lastIndexOf(" ") : max).trimEnd()}…`;
+}
 
 function EdgeView({
   engine,

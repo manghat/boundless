@@ -12,7 +12,7 @@
  * The goal is the outcome itself, not a concept: its node comes from the
  * outcome's plans, and its progress is the outcome's own history.
  */
-import type { MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
+import type { ConceptEdgeType, MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
 import type { LedgerState, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
 
 /** One concept's current accepted state. A reopen lowers it. */
@@ -59,6 +59,8 @@ export type OutcomeRegion = {
   alsoIn: Record<string, AlsoIn[]>;
   /** Node id → stored concept id, for every concept in the region. */
   conceptIds: Record<string, string>;
+  /** Held ideas from other outcomes just past the region's edge (see neighboursOf). */
+  neighbours: RegionNeighbour[];
 };
 
 /** The goal when no plan named one: the outcome itself. */
@@ -82,7 +84,7 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
   const concepts = new Map(view.concepts.map((c) => [c.id, c]));
   const mine = view.links.filter((l) => l.outcomeId === outcome.id && concepts.has(l.conceptId));
   const planGoal = outcome.plans.flatMap((p) => p.map.nodes.filter((n) => n.role === "goal"))[0];
-  if (!mine.length && !planGoal) return { nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {} };
+  if (!mine.length && !planGoal) return { nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [] };
 
   const goal: MapNode = planGoal ?? { id: FALLBACK_GOAL_ID, label: outcome.label, description: outcome.label, role: "goal", bloom: "apply", coverage: "covered" };
   const conceptIds: Record<string, string> = {};
@@ -138,7 +140,78 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
     (alsoIn[key] ??= []).push({ outcomeId: l.outcomeId, label });
   }
 
-  return { nodes, edges: [...edges.values()], progress, alsoIn, conceptIds };
+  return { nodes, edges: [...edges.values()], progress, alsoIn, conceptIds, neighbours: neighboursOf(view, outcome.id) };
+}
+
+/** About this many neighbours at most, so a region's edge stays quiet. */
+export const NEIGHBOUR_LIMIT = 6;
+
+/** A held idea from another outcome, one link past the region's edge. */
+export type RegionNeighbour = {
+  /** The concept's key. */
+  nodeId: string;
+  label: string;
+  state: LedgerState;
+  /** The other outcome it shows as "more in". */
+  outcome: AlsoIn;
+  /** The region node it links to. */
+  linkedTo: string;
+  type: ConceptEdgeType;
+};
+
+const isHeld = (s: ProgressState): s is LedgerState => s === "engaged" || s === "demonstrated";
+
+/**
+ * What lies just past an outcome's region: concepts the learner holds in their
+ * other outcomes, one prerequisite or part-of link from a concept in the
+ * region. Best-connected first, taken in turn from each outcome so one busy
+ * outcome doesn't crowd the rest, and capped. A learner with one outcome has
+ * no neighbours.
+ */
+export function neighboursOf(view: LearnerMapView, outcomeId: string): RegionNeighbour[] {
+  if (view.outcomes.length < 2) return [];
+  const concepts = new Map(view.concepts.map((c) => [c.id, c]));
+  const labels = new Map(view.outcomes.map((o) => [o.id, o.label]));
+  const order = new Map(view.outcomes.map((o, i) => [o.id, i]));
+  const mine = new Set(view.links.filter((l) => l.outcomeId === outcomeId).map((l) => l.conceptId));
+  const progress = new Map(view.progress.map((p) => [p.conceptId, p]));
+  const outcomesOf = new Map<string, string[]>();
+  for (const l of view.links) {
+    if (l.outcomeId === outcomeId || !labels.has(l.outcomeId)) continue;
+    outcomesOf.set(l.conceptId, [...(outcomesOf.get(l.conceptId) ?? []), l.outcomeId]);
+  }
+
+  const found = new Map<string, { n: number; linkedTo: string; type: ConceptEdgeType }>();
+  for (const e of view.edges) {
+    const fromIn = mine.has(e.fromConceptId);
+    if (fromIn === mine.has(e.toConceptId)) continue;
+    const far = fromIn ? e.toConceptId : e.fromConceptId;
+    const near = concepts.get(fromIn ? e.fromConceptId : e.toConceptId);
+    const p = progress.get(far);
+    if (!near || !concepts.has(far) || !p || !isHeld(p.state) || !outcomesOf.has(far)) continue;
+    const seen = found.get(far);
+    if (seen) seen.n++;
+    else found.set(far, { n: 1, linkedTo: near.key, type: e.type });
+  }
+
+  const all: RegionNeighbour[] = [...found]
+    .map(([id, f]) => {
+      const c = concepts.get(id)!;
+      const p = progress.get(id)!;
+      const theirs = outcomesOf.get(id)!;
+      const home = p.outcomeId && theirs.includes(p.outcomeId) ? p.outcomeId : [...theirs].sort((a, b) => order.get(a)! - order.get(b)!)[0]!;
+      return { n: f.n, nb: { nodeId: c.key, label: c.label, state: p.state as LedgerState, outcome: { outcomeId: home, label: labels.get(home)! }, linkedTo: f.linkedTo, type: f.type } };
+    })
+    .sort((a, b) => b.n - a.n || a.nb.label.localeCompare(b.nb.label))
+    .map((x) => x.nb);
+
+  const byOutcome = new Map<string, RegionNeighbour[]>();
+  for (const nb of all) byOutcome.set(nb.outcome.outcomeId, [...(byOutcome.get(nb.outcome.outcomeId) ?? []), nb]);
+  const picked: RegionNeighbour[] = [];
+  for (let round = 0; picked.length < NEIGHBOUR_LIMIT && picked.length < all.length; round++) {
+    for (const group of byOutcome.values()) if (group[round] && picked.length < NEIGHBOUR_LIMIT) picked.push(group[round]!);
+  }
+  return picked;
 }
 
 /** A concept the learner holds (engaged or demonstrated), named by key as plans name it. */
