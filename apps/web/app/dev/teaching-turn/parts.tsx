@@ -9,7 +9,7 @@ import { Mic, Square, ChevronDown, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CHECK_CHOICE, CHECK_OPEN, HUNCH, NEXT, STOPS, TEACH, type Terms } from "./content";
-import type { Check as CheckState, Gut, SessionApi, Verdict } from "./session";
+import { creditMove, type Check as CheckState, type Gut, type SessionApi, type Verdict } from "./session";
 import { useVoice } from "./voice";
 
 export type Ctx = { api: SessionApi; t: Terms; voice: "live" | "mock" };
@@ -531,21 +531,20 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
 
 function VerdictBody({ ctx, id, c }: { ctx: Ctx; id: "c1" | "c2"; c: CheckState }) {
   const { api } = ctx;
+  const credit = creditMove(c.thinking);
   const quote = c.thinking.trim();
   return (
     <div className="space-y-3 text-ui leading-relaxed">
       {c.verdict === "it" && id === "c1" && <p>Three positive weights, summing to 1, biggest still biggest — that's the whole job of softmax.</p>}
       {c.verdict === "it" && id === "c2" && c.held.length > 0 && <p>{c.held.join(" ")}</p>}
-      {c.lucky && <p className="text-ink-soft">You marked this as a guess, so I'll count it as a good sign rather than proof, and bring it back in a new situation later.</p>}
 
+      {/* Partly always splits the answer: what held, and where it stops holding. */}
       {c.verdict === "partly" && (
         <div className="space-y-1">
-          <p>
-            <span className="font-medium">What held:</span> {c.held.join(" ")}
+          <p className="font-medium">
+            The {c.shorts.held.join(" and the ")} holds; the {c.shorts.missing.join(" and the ")} doesn't.
           </p>
-          <p>
-            <span className="font-medium">What's missing:</span> {c.missing.join(" ")}
-          </p>
+          <p className="text-ink-soft">{c.held.join(" ")} {c.missing.join(" ")}</p>
         </div>
       )}
       {c.verdict === "notquite" && c.idea && (
@@ -563,10 +562,10 @@ function VerdictBody({ ctx, id, c }: { ctx: Ctx; id: "c1" | "c2"; c: CheckState 
         </p>
       )}
 
-      {/* Credit one specific move from the thinking, quoting it back. */}
-      {quote && c.verdict !== "it" && (
+      {/* After any verdict, even a miss: credit one specific move from the thinking. */}
+      {credit && (
         <p className="text-ink-soft">
-          I noticed in your thinking: “{quote.length > 90 ? quote.slice(0, 90) + "…" : quote}”. That instinct to test it against another case is the right one.
+          One thing I liked: {credit} — “{quote.length > 80 ? quote.slice(0, 80) + "…" : quote}”.
         </p>
       )}
 
@@ -591,7 +590,13 @@ function VerdictBody({ ctx, id, c }: { ctx: Ctx; id: "c1" | "c2"; c: CheckState 
         </div>
       )}
 
-      {c.contrast !== "none" && c.contrast !== "cleared" && <ContrastBlock ctx={ctx} id={id} c={c} />}
+      {/* A wrong idea in the thinking, even behind a right answer: one contrast question straight away. */}
+      {c.contrast !== "none" && c.contrast !== "cleared" && (
+        <>
+          {c.verdict === "it" && <p className="text-ink-soft">Your answer holds, but something in your thinking is worth one more look.</p>}
+          <ContrastBlock ctx={ctx} id={id} c={c} />
+        </>
+      )}
       {c.contrast === "asked" && (
         <button type="button" className="text-caption text-ink-faint underline underline-offset-2" onClick={() => api.actions.clearSuspicion(id)}>
           That's not what I meant
@@ -617,7 +622,7 @@ function ContrastBlock({ ctx, id, c }: { ctx: Ctx; id: "c1" | "c2"; c: CheckStat
           ))}
         </div>
       )}
-      {c.contrast === "broke" && <p className="text-ink-soft animate-rise">{ct.repair}</p>}
+      {c.contrast === "broke" && <p className="text-ink-soft animate-rise">{ct.repair} <span className="text-caption text-ink-faint">Kept as a note on this fact, not on your map.</span></p>}
       {c.contrast === "held" && <p className="text-ink-soft animate-rise">{ct.dropped}</p>}
     </div>
   );
@@ -625,51 +630,36 @@ function ContrastBlock({ ctx, id, c }: { ctx: Ctx; id: "c1" | "c2"; c: CheckStat
 
 export function RecapView({ ctx, locked }: { ctx: Ctx; locked: boolean }) {
   const { api } = ctx;
-  const { cameToMind, another } = api.evidence;
+  const { moment } = api;
+  // No recap lists, counts or patterns: the close looks forward.
   return (
     <div>
-      <p className="eyebrow">End of stop · Softmax</p>
-      <p className="display mt-1 text-lead">Here's what happened, in words.</p>
-      <div className="mt-3 grid gap-4 sm:grid-cols-2">
-        <div>
-          <p className="eyebrow !text-living">Came to mind</p>
-          <ul className="mt-1 space-y-1 text-ui">
-            {cameToMind.length ? cameToMind.map((x) => <li key={x}>{x}</li>) : <li className="text-ink-faint">Nothing yet.</li>}
-          </ul>
-        </div>
-        <div>
-          <p className="eyebrow !text-ember-deep">Worth another go</p>
-          <ul className="mt-1 space-y-1 text-ui">
-            {another.length ? another.map((x) => <li key={x}>{x}</li>) : <li className="text-ink-faint">Nothing — but I'll still bring it back later.</li>}
-          </ul>
-        </div>
-      </div>
-      <div className="mt-4 rounded-[var(--radius-control)] border border-rule-soft bg-paper-sunk px-3 py-3">
-        {api.s.accepted ? (
-          <p className="inline-flex items-center gap-1.5 text-ui text-living">
-            <Check className="size-3.5" /> Softmax is now <strong>engaged</strong> on your map.
-          </p>
-        ) : (
-          <>
-            <p className="text-ui">
-              Move <strong>Softmax</strong> to <strong>engaged</strong> on your map? Teaching alone never moves it — that's your call.
-            </p>
-            <div className="mt-2 flex gap-2">
-              <Button size="sm" onClick={api.actions.accept} disabled={locked}>
-                Yes, move it
-              </Button>
-              <Button size="sm" variant="ghost" disabled={locked}>
-                Not yet
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
+      <p className="eyebrow">What your answers showed</p>
+      <p className="display mt-1 text-display-lg">{moment.lean}</p>
+      <p className="mt-2 text-ui leading-relaxed text-ink-soft">{moment.start}</p>
       {!locked && (
-        <div className="mt-4">
-          <Button onClick={api.actions.next}>On to the next stop</Button>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button size="lg" onClick={api.actions.next}>
+            On to {NEXT.label}
+          </Button>
+          <span className="font-mono text-caption text-ink-faint">about {NEXT.minutes} min</span>
         </div>
       )}
+      {/* Teaching never moves a Progress State by itself; this is only an offer. */}
+      <div className="mt-5 border-t border-rule-soft pt-3 text-small text-ink-soft">
+        {api.s.accepted ? (
+          <span className="inline-flex items-center gap-1.5 text-living">
+            <Check className="size-3.5" /> Softmax is now engaged on your map.
+          </span>
+        ) : (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            Mark Softmax as <strong>engaged</strong> on your map?
+            <Button size="sm" variant="secondary" onClick={api.actions.accept} disabled={locked}>
+              Yes
+            </Button>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
@@ -678,12 +668,12 @@ export function NextView({ ctx }: { ctx: Ctx }) {
   const { api, t } = ctx;
   return (
     <div>
-      <p className="eyebrow">Next stop</p>
-      <p className="display mt-1 text-lead">
-        {NEXT.label} · about {NEXT.minutes} min
+      <p className="eyebrow">Next · {NEXT.label}</p>
+      <p className="display mt-1 text-display-lg">{api.moment.start}</p>
+      <p className="mt-2 text-ui text-ink-soft">
+        The Route moved with you and the map's highlight has travelled on. The prototype ends here; in the real thing the queue holds one “Continue” item pointing at this stop.
       </p>
-      <p className="mt-1 text-ui text-ink-soft">The Route moved with you: Softmax is behind, and the map's highlight has travelled on. This is where the prototype ends. In the real thing the queue holds one “Continue” item pointing here.</p>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3">
         <Button variant="secondary" onClick={api.actions.reset}>
           Run the {t.mode} again
         </Button>

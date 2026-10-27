@@ -10,7 +10,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { DEFAULT_NAMES, VERDICT_SETS, WORD_SETS, terms, type Names } from "./content";
+import { DEFAULT_NAMES, WORD_SETS, terms, type Names } from "./content";
 import type { Ctx } from "./parts";
 import { useSession } from "./session";
 import { VariantA, VariantB, VariantC } from "./variants";
@@ -98,12 +98,6 @@ function Inner() {
               value={names.words}
               onChange={(v) => set("words", v)}
               options={(Object.keys(WORD_SETS) as Names["words"][]).map((k) => ({ value: k, label: WORD_SETS[k].label }))}
-            />
-            <Seg
-              label="Verdict words (the two #152 resolution comments differ)"
-              value={names.verdicts}
-              onChange={(v) => set("verdicts", v)}
-              options={(Object.keys(VERDICT_SETS) as Names["verdicts"][]).map((k) => ({ value: k, label: VERDICT_SETS[k].label }))}
             />
             <Seg label="Voice button" value={voice} onChange={setVoice} options={[{ value: "live", label: "Live (Gemini token)" }, { value: "mock", label: "Mock" }]} />
             <div className="flex items-center justify-between border-t border-rule-soft pt-3">

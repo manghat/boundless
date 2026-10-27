@@ -13,10 +13,9 @@ export type Names = {
   edge: "finding" | "hunt";
   fact: "fact" | "nugget" | "claim";
   words: "map" | "plain" | "ink" | "light";
-  verdicts: "a" | "b";
 };
 
-export const DEFAULT_NAMES: Names = { mode: "untangle", edge: "finding", fact: "fact", words: "map", verdicts: "a" };
+export const DEFAULT_NAMES: Names = { mode: "untangle", edge: "finding", fact: "fact", words: "map" };
 
 /** Three-step confidence vocabularies. Index 0 = least sure of the route. */
 export const WORD_SETS: Record<Names["words"], { label: string; words: [string, string, string] }> = {
@@ -26,12 +25,8 @@ export const WORD_SETS: Record<Names["words"], { label: string; words: [string, 
   light: { label: "dim → dawning → clear", words: ["dim", "dawning", "clear"] },
 };
 
-export const VERDICT_SETS = {
-  /** From the map's Decisions so far / the first resolution comment on #152. */
-  a: { label: "That's it · Partly · Not quite · That's the edge", it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." },
-  /** From the second resolution comment on #152 (no "Partly" verdict). */
-  b: { label: "That holds · That doesn't hold · (no Partly)", it: "That holds.", partly: "The first half holds.", notquite: "That doesn't hold.", edge: "That's new ground." },
-} as const;
+/** Settled in the reconciled resolution on #152. */
+export const VERDICT = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." } as const;
 
 export function terms(n: Names) {
   const mode = n.mode === "untangle" ? "Untangle" : "Scribble";
@@ -43,7 +38,7 @@ export function terms(n: Names) {
     fact: n.fact === "fact" ? "Fact" : n.fact === "nugget" ? "Nugget" : "Claim",
     factLower: n.fact,
     words: WORD_SETS[n.words].words,
-    verdict: VERDICT_SETS[n.verdicts],
+    verdict: VERDICT,
   };
 }
 export type Terms = ReturnType<typeof terms>;
@@ -146,8 +141,8 @@ export const CHECK_OPEN = {
   vocab: ["softmax", "attention scores", "weights", "negative", "sum to one"],
   /** Mock judge: two parts a good answer holds. */
   parts: [
-    { id: "positive", re: /negative|positive|below zero|less than zero/i, held: "Weights can't be negative — the exponent step fixes that.", missing: "Raw scores can go negative, and a share of attention can't." },
-    { id: "sum", re: /sum|add up|adds up|total|one\b|100|proportion|share|fraction/i, held: "The weights add up to 1, so they're a fixed amount of attention shared out.", missing: "Softmax makes the weights add up to 1, so they're shares of a fixed amount." },
+    { id: "positive", short: "step that keeps weights positive", re: /negative|positive|below zero|less than zero/i, held: "Weights can't be negative — the exponent step fixes that.", missing: "Raw scores can go negative, and a share of attention can't." },
+    { id: "sum", short: "step to weights that add up to 1", re: /sum|add up|adds up|total|one\b|100|proportion|share|fraction/i, held: "The weights add up to 1, so they're a fixed amount of attention shared out.", missing: "Softmax makes the weights add up to 1, so they're shares of a fixed amount." },
   ],
 };
 

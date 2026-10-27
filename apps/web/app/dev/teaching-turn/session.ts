@@ -6,7 +6,7 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import type { ProgressState } from "@/lib/learning/schemas";
-import { CHECK_CHOICE, CHECK_OPEN, GOAL_ID, MAP_NODES, STOPS, type Stop } from "./content";
+import { CHECK_CHOICE, CHECK_OPEN, GOAL_ID, MAP_NODES, STOPS, VERDICT, type Stop } from "./content";
 
 export type Gut = "guessing" | "think-so" | "sure";
 export type Verdict = "it" | "partly" | "notquite" | "edge";
@@ -27,6 +27,8 @@ export type Check = {
   unsure: boolean;
   held: string[];
   missing: string[];
+  /** Short names of the parts that held / are missing, for the split sentence. */
+  shorts: { held: string[]; missing: string[] };
   idea: string | null;
   why: string | null;
   lucky: boolean;
@@ -41,7 +43,7 @@ export type Check = {
 
 const blankCheck = (): Check => ({
   revealed: false, choice: null, text: "", thinking: "", gut: null, submitted: false, verdict: null, unsure: false,
-  held: [], missing: [], idea: null, why: null, lucky: false, confidentMiss: false,
+  held: [], missing: [], shorts: { held: [], missing: [] }, idea: null, why: null, lucky: false, confidentMiss: false,
   dispute: "none", disputeText: "", disputeReply: null, contrast: "none", feel: "", feelShared: false,
 });
 
@@ -66,18 +68,18 @@ const WRONG_REASON = /biggest|largest|highest|winner|max|takes? all/i;
 function judge(id: "c1" | "c2", c: Check) {
   if (id === "c1") {
     const opt = CHECK_CHOICE.options.find((o) => o.id === c.choice)!;
-    if (opt.id === "idk") return { verdict: "edge" as Verdict, unsure: false, held: [], missing: [], idea: null, why: CHECK_CHOICE.theEdge };
-    if (opt.right) return { verdict: "it" as Verdict, unsure: false, held: [], missing: [], idea: null, why: null };
-    return { verdict: "notquite" as Verdict, unsure: false, held: [], missing: [], idea: opt.idea ?? null, why: opt.why ?? null };
+    if (opt.id === "idk") return { verdict: "edge" as Verdict, unsure: false, held: [], missing: [], shorts: { held: [], missing: [] }, idea: null, why: CHECK_CHOICE.theEdge };
+    if (opt.right) return { verdict: "it" as Verdict, unsure: false, held: [], missing: [], shorts: { held: [], missing: [] }, idea: null, why: null };
+    return { verdict: "notquite" as Verdict, unsure: false, held: [], missing: [], shorts: { held: [], missing: [] }, idea: opt.idea ?? null, why: opt.why ?? null };
   }
-  const t = `${c.text} ${c.thinking}`;
-  const held = CHECK_OPEN.parts.filter((p) => p.re.test(c.text)).map((p) => p.held);
-  const missing = CHECK_OPEN.parts.filter((p) => !p.re.test(c.text)).map((p) => p.missing);
-  void t;
+  const heldP = CHECK_OPEN.parts.filter((p) => p.re.test(c.text));
+  const missingP = CHECK_OPEN.parts.filter((p) => !p.re.test(c.text));
+  const held = heldP.map((p) => p.held);
+  const missing = missingP.map((p) => p.missing);
   const verdict: Verdict = held.length === CHECK_OPEN.parts.length ? "it" : held.length > 0 ? "partly" : "notquite";
   // Broadly says so when it isn't sure it read a free answer right.
   const unsure = verdict === "partly" || c.text.trim().split(/\s+/).length < 9;
-  return { verdict, unsure, held, missing, idea: null, why: null };
+  return { verdict, unsure, held, missing, shorts: { held: heldP.map((p) => p.short), missing: missingP.map((p) => p.short) }, idea: null, why: null };
 }
 
 export function useSession() {
@@ -122,11 +124,15 @@ export function useSession() {
         }),
       answerContrast: (id: "c1" | "c2", broke: boolean) => patchCheck(id, { contrast: broke ? "broke" : "held" }),
       clearSuspicion: (id: "c1" | "c2") => patchCheck(id, { contrast: "cleared" }),
-      /** "I think I'm right": Broadly re-reads with the learner's argument. Mock: a real argument flips Partly. */
+      /** "I think I'm right": Broadly re-reads the answer WITH the learner's argument, then changes its verdict or explains why it stays. */
       dispute: (id: "c1" | "c2", text: string) =>
         setS((cur) => {
           const c = cur.checks[id];
-          const flips = c.verdict !== "it" && text.trim().split(/\s+/).length >= 6;
+          const withArgument = `${c.text} ${text}`;
+          const heldP = CHECK_OPEN.parts.filter((p) => p.re.test(withArgument));
+          const missingP = CHECK_OPEN.parts.filter((p) => !p.re.test(withArgument));
+          const verdict: Verdict = heldP.length === CHECK_OPEN.parts.length ? "it" : heldP.length > 0 ? "partly" : "notquite";
+          const changed = verdict !== c.verdict;
           return {
             ...cur,
             checks: {
@@ -134,12 +140,15 @@ export function useSession() {
               [id]: {
                 ...c,
                 disputeText: text,
-                dispute: flips ? "changed" : "kept",
-                verdict: flips ? "it" : c.verdict,
+                dispute: changed ? "changed" : "kept",
+                verdict,
+                held: heldP.map((p) => p.held),
+                missing: missingP.map((p) => p.missing),
+                shorts: { held: heldP.map((p) => p.short), missing: missingP.map((p) => p.short) },
                 unsure: false,
-                disputeReply: flips
-                  ? "Reading it again with what you said, that holds. I'd missed that you meant it that way — I've logged your challenge."
-                  : "I've re-read it with what you said and I'm keeping my call: the step that's still missing is above. I've logged your challenge either way.",
+                disputeReply: changed
+                  ? `Reading it again with what you said, I'd missed that. I'm changing my call to “${VERDICT[verdict]}” Your challenge is logged.`
+                  : `I've re-read it with what you said and I'm keeping “${VERDICT[c.verdict ?? "notquite"]}” ${missingP[0]?.missing ?? "The missing step still isn't there."} Your challenge is logged either way.`,
               },
             },
           };
@@ -191,19 +200,39 @@ export function useSession() {
     return { nodes, edges, states, ghostIds, ghostIdsAtConfirm, fadedIds: s.dropped, badges };
   }, [s.confirmed, s.dropped, s.order, s.accepted]);
 
-  const evidence = useMemo(() => {
-    const cameToMind: string[] = [];
-    const another: string[] = [];
-    const note = (txt: string, ok: boolean) => (ok ? cameToMind : another).push(txt);
-    if (c1.submitted) {
-      const fine = c1.verdict === "it" && !c1.lucky && c1.contrast !== "broke";
-      note(c1.lucky ? "Softmax keeps the runner-ups in play — right, but you were guessing" : "Softmax keeps the runner-ups in play", fine);
-    }
-    if (c2.submitted) note("Softmax makes weights positive and sum to 1", c2.verdict === "it");
-    return { cameToMind, another };
-  }, [c1, c2]);
+  const moment = useMemo(() => teachableMoment(c1, c2), [c1, c2]);
 
-  return { s, kind, actions, route, ordered, confidence, currentStop, map, c1Done, c2Done, evidence };
+  return { s, kind, actions, route, ordered, confidence, currentStop, map, c1Done, c2Done, moment };
 }
 
 export type SessionApi = ReturnType<typeof useSession>;
+
+/**
+ * The close of a session moves forward: one teachable moment drawn from the answers,
+ * used to shape the next piece. No lists, no counts, no looking back.
+ */
+export type Moment = { lean: string; start: string };
+function teachableMoment(c1: Check, c2: Check): Moment {
+  const wrongBiggest = c1.idea === "softmax picks a winner" || WRONG_REASON.test(c1.thinking) || c1.contrast === "broke";
+  if (wrongBiggest)
+    return { lean: "You leaned on picking the biggest score.", start: "Queries & keys starts right there: a query is compared with every word's key, and the best match wins its share, not everything." };
+  if (c1.idea === "softmax is just rescaling")
+    return { lean: "You leaned on rescaling by the biggest.", start: "Queries & keys starts right there: the scores come from comparing a query with each key, and they can be negative before softmax shares them out." };
+  if (c2.verdict && c2.verdict !== "it" && c2.shorts.missing.some((m) => m.includes("positive")))
+    return { lean: "Negative scores didn't come up.", start: "Queries & keys starts right there: a query–key score can easily be negative, which is exactly why the softmax step matters." };
+  if (c2.verdict && c2.verdict !== "it")
+    return { lean: "You had weights as shares, but not that they add up to 1.", start: "Queries & keys starts right there: once every word has a share, the question is what decides each word's score." };
+  return { lean: "You went straight to weights that share out a fixed amount.", start: "Queries & keys starts right there: where do the scores themselves come from?" };
+}
+
+/** One specific move from the learner's thinking, credited after any verdict. Mock: keyword spotting. */
+export function creditMove(thinking: string): string | null {
+  const t = thinking.trim();
+  if (t.length < 4) return null;
+  if (/another|different|other (case|example)|what if|if the|if they/i.test(t)) return "testing it against another case";
+  if (/negative/i.test(t)) return "spotting that negative scores would be a problem";
+  if (/total|divide|sum|add up|proportion/i.test(t)) return "reaching for the total, to share it out";
+  if (/biggest|largest|highest|winner|max/i.test(t)) return "starting from what the biggest score does to the rest";
+  if (/zero|others/i.test(t)) return "asking what happens to the smaller scores";
+  return "putting your reasoning into words before you answered";
+}
