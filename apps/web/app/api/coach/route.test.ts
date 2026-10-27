@@ -18,8 +18,10 @@ vi.mock("@/lib/learning/service", () => {
       super(message);
     }
   }
-  return { LearningError, spendAiBudget: vi.fn(async () => {}) };
+  return { LearningError, spendAiBudget: vi.fn(async () => meter) };
 });
+
+const meter = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock("./context", () => ({
   loadChallengeContext: vi.fn(async () => ({
@@ -70,6 +72,22 @@ describe("POST /api/coach", () => {
     const prompt = JSON.stringify(call.prompt);
     expect(prompt).toContain("what does a neuron do with its inputs?");
     expect(prompt).toContain("It adds up its inputs");
+  });
+
+  it("records what the coach's model call used on the turn's usage row", async () => {
+    const { model } = streamingTutor(["Go on."]);
+
+    await (await POST(turn("It adds up its inputs"))).text();
+
+    await vi.waitFor(() =>
+      expect(meter).toHaveBeenCalledWith({
+        model: model.modelId,
+        inputTokens: 10,
+        cachedInputTokens: 0,
+        outputTokens: 10,
+        searchQueries: 0,
+      }),
+    );
   });
 
   it("refuses a turn that doesn't end with the learner, without calling the model", async () => {
