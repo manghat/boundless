@@ -4,11 +4,11 @@
  */
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { conceptEdges, factChains, learnerConcepts, learnerFacts, learningEvents, outcomeConcepts, outcomes, progressStates } from "@/lib/db/schema";
+import { conceptEdges, factChains, learnerConcepts, learnerFacts, learningEvents, mapAliases, outcomeConcepts, outcomes, progressStates } from "@/lib/db/schema";
 import type * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapConceptEdge, type MapFact, type MapSource } from "./learner-map";
-import type { AcceptanceWrite, GoalProgress, LearnerMapView } from "./learner-map-read";
+import { withAliases, type AcceptanceWrite, type GoalProgress, type LearnerMapView } from "./learner-map-read";
 
 /** The event that keeps a goal's accepted progress as outcome history (the cutover writes it too). */
 export const GOAL_PROGRESS_EVENT = "GoalProgressKept";
@@ -17,7 +17,10 @@ export type MapDb = PgDatabase<PgQueryResultHKT, typeof schema, any>;
 
 /** The parts of the learner's map a source can touch: every concept, and the outcome's links. */
 export async function loadLearnerMap(db: MapDb, learnerId: string, outcomeId?: string): Promise<LearnerMapSnapshot> {
-  const concepts = await db.select().from(learnerConcepts).where(eq(learnerConcepts.learnerId, learnerId));
+  const concepts = await db
+    .select({ id: learnerConcepts.id, key: learnerConcepts.key, label: learnerConcepts.label, definition: learnerConcepts.definition, source: learnerConcepts.source })
+    .from(learnerConcepts)
+    .where(eq(learnerConcepts.learnerId, learnerId));
   const facts = await db.select().from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId));
   const links = outcomeId ? await db.select().from(outcomeConcepts).where(eq(outcomeConcepts.outcomeId, outcomeId)) : [];
   return {
@@ -121,10 +124,24 @@ export async function writeToLearnerMap(db: MapDb, learnerId: string, source: Ma
   });
 }
 
-/** Everything the read side needs of one learner's map: concepts, edges, every link of their outcomes, Progress State. */
+/**
+ * Everything the read side needs of one learner's map: concepts, edges, every
+ * link of their outcomes, Progress State, with Same Idea aliases resolved.
+ */
 export async function loadLearnerMapView(db: MapDb, learnerId: string): Promise<LearnerMapView> {
+  const [aliases, view] = await Promise.all([
+    db.select({ aliasId: mapAliases.aliasId, canonicalId: mapAliases.canonicalId }).from(mapAliases).where(and(eq(mapAliases.learnerId, learnerId), eq(mapAliases.kind, "concept"))),
+    loadUnresolvedView(db, learnerId),
+  ]);
+  return withAliases(view, aliases);
+}
+
+async function loadUnresolvedView(db: MapDb, learnerId: string): Promise<LearnerMapView> {
   const [concepts, edges, links, progress, outs] = await Promise.all([
-    db.select().from(learnerConcepts).where(eq(learnerConcepts.learnerId, learnerId)),
+    db
+      .select({ id: learnerConcepts.id, key: learnerConcepts.key, label: learnerConcepts.label, definition: learnerConcepts.definition, source: learnerConcepts.source })
+      .from(learnerConcepts)
+      .where(eq(learnerConcepts.learnerId, learnerId)),
     db.select().from(conceptEdges).where(eq(conceptEdges.learnerId, learnerId)),
     db
       .select({ link: outcomeConcepts })

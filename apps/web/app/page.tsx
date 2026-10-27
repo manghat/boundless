@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getLearner } from "@/lib/learner";
+import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { AppShell } from "@/components/shell/app-shell";
 import { loadLibrary } from "@/components/shell/nav-data";
@@ -22,6 +23,8 @@ export const metadata: Metadata = { title: { absolute: "Broadly — your desk" }
 export default async function HomePage() {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
+  // Map housekeeping on the learner's visit, after the page is sent.
+  scheduleCheckpoint(learner.id);
 
   const [{ outcomes, resources }, followUps, heldCount, readySamples, roomLeft, ownerAlerts] = await Promise.all([
     loadLibrary(learner.id),

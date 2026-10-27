@@ -38,7 +38,66 @@ export type LearnerMapView = {
   links: OutcomeConceptLink[];
   progress: ConceptProgress[];
   outcomes: { id: string; label: string }[];
+  /** After `withAliases`: a merged-away concept's key → the concept it reads as, so old keys still resolve. */
+  aliasKeys?: Record<string, string>;
 };
+
+/** A Same Idea merge: `aliasId` reads as `canonicalId`. Deleting it undoes the merge. */
+export type ConceptAlias = { aliasId: string; canonicalId: string };
+
+/** Follows an alias chain to its end; a loop resolves to the concept itself. */
+export function canonicalOf(aliases: ReadonlyMap<string, string>, id: string): string {
+  const seen = new Set([id]);
+  let at = id;
+  for (let next = aliases.get(at); next !== undefined; next = aliases.get(at)) {
+    if (seen.has(next)) return id;
+    seen.add(next);
+    at = next;
+  }
+  return at;
+}
+
+/**
+ * Same Idea merges resolve on read: an alias concept reads as its canonical.
+ * Its links and edges follow it (the canonical's own win where both exist),
+ * and the canonical keeps its own Progress State. Nothing stored changes, so
+ * removing the alias reads the map exactly as before.
+ */
+export function withAliases(view: LearnerMapView, aliases: readonly ConceptAlias[]): LearnerMapView {
+  if (!aliases.length) return view;
+  const known = new Set(view.concepts.map((c) => c.id));
+  const map = new Map(aliases.filter((a) => known.has(a.aliasId) && known.has(a.canonicalId)).map((a) => [a.aliasId, a.canonicalId]));
+  const to = (id: string) => canonicalOf(map, id);
+  const merged = view.concepts.filter((c) => to(c.id) !== c.id);
+  if (!merged.length) return view;
+
+  const own = <T,>(rows: T[], idOf: (r: T) => string) => [...rows.filter((r) => to(idOf(r)) === idOf(r)), ...rows.filter((r) => to(idOf(r)) !== idOf(r))];
+  const links = new Map<string, OutcomeConceptLink>();
+  for (const l of own(view.links, (l) => l.conceptId)) {
+    const k = `${l.outcomeId} ${to(l.conceptId)}`;
+    if (!links.has(k)) links.set(k, { ...l, conceptId: to(l.conceptId) });
+  }
+  const order = new Map(view.links.map((l, i) => [l.id, i]));
+  const edges = new Map<string, MapConceptEdge>();
+  for (const e of view.edges) {
+    const from = to(e.fromConceptId);
+    const toId = to(e.toConceptId);
+    const k = `${from} ${e.type} ${toId}`;
+    if (from !== toId && !edges.has(k)) edges.set(k, { ...e, fromConceptId: from, toConceptId: toId });
+  }
+  const progress = new Map<string, ConceptProgress>();
+  for (const p of own(view.progress, (p) => p.conceptId)) if (!progress.has(to(p.conceptId))) progress.set(to(p.conceptId), { ...p, conceptId: to(p.conceptId) });
+  const progressOrder = new Map(view.progress.map((p, i) => [p.conceptId, i]));
+
+  return {
+    ...view,
+    concepts: view.concepts.filter((c) => to(c.id) === c.id),
+    links: [...links.values()].sort((a, b) => order.get(a.id)! - order.get(b.id)!),
+    edges: [...edges.values()],
+    progress: [...progress.values()].sort((a, b) => (progressOrder.get(a.conceptId) ?? 0) - (progressOrder.get(b.conceptId) ?? 0)),
+    aliasKeys: { ...view.aliasKeys, ...Object.fromEntries(merged.map((c) => [c.key, to(c.id)])) },
+  };
+}
 
 export type RegionOutcome = {
   id: string;
@@ -94,6 +153,8 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
     keyOf.set(c.id, c.key);
     nodes.push({ id: c.key, label: c.label, description: l.wording, role: l.role, bloom: l.bloom, coverage: l.coverage });
   }
+  // A merged-away concept's old key still names its canonical, so plans and evidence that use it land.
+  for (const [key, id] of Object.entries(view.aliasKeys ?? {})) if (keyOf.has(id)) conceptIds[key] ??= id;
 
   // The map's own edges inside the region, then how the plans drew it, then a tie to the goal for any concept left loose.
   const edges = new Map<string, MapEdge>();

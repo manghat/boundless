@@ -44,6 +44,8 @@ export const PRICE_TABLE: readonly DatedPrice[] = [
     cacheReadPerM: 0.15,
     perSearchQuery: SEARCH_QUERY,
   },
+  // Same Idea embeddings (docs/research/learner-graph-node-identity.md, standard tier); no scheduled change.
+  { model: "gemini-embedding-2", from: "2026-01-01", inputPerM: 0.2, outputPerM: 0, cacheReadPerM: 0.2, perSearchQuery: 0 },
 ];
 
 /** The price in force for `model` at `at`. */
