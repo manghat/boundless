@@ -31,6 +31,7 @@ import type {
   RepairStatus,
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
+import type { AiCallKind } from "@/lib/learning/budget";
 
 export const broadly = pgSchema("broadly");
 
@@ -347,7 +348,12 @@ export const learningEvents = broadly.table(
   (t) => [index("learning_events_learner").on(t.learnerId, t.createdAt)],
 );
 
-/** One metered Gemini call (a coach turn or a finder search), for the daily AI budget. */
+/**
+ * One Gemini request and what it used. Owners' calls are recorded too. Cost is
+ * never stored: `estimatedCostUsd` in `lib/learning/cost.ts` derives it from
+ * the dated price table and `createdAt`. Only the metered kinds
+ * (`METERED_KINDS` in `lib/learning/budget.ts`) draw from the daily dollar pool.
+ */
 export const aiUsage = broadly.table(
   "ai_usage",
   {
@@ -355,10 +361,38 @@ export const aiUsage = broadly.table(
     learnerId: text("learner_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    kind: text("kind").$type<"coach" | "find">().notNull(),
+    kind: text("kind").$type<AiCallKind>().notNull(),
+    /** The Gemini model id; null on rows from before usage was recorded. */
+    model: text("model"),
+    /** All input tokens, cached ones included. */
+    inputTokens: integer("input_tokens").notNull().default(0),
+    /** The part of `inputTokens` read from the implicit cache. */
+    cachedInputTokens: integer("cached_input_tokens").notNull().default(0),
+    /** Output tokens, thinking included. */
+    outputTokens: integer("output_tokens").notNull().default(0),
+    searchQueries: integer("search_queries").notNull().default(0),
+    /** The Untangle or Practice Session the call belongs to, when there is one. */
+    sessionId: text("session_id"),
     createdAt: createdAt(),
   },
   (t) => [index("ai_usage_learner_created").on(t.learnerId, t.createdAt)],
+);
+
+/**
+ * Alerts for the owner, not tied to any learner (no learner ids). `key`
+ * dedupes: one alert per kind per key, e.g. `spend` once per UTC day.
+ */
+export const ownerAlerts = broadly.table(
+  "owner_alerts",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").$type<"spend" | (string & {})>().notNull(),
+    key: text("key").notNull(),
+    message: text("message").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("owner_alerts_kind_key").on(t.kind, t.key)],
 );
 
 // ---------------------------------------------------------------------------

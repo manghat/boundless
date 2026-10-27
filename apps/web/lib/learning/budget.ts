@@ -1,15 +1,137 @@
-/** Non-owners get this many coach turns and finder searches per rolling 24 hours, shared across both. */
-export const AI_DAILY_LIMIT = 40;
+/**
+ * The AI allowance: one pool of estimated dollars per learner per rolling 24
+ * hours. Teaching sessions (Untangle, Practice Session) are admitted at their
+ * start on estimated spend and never cut off mid-step; a per-session ceiling is
+ * checked between steps. Coach turns and finder searches draw from the same
+ * pool, and search queries have their own cap. Videos, speaking minutes and
+ * identity keep their own allowances. The owner is costed but never capped.
+ *
+ * Pure: the service gathers spend from `ai_usage` and enforces the decisions.
+ */
+import { DEFAULT_PRICED_MODEL, estimatedCostUsd, type CallUsage } from "./cost";
+
 export const AI_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Dollars per learner per window. Sized for about two Untangles a day at the
+ * doubled 2027 prices (~$0.23 each), so the promise holds through 2027-01-01.
+ */
+export const DAILY_POOL_USD = 0.5;
+
+/** Google Search grounding queries per learner per window. */
+export const SEARCH_QUERY_DAILY_CAP = 40;
+
+/** A session may spend up to this many times its own estimate before it stops, between steps. */
+export const SESSION_CEILING_FACTOR = 2;
+
+/** The teaching sessions admitted against the pool. */
+export type SessionKind = "untangle" | "practice";
+
+/** The requests that draw from the pool one call at a time. */
 export type AiUsageKind = "coach" | "find";
 
-/** Whether one more AI call is allowed. Owners are never limited. */
-export function withinBudget(input: { isOwner: boolean; usedInWindow: number; limit: number }): boolean {
-  return input.isOwner || input.usedInWindow < input.limit;
+/** Every kind of `ai_usage` row that draws from the pool. */
+export const METERED_KINDS = ["coach", "find", "untangle", "practice"] as const;
+
+/** Every kind of AI call recorded on `ai_usage`. The unmetered ones are recorded for cost only. */
+export type AiCallKind = (typeof METERED_KINDS)[number] | "understand" | "plan" | "assess" | "challenge";
+
+/** Model calls in a whole session (research: Untangle ~24, Practice Session ~20). */
+export const SESSION_STEPS: Record<SessionKind, number> = { untangle: 24, practice: 20 };
+
+const usage = (inputTokens: number, outputTokens: number, searchQueries = 0): CallUsage => ({
+  inputTokens,
+  cachedInputTokens: 0,
+  outputTokens,
+  searchQueries,
+});
+
+/** A typical step of each session, uncached so the estimate errs high. */
+const STEP_USAGE: Record<SessionKind, CallUsage> = { untangle: usage(4000, 500), practice: usage(3500, 350) };
+
+/** A typical single call of each pool-drawing request. */
+const CALL_USAGE: Record<AiUsageKind, CallUsage> = { coach: usage(6000, 600), find: usage(3000, 800, 4) };
+
+const costAt = (u: CallUsage, at: Date) => estimatedCostUsd({ ...u, model: DEFAULT_PRICED_MODEL, createdAt: at });
+
+/** Estimated dollars for a session, or for its remaining steps on a resume. */
+export function sessionEstimateUsd(kind: SessionKind, at: Date, stepsLeft = SESSION_STEPS[kind]): number {
+  return costAt(STEP_USAGE[kind], at) * Math.max(0, stepsLeft);
 }
 
-/** The warm refusal, saying roughly when the oldest call in the window ages out. */
+/** Estimated dollars for one coach turn or one find. */
+export function callEstimateUsd(kind: AiUsageKind, at: Date): number {
+  return costAt(CALL_USAGE[kind], at);
+}
+
+export type Admission = { ok: true } | { ok: false; reason: "pool" | "search" | "guest" };
+
+/** Whether a session (or a later-day resume, for its `stepsLeft`) may start. */
+export function admitSession(input: {
+  isOwner: boolean;
+  isGuest: boolean;
+  kind: SessionKind;
+  /** The learner's estimated spend in the window. */
+  spentUsd: number;
+  at: Date;
+  stepsLeft?: number;
+}): Admission {
+  if (input.isOwner) return { ok: true };
+  if (input.isGuest) return { ok: false, reason: "guest" };
+  const estimate = sessionEstimateUsd(input.kind, input.at, input.stepsLeft);
+  return input.spentUsd + estimate <= DAILY_POOL_USD ? { ok: true } : { ok: false, reason: "pool" };
+}
+
+/** Checked between steps, never mid-step: whether an admitted session may take another step. */
+export function mayTakeNextStep(input: { isOwner: boolean; kind: SessionKind; spentInSessionUsd: number; at: Date }): boolean {
+  if (input.isOwner) return true;
+  return input.spentInSessionUsd < SESSION_CEILING_FACTOR * sessionEstimateUsd(input.kind, input.at);
+}
+
+/** Whether one coach turn or find may draw from the pool. */
+export function admitCall(input: {
+  isOwner: boolean;
+  kind: AiUsageKind;
+  spentUsd: number;
+  /** Search queries the learner used in the window. */
+  searchQueriesUsed: number;
+  at: Date;
+}): Admission {
+  if (input.isOwner) return { ok: true };
+  if (input.kind === "find" && input.searchQueriesUsed >= SEARCH_QUERY_DAILY_CAP) return { ok: false, reason: "search" };
+  return input.spentUsd + callEstimateUsd(input.kind, input.at) <= DAILY_POOL_USD ? { ok: true } : { ok: false, reason: "pool" };
+}
+
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/** The room left, in words and in teaching sessions, for the Desk. Null for the owner, who isn't capped. */
+export function roomLeftWords(input: { isOwner: boolean; spentUsd: number; at: Date }): string | null {
+  if (input.isOwner) return null;
+  const left = DAILY_POOL_USD - input.spentUsd;
+  const sessions = Math.floor(left / sessionEstimateUsd("untangle", input.at));
+  if (sessions >= 2) return `Room for about ${NUMBER_WORDS[Math.min(sessions, 10)]} teaching sessions today`;
+  if (sessions === 1) return "Room for one more teaching session today";
+  if (left >= callEstimateUsd("coach", input.at)) return "Room for a little more today, though not a whole session";
+  return "Today’s room is used up — it frees up through the day";
+}
+
+/** Usage summed per model per UTC day (`YYYY-MM-DD`), as the service reads it from `ai_usage`. */
+export type UsageTotals = CallUsage & { model: string | null; day: string };
+
+/** Estimated dollars for grouped usage, each group at the price in force on its day. Exact, since cost is linear. */
+export function spendFromTotals(totals: readonly UsageTotals[]): number {
+  return totals.reduce((sum, t) => sum + estimatedCostUsd({ ...t, createdAt: new Date(`${t.day}T12:00:00Z`) }), 0);
+}
+
+export const DEFAULT_SYSTEM_ALERT_USD = 20;
+
+/** The system-wide daily spend past which the owner is alerted (`BROADLY_SPEND_ALERT_USD`). */
+export function systemAlertLineUsd(env: string | undefined): number {
+  const n = Number(env);
+  return env && Number.isFinite(n) && n > 0 ? n : DEFAULT_SYSTEM_ALERT_USD;
+}
+
+/** The warm refusal, saying roughly when the oldest spend in the window ages out. */
 export function budgetMessage(input: { oldest: Date; now: Date }): string {
   const ms = Math.max(0, input.oldest.getTime() + AI_WINDOW_MS - input.now.getTime());
   const hours = Math.round(ms / 3_600_000);
@@ -19,5 +141,7 @@ export function budgetMessage(input: { oldest: Date; now: Date }): string {
       : hours === 1
         ? "in about an hour"
         : `in about ${hours} hours`;
-  return `You've used today's share of coach chats and video searches. A little room frees up ${when}, and everything you've already built is still here to study.`;
+  return `You've used today's room for teaching, coaching and video searches. A little room frees up ${when}, and everything you've already built is still here to study.`;
 }
+
+export const GUEST_SESSION_MESSAGE = "Teaching and practice need an account. Sign in with Google and everything you've started comes with you.";
