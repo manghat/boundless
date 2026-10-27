@@ -16,10 +16,11 @@ import type { MapNodeRole, MapNode, OutcomePlan, ResourceUnderstanding } from ".
 
 export type ConceptSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; conceptSlug: string }
-  | { kind: "planner-link"; outcomeId: string; attachmentId: string; nodeId: string };
+  | { kind: "planner-link"; outcomeId: string; attachmentId: string; nodeId: string }
+  | { kind: "migration"; outcomeId: string; nodeId: string };
 
 /** Where a stored map record came from, at the finest grain known. */
-export type MapRecordSource = ConceptSource;
+export type MapRecordSource = ConceptSource | { kind: "migration"; followUpId: string };
 
 export type MapConcept = {
   id: string;
@@ -56,10 +57,14 @@ export type OutcomeConceptLink = {
   attachmentId: string | null;
 };
 
+/** A Fact: one true statement under a concept. `key` is learner-scoped and never rewritten. */
+export type MapFact = { id: string; conceptId: string; key: string; statement: string; source: MapRecordSource };
+
 export type MapLogEntry =
+  | { type: "FactAdded"; factId: string; conceptId: string; key: string; source: MapRecordSource }
   | { type: "ConceptAdded"; conceptId: string; key: string; source: ConceptSource }
   | { type: "ConceptEdgeAdded"; edgeId: string; fromConceptId: string; toConceptId: string; edgeType: ConceptEdgeType }
-  | { type: "ConceptLinked"; outcomeId: string; conceptId: string; role: LinkRole; attachmentId: string };
+  | { type: "ConceptLinked"; outcomeId: string; conceptId: string; role: LinkRole; attachmentId: string | null };
 
 export type LearnerMapSnapshot = {
   concepts: MapConcept[];
@@ -69,7 +74,9 @@ export type LearnerMapSnapshot = {
 
 export type MapSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; understanding: ResourceUnderstanding }
-  | { kind: "planner-link"; outcomeId: string; attachmentId: string; plan: OutcomePlan };
+  | { kind: "planner-link"; outcomeId: string; attachmentId: string; plan: OutcomePlan }
+  /** The cutover: an old per-outcome map's merged nodes. Like a planner link, it writes only links. */
+  | { kind: "migration"; outcomeId: string; nodes: MapNode[] };
 
 /** What one source adds or changes. `links` are upserts keyed by (outcome, concept). */
 export type LearnerMapWrite = {
@@ -133,22 +140,21 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
     }
   }
 
-  if (source.kind === "planner-link") {
+  if (source.kind === "planner-link" || source.kind === "migration") {
+    const attachmentId = source.kind === "planner-link" ? source.attachmentId : null;
+    const nodes = source.kind === "planner-link" ? source.plan.map.nodes : source.nodes;
+    const sourceFor = (nodeId: string): ConceptSource =>
+      source.kind === "planner-link"
+        ? { kind: "planner-link", outcomeId: source.outcomeId, attachmentId: source.attachmentId, nodeId }
+        : { kind: "migration", outcomeId: source.outcomeId, nodeId };
     const links = new Map(snapshot.links.filter((l) => l.outcomeId === source.outcomeId).map((l) => [l.conceptId, l]));
-    for (const node of source.plan.map.nodes) {
+    for (const node of nodes) {
       if (node.role === "goal") continue;
-      const concept =
-        byKey.get(node.id) ??
-        addConcept({
-          key: node.id,
-          label: node.label,
-          definition: null,
-          source: { kind: "planner-link", outcomeId: source.outcomeId, attachmentId: source.attachmentId, nodeId: node.id },
-        });
+      const concept = byKey.get(node.id) ?? addConcept({ key: node.id, label: node.label, definition: null, source: sourceFor(node.id) });
       const prev = links.get(concept.id);
       if (prev) {
         if (COVERAGE_RANK[node.coverage] <= COVERAGE_RANK[prev.coverage]) continue;
-        const next = { ...prev, coverage: node.coverage, attachmentId: source.attachmentId };
+        const next = { ...prev, coverage: node.coverage, attachmentId: attachmentId ?? prev.attachmentId };
         links.set(concept.id, next);
         write.links.push(next);
         continue;
@@ -161,11 +167,11 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
         coverage: node.coverage,
         wording: node.description,
         bloom: node.bloom,
-        attachmentId: source.attachmentId,
+        attachmentId,
       };
       links.set(concept.id, link);
       write.links.push(link);
-      write.log.push({ type: "ConceptLinked", outcomeId: source.outcomeId, conceptId: concept.id, role: link.role, attachmentId: source.attachmentId });
+      write.log.push({ type: "ConceptLinked", outcomeId: source.outcomeId, conceptId: concept.id, role: link.role, attachmentId });
     }
   }
   return write;
