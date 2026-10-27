@@ -7,7 +7,7 @@ import { planPrompt } from "@/lib/ai/prompts";
 import { outcomePlan } from "@/lib/learning/schemas";
 import { ledgerConceptsForPrompt } from "@/lib/learning/ledger";
 import { callRecordFromEnd } from "@/lib/learning/cost";
-import { getAttachment, LearningError, listLedger, recordAiCall, savePlan } from "@/lib/learning/service";
+import { getAttachment, LearningError, listHeldConcepts, recordAiCall, savePlan } from "@/lib/learning/service";
 
 export const maxDuration = 120;
 
@@ -30,7 +30,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
   }
   if (!resource.understanding) throw new LearningError("Broadly is still reading this resource.", 409);
   const understanding = resource.understanding;
-  const ledgerConcepts = ledgerConceptsForPrompt(await listLedger(learner.id), outcome.mapNodes.map((n) => n.id));
+  const ledgerConcepts = ledgerConceptsForPrompt(await listHeldConcepts(learner.id), outcome.mapNodes.map((n) => n.id));
 
   const stream = sharedTextStream(key, () => {
     const result = streamText({

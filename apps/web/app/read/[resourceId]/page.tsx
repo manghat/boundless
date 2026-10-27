@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
-import { getResource, LearningError, listLedger } from "@/lib/learning/service";
+import { getResource, LearningError, listHeldConcepts } from "@/lib/learning/service";
 import { loadLibrary } from "@/components/shell/nav-data";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { AppShell } from "@/components/shell/app-shell";
@@ -27,7 +27,7 @@ export default async function ReadPage({ params }: Params) {
     throw err;
   }
 
-  const [library, ledger] = await Promise.all([loadLibrary(learner.id), listLedger(learner.id)]);
+  const [library, ledger] = await Promise.all([loadLibrary(learner.id), listHeldConcepts(learner.id)]);
   const outcomes = library.outcomes.filter((o) => o.resources.some((r) => r.id === resource.id));
 
   return (

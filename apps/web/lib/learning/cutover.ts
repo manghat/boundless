@@ -64,7 +64,7 @@ export type WatchedMark = { id: string; conceptId: string; resourceId: string; s
 /** The goal node's accepted progress, kept as the outcome's history (the goal is the outcome, not a concept). */
 export type GoalHistory = { outcomeId: string; nodeId: string; state: ProgressState; evidenceIds: string[]; updatedAt: string };
 
-export type ProgressRecord = { id: string; conceptId: string; state: ProgressState; evidenceIds: string[]; outcomeId: string };
+export type ProgressRecord = { id: string; conceptId: string; state: ProgressState; evidenceIds: string[]; outcomeId: string; heldUp?: { round: number; at: string } };
 
 export type CutoverWrite = {
   map: LearnerMapWrite;
@@ -229,7 +229,7 @@ function watchedMarks(legacy: LegacyLearner, conceptFor: Map<string, MapConcept>
 
 const RANK: Record<ProgressState, number> = { "not-yet": 0, "in-view": 1, engaged: 2, demonstrated: 3 };
 
-type Accepted = { state: ProgressState; evidenceIds: string[]; outcomeId: string; at: string; carried: boolean };
+type Accepted = { state: ProgressState; evidenceIds: string[]; outcomeId: string; at: string; carried: boolean; heldUp?: { round: number; at: string } };
 
 /**
  * One Progress State per concept: the latest state the learner accepted, in
@@ -243,7 +243,7 @@ function progressStates(legacy: LegacyLearner, conceptFor: Map<string, MapConcep
     for (const node of o.nodes) {
       const p = o.progress[node.id];
       if (node.role === "goal" || !p || p.state === "not-yet") continue;
-      add(node.id, { state: p.state, evidenceIds: p.evidenceIds, outcomeId: p.carriedFrom?.outcomeId ?? o.id, at: p.updatedAt, carried: Boolean(p.carriedFrom) });
+      add(node.id, { state: p.state, evidenceIds: p.evidenceIds, outcomeId: p.carriedFrom?.outcomeId ?? o.id, at: p.updatedAt, carried: Boolean(p.carriedFrom), heldUp: p.heldUp });
     }
   }
   const held = new Map(legacy.ledger.map((e) => [e.conceptId, e]));
@@ -257,7 +257,8 @@ function progressStates(legacy: LegacyLearner, conceptFor: Map<string, MapConcep
     const pool = own.length ? own : all;
     const latest = pool.reduce((best, a) => (a.at > best.at || (a.at === best.at && RANK[a.state] > RANK[best.state]) ? a : best));
     const state = held.has(key) && RANK[latest.state] < RANK.engaged ? "engaged" : latest.state;
-    out.push({ id: newId("pst"), conceptId: concept.id, state, evidenceIds: [...new Set(all.flatMap((a) => a.evidenceIds))], outcomeId: latest.outcomeId });
+    const heldUp = state === "demonstrated" ? latest.heldUp : undefined;
+    out.push({ id: newId("pst"), conceptId: concept.id, state, evidenceIds: [...new Set(all.flatMap((a) => a.evidenceIds))], outcomeId: latest.outcomeId, ...(heldUp ? { heldUp } : {}) });
   }
   return out;
 }

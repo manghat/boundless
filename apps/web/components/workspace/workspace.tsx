@@ -12,7 +12,6 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CoachPanel } from "@/components/coach/coach-panel";
-import { carryOverOffer } from "@/lib/learning/ledger";
 import { coveringAttachment, gapKey, withFocusedWindowsFirst } from "@/lib/learning/focus";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
 import { offersFinder, repairQueueItems, teachingSegment, withRepairsFirst } from "@/lib/learning/repairs";
@@ -431,22 +430,6 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
     [reduce],
   );
 
-  // Carry-over: only the learner's tap counts progress from another outcome here.
-  const carryOver = selectedNode
-    ? carryOverOffer({ node: selectedNode, state: states[selectedNode.id] ?? "not-yet", outcomeId: outcome.id, ledger: data.ledger })
-    : null;
-  const acceptCarryOver = useCallback(
-    async (nodeId: string) => {
-      const res = await fetch(`/api/outcomes/${outcome.id}/carry-over`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ nodeId }),
-      });
-      if (!res.ok) throw new Error(`carry-over failed: ${res.status}`);
-      router.refresh();
-    },
-    [outcome.id, router],
-  );
 
   const selectFromElsewhere = useCallback(
     (nodeId: string) => {
@@ -580,10 +563,8 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                 outcomeId={outcome.id}
                 gap={gaps.find((g) => g.nodeId === selectedNode.id)}
                 challenges={challenges}
-                carryOver={carryOver}
-                carriedFrom={outcome.progress[selectedNode.id]?.carriedFrom}
+                alsoIn={data.alsoIn[selectedNode.id] ?? []}
                 heldUp={outcome.progress[selectedNode.id]?.state === "demonstrated" ? outcome.progress[selectedNode.id]?.heldUp : undefined}
-                onCarryOver={acceptCarryOver}
                 onOpenChallenge={openChallenge}
                 onClear={() => setSelectedId(null)}
               />

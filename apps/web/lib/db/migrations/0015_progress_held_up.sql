@@ -1,0 +1,1 @@
+ALTER TABLE "broadly"."progress_states" ADD COLUMN "held_up" jsonb;

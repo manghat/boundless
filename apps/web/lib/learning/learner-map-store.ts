@@ -2,12 +2,16 @@
  * Loads a learner's map snapshot and stores what the one writer produced.
  * Takes the database handle (or a transaction) so callers choose the scope.
  */
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { conceptEdges, factChains, learnerConcepts, learnerFacts, learningEvents, outcomeConcepts } from "@/lib/db/schema";
+import { conceptEdges, factChains, learnerConcepts, learnerFacts, learningEvents, outcomeConcepts, outcomes, progressStates } from "@/lib/db/schema";
 import type * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapFact, type MapSource } from "./learner-map";
+import { writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapConceptEdge, type MapFact, type MapSource } from "./learner-map";
+import type { AcceptanceWrite, GoalProgress, LearnerMapView } from "./learner-map-read";
+
+/** The event that keeps a goal's accepted progress as outcome history (the cutover writes it too). */
+export const GOAL_PROGRESS_EVENT = "GoalProgressKept";
 
 export type MapDb = PgDatabase<PgQueryResultHKT, typeof schema, any>;
 
@@ -115,4 +119,75 @@ export async function writeToLearnerMap(db: MapDb, learnerId: string, source: Ma
     await storeLearnerMapWrite(tx, learnerId, write, outcomeId);
     return write;
   });
+}
+
+/** Everything the read side needs of one learner's map: concepts, edges, every link of their outcomes, Progress State. */
+export async function loadLearnerMapView(db: MapDb, learnerId: string): Promise<LearnerMapView> {
+  const [concepts, edges, links, progress, outs] = await Promise.all([
+    db.select().from(learnerConcepts).where(eq(learnerConcepts.learnerId, learnerId)),
+    db.select().from(conceptEdges).where(eq(conceptEdges.learnerId, learnerId)),
+    db
+      .select({ link: outcomeConcepts })
+      .from(outcomeConcepts)
+      .innerJoin(outcomes, eq(outcomes.id, outcomeConcepts.outcomeId))
+      .where(eq(outcomes.learnerId, learnerId))
+      .orderBy(asc(outcomeConcepts.createdAt), asc(outcomeConcepts.id)),
+    db.select().from(progressStates).where(eq(progressStates.learnerId, learnerId)),
+    db.select({ id: outcomes.id, label: outcomes.label }).from(outcomes).where(eq(outcomes.learnerId, learnerId)),
+  ]);
+  return {
+    concepts: concepts.map((c) => ({ id: c.id, key: c.key, label: c.label, definition: c.definition, source: c.source as MapConcept["source"] })),
+    edges: edges.map((e) => ({ id: e.id, fromConceptId: e.fromConceptId, toConceptId: e.toConceptId, type: e.type, source: e.source as MapConceptEdge["source"] })),
+    links: links.map(({ link: l }) => ({
+      id: l.id,
+      outcomeId: l.outcomeId,
+      conceptId: l.conceptId,
+      role: l.role,
+      coverage: l.coverage,
+      wording: l.wording,
+      bloom: l.bloom,
+      attachmentId: l.attachmentId,
+    })),
+    progress: progress.map((p) => ({
+      conceptId: p.conceptId,
+      state: p.state,
+      evidenceIds: p.evidenceIds,
+      updatedAt: p.updatedAt.toISOString(),
+      outcomeId: p.outcomeId,
+      ...(p.heldUp ? { heldUp: p.heldUp } : {}),
+    })),
+    outcomes: outs,
+  };
+}
+
+/** The goal's latest accepted progress per outcome, kept as outcome history. */
+export async function loadGoalProgress(db: MapDb, learnerId: string, outcomeIds: string[]): Promise<Map<string, GoalProgress>> {
+  if (!outcomeIds.length) return new Map();
+  const rows = await db
+    .select({ outcomeId: learningEvents.outcomeId, payload: learningEvents.payload })
+    .from(learningEvents)
+    .where(and(eq(learningEvents.learnerId, learnerId), eq(learningEvents.type, GOAL_PROGRESS_EVENT), inArray(learningEvents.outcomeId, outcomeIds)))
+    // One transaction stamps its events alike, so the acceptance time breaks the tie.
+    .orderBy(asc(learningEvents.createdAt), sql`${learningEvents.payload}->>'updatedAt'`);
+  const out = new Map<string, GoalProgress>();
+  for (const r of rows) {
+    const p = r.payload as Partial<GoalProgress>;
+    if (!r.outcomeId || !p.nodeId || !p.state) continue;
+    out.set(r.outcomeId, { nodeId: p.nodeId, state: p.state, evidenceIds: p.evidenceIds ?? [], updatedAt: p.updatedAt ?? "" });
+  }
+  return out;
+}
+
+/** Store an accepted offer: Progress State per concept (the current state, so a reopen lowers it), and the goal as outcome history. */
+export async function storeAcceptance(db: MapDb, learnerId: string, outcomeId: string, write: Pick<AcceptanceWrite, "concepts" | "goal">) {
+  for (const p of write.concepts) {
+    const values = { state: p.state, evidenceIds: p.evidenceIds, outcomeId: p.outcomeId, heldUp: p.heldUp ?? null, updatedAt: new Date(p.updatedAt) };
+    await db
+      .insert(progressStates)
+      .values({ id: newId("pst"), learnerId, conceptId: p.conceptId, ...values })
+      .onConflictDoUpdate({ target: [progressStates.learnerId, progressStates.conceptId], set: values });
+  }
+  if (write.goal) {
+    await db.insert(learningEvents).values({ id: newId("evt"), learnerId, outcomeId, type: GOAL_PROGRESS_EVENT, payload: { outcomeId, ...write.goal } });
+  }
 }

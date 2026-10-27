@@ -1,13 +1,14 @@
 /**
- * Pure Concept Ledger logic. No IO — safe to use on server and client.
+ * Pure logic over what the learner holds (engaged or demonstrated concepts,
+ * from Progress State). No IO — safe to use on server and client.
  *
- * The ledger is how progress carries across outcomes: one entry per concept
- * id, holding the furthest state the learner accepted and where they reached
- * it. Progress matches by id only — the plan prompt asks the model to reuse
- * ledger ids, so code never guesses whether two labels mean the same thing.
- * The one looser match is the calibration pre-fill, which only suggests.
+ * The Concept Ledger table retired with the one Learning Map; `LedgerEntry`
+ * stays as the shape the cutover reads it in. Held concepts match by id
+ * only — the plan prompt asks the model to reuse their ids, so code never
+ * guesses whether two labels mean the same thing. The one looser match is
+ * the calibration pre-fill, which only suggests.
  */
-import type { Calibration, LedgerState, MapNode, MapProgress, OutcomePlan, ProgressState, ResourceConcept } from "./schemas";
+import type { Calibration, LedgerState, OutcomePlan, ResourceConcept } from "./schemas";
 
 export type LedgerEntry = {
   conceptId: string;
@@ -21,66 +22,6 @@ export type LedgerEntry = {
 
 const LEDGER_RANK: Record<LedgerState, number> = { engaged: 1, demonstrated: 2 };
 
-function isLedgerState(state: ProgressState): state is LedgerState {
-  return state === "engaged" || state === "demonstrated";
-}
-
-/**
- * The ledger entries an outcome's accepted progress produces. Only engaged and
- * demonstrated nodes count, never the goal (it is the outcome itself). Progress
- * carried over from another outcome keeps pointing at where it was shown.
- */
-export function ledgerEntriesFor(outcome: { id: string; nodes: MapNode[]; progress: MapProgress }, onlyNodeIds?: string[]): LedgerEntry[] {
-  const only = onlyNodeIds ? new Set(onlyNodeIds) : null;
-  return outcome.nodes.flatMap((node) => {
-    const p = outcome.progress[node.id];
-    if (node.role === "goal" || !p || !isLedgerState(p.state) || (only && !only.has(node.id))) return [];
-    return [
-      {
-        conceptId: node.id,
-        label: node.label,
-        state: p.state,
-        evidenceIds: p.evidenceIds,
-        outcomeId: p.carriedFrom?.outcomeId ?? outcome.id,
-        reachedAt: p.updatedAt,
-      },
-    ];
-  });
-}
-
-/**
- * Fold a new entry into what the ledger already holds. A further state wins
- * outright; at the same state the original origin stays and evidence
- * accumulates. Returns null when the ledger would not change.
- */
-export function mergeLedgerEntry(prev: LedgerEntry | undefined, next: LedgerEntry): LedgerEntry | null {
-  if (!prev) return next;
-  if (LEDGER_RANK[next.state] > LEDGER_RANK[prev.state]) return next;
-  if (LEDGER_RANK[next.state] < LEDGER_RANK[prev.state]) return null;
-  const evidenceIds = [...new Set([...prev.evidenceIds, ...next.evidenceIds])];
-  if (evidenceIds.length === prev.evidenceIds.length) return null;
-  return { ...prev, evidenceIds };
-}
-
-export type LedgerOffer = LedgerEntry & { outcomeLabel: string };
-
-/**
- * A carry-over offer for one node: the concept was demonstrated in another
- * outcome and is not yet demonstrated here. The learner decides; nothing
- * moves on its own.
- */
-export function carryOverOffer(input: {
-  node: MapNode;
-  state: ProgressState;
-  outcomeId: string;
-  ledger: LedgerOffer[];
-}): LedgerOffer | null {
-  if (input.node.role === "goal" || input.state === "demonstrated") return null;
-  const entry = input.ledger.find((e) => e.conceptId === input.node.id);
-  if (!entry || entry.state !== "demonstrated" || entry.outcomeId === input.outcomeId) return null;
-  return entry;
-}
-
 export type PromptLedgerConcept = { id: string; label: string; state: LedgerState };
 
 /**
@@ -89,7 +30,7 @@ export type PromptLedgerConcept = { id: string; label: string; state: LedgerStat
  * this outcome's map are left out (the map lists them); demonstrated ones
  * always stay, because the planner treats them as known.
  */
-export function ledgerConceptsForPrompt(ledger: LedgerEntry[], existingNodeIds: string[], limit = 40): PromptLedgerConcept[] {
+export function ledgerConceptsForPrompt(ledger: Pick<LedgerEntry, "conceptId" | "label" | "state" | "reachedAt">[], existingNodeIds: string[], limit = 40): PromptLedgerConcept[] {
   const existing = new Set(existingNodeIds);
   return ledger
     .filter((e) => e.state === "demonstrated" || !existing.has(e.conceptId))
@@ -112,8 +53,8 @@ export function withoutKnownGaps(plan: OutcomePlan, ledger: Pick<LedgerEntry, "c
   return { ...plan, gaps, queue };
 }
 
-/** What the client needs of a ledger entry to suggest a familiarity. */
-export type LedgerConcept = Pick<LedgerOffer, "conceptId" | "label" | "state" | "outcomeLabel">;
+/** What the client needs of a held concept to suggest a familiarity. */
+export type LedgerConcept = Pick<LedgerEntry, "conceptId" | "label" | "state"> & { outcomeLabel: string | null };
 
 export type FamiliaritySuggestion = { familiarity: Calibration["familiarity"]; reason: string };
 
@@ -155,9 +96,10 @@ export function familiaritySuggestion(concepts: readonly Pick<ResourceConcept, "
 
   const verb = familiarity === "used-it" ? "shown" : "worked on";
   const where = new Set(named.map((e) => e.outcomeLabel));
+  const only = where.size === 1 ? [...where][0] : null;
   return {
     familiarity,
-    reason: `You’ve already ${verb} ${listLabels(named.map((e) => e.label))}${where.size === 1 ? ` in “${[...where][0]}”` : " in other outcomes"}, so Broadly started you here. Change it if it’s off.`,
+    reason: `You’ve already ${verb} ${listLabels(named.map((e) => e.label))}${only ? ` in “${only}”` : " in other outcomes"}, so Broadly started you here. Change it if it’s off.`,
   };
 }
 

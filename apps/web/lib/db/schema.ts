@@ -576,6 +576,8 @@ export const progressStates = broadly.table(
     evidenceIds: jsonb("evidence_ids").$type<string[]>().notNull().default([]),
     /** The outcome the learner accepted this state in, if any. */
     outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
+    /** The latest Follow-up round a demonstrated concept held up at. */
+    heldUp: jsonb("held_up").$type<{ round: number; at: string }>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

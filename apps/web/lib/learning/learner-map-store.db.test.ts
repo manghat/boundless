@@ -10,7 +10,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { samplePlan, sampleUnderstanding, sampleUnderstandingWithFacts, sampleVideoId } from "./fixtures";
-import { writeToLearnerMap } from "./learner-map-store";
+import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap } from "./learner-map-store";
+import { acceptInRegion, regionOf } from "./learner-map-read";
 
 const url = process.env.DEV_DATABASE_URL;
 const safe = Boolean(url) && url !== process.env.DATABASE_URL;
@@ -109,5 +110,59 @@ describe.skipIf(!safe)("learner map writer on the dev database", () => {
       ],
       again: 0,
     });
+  }, 60_000);
+
+  it("a concept accepted in one outcome reads as held in another that links it, and a reopen lowers it", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: { inB: unknown; afterReopen: unknown; goal: unknown } | null = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "Test", email: `${learnerId}@example.test` });
+        const [resource] = await tx
+          .insert(schema.resources)
+          .values({ id: newId("res"), learnerId, provider: "youtube", externalId: sampleVideoId, url: "https://youtu.be/x", title: "t", status: "ready", understanding: sampleUnderstanding })
+          .returning();
+        const outcome = async (label: string) => {
+          const outcomeId = newId("out");
+          await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label, calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+          const attachmentId = newId("att");
+          await tx.insert(schema.attachments).values({ id: attachmentId, outcomeId, resourceId: resource!.id, plan: samplePlan });
+          await writeToLearnerMap(tx, learnerId, { kind: "planner-link", outcomeId, attachmentId, plan: samplePlan });
+          return outcomeId;
+        };
+        const a = await outcome("A");
+        const b = await outcome("B");
+        const region = async (id: string, label: string) =>
+          regionOf(await loadLearnerMapView(tx, learnerId), { id, label, plans: [samplePlan], goalProgress: (await loadGoalProgress(tx, learnerId, [id])).get(id) });
+
+        const accept = async (to: "demonstrated" | "engaged", evidenceId: string) => {
+          const write = acceptInRegion(await region(a, "A"), {
+            outcomeId: a,
+            evidenceId,
+            at: new Date().toISOString(),
+            updates: [
+              { nodeId: "activation-bias", to },
+              { nodeId: "pixel-to-digit-forward-pass", to },
+            ],
+          });
+          await storeAcceptance(tx, learnerId, a, write);
+        };
+        await accept("demonstrated", "evd_1");
+        const inB = await region(b, "B");
+        await accept("engaged", "evd_2");
+        seen = {
+          inB: { state: inB.progress["activation-bias"]?.state, alsoIn: inB.alsoIn["activation-bias"], goal: inB.progress["pixel-to-digit-forward-pass"] },
+          afterReopen: (await region(b, "B")).progress["activation-bias"]?.state,
+          goal: (await region(a, "A")).progress["pixel-to-digit-forward-pass"]?.state,
+        };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toMatchObject({ inB: { state: "demonstrated", goal: undefined }, afterReopen: "engaged", goal: "engaged" });
+    expect((seen!.inB as { alsoIn: { label: string }[] }).alsoIn.map((o) => o.label)).toEqual(["A"]);
   }, 60_000);
 });

@@ -82,6 +82,14 @@ describe("cutover transform", () => {
     expect(w.progress[0]).toMatchObject({ state: "engaged", outcomeId: "out_a", evidenceIds: ["evd_1", "evd_reopen"] });
   });
 
+  it("keeps the round a demonstrated concept last held up at", () => {
+    const progress: MapProgress = {
+      "activation-bias": { state: "demonstrated", evidenceIds: ["evd_1", "evd_2"], updatedAt: T0, heldUp: { round: 2, at: "2026-09-20T00:00:00.000Z" } },
+    };
+    const w = cutoverLearner(legacy({ outcomes: [{ ...legacy().outcomes[0]!, progress }] }), noneExisting(), ids());
+    expect(w.progress[0]).toMatchObject({ state: "demonstrated", heldUp: { round: 2, at: "2026-09-20T00:00:00.000Z" } });
+  });
+
   it("every concept the ledger holds survives, even when no old map still names it", () => {
     const ledger = [{ conceptId: "chain-rule", label: "Chain rule", state: "demonstrated" as const, evidenceIds: ["evd_9"], outcomeId: "out_1", reachedAt: T0 }];
     const w = cutoverLearner(legacy({ ledger }), noneExisting(), ids());
