@@ -8,7 +8,7 @@
  * is kept separate so regenerating a snapshot never erases learner meaning.
  */
 import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { ConceptEdgeType, LinkCoverage, LinkRole, MapRecordSource } from "@/lib/learning/learner-map";
+import type { ConceptEdgeType, ConceptSource, LinkCoverage, LinkRole, MapRecordSource } from "@/lib/learning/learner-map";
 import type {
   AttachmentFocus,
   BloomLevel,
@@ -415,7 +415,7 @@ export const learnerConcepts = broadly.table(
     label: text("label").notNull(),
     /** Neutral statement; null when only outcome-framed wording was known. */
     definition: text("definition"),
-    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    source: jsonb("source").$type<ConceptSource>().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -580,6 +580,29 @@ export const progressStates = broadly.table(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("progress_states_learner_concept").on(t.learnerId, t.conceptId)],
+);
+
+/**
+ * When a Fact next comes back for practice: one per Fact. `round` is the
+ * spacing step it is waiting on. The cutover fills it from Follow-up rounds.
+ */
+export const factDueDates = broadly.table(
+  "fact_due_dates",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    factId: text("fact_id")
+      .notNull()
+      .references(() => learnerFacts.id, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("fact_due_dates_learner_fact").on(t.learnerId, t.factId), index("fact_due_dates_due").on(t.learnerId, t.dueAt)],
 );
 
 export type Resource = typeof resources.$inferSelect;

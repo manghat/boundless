@@ -89,7 +89,7 @@ export async function storeLearnerMapWrite(db: MapDb, learnerId: string, write: 
       )
       .onConflictDoUpdate({
         target: [outcomeConcepts.outcomeId, outcomeConcepts.conceptId],
-        set: { coverage: sql`excluded.coverage`, attachmentId: sql`excluded.attachment_id`, updatedAt: sql`now()` },
+        set: { coverage: sql`excluded.coverage`, attachmentId: sql`coalesce(excluded.attachment_id, ${outcomeConcepts.attachmentId})`, updatedAt: sql`now()` },
       });
   }
   if (write.log.length) {
@@ -102,6 +102,8 @@ export async function storeLearnerMapWrite(db: MapDb, learnerId: string, write: 
       }),
     );
   }
+  /** Resolves a concept or Fact id in the write to the id actually stored. */
+  return id;
 }
 
 /** Load, write and store one source's input to the learner's map, in one transaction. */
