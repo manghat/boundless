@@ -499,6 +499,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               heldUpIds,
               selectedId,
               onSelect: setSelectedId,
+              neighbours: data.neighbours,
             }}
             working={busy}
             stageLabel={stageLabel}
