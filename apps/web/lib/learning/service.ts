@@ -222,7 +222,9 @@ export async function saveUnderstanding(learnerId: string, resourceId: string, r
 export async function understandingWithFacts(learner: { id: string; isGuest: boolean }, resourceId: string) {
   const extract: ExtractFacts = async (resource, understanding) => {
     if (learner.isGuest) throw new LearningError(GUEST_UNPROCESSED_MESSAGE, 403, "guest-unprocessed");
-    return extractFacts(resource, understanding);
+    const result = await extractFacts(resource, understanding);
+    await recordAiCall(learner.id, "facts", result.call);
+    return result;
   };
   return ensureFacts(db, learner.id, resourceId, extract);
 }

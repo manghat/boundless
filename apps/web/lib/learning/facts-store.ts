@@ -10,18 +10,15 @@
 import { and, eq } from "drizzle-orm";
 import { learningEvents, resources, type Resource } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
+import { estimatedCostUsd, type AiCallRecord } from "./cost";
 import { needsFacts, withFacts, type FactExtraction } from "./facts";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
 import type { ResourceUnderstanding } from "./schemas";
 
 export type ExtractFacts = (
-  resource: Pick<Resource, "url" | "title" | "author" | "durationSeconds">,
+  resource: Pick<Resource, "url" | "title" | "author">,
   understanding: ResourceUnderstanding,
-) => Promise<{
-  extraction: FactExtraction;
-  usage: { inputTokens: number | null; outputTokens: number | null; cachedTokens: number | null };
-  model: string;
-}>;
+) => Promise<{ extraction: FactExtraction; call: AiCallRecord }>;
 
 /** One backfill per video at a time in this process; a second asker waits for the first. */
 const globalForFacts = globalThis as unknown as { __broadlyFactBackfills?: Map<string, Promise<void>> };
@@ -85,11 +82,11 @@ async function fill(db: MapDb, resource: Resource & { understanding: ResourceUnd
           resourceId: resource.id,
           externalId: resource.externalId,
           durationSeconds: resource.durationSeconds,
-          model: extracted.model,
           segments: next.segments.length,
           facts: next.segments.reduce((n, s) => n + (s.facts?.length ?? 0), 0),
           chains: next.segments.reduce((n, s) => n + (s.chains?.length ?? 0), 0),
-          ...extracted.usage,
+          ...extracted.call,
+          estimatedCostUsd: estimatedCostUsd({ ...extracted.call, createdAt: new Date() }),
         },
       });
     }

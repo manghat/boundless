@@ -27,6 +27,7 @@ vi.mock("@/lib/learning/service", () => {
     getResource: vi.fn(async () => ({ id: "res-1", status: "pending", understanding: null, url: "https://youtu.be/x", title: "t", author: null, durationSeconds: 1200 })),
     reuseUnderstanding: vi.fn(async () => null),
     markUnderstanding: vi.fn(async () => {}),
+    recordAiCall: vi.fn(async () => {}),
     saveUnderstanding: vi.fn(async (_l: string, _r: string, u: ResourceUnderstanding) => {
       saved.push(u);
     }),

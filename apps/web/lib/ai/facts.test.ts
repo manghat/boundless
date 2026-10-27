@@ -27,7 +27,7 @@ describe("extractFacts", () => {
   it("reports the tokens it used, so extraction cost per video can be measured", async () => {
     generatingTutor(JSON.stringify(answer));
     const result = await extractFacts(video, sampleUnderstanding);
-    expect(result.usage).toMatchObject({ inputTokens: 10, outputTokens: 10 });
-    expect(typeof result.model).toBe("string");
+    expect(result.call).toMatchObject({ inputTokens: 10, outputTokens: 10, searchQueries: 0 });
+    expect(typeof result.call.model).toBe("string");
   });
 });

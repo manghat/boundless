@@ -25,8 +25,7 @@ class Rollback extends Error {}
 const stand_in = () =>
   vi.fn<ExtractFacts>(async () => ({
     extraction: { segments: Object.entries(sampleFacts).map(([index, s]) => ({ index: Number(index), ...s })) },
-    usage: { inputTokens: 300_000, outputTokens: 2_000, cachedTokens: 0 },
-    model: "stand-in",
+    call: { model: "gemini-3.8-flash", inputTokens: 100_000, cachedInputTokens: 0, outputTokens: 2_000, searchQueries: 0 },
   }));
 
 /** Run `body` in a rolled-back transaction with a learner who imported the sample video before Facts existed. */
@@ -89,7 +88,7 @@ describe.skipIf(!safe)("lazy Facts for an old understanding, on the dev database
         .from(schema.learningEvents)
         .where(and(eq(schema.learningEvents.learnerId, learnerId), eq(schema.learningEvents.type, "FactsExtracted")));
       expect(events.map((e) => e.payload)).toEqual([
-        expect.objectContaining({ resourceId, externalId: sampleVideoId, facts: 8, chains: 2, inputTokens: 300_000, outputTokens: 2_000, model: "stand-in" }),
+        expect.objectContaining({ resourceId, externalId: sampleVideoId, facts: 8, chains: 2, inputTokens: 100_000, outputTokens: 2_000, model: "gemini-3.8-flash", estimatedCostUsd: expect.any(Number) }),
       ]);
     });
   }, 60_000);
