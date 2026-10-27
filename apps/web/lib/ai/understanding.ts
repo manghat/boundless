@@ -6,15 +6,24 @@
  * clients keep receiving the canonical numeric `ResourceUnderstanding`.
  */
 import { z } from "zod";
-import { candidateCheck, resourceSegment, resourceUnderstanding, type CandidateCheck, type ResourceUnderstanding } from "@/lib/learning/schemas";
+import { withFacts } from "@/lib/learning/facts";
+import { candidateCheck, reasoningChain, resourceFact, resourceSegment, resourceUnderstanding, type CandidateCheck, type ResourceUnderstanding } from "@/lib/learning/schemas";
 
 const clockString = z
   .string()
   .describe("Clock timestamp exactly as it appears in the video player, e.g. \"0:00\", \"4:42\", \"1:02:05\".");
 
+/** Facts and chains the model writes for one segment. Required: only old stored understandings lack them. */
+export const segmentFacts = z.object({
+  facts: z.array(resourceFact).describe("The Facts this segment establishes, 0-5. Empty for intros, outros, sponsors and asides."),
+  chains: z
+    .array(reasoningChain)
+    .describe("Reasoning the segment walks through: premises ⇒ conclusion, over Fact ids from this resource. Empty when it only states things."),
+});
+
 export const modelUnderstanding = resourceUnderstanding.extend({
   segments: z
-    .array(resourceSegment.extend({ start: clockString, end: clockString }))
+    .array(resourceSegment.extend({ start: clockString, end: clockString, ...segmentFacts.shape }))
     .describe("Contiguous, non-overlapping segments covering the full resource, 45s-4min each."),
 });
 export type ModelUnderstanding = z.infer<typeof modelUnderstanding>;
@@ -38,13 +47,12 @@ export function clockToSeconds(clock: string): number {
   return parts.reduce((acc, p) => acc * 60 + Number(p), 0);
 }
 
+/** Seconds for clock strings, and only Facts under the video's own concepts (with chains over Facts it kept). */
 export function toCanonicalUnderstanding(u: ModelUnderstanding): ResourceUnderstanding {
-  return {
-    ...u,
-    segments: u.segments
-      .map((s) => ({ ...s, start: clockToSeconds(s.start), end: clockToSeconds(s.end) }))
-      .filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end)),
-  };
+  const segments = u.segments
+    .map((s) => ({ ...s, start: clockToSeconds(s.start), end: clockToSeconds(s.end) }))
+    .filter((s) => Number.isFinite(s.start) && Number.isFinite(s.end));
+  return withFacts({ ...u, segments }, { segments: segments.map((s, index) => ({ index, facts: s.facts, chains: s.chains })) });
 }
 
 const TIME_FIELD = /"(start|end)"(\s*:\s*)"([0-9:]*)"/g;

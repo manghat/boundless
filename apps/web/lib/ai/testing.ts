@@ -25,9 +25,12 @@ export function useTestTutor(model: MockLanguageModelV4 | null): Tutor | null {
   return t;
 }
 
-/** Install a mock tutor built from raw AI SDK mock options. */
+/**
+ * Install a mock tutor built from raw AI SDK mock options. Like Gemini, it
+ * takes file URLs (YouTube videos) as they are, so tests never download them.
+ */
 export function mockTutor(options: MockOptions) {
-  const model = new MockLanguageModelV4(options);
+  const model = new MockLanguageModelV4({ supportedUrls: { "*/*": [/^https?:\/\//] }, ...options });
   return { model, tutor: useTestTutor(model)! };
 }
 

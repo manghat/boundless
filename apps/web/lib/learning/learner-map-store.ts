@@ -4,21 +4,26 @@
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { conceptEdges, learnerConcepts, learningEvents, outcomeConcepts } from "@/lib/db/schema";
+import { conceptEdges, factChains, learnerConcepts, learnerFacts, learningEvents, outcomeConcepts } from "@/lib/db/schema";
 import type * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapSource } from "./learner-map";
+import { writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapFact, type MapSource } from "./learner-map";
 
 export type MapDb = PgDatabase<PgQueryResultHKT, typeof schema, any>;
 
 /** The parts of the learner's map a source can touch: every concept, and the outcome's links. */
 export async function loadLearnerMap(db: MapDb, learnerId: string, outcomeId?: string): Promise<LearnerMapSnapshot> {
   const concepts = await db.select().from(learnerConcepts).where(eq(learnerConcepts.learnerId, learnerId));
+  const facts = await db.select().from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId));
   const links = outcomeId ? await db.select().from(outcomeConcepts).where(eq(outcomeConcepts.outcomeId, outcomeId)) : [];
   return {
-    concepts: concepts.map((c) => ({ id: c.id, key: c.key, label: c.label, definition: c.definition, source: c.source })),
+    // Stored sources are typed by the writer that made them.
+    concepts: concepts.map((c) => ({ id: c.id, key: c.key, label: c.label, definition: c.definition, source: c.source as MapConcept["source"] })),
     // The writer only reads edges to avoid duplicates, which the unique index already guards.
     edges: [],
+    facts: facts.map((f) => ({ id: f.id, key: f.key, conceptId: f.conceptId, statement: f.statement, source: f.source as MapFact["source"] })),
+    // Chains are only written alongside a Fact the write adds, so the writer never reads them.
+    chains: [],
     links: links.map((l) => ({
       id: l.id,
       outcomeId: l.outcomeId,
@@ -58,6 +63,23 @@ export async function storeLearnerMapWrite(db: MapDb, learnerId: string, write: 
       .values(write.edges.map((e) => ({ id: e.id, learnerId, fromConceptId: id(e.fromConceptId), toConceptId: id(e.toConceptId), type: e.type, source: e.source })))
       .onConflictDoNothing();
   }
+  if (write.facts.length) {
+    await db
+      .insert(learnerFacts)
+      .values(write.facts.map((f) => ({ id: f.id, learnerId, conceptId: id(f.conceptId), key: f.key, statement: f.statement, source: f.source })))
+      .onConflictDoNothing({ target: [learnerFacts.learnerId, learnerFacts.key] });
+    const stored = await db
+      .select({ id: learnerFacts.id, key: learnerFacts.key })
+      .from(learnerFacts)
+      .where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.key, write.facts.map((f) => f.key))));
+    const byKey = new Map(stored.map((s) => [s.key, s.id]));
+    for (const f of write.facts) idFor.set(f.id, byKey.get(f.key) ?? f.id);
+  }
+  if (write.chains.length) {
+    await db.insert(factChains).values(
+      write.chains.map((c) => ({ id: c.id, learnerId, conclusionFactId: id(c.conclusionFactId), premiseFactIds: c.premiseFactIds.map(id), source: c.source })),
+    );
+  }
   if (write.links.length) {
     // A link that already exists only ever improves its coverage; role and wording stay.
     await db
@@ -74,7 +96,8 @@ export async function storeLearnerMapWrite(db: MapDb, learnerId: string, write: 
     await db.insert(learningEvents).values(
       write.log.map((e) => {
         const payload: Record<string, unknown> = { ...e };
-        for (const k of ["conceptId", "fromConceptId", "toConceptId"] as const) if (typeof payload[k] === "string") payload[k] = id(payload[k] as string);
+        for (const k of ["conceptId", "fromConceptId", "toConceptId", "factId", "conclusionFactId"] as const) if (typeof payload[k] === "string") payload[k] = id(payload[k] as string);
+        if (Array.isArray(payload.premiseFactIds)) payload.premiseFactIds = (payload.premiseFactIds as string[]).map(id);
         return { id: newId("evt"), learnerId, outcomeId: "outcomeId" in e ? e.outcomeId : (outcomeId ?? null), type: e.type, payload };
       }),
     );

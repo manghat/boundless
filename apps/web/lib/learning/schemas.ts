@@ -53,6 +53,21 @@ export const resourceConcept = z.object({
 });
 export type ResourceConcept = z.infer<typeof resourceConcept>;
 
+/** A Fact: one single true statement a segment establishes, under one of the resource's concepts. */
+export const resourceFact = z.object({
+  id: z.string().describe("Stable kebab-case slug, unique across the whole resource, e.g. 'sigmoid-squashes-into-zero-one'."),
+  conceptId: z.string().describe("The id from `concepts` this Fact belongs to."),
+  statement: z.string().describe("One plain, self-contained true sentence, as the video establishes it. No hedging, no 'the video says'."),
+});
+export type ResourceFact = z.infer<typeof resourceFact>;
+
+/** A reasoning chain: these premise Facts, taken together, give the conclusion Fact. */
+export const reasoningChain = z.object({
+  premises: z.array(z.string()).describe("Fact ids from this resource that together lead to the conclusion. One to four."),
+  conclusion: z.string().describe("The Fact id the premises lead to. Never one of the premises."),
+});
+export type ReasoningChain = z.infer<typeof reasoningChain>;
+
 export const resourceSegment = z.object({
   start: z.number().describe("Start time in whole seconds."),
   end: z.number().describe("End time in whole seconds."),
@@ -64,6 +79,12 @@ export const resourceSegment = z.object({
     .string()
     .nullable()
     .describe("What is visually shown that the audio alone would miss (diagram, code, animation, demo). Null if talking-head."),
+  /** Absent on understandings from before Facts existed; they gain them lazily (see `lib/learning/facts.ts`). */
+  facts: z.array(resourceFact).optional().describe("The Facts this segment establishes, 0-5. Empty for intros, outros and asides."),
+  chains: z
+    .array(reasoningChain)
+    .optional()
+    .describe("Reasoning the segment walks through: premises ⇒ conclusion, over Fact ids. Empty when it only states things."),
 });
 export type ResourceSegment = z.infer<typeof resourceSegment>;
 

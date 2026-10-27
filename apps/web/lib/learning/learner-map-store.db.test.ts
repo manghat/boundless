@@ -9,7 +9,7 @@ import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { samplePlan, sampleUnderstanding, sampleVideoId } from "./fixtures";
+import { samplePlan, sampleUnderstanding, sampleUnderstandingWithFacts, sampleVideoId } from "./fixtures";
 import { writeToLearnerMap } from "./learner-map-store";
 
 const url = process.env.DEV_DATABASE_URL;
@@ -67,5 +67,47 @@ describe.skipIf(!safe)("learner map writer on the dev database", () => {
 
     // 10 video concepts + 4 the plan alone names; 6 prerequisite/part-of edges; 8 non-goal plan nodes.
     expect(seen).toEqual({ concepts: 14, edges: 6, links: 8, events: 14 + 6 + 8, again: 0 });
+  }, 60_000);
+
+  it("a video whose understanding gains Facts stores them under its concepts, joined by chains, and a rerun adds nothing", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: { facts: number; chains: string[]; again: number } | null = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "Test", email: `${learnerId}@example.test` });
+        const [resource] = await tx
+          .insert(schema.resources)
+          .values({ id: newId("res"), learnerId, provider: "youtube", externalId: sampleVideoId, url: "https://youtu.be/x", title: "t", status: "ready", understanding: sampleUnderstanding })
+          .returning();
+        const video = { kind: "video-understanding" as const, resourceId: resource!.id, externalId: sampleVideoId, understanding: sampleUnderstanding };
+        await writeToLearnerMap(tx, learnerId, video);
+        await writeToLearnerMap(tx, learnerId, { ...video, understanding: sampleUnderstandingWithFacts });
+        const again = await writeToLearnerMap(tx, learnerId, { ...video, understanding: sampleUnderstandingWithFacts });
+
+        const facts = await tx.select().from(schema.learnerFacts).where(eq(schema.learnerFacts.learnerId, learnerId));
+        const chains = await tx.select().from(schema.factChains).where(eq(schema.factChains.learnerId, learnerId));
+        const concepts = new Set((await tx.select().from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId))).map((c) => c.id));
+        const slug = new Map(facts.map((f) => [f.id, f.key.split("/")[1]]));
+        expect(facts.every((f) => concepts.has(f.conceptId))).toBe(true);
+        seen = {
+          facts: facts.length,
+          chains: chains.map((c) => `${c.premiseFactIds.map((p) => slug.get(p)).join(" + ")} ⇒ ${slug.get(c.conclusionFactId)}`).sort(),
+          again: again.facts.length + again.chains.length + again.log.length,
+        };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual({
+      facts: 8,
+      chains: [
+        "activation-is-sigmoid-of-sum-plus-bias ⇒ layer-transition-is-sigma-wa-plus-b",
+        "weighted-sum-can-be-any-number + sigmoid-squashes-into-zero-one ⇒ activation-is-sigmoid-of-sum-plus-bias",
+      ],
+      again: 0,
+    });
   }, 60_000);
 });
