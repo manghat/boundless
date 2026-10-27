@@ -11,7 +11,7 @@ import { ArrowRight, Check, Lightbulb, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { MODE_HINT, MODE_LABEL, OUTCOMES, VERDICT_WORDS, labelOf, type Problem } from "./content";
-import { creditMove, teachableMoment, type Answer, type Gut, type SessionApi } from "./session";
+import { creditMove, evidenceOf, teachableMoment, type Answer, type Gut, type SessionApi } from "./session";
 import { useVoice } from "./voice";
 
 export type Ctx = {
@@ -21,6 +21,8 @@ export type Ctx = {
   /** Enter moves on by itself after a verdict (#155's flow) rather than waiting for the learner */
   auto: boolean;
   onExit: () => void;
+  /** where the learner came from, so the session reads in context */
+  origin: { eyebrow: string; line: string; back: string };
 };
 
 export function Kbd({ children }: { children: React.ReactNode }) {
@@ -457,6 +459,8 @@ export function ProblemView({
             )}
           </p>
 
+          <EvidenceNote p={p} a={a} />
+
           {!locked && (!ctx.auto || api.pos === api.problems.length - 1) && !api.waiting && (
             <div className="pt-1">
               <Button size="lg" onClick={api.actions.next}>
@@ -501,6 +505,43 @@ export function CloseView({ ctx }: { ctx: Ctx }) {
           <Check className="size-3" /> Practice never moves a concept's state by itself.
         </span>
       </div>
+    </div>
+  );
+}
+
+/** What this answer wrote on its fact (#153.13): tucked away, opened only if the learner wants to look. */
+function EvidenceNote({ p, a }: { p: Problem; a: Answer }) {
+  const [open, setOpen] = useState(false);
+  const e = evidenceOf(p, a);
+  if (!e) return null;
+  const rows: [string, string][] = [
+    ["fact", e.fact],
+    ["mode", e.mode],
+    ["verdict", e.verdict],
+    ["gut check", e.gut ?? "—"],
+    ["hint rung", String(e.hintRung)],
+    ["recent", e.recent ? "yes" : "no"],
+    ["came to mind unprompted", e.cameToMindUnprompted ? "yes" : "no"],
+    ["wrong idea", e.misconception ?? "—"],
+  ];
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="text-caption text-ink-faint underline-offset-2 hover:text-ink-soft hover:underline">
+        {open ? "Hide what this wrote" : "What this wrote"}
+      </button>
+      {open && (
+        <div className="mt-2 animate-rise rounded-[var(--radius-control)] bg-paper-sunk p-3">
+          <p className="mb-2 text-caption text-ink-faint">One note on this fact, kept for scheduling. Only you can see it.</p>
+          <dl className="grid grid-cols-[10rem_1fr] gap-x-3 gap-y-0.5 font-mono text-caption">
+            {rows.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-ink-faint">{k}</dt>
+                <dd className="text-ink-soft">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
     </div>
   );
 }

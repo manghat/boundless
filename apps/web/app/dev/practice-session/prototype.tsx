@@ -6,11 +6,11 @@
  * ?entry=desk|video|goal|map|fresh picks where practice is offered. The
  * floating bar is the prototype's, not the design's.
  */
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { planSession, type Scope } from "./content";
+import { OUTCOMES, labelOf, planSession, type Scope } from "./content";
 import { ENTRIES, EntryScreen, PlanningFrame, type EntryKind } from "./entries";
 import type { Ctx } from "./parts";
 import { useSession } from "./session";
@@ -46,14 +46,33 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
   );
 }
 
+function originOf(entry: EntryKind, s: Scope): Ctx["origin"] {
+  switch (entry) {
+    case "desk":
+      return {
+        eyebrow: "From your desk",
+        line: s.kind === "concepts" ? `Worth revisiting · ${s.ids.map(labelOf).join(", ")}` : "Worth revisiting · a mix across Attention, Backpropagation and Profit & loss",
+        back: "Back to your desk",
+      };
+    case "video":
+      return { eyebrow: "After watching", line: `“${OUTCOMES.backprop.source}” · ${OUTCOMES.backprop.short}`, back: "Back to the outcome" };
+    case "goal":
+      return { eyebrow: "After teaching", line: "Softmax · a few problems across this part of the map", back: "Back to the outcome" };
+    case "map":
+      return { eyebrow: "From your map", line: `You picked ${s.kind === "concepts" ? s.ids.map(labelOf).join(", ") : ""}`, back: "Back to the map" };
+    case "fresh":
+      return { eyebrow: "Straight to practice", line: `${OUTCOMES.attention.short} · nothing taught yet, so we mapped the region first`, back: "Back to the outcome" };
+  }
+}
+
 type Opts = { voice: "live" | "mock"; thinkAloud: boolean; pace: Pace };
 
 /** A running session. Mounted per start, so switching variant keeps your place. */
-function Session({ scope, variantIdx, opts, evOpen, onExit }: { scope: Scope; variantIdx: number; opts: Opts; evOpen: boolean; onExit: () => void }) {
+function Session({ scope, origin, variantIdx, opts, onExit }: { scope: Scope; origin: Ctx["origin"]; variantIdx: number; opts: Opts; onExit: () => void }) {
   const problems = useMemo(() => planSession(scope), [scope]);
   const auto = opts.pace === "variant" ? VARIANTS[variantIdx]!.auto : opts.pace === "auto";
   const api = useSession(problems, auto);
-  const ctx: Ctx = { api, voice: opts.voice, thinkAloud: opts.thinkAloud, auto, onExit };
+  const ctx: Ctx = { api, voice: opts.voice, thinkAloud: opts.thinkAloud, auto, onExit, origin };
   const last = api.pos === problems.length - 1;
 
   // Auto-follow (#155's flow): after a verdict the next problem arrives by itself, except at the end and while a contrast question waits.
@@ -115,34 +134,6 @@ function Session({ scope, variantIdx, opts, evOpen, onExit }: { scope: Scope; va
   return (
     <>
       <Cur ctx={ctx} scope={scope} />
-      {evOpen && (
-        <aside aria-label="Evidence written" className="fixed right-3 top-16 z-40 max-h-[70vh] w-72 space-y-2 overflow-y-auto rounded-2xl border border-ink/20 bg-paper-raised p-3 shadow-[var(--shadow-float)]">
-          <p className="text-ui font-medium">Behind the scenes · prototype only</p>
-          <p className="text-caption text-ink-faint">One entry per fact per answer (#153.13). None of this is shown to the learner.</p>
-          {api.evidence.length === 0 && <p className="text-small text-ink-soft">Nothing yet. Answer a problem.</p>}
-          {api.evidence.map((e, i) => (
-            <dl key={i} className="grid grid-cols-[5.5rem_1fr] gap-x-2 rounded-md bg-paper-sunk p-2 font-mono text-caption">
-              {(
-                [
-                  ["fact", e.fact],
-                  ["mode", e.mode],
-                  ["verdict", e.verdict],
-                  ["gut check", e.gut ?? "—"],
-                  ["hint rung", String(e.hintRung)],
-                  ["recent", e.recent ? "yes" : "no"],
-                  ["unprompted", e.cameToMindUnprompted ? "yes" : "no"],
-                  ["wrong idea", e.misconception ?? "—"],
-                ] as const
-              ).map(([k, v]) => (
-                <div key={k} className="contents">
-                  <dt className="text-ink-faint">{k}</dt>
-                  <dd className="break-words text-ink-soft">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          ))}
-        </aside>
-      )}
     </>
   );
 }
@@ -155,10 +146,12 @@ function Inner() {
   const entry = ((ENTRIES.find((e) => e.key === sp.get("entry"))?.key ?? "desk") as EntryKind);
   const [opts, setOpts] = useState<Opts>({ voice: "live", thinkAloud: true, pace: "variant" });
   const [open, setOpen] = useState(false);
-  const [evOpen, setEvOpen] = useState(false);
+  const [origin, setOrigin] = useState<Ctx["origin"]>({ eyebrow: "", line: "", back: "Leave for now" });
   const [stage, setStage] = useState<"entry" | "planning" | "session">("entry");
   const [scope, setScope] = useState<Scope>({ kind: "desk" });
   const [run, setRun] = useState(0);
+  const entryRef = useRef(entry);
+  entryRef.current = entry;
 
   const url = useCallback((v: string, e: string) => `?variant=${v}&entry=${e}`, []);
   const go = useCallback((to: number) => router.replace(url(VARIANTS[(to + VARIANTS.length) % VARIANTS.length]!.key, entry), { scroll: false }), [router, url, entry]);
@@ -178,6 +171,7 @@ function Inner() {
   // Enter on an entry screen takes its primary offer.
   const start = useCallback((s: Scope, o?: { plan?: boolean }) => {
     setScope(s);
+    setOrigin(originOf(entryRef.current, s));
     setRun((r) => r + 1);
     setStage(o?.plan ? "planning" : "session");
     window.scrollTo({ top: 0 });
@@ -208,7 +202,7 @@ function Inner() {
     <>
       {stage === "entry" && <EntryScreen key={entry} kind={entry} onStart={start} />}
       {stage === "planning" && <PlanningFrame onDone={() => setStage("session")} />}
-      {stage === "session" && <Session key={run} scope={scope} variantIdx={idx} opts={opts} evOpen={evOpen} onExit={exit} />}
+      {stage === "session" && <Session key={run} scope={scope} origin={origin} variantIdx={idx} opts={opts} onExit={exit} />}
 
       <div className="fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-3">
         {open && (
@@ -231,7 +225,6 @@ function Inner() {
             <Seg label="The pause between problems" value={opts.pace} onChange={(v) => set("pace", v)} options={[{ value: "variant", label: "Per variant" }, { value: "learner", label: "The learner's (Enter)" }, { value: "auto", label: "Follows by itself (#155)" }]} />
             <Seg label="Think out loud (listening starts with each problem)" value={opts.thinkAloud ? "on" : "off"} onChange={(v) => set("thinkAloud", v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
             <Seg label="Voice button" value={opts.voice} onChange={(v) => set("voice", v)} options={[{ value: "live", label: "Live (Gemini token)" }, { value: "mock", label: "Mock" }]} />
-            <Seg label="Evidence written (prototype's view)" value={evOpen ? "on" : "off"} onChange={(v) => setEvOpen(v === "on")} options={[{ value: "off", label: "Hidden" }, { value: "on", label: "Show" }]} />
             <div className="flex items-center justify-between gap-3 border-t border-rule-soft pt-3">
               <p className="text-caption text-ink-faint">Tips: pick a wrong option, “I don't know”, or “Sure” on a miss. For the open ones, try saying only half the chain. Press H for a hint.</p>
               <button className="h-7 shrink-0 rounded-md border border-rule px-2.5 text-small hover:border-ink-faint" onClick={() => setStage("entry")}>

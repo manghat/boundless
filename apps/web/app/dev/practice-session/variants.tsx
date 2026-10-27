@@ -20,6 +20,16 @@ type Props = { ctx: Ctx; scope: Scope };
 
 const outcomesOf = (ctx: Ctx): OutcomeId[] => [...new Set(ctx.api.problems.map((p) => p.outcome))];
 
+/** Where the learner came from, above the first problem. */
+function Origin({ ctx }: { ctx: Ctx }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-rule-soft pb-3">
+      <p className="eyebrow">{ctx.origin.eyebrow}</p>
+      <p className="text-small text-ink-soft">{ctx.origin.line}</p>
+    </div>
+  );
+}
+
 function Header({ ctx, scope }: Props) {
   return (
     <header className="mx-auto flex h-14 max-w-[88rem] items-center gap-4 px-5 sm:px-8">
@@ -27,7 +37,7 @@ function Header({ ctx, scope }: Props) {
       <span className="eyebrow hidden sm:inline">Practice · {scopeLabel(scope)}</span>
       <div className="flex-1" />
       <button type="button" onClick={ctx.onExit} className="inline-flex items-center gap-1 text-small text-ink-soft hover:text-ink">
-        <X className="size-3.5" /> Leave for now
+        <X className="size-3.5" /> {ctx.origin.back}
       </button>
       <ThemeToggle />
     </header>
@@ -46,6 +56,7 @@ export function VariantA({ ctx, scope }: Props) {
       <Header ctx={ctx} scope={scope} />
       <main className="mx-auto max-w-2xl px-5 pt-6 sm:px-8">
         {/* anonymous dots: where you are, never how you're doing */}
+        <Origin ctx={ctx} />
         <ol className="mb-8 flex items-center gap-2" aria-label={`Problem ${Math.min(api.pos + 1, api.problems.length)} of ${api.problems.length}`}>
           {api.problems.map((q, i) => (
             <li key={q.id} aria-hidden className={cn("h-1.5 rounded-full transition-all duration-500", i < api.pos ? "w-6 bg-ink-faint/50" : i === api.pos ? "w-10 bg-ink" : "w-6 bg-rule")} />
@@ -89,6 +100,7 @@ export function VariantB({ ctx, scope }: Props) {
         </nav>
 
         <div className="space-y-10">
+          <Origin ctx={ctx} />
           {shown.map((q, i) => {
             const past = i < api.pos;
             return (
@@ -158,6 +170,7 @@ export function VariantC({ ctx, scope }: Props) {
           </div>
         </section>
         <section aria-label="Practice problem" className="pb-6">
+          <Origin ctx={ctx} />
           {p ? <ProblemView key={p.id} ctx={ctx} p={p} locked={false} /> : <CloseView ctx={ctx} />}
         </section>
       </main>
