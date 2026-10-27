@@ -68,8 +68,8 @@ import {
   type FollowUpResult,
 } from "./follow-ups";
 import { addCoverage } from "./map";
-import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
-import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerMapView, type OutcomeRegion } from "./learner-map-read";
+import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
+import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
@@ -708,6 +708,11 @@ export async function acceptProgress(
   });
   await recordEvent(learnerId, "ProgressUpdateAccepted", { evidenceId, updates }, outcome.id);
   return write.progress;
+}
+
+/** Every region of the learner's one Learning Map at once, for the whole-map view and the Desk glimpse. */
+export async function getWholeMap(learnerId: string): Promise<WholeMap> {
+  return wholeMapOf(await loadWholeMapSnapshot(db, learnerId));
 }
 
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */

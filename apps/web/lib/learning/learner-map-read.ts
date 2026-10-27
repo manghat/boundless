@@ -285,3 +285,180 @@ export function acceptInRegion(region: OutcomeRegion, input: Acceptance): Accept
 
   return { progress, concepts: [...changed.values()], goal };
 }
+
+// ---------------------------------------------------------------------------
+// The whole map: every region at once, read through reasoning
+// ---------------------------------------------------------------------------
+
+/** What the whole map needs of a Fact and a reasoning chain. */
+export type WholeMapFact = { id: string; conceptId: string; statement: string };
+export type WholeMapChain = { id: string; premiseFactIds: string[]; conclusionFactId: string };
+
+/**
+ * How many steps of reasoning stand beneath each concept: the height of the
+ * Pillars lens. Read from the chains seen at the concept level — a chain's
+ * conclusion concept rests on the concepts its premises sit in. A root is a
+ * concept nothing among `conceptIds` derives. Concepts that support each other
+ * stand on equal footing, and reasoning among one concept's own Facts never
+ * raises it.
+ */
+export function reasoningDepth(
+  conceptIds: string[],
+  facts: Pick<WholeMapFact, "id" | "conceptId">[],
+  chains: Pick<WholeMapChain, "premiseFactIds" | "conclusionFactId">[],
+): Record<string, number> {
+  const here = new Set(conceptIds);
+  const conceptOf = new Map(facts.filter((f) => here.has(f.conceptId)).map((f) => [f.id, f.conceptId]));
+  const beneath = new Map<string, Set<string>>(conceptIds.map((id) => [id, new Set()]));
+  for (const ch of chains) {
+    const to = conceptOf.get(ch.conclusionFactId);
+    if (!to) continue;
+    for (const p of ch.premiseFactIds) {
+      const from = conceptOf.get(p);
+      if (from && from !== to) beneath.get(to)!.add(from);
+    }
+  }
+
+  // Concepts that support each other (a cycle) form one group and share a height.
+  // Tarjan numbers each group only after every group beneath it.
+  const group = new Map<string, number>();
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  let next = 0;
+  let groups = 0;
+  const visit = (v: string) => {
+    index.set(v, next);
+    low.set(v, next++);
+    stack.push(v);
+    onStack.add(v);
+    for (const w of beneath.get(v)!) {
+      if (!index.has(w)) {
+        visit(w);
+        low.set(v, Math.min(low.get(v)!, low.get(w)!));
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!));
+    }
+    if (low.get(v) !== index.get(v)) return;
+    let w: string;
+    do {
+      w = stack.pop()!;
+      onStack.delete(w);
+      group.set(w, groups);
+    } while (w !== v);
+    groups++;
+  };
+  for (const id of conceptIds) if (!index.has(id)) visit(id);
+
+  const members = new Map<number, string[]>();
+  for (const [id, g] of group) members.set(g, [...(members.get(g) ?? []), id]);
+  const height = new Map<number, number>();
+  for (let g = 0; g < groups; g++) {
+    let h = 0;
+    for (const id of members.get(g)!) {
+      for (const under of beneath.get(id)!) {
+        const ug = group.get(under)!;
+        if (ug !== g) h = Math.max(h, height.get(ug)! + 1);
+      }
+    }
+    height.set(g, h);
+  }
+  return Object.fromEntries(conceptIds.map((id) => [id, height.get(group.get(id)!)!]));
+}
+
+/** The learner's map with its Facts and chains: what the whole-map view reads. */
+export type WholeMapSnapshot = LearnerMapView & { facts: WholeMapFact[]; chains: WholeMapChain[] };
+
+export type WholeMapConcept = {
+  id: string;
+  key: string;
+  label: string;
+  /** The outcomes whose region holds it, in the learner's outcome order. More than one = shared. */
+  outcomeIds: string[];
+  state: ProgressState;
+  /** Steps of reasoning beneath it; 0 = a root. */
+  depth: number;
+  factIds: string[];
+};
+
+/** A chain seen from the concept level: which concepts its premises sit in, and where it concludes. */
+export type WholeMapChainView = WholeMapChain & {
+  /** Concepts holding its premises, other than the conclusion's own. */
+  premiseConceptIds: string[];
+  conclusionConceptId: string;
+  /** A premise sits in a concept that shares no outcome with the conclusion. */
+  crossOutcome: boolean;
+};
+
+export type WholeMap = {
+  outcomes: { id: string; label: string }[];
+  concepts: WholeMapConcept[];
+  facts: WholeMapFact[];
+  chains: WholeMapChainView[];
+  /** How many height levels the Pillars need: the deepest concept + 1, or 0 for an empty map. */
+  levels: number;
+};
+
+/** Every region at once: each concept linked to an outcome, once, with its height and the reasoning between them. */
+export function wholeMapOf(snapshot: WholeMapSnapshot): WholeMap {
+  const order = new Map(snapshot.outcomes.map((o, i) => [o.id, i]));
+  const outcomesOf = new Map<string, string[]>();
+  for (const l of snapshot.links) if (order.has(l.outcomeId)) outcomesOf.set(l.conceptId, [...new Set([...(outcomesOf.get(l.conceptId) ?? []), l.outcomeId])]);
+  const linked = snapshot.concepts.filter((c) => outcomesOf.has(c.id));
+  const ids = new Set(linked.map((c) => c.id));
+
+  const facts = snapshot.facts.filter((f) => ids.has(f.conceptId));
+  const conceptOf = new Map(facts.map((f) => [f.id, f.conceptId]));
+  const chains: WholeMapChainView[] = snapshot.chains.flatMap((ch) => {
+    const conclusionConceptId = conceptOf.get(ch.conclusionFactId);
+    if (!conclusionConceptId || !ch.premiseFactIds.length || !ch.premiseFactIds.every((p) => conceptOf.has(p))) return [];
+    const premiseConceptIds = [...new Set(ch.premiseFactIds.map((p) => conceptOf.get(p)!))].filter((c) => c !== conclusionConceptId);
+    const theirs = new Set(outcomesOf.get(conclusionConceptId));
+    const crossOutcome = premiseConceptIds.some((p) => !outcomesOf.get(p)!.some((o) => theirs.has(o)));
+    return [{ ...ch, premiseConceptIds, conclusionConceptId, crossOutcome }];
+  });
+
+  const depth = reasoningDepth([...ids], facts, chains);
+  const state = new Map(snapshot.progress.map((p) => [p.conceptId, p.state]));
+  const concepts = linked.map((c) => ({
+    id: c.id,
+    key: c.key,
+    label: c.label,
+    outcomeIds: outcomesOf.get(c.id)!.sort((a, b) => order.get(a)! - order.get(b)!),
+    state: state.get(c.id) ?? ("not-yet" as const),
+    depth: depth[c.id]!,
+    factIds: facts.filter((f) => f.conceptId === c.id).map((f) => f.id),
+  }));
+  const levels = concepts.length ? Math.max(...concepts.map((c) => c.depth)) + 1 : 0;
+  return { outcomes: snapshot.outcomes, concepts, facts, chains, levels };
+}
+
+/** A chain in words: its premises and conclusion as Facts. */
+export type ChainInWords = { id: string; premises: WholeMapFact[]; conclusion: WholeMapFact };
+
+export type ConceptReasoning = {
+  facts: WholeMapFact[];
+  /** Chains concluding in one of its Facts. */
+  restsOn: ChainInWords[];
+  /** Chains that use one of its Facts to conclude something elsewhere. */
+  helpsExplain: ChainInWords[];
+  /** It and every concept its chains run through: what opens with it. */
+  concepts: string[];
+};
+
+/** A tapped concept opened into its Facts and the reasoning through them. */
+export function conceptReasoning(whole: WholeMap, conceptId: string): ConceptReasoning | null {
+  if (!whole.concepts.some((c) => c.id === conceptId)) return null;
+  const fact = new Map(whole.facts.map((f) => [f.id, f]));
+  const words = (ch: WholeMapChainView): ChainInWords => ({ id: ch.id, premises: ch.premiseFactIds.map((p) => fact.get(p)!), conclusion: fact.get(ch.conclusionFactId)! });
+  const restsOn = whole.chains.filter((ch) => ch.conclusionConceptId === conceptId);
+  const helpsExplain = whole.chains.filter((ch) => ch.conclusionConceptId !== conceptId && ch.premiseConceptIds.includes(conceptId));
+  const concepts = new Set([conceptId]);
+  for (const ch of [...restsOn, ...helpsExplain]) [ch.conclusionConceptId, ...ch.premiseConceptIds].forEach((c) => concepts.add(c));
+  return {
+    facts: whole.facts.filter((f) => f.conceptId === conceptId),
+    restsOn: restsOn.map(words),
+    helpsExplain: helpsExplain.map(words),
+    concepts: [...concepts],
+  };
+}

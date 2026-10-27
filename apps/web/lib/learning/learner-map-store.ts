@@ -8,7 +8,7 @@ import { conceptEdges, factChains, learnerConcepts, learnerFacts, learningEvents
 import type * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapConceptEdge, type MapFact, type MapSource } from "./learner-map";
-import type { AcceptanceWrite, GoalProgress, LearnerMapView } from "./learner-map-read";
+import type { AcceptanceWrite, GoalProgress, LearnerMapView, WholeMapSnapshot } from "./learner-map-read";
 
 /** The event that keeps a goal's accepted progress as outcome history (the cutover writes it too). */
 export const GOAL_PROGRESS_EVENT = "GoalProgressKept";
@@ -158,6 +158,18 @@ export async function loadLearnerMapView(db: MapDb, learnerId: string): Promise<
     })),
     outcomes: outs,
   };
+}
+
+/** The learner's map with its Facts and chains, outcomes oldest first: what the whole-map view reads. */
+export async function loadWholeMapSnapshot(db: MapDb, learnerId: string): Promise<WholeMapSnapshot> {
+  const [view, facts, chains, order] = await Promise.all([
+    loadLearnerMapView(db, learnerId),
+    db.select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId, statement: learnerFacts.statement }).from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId)).orderBy(asc(learnerFacts.createdAt), asc(learnerFacts.id)),
+    db.select({ id: factChains.id, premiseFactIds: factChains.premiseFactIds, conclusionFactId: factChains.conclusionFactId }).from(factChains).where(eq(factChains.learnerId, learnerId)).orderBy(asc(factChains.createdAt), asc(factChains.id)),
+    db.select({ id: outcomes.id }).from(outcomes).where(eq(outcomes.learnerId, learnerId)).orderBy(asc(outcomes.createdAt), asc(outcomes.id)),
+  ]);
+  const rank = new Map(order.map((o, i) => [o.id, i]));
+  return { ...view, outcomes: [...view.outcomes].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!), facts, chains };
 }
 
 /** The goal's latest accepted progress per outcome, kept as outcome history. */

@@ -155,8 +155,8 @@ describe("Workspace (server render)", () => {
     d.neighbours = [nb("matrices", "out_2", "Fit a logistic regression"), nb("dot-product", "out_2", "Fit a logistic regression"), nb("odds", "out_3", "Pass the stats exam")];
     const html = renderToString(createElement(Workspace, { data: d }));
     expect(html).toContain("3 ideas nearby in");
-    expect(html).toMatch(/href="\/o\/out_2"[^>]*>.*Fit a logistic regression.*2</);
-    expect(html).toMatch(/href="\/o\/out_3"[^>]*>.*Pass the stats exam.*1</);
+    expect(html).toMatch(/href="\/map\?outcome=out_2"[^>]*>.*Fit a logistic regression.*2</);
+    expect(html).toMatch(/href="\/map\?outcome=out_3"[^>]*>.*Pass the stats exam.*1</);
   });
 
   it("says nothing about neighbours when there are none", () => {
