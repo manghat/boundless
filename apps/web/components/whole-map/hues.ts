@@ -1,8 +1,8 @@
-/** Each outcome's hue on the whole map, by its place in the learner's outcome order. */
-const HUES = ["var(--color-living)", "var(--color-dusk)", "var(--color-ember)", "var(--color-tide)", "var(--color-rose)", "var(--color-clay)"];
+import { outcomeColor } from "@/components/map/outcome-color";
 
+/** Each outcome's colour on the whole map: the same one it wears everywhere else. */
 export function outcomeHues(outcomes: { id: string }[]): Map<string, string> {
-  return new Map(outcomes.map((o, i) => [o.id, HUES[i % HUES.length]!]));
+  return new Map(outcomes.map((o) => [o.id, outcomeColor(o.id)]));
 }
 
 /** How high an idea stands, in words. */

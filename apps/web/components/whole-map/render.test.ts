@@ -69,7 +69,7 @@ describe("WholeMapGlimpse: the Desk's miniature of the lens", () => {
     expect(html).toContain('href="/map"');
     expect(html).toContain("3 ideas");
     expect(html).toContain("2 outcomes");
-    expect(html).toContain("1 belongs to more than one");
+    expect(html).toContain("1 idea belongs to more than one");
   });
 
   it("is absent before there is anything on the map", () => {

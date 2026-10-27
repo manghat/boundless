@@ -11,10 +11,7 @@ export function outcomeColor(outcomeId: string): string {
   return PALETTE[h % PALETTE.length]!;
 }
 
-/**
- * Where a neighbour chip leads: the whole map, opened on that outcome.
- * Until the whole-map view lands (#186) it opens that outcome's own workspace.
- */
+/** Where a neighbour chip leads: the whole map, opened on that outcome. */
 export function wholeMapHref(outcomeId: string): string {
-  return `/o/${encodeURIComponent(outcomeId)}`;
+  return `/map?outcome=${encodeURIComponent(outcomeId)}`;
 }

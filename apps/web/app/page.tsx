@@ -13,7 +13,8 @@ import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
 import { remainingAllowance } from "@/lib/learning/allowance";
 import { countHeldResources } from "@/lib/learning/held";
-import { listDueFollowUps, readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
+import { getWholeMap, listDueFollowUps, readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
+import { WholeMapGlimpse } from "@/components/whole-map/whole-map-glimpse";
 import { RoomLeft } from "@/components/desk/room-left";
 import { SectionHead } from "@/components/ui/section-head";
 
@@ -23,7 +24,7 @@ export default async function HomePage() {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
 
-  const [{ outcomes, resources }, followUps, heldCount, readySamples, roomLeft, ownerAlerts] = await Promise.all([
+  const [{ outcomes, resources }, followUps, heldCount, readySamples, roomLeft, ownerAlerts, whole] = await Promise.all([
     loadLibrary(learner.id),
     listDueFollowUps(learner.id),
     countHeldResources(learner.id),
@@ -31,6 +32,7 @@ export default async function HomePage() {
     // Teaching and practice need an account, so guests aren't shown a teaching allowance.
     learner.isGuest ? Promise.resolve(null) : roomLeftFor(learner),
     learner.isOwner ? recentOwnerAlerts() : Promise.resolve([]),
+    getWholeMap(learner.id),
   ]);
   // Guests can only open what Broadly has already watched; signed-in learners see every sample as before.
   const lockedIds = learner.isGuest ? SAMPLES.filter((s) => !readySamples.includes(s.id)).map((s) => s.id) : [];
@@ -105,6 +107,7 @@ export default async function HomePage() {
               )}
             </div>
             <aside className="min-w-0 space-y-10" aria-label="More to read">
+              <WholeMapGlimpse whole={whole} />
               {outcomes.length > 0 && shelf}
               <section aria-labelledby="samples-heading">
                 <SectionHead label="Try one" className="mb-1" />
