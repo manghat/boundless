@@ -62,6 +62,7 @@ describe("the engaged offer", () => {
     progress,
     alsoIn: {},
     conceptIds: { sigmoid: "con_sigmoid", bias: "con_bias", neuron: "con_neuron" },
+    neighbours: [],
   });
   const mark = (conceptId: string, watchedAt = T1) => ({ conceptId, resourceId: "res_1", segmentIndex: 4, watchedAt });
 
