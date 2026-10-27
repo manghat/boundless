@@ -13,7 +13,7 @@ import type {
   ResourceCandidate,
   ResourceSegment,
 } from "@/lib/learning/schemas";
-import type { LedgerOffer } from "@/lib/learning/ledger";
+import type { AlsoIn } from "@/lib/learning/learner-map-read";
 import type { PlanView } from "./derive";
 import type { RunInfo } from "./plan-runner";
 
@@ -94,8 +94,8 @@ export type WorkspaceData = {
   };
   attachments: WorkspaceAttachment[];
   evidence: WorkspaceEvidence[];
-  /** Concepts demonstrated in the learner's other outcomes, offered here as carry-over. */
-  ledger: LedgerOffer[];
+  /** Concepts this outcome shares with the learner's other outcomes, by node id. */
+  alsoIn: Record<string, AlsoIn[]>;
   finds: WorkspaceFind[];
   repairs: WorkspaceRepair[];
   repairFinds: WorkspaceRepairFind[];

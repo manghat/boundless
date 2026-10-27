@@ -27,7 +27,7 @@ import {
 import { newId } from "@/lib/id";
 import { cutoverLearner, watchedKey, type CutoverExisting, type CutoverWrite, type LegacyLearner } from "./cutover";
 import type { MapFact } from "./learner-map";
-import { storeLearnerMapWrite, type MapDb } from "./learner-map-store";
+import { GOAL_PROGRESS_EVENT, storeLearnerMapWrite, type MapDb } from "./learner-map-store";
 
 const iso = (d: Date) => d.toISOString();
 
@@ -58,7 +58,7 @@ export async function loadExisting(db: MapDb, learnerId: string): Promise<Cutove
   const kept = await db
     .select({ outcomeId: learningEvents.outcomeId })
     .from(learningEvents)
-    .where(and(eq(learningEvents.learnerId, learnerId), eq(learningEvents.type, "GoalProgressKept")));
+    .where(and(eq(learningEvents.learnerId, learnerId), eq(learningEvents.type, GOAL_PROGRESS_EVENT)));
   return {
     map: {
       concepts: concepts.map((c) => ({ id: c.id, key: c.key, label: c.label, definition: c.definition, source: c.source })),
@@ -79,7 +79,7 @@ export async function storeCutover(db: MapDb, learnerId: string, write: CutoverW
   if (write.progress.length) {
     await db
       .insert(progressStates)
-      .values(write.progress.map((p) => ({ id: p.id, learnerId, conceptId: id(p.conceptId), state: p.state, evidenceIds: p.evidenceIds, outcomeId: p.outcomeId })))
+      .values(write.progress.map((p) => ({ id: p.id, learnerId, conceptId: id(p.conceptId), state: p.state, evidenceIds: p.evidenceIds, outcomeId: p.outcomeId, heldUp: p.heldUp ?? null })))
       .onConflictDoNothing({ target: [progressStates.learnerId, progressStates.conceptId] });
   }
   if (write.watched.length) {
@@ -95,7 +95,7 @@ export async function storeCutover(db: MapDb, learnerId: string, write: CutoverW
       .onConflictDoNothing({ target: [factDueDates.learnerId, factDueDates.factId] });
   }
   if (write.goalHistory.length) {
-    await db.insert(learningEvents).values(write.goalHistory.map((g) => ({ id: newId("evt"), learnerId, outcomeId: g.outcomeId, type: "GoalProgressKept", payload: g })));
+    await db.insert(learningEvents).values(write.goalHistory.map((g) => ({ id: newId("evt"), learnerId, outcomeId: g.outcomeId, type: GOAL_PROGRESS_EVENT, payload: g })));
   }
 }
 

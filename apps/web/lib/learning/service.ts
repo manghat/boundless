@@ -4,7 +4,6 @@ import {
   aiUsage,
   ownerAlerts,
   attachments,
-  conceptLedger,
   db,
   evidence,
   followUps,
@@ -16,7 +15,6 @@ import {
   resources,
   user,
   type Attachment,
-  type ConceptLedgerRow,
   type FollowUp,
   type GapFind,
   type Outcome,
@@ -58,20 +56,20 @@ import type {
   ResourceUnderstanding,
 } from "./schemas";
 import { canFind, gapTargetHash, savedCandidates, type FindStore } from "./finder";
-import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, withoutKnownGaps, type LedgerEntry, type LedgerOffer } from "./ledger";
+import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
 import {
   deskFollowUps,
   followUpsToRevive,
   followUpsToSchedule,
   laterDueAt,
-  markHeldUp,
   newlyDemonstrated,
   nextRound,
   type FollowUpResult,
 } from "./follow-ups";
-import { addCoverage, mergeMaps } from "./map";
-import { writeToLearnerMap, type MapDb } from "./learner-map-store";
+import { addCoverage } from "./map";
+import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
+import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerMapView, type OutcomeRegion } from "./learner-map-read";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
@@ -229,24 +227,17 @@ export async function understandingWithFacts(learner: { id: string; isGuest: boo
   return ensureFacts(db, learner.id, resourceId, extract);
 }
 
-/** Expand step: a video's concepts join the learner's one map, alongside the old per-outcome maps. */
-async function writeUnderstandingToMap(dbOrTx: MapDb, learnerId: string, resource: Pick<Resource, "id" | "externalId">, understanding: ResourceUnderstanding) {
-  await alongsideOldMap(() =>
-    writeToLearnerMap(dbOrTx, learnerId, { kind: "video-understanding", resourceId: resource.id, externalId: resource.externalId, understanding }),
-  );
-}
-
 /**
- * While the old per-outcome maps are still what the learner sees, a failed
- * learner-map write (say, a database not yet migrated) must never fail the
- * old path. Each write runs in its own savepoint, so a failure rolls back
- * only itself.
+ * A video's concepts, neutral definitions and Facts join the learner's one
+ * map. A failed write never fails reading the video: planning links the
+ * concepts it needs anyway, and a later read retries. It runs in its own
+ * savepoint, so a failure rolls back only itself.
  */
-async function alongsideOldMap(write: () => Promise<unknown>) {
+async function writeUnderstandingToMap(dbOrTx: MapDb, learnerId: string, resource: Pick<Resource, "id" | "externalId">, understanding: ResourceUnderstanding) {
   try {
-    await write();
+    await writeToLearnerMap(dbOrTx, learnerId, { kind: "video-understanding", resourceId: resource.id, externalId: resource.externalId, understanding });
   } catch (error) {
-    console.error("[learner-map] write failed; the old map is unaffected", error);
+    console.error("[learner-map] video understanding write failed", error);
   }
 }
 
@@ -282,15 +273,54 @@ export async function openOutcome(
   return { outcomeId, attachmentId };
 }
 
-export async function getOutcome(learnerId: string, outcomeId: string): Promise<Outcome> {
+/**
+ * An outcome as the learner sees it: its map, edges and progress are its
+ * region of the one Learning Map, read fresh every time. The old per-outcome
+ * columns stay in the row only until they retire, and nothing reads them.
+ */
+export type RegionalOutcome = Omit<Outcome, "mapNodes" | "mapEdges" | "progress"> & {
+  mapNodes: OutcomeRegion["nodes"];
+  mapEdges: OutcomeRegion["edges"];
+  progress: OutcomeRegion["progress"];
+  region: OutcomeRegion;
+};
+
+async function regionalOutcomes(learnerId: string, rows: Outcome[], view?: LearnerMapView): Promise<RegionalOutcome[]> {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const [map, plans, goals] = await Promise.all([
+    view ?? loadLearnerMapView(db, learnerId),
+    db
+      .select({ outcomeId: attachments.outcomeId, plan: attachments.plan })
+      .from(attachments)
+      .where(and(inArray(attachments.outcomeId, ids), isNotNull(attachments.plan)))
+      .orderBy(asc(attachments.createdAt), asc(attachments.id)),
+    loadGoalProgress(db, learnerId, ids),
+  ]);
+  return rows.map(({ mapNodes: _n, mapEdges: _e, progress: _p, ...o }) => {
+    const region = regionOf(map, {
+      id: o.id,
+      label: o.label,
+      plans: plans.flatMap((p) => (p.outcomeId === o.id && p.plan ? [p.plan] : [])),
+      goalProgress: goals.get(o.id) ?? null,
+    });
+    return { ...o, mapNodes: region.nodes, mapEdges: region.edges, progress: region.progress, region };
+  });
+}
+
+async function regionalOutcome(learnerId: string, row: Outcome): Promise<RegionalOutcome> {
+  return (await regionalOutcomes(learnerId, [row]))[0]!;
+}
+
+export async function getOutcome(learnerId: string, outcomeId: string): Promise<RegionalOutcome> {
   const row = await db.query.outcomes.findFirst({ where: and(eq(outcomes.id, outcomeId), eq(outcomes.learnerId, learnerId)) });
   if (!row) throw new LearningError("Outcome not found", 404);
-  return row;
+  return regionalOutcome(learnerId, row);
 }
 
 export type AttachmentWithResource = Attachment & { resource: Resource };
 
-/** The full Outcome Workspace: outcome, its attachments with resources, evidence, and the learner's Concept Ledger. */
+/** The full Outcome Workspace: outcome (with its region of the map), its attachments with resources, evidence and open repairs. */
 export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) {
   const outcome = await getOutcome(learnerId, outcomeId);
   const atts = await db
@@ -299,22 +329,20 @@ export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) 
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(eq(attachments.outcomeId, outcomeId))
     .orderBy(attachments.createdAt);
-  const [ev, ledger, openRepairs] = await Promise.all([
+  const [ev, openRepairs] = await Promise.all([
     db.query.evidence.findMany({ where: eq(evidence.outcomeId, outcomeId), orderBy: desc(evidence.createdAt) }),
-    listLedger(learnerId),
     listOpenRepairs(outcomeId),
   ]);
   return {
     outcome,
     attachments: atts.map((r) => ({ ...r.attachments, resource: r.resources })) as AttachmentWithResource[],
     evidence: ev,
-    ledger,
     repairs: openRepairs,
   };
 }
 
 export async function listOutcomes(learnerId: string) {
-  const rows = await db.query.outcomes.findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) });
+  const rows = await regionalOutcomes(learnerId, await db.query.outcomes.findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) }));
   if (!rows.length) return [];
   const atts = await db
     .select({ attachment: attachments, resource: resources })
@@ -330,16 +358,17 @@ export async function listOutcomes(learnerId: string) {
 /** Just enough to list the learner's library in the sidebar — no maps, plans or understandings. */
 export async function listLibraryNav(learnerId: string) {
   const [outcomeRows, resourceRows] = await Promise.all([
-    db
-      .select({
-        id: outcomes.id,
-        label: outcomes.label,
-        nodeCount: sql<number>`jsonb_array_length(${outcomes.mapNodes})`.mapWith(Number),
-        demonstrated: sql<boolean>`exists (select 1 from jsonb_each(${outcomes.progress}) as p where p.value->>'state' = 'demonstrated')`,
-      })
-      .from(outcomes)
-      .where(eq(outcomes.learnerId, learnerId))
-      .orderBy(desc(outcomes.updatedAt)),
+    db.query.outcomes
+      .findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) })
+      .then((rows) => regionalOutcomes(learnerId, rows))
+      .then((rows) =>
+        rows.map((o) => ({
+          id: o.id,
+          label: o.label,
+          nodeCount: o.mapNodes.length,
+          demonstrated: Object.values(o.progress).some((p) => p.state === "demonstrated"),
+        })),
+      ),
     db
       .select({ id: resources.id, title: resources.title, thumbnailUrl: resources.thumbnailUrl, externalId: resources.externalId })
       .from(resources)
@@ -358,7 +387,7 @@ export async function getAttachment(learnerId: string, attachmentId: string) {
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(and(eq(attachments.id, attachmentId), eq(outcomes.learnerId, learnerId)));
   if (!row) throw new LearningError("Attachment not found", 404);
-  return { attachment: row.attachments, outcome: row.outcomes, resource: row.resources };
+  return { attachment: row.attachments, outcome: await regionalOutcome(learnerId, row.outcomes), resource: row.resources };
 }
 
 export async function attachResource(learnerId: string, outcomeId: string, resourceId: string) {
@@ -379,20 +408,19 @@ export async function detachResource(learnerId: string, attachmentId: string) {
   await recordEvent(learnerId, "ResourceDetached", { attachmentId }, outcome.id);
 }
 
-/** Persist a generated plan and evolve the outcome's map with it. */
+/** Persist a generated plan and link its concepts into the outcome's region of the map. */
 export async function savePlan(learnerId: string, attachmentId: string, generated: OutcomePlan) {
-  const [{ attachment, outcome, resource }, ledger] = await Promise.all([getAttachment(learnerId, attachmentId), listLedger(learnerId)]);
+  const [{ attachment, outcome, resource }, held] = await Promise.all([getAttachment(learnerId, attachmentId), listHeldConcepts(learnerId)]);
   const focused = attachment.focus ? focusPlan(generated, resource.understanding?.segments ?? [], attachment.focus) : generated;
-  const plan = withoutKnownGaps(focused, ledger);
-  const merged = mergeMaps({ nodes: outcome.mapNodes, edges: outcome.mapEdges }, plan.map);
+  const plan = withoutKnownGaps(focused, held);
   await db.transaction(async (tx) => {
     await tx.update(attachments).set({ plan, planForLabel: outcome.label }).where(eq(attachments.id, attachmentId));
-    await tx.update(outcomes).set({ mapNodes: merged.nodes, mapEdges: merged.edges }).where(eq(outcomes.id, outcome.id));
-    // Expand step: the learner-wide map, alongside the old per-outcome map.
+    await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
     if (resource.understanding) await writeUnderstandingToMap(tx, learnerId, resource, resource.understanding);
-    await alongsideOldMap(() => writeToLearnerMap(tx, learnerId, { kind: "planner-link", outcomeId: outcome.id, attachmentId, plan }));
+    // The region is what the learner sees, so linking the plan's concepts fails the save if it fails.
+    await writeToLearnerMap(tx, learnerId, { kind: "planner-link", outcomeId: outcome.id, attachmentId, plan });
   });
-  await recordEvent(learnerId, "ResourceFitComputed", { attachmentId, verdict: plan.fit.verdict, nodes: merged.nodes.length }, outcome.id);
+  await recordEvent(learnerId, "ResourceFitComputed", { attachmentId, verdict: plan.fit.verdict, nodes: plan.map.nodes.length }, outcome.id);
 }
 
 export async function refineOutcome(learnerId: string, outcomeId: string, label: string) {
@@ -659,7 +687,9 @@ export async function saveEvidence(
 
 /**
  * The learner accepts some proposed map updates. Only their choice moves the
- * map. A Follow-up Challenge whose node held up also records the round it held.
+ * map: each sets that concept's current Progress State, learner-wide (so a
+ * reopen lowers it). A Follow-up Challenge whose node held up also records
+ * the round it held. Returns the region's progress once accepted.
  */
 export async function acceptProgress(
   learnerId: string,
@@ -670,103 +700,19 @@ export async function acceptProgress(
   const ev = await db.query.evidence.findFirst({ where: eq(evidence.id, evidenceId) });
   if (!ev) throw new LearningError("Evidence not found", 404);
   const outcome = await getOutcome(learnerId, ev.outcomeId);
-  const now = new Date().toISOString();
-  let progress: MapProgress = { ...outcome.progress };
-  const moved: string[] = [];
-  for (const u of updates) {
-    if (!outcome.mapNodes.some((n) => n.id === u.nodeId)) continue;
-    const prev = progress[u.nodeId];
-    progress[u.nodeId] = { state: u.to, evidenceIds: [...new Set([...(prev?.evidenceIds ?? []), evidenceId])], updatedAt: now };
-    moved.push(u.nodeId);
-  }
-  if (heldUp) progress = markHeldUp(progress, heldUp.nodeId, heldUp.round, evidenceId, now);
+  const write = acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId, at: new Date().toISOString(), updates, heldUp });
   await db.transaction(async (tx) => {
-    await commitProgress(tx, learnerId, outcome, progress, moved);
+    await storeAcceptance(tx, learnerId, outcome.id, write);
+    await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
     await tx.update(evidence).set({ acceptedAt: new Date() }).where(eq(evidence.id, evidenceId));
   });
   await recordEvent(learnerId, "ProgressUpdateAccepted", { evidenceId, updates }, outcome.id);
-  return progress;
+  return write.progress;
 }
 
-/**
- * The learner counts a concept they demonstrated in another outcome here too.
- * It moves through the same commit as accepted evidence, citing the original
- * evidence and remembering where it came from.
- */
-export async function acceptCarryOver(learnerId: string, outcomeId: string, nodeId: string) {
-  const outcome = await getOutcome(learnerId, outcomeId);
-  const node = outcome.mapNodes.find((n) => n.id === nodeId);
-  if (!node) throw new LearningError("That idea isn't on this map.", 404);
-  const offer = carryOverOffer({
-    node,
-    state: outcome.progress[nodeId]?.state ?? "not-yet",
-    outcomeId,
-    ledger: await listLedger(learnerId, [nodeId]),
-  });
-  if (!offer) throw new LearningError("There's nothing to carry over for this one.", 409);
-
-  const progress: MapProgress = {
-    ...outcome.progress,
-    [nodeId]: {
-      state: "demonstrated",
-      evidenceIds: offer.evidenceIds,
-      updatedAt: new Date().toISOString(),
-      carriedFrom: { outcomeId: offer.outcomeId, outcomeLabel: offer.outcomeLabel },
-    },
-  };
-  await db.transaction((tx) => commitProgress(tx, learnerId, outcome, progress, [nodeId]));
-  await recordEvent(learnerId, "ProgressCarriedOver", { nodeId, fromOutcomeId: offer.outcomeId, evidenceIds: offer.evidenceIds }, outcome.id);
-  return progress;
-}
-
-// ---------------------------------------------------------------------------
-// Concept Ledger
-// ---------------------------------------------------------------------------
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** Save an outcome's progress and fold the nodes that moved into the ledger, atomically. */
-async function commitProgress(tx: Tx, learnerId: string, outcome: Outcome, progress: MapProgress, moved: string[]) {
-  await tx.update(outcomes).set({ progress }).where(eq(outcomes.id, outcome.id));
-  const entries = ledgerEntriesFor({ id: outcome.id, nodes: outcome.mapNodes, progress }, moved);
-  if (!entries.length) return;
-  const rows = await tx
-    .select()
-    .from(conceptLedger)
-    .where(and(eq(conceptLedger.learnerId, learnerId), inArray(conceptLedger.conceptId, entries.map((e) => e.conceptId))));
-  const held = new Map(rows.map((r) => [r.conceptId, toLedgerEntry(r)]));
-  for (const next of entries) {
-    const merged = mergeLedgerEntry(held.get(next.conceptId), next);
-    if (!merged) continue;
-    const values = { ...merged, reachedAt: new Date(merged.reachedAt) };
-    await tx
-      .insert(conceptLedger)
-      .values({ id: newId("led"), learnerId, ...values })
-      .onConflictDoUpdate({ target: [conceptLedger.learnerId, conceptLedger.conceptId], set: values });
-  }
-}
-
-function toLedgerEntry(row: ConceptLedgerRow): LedgerEntry {
-  return {
-    conceptId: row.conceptId,
-    label: row.label,
-    state: row.state,
-    evidenceIds: row.evidenceIds,
-    outcomeId: row.outcomeId,
-    reachedAt: row.reachedAt.toISOString(),
-  };
-}
-
-/** The learner's ledger, with the name of the outcome each concept was reached in. */
-export async function listLedger(learnerId: string, conceptIds?: string[]): Promise<LedgerOffer[]> {
-  const rows = await db
-    .select({ entry: conceptLedger, outcomeLabel: outcomes.label })
-    .from(conceptLedger)
-    .innerJoin(outcomes, eq(outcomes.id, conceptLedger.outcomeId))
-    .where(and(eq(conceptLedger.learnerId, learnerId), conceptIds ? inArray(conceptLedger.conceptId, conceptIds) : undefined))
-    .orderBy(desc(conceptLedger.reachedAt))
-    .limit(200);
-  return rows.map((r) => ({ ...toLedgerEntry(r.entry), outcomeLabel: r.outcomeLabel }));
+/** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
+export async function listHeldConcepts(learnerId: string): Promise<HeldConcept[]> {
+  return heldConcepts(await loadLearnerMapView(db, learnerId));
 }
 
 // ---------------------------------------------------------------------------
@@ -778,14 +724,14 @@ async function listOpenRepairs(outcomeId: string) {
   return db.query.repairs.findMany({ where: and(eq(repairs.outcomeId, outcomeId), eq(repairs.status, "open")), orderBy: repairs.createdAt });
 }
 
-export async function getRepair(learnerId: string, repairId: string): Promise<{ repair: Repair; outcome: Outcome }> {
+export async function getRepair(learnerId: string, repairId: string): Promise<{ repair: Repair; outcome: RegionalOutcome }> {
   const [row] = await db
     .select()
     .from(repairs)
     .innerJoin(outcomes, eq(outcomes.id, repairs.outcomeId))
     .where(and(eq(repairs.id, repairId), eq(outcomes.learnerId, learnerId)));
   if (!row) throw new LearningError("We couldn't find that repair.", 404);
-  return { repair: row.repairs, outcome: row.outcomes };
+  return { repair: row.repairs, outcome: await regionalOutcome(learnerId, row.outcomes) };
 }
 
 async function clearRepairRow(learnerId: string, repair: Repair, by: RepairClearedBy, evidenceId?: string) {
@@ -934,14 +880,14 @@ export async function settleFollowUps(
   return { scheduled, settled };
 }
 
-export async function getFollowUp(learnerId: string, followUpId: string): Promise<{ followUp: FollowUp; outcome: Outcome }> {
+export async function getFollowUp(learnerId: string, followUpId: string): Promise<{ followUp: FollowUp; outcome: RegionalOutcome }> {
   const [row] = await db
     .select()
     .from(followUps)
     .innerJoin(outcomes, eq(outcomes.id, followUps.outcomeId))
     .where(and(eq(followUps.id, followUpId), eq(outcomes.learnerId, learnerId)));
   if (!row) throw new LearningError("We couldn't find that follow-up.", 404);
-  return { followUp: row.follow_ups, outcome: row.outcomes };
+  return { followUp: row.follow_ups, outcome: await regionalOutcome(learnerId, row.outcomes) };
 }
 
 /** Generate-once: the first finished transfer challenge sticks. */
@@ -953,7 +899,7 @@ export async function saveFollowUpChallenge(learnerId: string, followUpId: strin
 }
 
 /** What the learner showed about a node before, and earlier rounds' challenges, so a new one goes somewhere fresh. */
-export async function followUpBackground(followUp: FollowUp, outcome: Outcome) {
+export async function followUpBackground(followUp: FollowUp, outcome: RegionalOutcome) {
   const evidenceIds = outcome.progress[followUp.nodeId]?.evidenceIds ?? [];
   const [shown, earlier] = await Promise.all([
     evidenceIds.length ? db.query.evidence.findMany({ where: and(eq(evidence.outcomeId, outcome.id), inArray(evidence.id, evidenceIds)) }) : [],
@@ -970,16 +916,17 @@ export type DueFollowUp = { id: string; outcomeId: string; outcomeLabel: string;
 /** The learner's due follow-ups for the Desk (a gentle few). */
 export async function listDueFollowUps(learnerId: string, now = new Date()): Promise<DueFollowUp[]> {
   const rows = await db
-    .select({ followUp: followUps, outcomeLabel: outcomes.label, mapNodes: outcomes.mapNodes })
+    .select({ followUp: followUps, outcomeLabel: outcomes.label })
     .from(followUps)
     .innerJoin(outcomes, eq(outcomes.id, followUps.outcomeId))
     .where(and(eq(followUps.learnerId, learnerId), eq(followUps.status, "scheduled"), lte(followUps.dueAt, now), eq(outcomes.learnerId, learnerId)))
     .orderBy(asc(followUps.dueAt))
     .limit(12);
+  const labels = rows.length ? new Map((await loadLearnerMapView(db, learnerId)).concepts.map((c) => [c.key, c.label])) : new Map<string, string>();
   const views = rows.map((r) => ({
     ...r.followUp,
     outcomeLabel: r.outcomeLabel,
-    nodeLabel: r.mapNodes.find((n) => n.id === r.followUp.nodeId)?.label ?? null,
+    nodeLabel: labels.get(r.followUp.nodeId) ?? null,
   }));
   return deskFollowUps(views, now).map((f) => ({
     id: f.id,

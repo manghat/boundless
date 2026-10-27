@@ -17,40 +17,34 @@ const base = {
   outcomeId: "out_b",
   gap: undefined,
   challenges: [],
-  carryOver: null,
-  carriedFrom: undefined,
-  onCarryOver: async () => {},
+  alsoIn: [],
   onOpenChallenge: () => {},
   onClear: () => {},
 };
 
-describe("NodeInspector carry-over", () => {
-  it("offers to count a concept shown in another outcome", () => {
+// React separates text around interpolations with comment markers.
+const text = (html: string) => html.replaceAll("<!-- -->", "");
+
+describe("NodeInspector also-in", () => {
+  it("marks an idea shared with other outcomes, linking to each", () => {
     const html = renderToString(
       createElement(NodeInspector, {
         ...base,
-        carryOver: {
-          conceptId: "weights",
-          label: "Weights",
-          state: "demonstrated",
-          evidenceIds: ["evd_1"],
-          outcomeId: "out_a",
-          reachedAt: "2026-10-01T00:00:00.000Z",
-          outcomeLabel: "Explain one neuron",
-        },
+        alsoIn: [
+          { outcomeId: "out_a", label: "Explain one neuron" },
+          { outcomeId: "out_c", label: "Train a tiny net" },
+        ],
       }),
     );
-    // React separates text around interpolations with comment markers.
-    expect(html.replaceAll("<!-- -->", "")).toContain("You showed this in ‘Explain one neuron’. Count it here?");
-    expect(html).toContain("Count it here");
+    expect(text(html)).toContain("Also in");
+    expect(html).toContain('href="/o/out_a"');
+    expect(html).toContain('href="/o/out_c"');
+    expect(html).toContain("Train a tiny net");
   });
 
-  it("shows where accepted carry-over came from", () => {
-    const html = renderToString(
-      createElement(NodeInspector, { ...base, state: "demonstrated", carriedFrom: { outcomeId: "out_a", outcomeLabel: "Explain one neuron" } }),
-    );
-    expect(html).toContain('href="/o/out_a"');
-    expect(html).toContain("Explain one neuron");
-    expect(html).not.toContain("Count it here?");
+  it("says nothing when the idea is only in this outcome, and never offers a carry-over", () => {
+    const html = renderToString(createElement(NodeInspector, base));
+    expect(text(html)).not.toContain("Also in");
+    expect(html).not.toContain("Count it here");
   });
 });

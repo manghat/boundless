@@ -46,7 +46,7 @@ export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = [], repairF
       acceptedAt: e.acceptedAt ? e.acceptedAt.toISOString() : null,
       createdAt: e.createdAt.toISOString(),
     })),
-    ledger: ws.ledger.filter((l) => l.state === "demonstrated" && l.outcomeId !== outcome.id),
+    alsoIn: outcome.region.alsoIn,
     finds,
     repairs: ws.repairs.map((r) => {
       const node = outcome.mapNodes.find((n) => n.id === r.nodeId) ?? null;
