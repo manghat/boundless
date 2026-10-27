@@ -371,6 +371,49 @@ export function ChallengeOffers({
 }
 
 /** A gentle nudge under the ribbon at a natural pause. */
+/**
+ * After watching, Broadly may offer engaged on what was watched. Watching
+ * leaves only a watched mark; the learner decides whether it moves.
+ */
+export function EngagedOffer({
+  labels,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  labels: string[];
+  busy: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  const reduce = useReducedMotion();
+  const named = labels.length > 3 ? `${listWords(labels.slice(0, 2))} and ${labels.length - 2} more` : listWords(labels);
+  return (
+    <motion.div
+      initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+      animate={reduce ? { opacity: 1 } : { opacity: 1, height: "auto" }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className="overflow-hidden"
+    >
+      <div role="group" aria-label="Mark as engaged" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-paper-raised px-3 py-2.5">
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="text-ui text-ink-soft">You&rsquo;ve watched {named}. Following along isn&rsquo;t the same as holding it, so it&rsquo;s your call.</p>
+          <p className="display mt-0.5 text-lead leading-snug">Call {labels.length > 1 ? "them" : "it"} engaged on your map?</p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" onClick={onAccept} disabled={busy}>
+            Yes, engaged
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onDecline} disabled={busy}>
+            Not yet
+          </Button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 export function ChallengeNudge({
   offer,
   onOpen,

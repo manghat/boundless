@@ -159,7 +159,8 @@ export function heldConcepts(view: LearnerMapView): HeldConcept[] {
 
 export type Acceptance = {
   outcomeId: string;
-  evidenceId: string;
+  /** The evidence behind the offer; an engaged offer after watching has none. */
+  evidenceId?: string;
   at: string;
   updates: { nodeId: string; to: ProgressState }[];
   /** A Follow-up round the read showed a demonstrated concept held up at. */
@@ -186,7 +187,8 @@ export function acceptInRegion(region: OutcomeRegion, input: Acceptance): Accept
   const changed = new Map<string, ConceptProgress>();
   let goal: GoalProgress | null = null;
 
-  const evidenceFor = (nodeId: string) => [...new Set([...(progress[nodeId]?.evidenceIds ?? []), input.evidenceId])];
+  const added = input.evidenceId ? [input.evidenceId] : [];
+  const evidenceFor = (nodeId: string) => [...new Set([...(progress[nodeId]?.evidenceIds ?? []), ...added])];
   for (const u of input.updates) {
     if (u.nodeId === goalId) {
       goal = { nodeId: u.nodeId, state: u.to, evidenceIds: evidenceFor(u.nodeId), updatedAt: input.at };
@@ -204,7 +206,7 @@ export function acceptInRegion(region: OutcomeRegion, input: Acceptance): Accept
   const conceptId = held && region.conceptIds[held.nodeId];
   const entry = held && progress[held.nodeId];
   if (held && conceptId && entry?.state === "demonstrated") {
-    const next = { ...entry, evidenceIds: [...new Set([...entry.evidenceIds, input.evidenceId])], heldUp: { round: held.round, at: input.at } };
+    const next = { ...entry, evidenceIds: [...new Set([...entry.evidenceIds, ...added])], heldUp: { round: held.round, at: input.at } };
     progress[held.nodeId] = next;
     const prev = changed.get(held.nodeId);
     changed.set(held.nodeId, { conceptId, ...next, outcomeId: prev?.outcomeId ?? input.outcomeId });

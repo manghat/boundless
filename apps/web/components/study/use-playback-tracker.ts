@@ -4,13 +4,15 @@
  *
  * While the video plays we grow one contiguous "open" range. A seek, a stall
  * or a pause closes it. Closed ranges (plus the live one, every ~10s) are sent
- * to the playback route; on pause, tab-hide and unmount they go out via
- * sendBeacon so nothing is lost. Locally we fold the same ranges into a
+ * to the playback route; on pause they go out as a keepalive fetch (so the
+ * engaged offer comes back), on tab-hide and unmount via sendBeacon, so
+ * nothing is lost. Locally we fold the same ranges into a
  * coverage value so the ribbon fills in as you watch, with no round trip.
  */
 import { useEffect, useRef, useState } from "react";
 import { addCoverage } from "@/lib/learning/map";
 import type { CoverageRanges } from "@/lib/learning/schemas";
+import type { EngagedOfferItem } from "@/lib/learning/watching";
 import type { PlayerState } from "./use-youtube-player";
 
 type Range = [number, number];
@@ -27,8 +29,12 @@ export function usePlaybackTracker(input: {
   /** Player-reported duration; sent once if it disagrees with what we stored. */
   duration: number;
   storedDuration: number | null;
+  /** The outcome's engaged offer, as the server sees it after each flush it answers. */
+  onOffer?: (offer: EngagedOfferItem[]) => void;
 }) {
   const { attachmentId, initialCoverage, time, state, duration, storedDuration } = input;
+  const onOfferRef = useRef(input.onOffer);
+  onOfferRef.current = input.onOffer;
   const url = `/api/attachments/${attachmentId}/playback`;
 
   const [coverage, setCoverage] = useState<CoverageRanges>(initialCoverage);
@@ -63,7 +69,8 @@ export function usePlaybackTracker(input: {
     }
   };
 
-  const send = (via: "fetch" | "beacon") => {
+  /** "keepalive" survives a navigation like a beacon, but still hears the reply. */
+  const send = (via: "fetch" | "keepalive" | "beacon") => {
     const ranges = pending.current.splice(0);
     const pos = Math.round(position.current);
     if (!ranges.length && sentPosition.current === pos) return;
@@ -81,10 +88,14 @@ export function usePlaybackTracker(input: {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: payload,
-          keepalive: via === "beacon",
+          keepalive: via !== "fetch",
         });
         // Client errors won't improve on retry; server/network ones might.
         if (!res.ok && res.status >= 500) throw new Error(String(res.status));
+        if (res.ok) {
+          const reply = (await res.json().catch(() => null)) as { offer?: EngagedOfferItem[] } | null;
+          if (reply?.offer) onOfferRef.current?.(reply.offer);
+        }
       } catch {
         pending.current.unshift(...ranges);
         sentPosition.current = null;
@@ -107,7 +118,7 @@ export function usePlaybackTracker(input: {
       if (open.current) {
         close();
         setCoverage(committed.current);
-        if (state === "paused" || state === "ended") send("beacon");
+        if (state === "paused" || state === "ended") send("keepalive");
       }
       lastSample.current = null;
       return;
