@@ -2,9 +2,10 @@
 /** PROTOTYPE (throwaway) — shared bits: dots, label picking, size hook, detail card. */
 import { useEffect, useRef, useState } from "react";
 import { bodyClass, innerClass, STATE_COPY, ROLE_COPY } from "@/components/map/visual-language";
-import { CONCEPT_BY_ID, OUTCOME_BY_ID, neighbours, type Concept } from "./data";
+import { CHAINS, CONCEPT_BY_ID, FACT_BY_ID, OUTCOME_BY_ID, chainsOfConcept, neighbours, type Concept } from "./data";
 import { STATE_ORDER } from "@/components/map/visual-language";
 import type { Pt } from "./layouts";
+import { ChainLine } from "./reasoning";
 
 export function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -202,6 +203,29 @@ export function Detail({
           ))}
         </ul>
       </div>
+      {(() => {
+        const mine = (f: string) => FACT_BY_ID.get(f)!.concept === id;
+        const restsOn = chainsOfConcept(id).filter((ch) => mine(ch.conclusion));
+        const leadsTo = chainsOfConcept(id).filter((ch) => !mine(ch.conclusion));
+        return (
+          <>
+            {restsOn.length > 0 && (
+              <div className="mt-4 border-t border-rule-soft pt-3">
+                <p className="eyebrow">Rests on</p>
+                <ul className="mt-2 space-y-2.5">{restsOn.slice(0, 4).map((ch) => <ChainLine key={ch.id} chain={ch} onSelect={onSelect} />)}</ul>
+                {restsOn.length > 4 && <p className="mt-1.5 text-caption text-ink-faint">and {restsOn.length - 4} more arguments</p>}
+              </div>
+            )}
+            {leadsTo.length > 0 && (
+              <div className="mt-4 border-t border-rule-soft pt-3">
+                <p className="eyebrow">Helps explain</p>
+                <ul className="mt-2 space-y-2.5">{leadsTo.slice(0, 4).map((ch) => <ChainLine key={ch.id} chain={ch} onSelect={onSelect} />)}</ul>
+                {leadsTo.length > 4 && <p className="mt-1.5 text-caption text-ink-faint">and {leadsTo.length - 4} more</p>}
+              </div>
+            )}
+          </>
+        );
+      })()}
     </aside>
   );
 }
@@ -223,6 +247,7 @@ const CONF_WORD: Record<string, string> = { foggy: "Broadly’s still guessing",
 
 /** A quiet, read-only card for the idea under the pointer. Tapping still opens the full card. */
 export function HoverCard({ at, here, box }: { at: { id: string; x: number; y: number; r: number }; here?: string; box: { w: number; h: number } }) {
+  if (at.id.startsWith("f")) return <FactHover at={at} box={box} />;
   const c = CONCEPT_BY_ID.get(at.id)!;
   const nb = neighbours(c.id);
   const across = nb.filter((n) => !n.other.outcomes.some((o) => c.outcomes.includes(o))).length;
@@ -259,6 +284,34 @@ export function HoverCard({ at, here, box }: { at: { id: string; x: number; y: n
       </p>
       {twin && <p className="mt-1.5 text-small text-ink-soft">Looks like the same idea as <b className="font-medium text-ink">{twin.label}</b> ({OUTCOME_BY_ID.get(twin.outcomes[0]!)!.short}). Tap to decide.</p>}
       {here && c.gapIn === here && <p className="mt-1.5 text-small text-ink-soft">A gap: nothing attached to this outcome covers it yet.</p>}
+    </div>
+  );
+}
+
+function FactHover({ at, box }: { at: { id: string; x: number; y: number; r: number }; box: { w: number; h: number } }) {
+  const f = FACT_BY_ID.get(at.id)!;
+  const c = CONCEPT_BY_ID.get(f.concept)!;
+  const restsOn = CHAINS.filter((ch) => ch.conclusion === f.id);
+  const usedIn = CHAINS.filter((ch) => ch.premises.includes(f.id));
+  const W = 236;
+  const right = at.x + at.r + 12 + W <= box.w - 4;
+  const left = right ? at.x + at.r + 12 : Math.max(4, at.x - at.r - 12 - W);
+  const top = Math.min(Math.max(at.y, 90), Math.max(90, box.h - 90));
+  const first = usedIn[0];
+  return (
+    <div role="tooltip" className="animate-rise pointer-events-none absolute z-30 rounded-[var(--radius-card)] border border-rule-soft bg-paper-raised p-3 shadow-[var(--shadow-float)]" style={{ left, top, width: W, transform: "translateY(-50%)" }}>
+      <p className="eyebrow">A fact in {c.label}</p>
+      <p className="display mt-1 text-ui leading-snug font-medium">{f.text}</p>
+      <p className="mt-2 text-small leading-snug text-ink-soft">
+        {restsOn.length ? `Rests on ${restsOn.length} ${restsOn.length === 1 ? "argument" : "independent arguments"} (${restsOn.map((ch) => ch.premises.length).join(" + ")} premises).` : "Nothing else here argues for it, so it stands on its own."}
+      </p>
+      {first && (
+        <p className="mt-1 text-small leading-snug text-ink-soft">
+          Helps explain <b className="font-medium text-ink">{FACT_BY_ID.get(first.conclusion)!.text}</b>
+          {first.premises.length > 1 ? `, together with ${first.premises.length - 1} other fact${first.premises.length > 2 ? "s" : ""}` : ""}
+          {usedIn.length > 1 ? `, and ${usedIn.length - 1} more.` : "."}
+        </p>
+      )}
     </div>
   );
 }

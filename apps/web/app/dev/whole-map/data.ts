@@ -35,6 +35,9 @@ export type Concept = {
 };
 export type Confidence = "foggy" | "sketched" | "charted";
 export const CONFIDENCE_ORDER: Confidence[] = ["foggy", "sketched", "charted"];
+export type Fact = { id: string; concept: string; text: string };
+/** One argument: the premises jointly entail the conclusion. Two arguments for one conclusion are two chains. */
+export type Chain = { id: string; premises: string[]; conclusion: string };
 export type Edge = { key: string; from: string; to: string; type: RelationshipType; cross: boolean };
 
 const SHARED: [string, string[]][] = [
@@ -188,14 +191,56 @@ function build() {
     c.confidence = u < a ? "foggy" : u < b ? "sketched" : "charted";
     const n = 1 + Math.floor(r2() ** 1.4 * 7);
     const l = c.label.toLowerCase();
-    c.facts = [`What ${l} is, in one sentence`, `Why ${l} matters for ${OUTCOME_BY_ID.get(c.outcomes[0]!)!.short.toLowerCase()}`, `When ${l} breaks down`, `How ${l} follows from what came before`, `A worked case of ${l}`, `The usual slip with ${l}`, `${l[0]!.toUpperCase()}${l.slice(1)}, said another way`].slice(0, n);
+    c.facts = [`${l[0]!.toUpperCase()}${l.slice(1)} has a precise definition`, `${l[0]!.toUpperCase()}${l.slice(1)} holds under stated conditions`, `${l[0]!.toUpperCase()}${l.slice(1)} fails outside those conditions`, `${l[0]!.toUpperCase()}${l.slice(1)} follows from earlier ideas`, `A worked case shows ${l}`, `The usual slip with ${l} is avoidable`, `${l[0]!.toUpperCase()}${l.slice(1)} can be said another way`].slice(0, n);
   }
-  return { concepts, edges };
+
+  // Reasoning chains over facts: premises jointly entail a conclusion (borrowed idea: LearnHarness's chains-primary graph).
+  // Concept-level "prerequisite" is derived from these, so every prerequisite link is backed by at least one chain.
+  const r3 = rng(123);
+  const factId = (c: Concept, i: number) => `f${c.id.slice(1)}_${i}`;
+  const chains: Chain[] = [];
+  const ckeys = new Set<string>();
+  const addChain = (premises: string[], conclusion: string) => {
+    const key = [...premises].sort().join("&") + ">" + conclusion;
+    if (ckeys.has(key) || premises.includes(conclusion)) return;
+    ckeys.add(key);
+    chains.push({ id: `a${chains.length}`, premises, conclusion });
+  };
+  const pickFact = (c: Concept, early: boolean) => factId(c, Math.floor(r3() * (early ? Math.min(2, c.facts.length) : c.facts.length - Math.min(1, c.facts.length - 1)) + (early ? 0 : Math.min(1, c.facts.length - 1))));
+  const prereqTo = new Map<string, string[]>();
+  for (const e of edges) if (e.type === "prerequisite") prereqTo.set(e.to, [...(prereqTo.get(e.to) ?? []), e.from]);
+  for (const [to, froms] of prereqTo) {
+    const T = concepts[+to.slice(1)]!;
+    const pool = [...froms].sort(() => r3() - 0.5);
+    while (pool.length) {
+      const group = pool.splice(0, pool.length >= 2 && r3() < 0.5 ? 2 : 1).map((id) => concepts[+id.slice(1)]!);
+      const concl = pickFact(T, false);
+      addChain(group.map((g) => pickFact(g, true)), concl);
+      if (r3() < 0.25) addChain(group.map((g) => pickFact(g, true)), concl); // a second, independent argument
+    }
+  }
+  for (const c of concepts) {
+    if (c.facts.length >= 3 && r3() < 0.6) addChain([factId(c, 0), factId(c, 1)], factId(c, 2));
+    if (c.facts.length >= 5 && r3() < 0.4) addChain([factId(c, 2), factId(c, 3)], factId(c, 4));
+  }
+  const facts: Fact[] = concepts.flatMap((c) => c.facts.map((text, i) => ({ id: factId(c, i), concept: c.id, text })));
+  return { concepts, edges, facts, chains };
 }
 
 const built = build();
 export const CONCEPTS = built.concepts;
 export const EDGES = built.edges;
+export const FACTS = built.facts;
+export const CHAINS = built.chains;
+export const FACT_BY_ID = new Map(FACTS.map((f) => [f.id, f]));
+export const factsOf = (conceptId: string) => FACTS.filter((f) => f.concept === conceptId);
+/** A chain seen from the concept level: which concepts its premises sit in, and where it concludes. */
+export function chainConcepts(ch: Chain) {
+  const conclusion = FACT_BY_ID.get(ch.conclusion)!.concept;
+  const premises = [...new Set(ch.premises.map((f) => FACT_BY_ID.get(f)!.concept))].filter((c) => c !== conclusion);
+  return { premises, conclusion };
+}
+export const chainsOfConcept = (id: string) => CHAINS.filter((ch) => FACT_BY_ID.get(ch.conclusion)!.concept === id || ch.premises.some((f) => FACT_BY_ID.get(f)!.concept === id));
 export const CONCEPT_BY_ID = new Map(CONCEPTS.map((c) => [c.id, c]));
 export const membersOf = (outcome: string) => CONCEPTS.filter((c) => c.outcomes.includes(outcome));
 export const SHARED_COUNT = CONCEPTS.filter((c) => c.outcomes.length > 1).length;

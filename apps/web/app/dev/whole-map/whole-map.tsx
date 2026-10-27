@@ -2,7 +2,8 @@
 /** PROTOTYPE (throwaway) — the whole map: three lenses (washes / petals / threads) plus the mini used on the Desk. */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { EDGE_STYLE } from "@/components/map/visual-language";
-import { CONCEPTS, CONCEPT_BY_ID, EDGES, OUTCOMES, OUTCOME_BY_ID, STACK_PAIRS, membersOf, neighbours, type Concept } from "./data";
+import { CHAINS, CONCEPTS, CONCEPT_BY_ID, EDGES, FACT_BY_ID, OUTCOMES, OUTCOME_BY_ID, STACK_PAIRS, chainConcepts, chainsOfConcept, membersOf, neighbours, type Concept } from "./data";
+import { ChainGlyph, CROSS_CHAIN, satellite } from "./reasoning";
 import { layoutWhole, type Pt, type Variant, type WholeLayout } from "./layouts";
 import { Dot, HoverCard, pickLabels, StackLoop, useHoverCard, useSize } from "./parts";
 import { linkMode, visibleSet, type Settings } from "./settings";
@@ -71,13 +72,30 @@ function Spatial({ L, settings, vis, focus, selected, onSelect, onFocus, compact
   const hidden = useMemo(() => new Set(settings.hiddenOutcomes), [settings.hiddenOutcomes]);
   const mode = linkMode(settings, L.variant);
   const local = settings.depth > 0 && selected;
+  const rs = settings.reasoning;
+  // Tapping an idea opens it into its facts, and the ideas its chains run through open too.
+  const involved = useMemo(() => {
+    if (!rs || !selected) return null;
+    const chains = chainsOfConcept(selected).filter((ch) => {
+      const cc = chainConcepts(ch);
+      return [cc.conclusion, ...cc.premises].every((id) => vis.has(id)) && !(mode === "never" && CROSS_CHAIN.has(ch.id));
+    });
+    if (!chains.length) return null;
+    const concepts = new Set<string>([selected]);
+    for (const ch of chains) {
+      const cc = chainConcepts(ch);
+      concepts.add(cc.conclusion);
+      cc.premises.forEach((p) => concepts.add(p));
+    }
+    return { chains, concepts, facts: new Set(chains.flatMap((ch) => [ch.conclusion, ...ch.premises])) };
+  }, [rs, selected, vis, mode]);
 
-  // Focusing an outcome (or a local-graph depth) zooms to it; clearing returns to the whole.
-  const fitKey = `${focus}|${local ? selected : ""}|${settings.depth}`;
+  // Focusing an outcome (or a local-graph depth, or a tapped idea's reasoning) zooms to it; clearing returns to the whole.
+  const fitKey = `${focus}|${local ? selected : ""}|${settings.depth}|${involved ? selected : ""}`;
   const visRef = useRef(vis);
   visRef.current = vis;
   useEffect(() => {
-    const ids = local ? [...visRef.current] : focus ? membersOf(focus).map((c) => c.id) : [];
+    const ids = local ? [...visRef.current] : involved ? [...involved.concepts] : focus ? membersOf(focus).map((c) => c.id) : [];
     if (!ids.length) return setView({ k: 1, x: 0, y: 0 });
     const pts = ids.map((id) => L.pos.get(id)!);
     const x0 = Math.min(...pts.map((p) => p.x)) - L.minD;
@@ -125,6 +143,7 @@ function Spatial({ L, settings, vis, focus, selected, onSelect, onFocus, compact
   const dimOf = (id: string) => {
     const c = CONCEPT_BY_ID.get(id)!;
     if (focus) return c.outcomes.includes(focus) ? 1 : 0.14;
+    if (involved && !local) return involved.concepts.has(id) ? 1 : 0.22;
     if (nbr && !local) return nbr.has(id) ? 1 : 0.4;
     return 1;
   };
@@ -191,18 +210,43 @@ function Spatial({ L, settings, vis, focus, selected, onSelect, onFocus, compact
           )}
           <g fill="none" aria-hidden>
             {mode !== "never" &&
-              EDGES.filter((e) => e.cross && both(e.from, e.to) && (mode === "always" || e.from === selected || e.to === selected)).map((e) => {
+              EDGES.filter((e) => e.cross && both(e.from, e.to) && !(rs && e.type === "prerequisite") && (mode === "always" || e.from === selected || e.to === selected)).map((e) => {
                 const a = L.pos.get(e.from)!, b = L.pos.get(e.to)!;
                 const s = EDGE_STYLE[e.type];
                 const hot = selected && (e.from === selected || e.to === selected);
                 return <path key={e.key} d={crossPath(L, a, b)} className="stroke-ink-soft" strokeWidth={(hot ? 1.8 : 1) / Math.sqrt(view.k)} strokeDasharray={s.dash} strokeLinecap="round" opacity={crossOpacity(e.from, e.to)} style={{ transition: "opacity .4s" }} />;
               })}
             {selected &&
-              neighbours(selected).filter((n) => !n.edge.cross && both(n.edge.from, n.edge.to)).map(({ edge }) => {
+              neighbours(selected).filter((n) => !n.edge.cross && both(n.edge.from, n.edge.to) && !(rs && n.edge.type === "prerequisite")).map(({ edge }) => {
                 const s = EDGE_STYLE[edge.type];
                 return <line key={edge.key} x1={L.pos.get(edge.from)!.x} y1={L.pos.get(edge.from)!.y} x2={L.pos.get(edge.to)!.x} y2={L.pos.get(edge.to)!.y} className={s.stroke} strokeWidth={s.width / Math.sqrt(view.k)} strokeDasharray={s.dash} />;
               })}
           </g>
+          {rs && !involved && (
+            <g>
+              {CHAINS.map((ch) => {
+                const cc = chainConcepts(ch);
+                if (!cc.premises.length) return null;
+                if (![cc.conclusion, ...cc.premises].every((id) => vis.has(id))) return null;
+                const inFocus = focus && [cc.conclusion, ...cc.premises].some((id) => CONCEPT_BY_ID.get(id)!.outcomes.includes(focus));
+                const cross = CROSS_CHAIN.has(ch.id);
+                const show = inFocus ? !(cross && mode === "never") : cross && mode === "always" && !focus && !selected;
+                if (!show) return null;
+                return <ChainGlyph key={ch.id} from={cc.premises.map((p) => L.pos.get(p)!)} to={L.pos.get(cc.conclusion)!} rFrom={L.dot} rTo={L.dot} unit={1 / Math.sqrt(view.k)} opacity={inFocus ? 0.55 : 0.34} width={cross ? 1.3 : 1} />;
+              })}
+            </g>
+          )}
+          {involved && (
+            <g>
+              {[...involved.concepts].map((id) => {
+                const p = L.pos.get(id)!;
+                return <circle key={id} cx={p.x} cy={p.y} r={L.dot * 2.7} fill="none" className="stroke-ink-faint/50" strokeWidth={0.8 / Math.sqrt(view.k)} strokeDasharray={`${2 / Math.sqrt(view.k)} ${3 / Math.sqrt(view.k)}`} aria-hidden />;
+              })}
+              {involved.chains.map((ch) => (
+                <ChainGlyph key={ch.id} from={ch.premises.map((f) => satellite(f, (c) => L.pos.get(c)!, L.dot * 2.7))} to={satellite(ch.conclusion, (c) => L.pos.get(c)!, L.dot * 2.7)} rFrom={L.dot * 0.55} rTo={L.dot * 0.55} unit={1 / Math.sqrt(view.k)} className="stroke-ink-soft" width={1.4} />
+              ))}
+            </g>
+          )}
           {STACK_PAIRS.filter(([a, b]) => both(a, b)).map(([a, b]) => (
             <StackLoop key={a} a={L.pos.get(a)!} b={L.pos.get(b)!} r={L.dot} dim={dimOf(a)} />
           ))}
@@ -210,6 +254,21 @@ function Spatial({ L, settings, vis, focus, selected, onSelect, onFocus, compact
             const p = L.pos.get(c.id)!;
             return <Dot key={c.id} c={c} x={p.x} y={p.y} r={radiusOf(L, settings, c)} dim={dimOf(c.id)} selected={c.id === selected} lit={hc.h?.id === c.id} onHover={(id, el) => (panning ? hc.onHover(null) : hc.onHover(id, el))} onSelect={(id) => !justDragged.current && onSelect(id)} />;
           })}
+          {involved &&
+            [...involved.concepts].flatMap((cid) => {
+              const c = CONCEPT_BY_ID.get(cid)!;
+              return c.facts.map((_, i) => {
+                const fid = `f${cid.slice(1)}_${i}`;
+                const p = satellite(fid, (x) => L.pos.get(x)!, L.dot * 2.7);
+                const inChain = involved.facts.has(fid);
+                return (
+                  <g key={fid} style={{ cursor: "pointer" }} onClick={(e) => (e.stopPropagation(), !justDragged.current && onSelect(cid))} onPointerEnter={(e) => e.pointerType === "mouse" && hc.onHover(fid, e.currentTarget)} onPointerLeave={() => hc.onHover(null)}>
+                    <circle cx={p.x} cy={p.y} r={Math.max(L.dot * 0.55 + 3, 6) / Math.sqrt(view.k)} fill="transparent" />
+                    <circle cx={p.x} cy={p.y} r={L.dot * (hc.h?.id === fid ? 0.75 : 0.55)} fill={inChain ? OUTCOME_BY_ID.get(c.outcomes[0]!)!.color : undefined} className={inChain ? "stroke-paper" : "fill-paper-raised stroke-ink-faint"} strokeWidth={Math.max(0.6, 0.9 / Math.sqrt(view.k))} />
+                  </g>
+                );
+              });
+            })}
           {showTitles &&
             labelPos.map(({ o, x, y, anchor }) => (
               <text
@@ -305,12 +364,18 @@ function Lanes({ L, settings, vis, focus, selected, onSelect, onFocus, compact }
           });
         })}
         {mode !== "never" &&
-          EDGES.filter((e) => e.cross && both(e.from, e.to) && (mode === "always" || (sel && (e.from === sel.id || e.to === sel.id)))).map((e) => {
+          EDGES.filter((e) => e.cross && both(e.from, e.to) && !(settings.reasoning && e.type === "prerequisite") && (mode === "always" || (sel && (e.from === sel.id || e.to === sel.id)))).map((e) => {
             const a = L.pos.get(e.from)!, b = L.pos.get(e.to)!;
             const hot = sel && (e.from === sel.id || e.to === sel.id);
             return <path key={e.key} d={`M${a.x} ${a.y}Q${L.w - 2} ${(a.y + b.y) / 2} ${b.x} ${b.y}`} className={hot ? "stroke-ember-deep" : "stroke-ink-soft"} strokeWidth={hot ? 1.6 : 0.8} strokeDasharray={hot ? "4 4" : undefined} opacity={hot ? 0.85 : sel ? 0.04 : 0.2} />;
           })}
       </g>
+      {settings.reasoning && sel &&
+        chainsOfConcept(sel.id).map((ch) => {
+          const cc = chainConcepts(ch);
+          if (![cc.conclusion, ...cc.premises].every((id) => vis.has(id)) || !cc.premises.length) return null;
+          return <ChainGlyph key={ch.id} from={cc.premises.map((p) => L.pos.get(p)!)} to={L.pos.get(cc.conclusion)!} rFrom={L.dot} rTo={L.dot} unit={1} width={1.4} />;
+        })}
       {CONCEPTS.filter((c) => vis.has(c.id)).flatMap((c) =>
         c.outcomes.filter(laneOn).map((o) => {
           const p = L.place!.get(`${o}:${c.id}`)!;

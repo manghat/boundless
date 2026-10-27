@@ -13,6 +13,8 @@ export type Settings = {
   states: Record<ProgressState, boolean>;
   confidence: Record<Confidence, boolean>;
   labels: boolean;
+  /** Draw reasoning chains (premises ∧ … ⇒ conclusion) and open a tapped idea into its facts. */
+  reasoning: boolean;
   sizeByFacts: boolean;
   /** null = the lens's own default (Threads is quiet until asked; the others always show them). */
   links: LinkMode | null;
@@ -27,6 +29,7 @@ export const DEFAULTS: Settings = {
   states: { "not-yet": true, "in-view": true, engaged: true, demonstrated: true },
   confidence: { foggy: true, sketched: true, charted: true },
   labels: true,
+  reasoning: true,
   sizeByFacts: false,
   links: null,
   spacing: 1,

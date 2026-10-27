@@ -210,6 +210,10 @@ export function WholeMapPrototype() {
                     </button>
                   ))}
                 </div>
+                <label className="flex cursor-pointer items-center gap-2 text-small text-ink-soft">
+                  <input type="checkbox" checked={settings.reasoning} onChange={(e) => setSettings({ ...settings, reasoning: e.target.checked })} className="accent-[var(--color-living)]" />
+                  Reasoning
+                </label>
                 <p className="min-w-0 flex-1 text-small text-ink-faint">{v.idea}</p>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">

@@ -118,6 +118,7 @@ export function Drawer({ settings, set, lens, shown, selected, onClose }: { sett
 
         <Section title="Display">
           <Check checked={settings.labels} onChange={(labels) => patch({ labels })}>Idea labels</Check>
+          <Check checked={settings.reasoning} onChange={(reasoning) => patch({ reasoning })}>Reasoning chains and facts</Check>
           <Check checked={settings.sizeByFacts} onChange={(sizeByFacts) => patch({ sizeByFacts })}>Size ideas by how many facts they hold</Check>
           <div>
             <p className="mb-1 text-ui">Links across outcomes</p>
