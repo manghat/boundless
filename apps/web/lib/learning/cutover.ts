@@ -19,6 +19,7 @@ import { emptyLearnerMap, writeLearnerMap, type LearnerMapSnapshot, type Learner
 import type { CoverageRanges, MapNode, MapProgress, ProgressState, ResourceUnderstanding } from "./schemas";
 import type { LedgerEntry } from "./ledger";
 import { coveredFraction } from "./map";
+import { WATCHED_AT, watchedKey } from "./watching";
 
 export type LegacyLearner = {
   resources: { id: string; externalId: string; understanding: ResourceUnderstanding | null }[];
@@ -201,10 +202,7 @@ function dueDates(snapshot: LearnerMapSnapshot, waiting: Map<string, FollowUp>, 
   return out;
 }
 
-/** The share of a segment that counts as watched: the old engaged rule's 60%. */
-export const WATCHED_AT = 0.6;
-
-export const watchedKey = (m: Pick<WatchedMark, "conceptId" | "resourceId" | "segmentIndex">) => `${m.conceptId} ${m.resourceId} ${m.segmentIndex}`;
+export { WATCHED_AT, watchedKey };
 
 /** Every segment watched past the old engaged rule's share marks its concepts watched. */
 function watchedMarks(legacy: LegacyLearner, conceptFor: Map<string, MapConcept>, done: Set<string>, newId: (prefix: string) => string): WatchedMark[] {

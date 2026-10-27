@@ -80,31 +80,14 @@ export function resourceCoverage(plan: OutcomePlan, segments: ResourceSegment[],
 }
 
 /**
- * Derive each node's progress state. Learner-accepted progress always wins;
- * otherwise a node is 'engaged' once most of its teaching segments were
- * watched, 'in-view' when an attached resource covers it.
+ * Derive each node's progress state: 'in-view' when an attached resource
+ * covers it, otherwise 'not-yet', unless the learner accepted more. Watching
+ * never moves it (see watching.ts); only acceptance does.
  */
-export function deriveNodeStates(input: {
-  nodes: MapNode[];
-  progress: MapProgress;
-  attachments: { plan: OutcomePlan | null; segments: ResourceSegment[]; coverage: CoverageRanges }[];
-}): Record<string, ProgressState> {
+export function deriveNodeStates(input: { nodes: MapNode[]; progress: MapProgress }): Record<string, ProgressState> {
   const out: Record<string, ProgressState> = {};
   for (const node of input.nodes) {
     let state: ProgressState = node.coverage === "not-covered" ? "not-yet" : "in-view";
-    for (const a of input.attachments) {
-      if (!a.plan) continue;
-      const teaching = a.plan.segments.filter(
-        (s) => s.fit !== "skip" && a.segments[s.index]?.conceptIds.includes(node.id),
-      );
-      if (!teaching.length) continue;
-      const watched =
-        teaching.reduce((acc, s) => {
-          const seg = a.segments[s.index]!;
-          return acc + coveredFraction(a.coverage, seg.start, seg.end);
-        }, 0) / teaching.length;
-      if (watched >= 0.6 && STATE_RANK[state] < STATE_RANK.engaged) state = "engaged";
-    }
     const accepted = input.progress[node.id]?.state;
     if (accepted && STATE_RANK[accepted] > STATE_RANK[state]) state = accepted;
     out[node.id] = state;

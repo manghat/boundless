@@ -77,6 +77,8 @@ import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
+import { engagedOffer, type EngagedOfferItem } from "./watching";
+import { ENGAGED_OFFER_ACCEPTED, ENGAGED_OFFER_DECLINED, leaveWatchedMarks, loadEngagedOfferDeclines, loadMetFactIds, loadWatchedMarks } from "./watching-store";
 
 /**
  * All learner data access goes through here, always scoped by learnerId.
@@ -429,15 +431,64 @@ export async function refineOutcome(learnerId: string, outcomeId: string, label:
   await recordEvent(learnerId, "OutcomeRefined", { from: prev.label, to: label.trim() }, outcomeId);
 }
 
-/** Fold watched ranges (and the resume position) into an attachment in one write. */
+/**
+ * Fold watched ranges (and the resume position) into an attachment, and leave
+ * a watched mark on the concepts of each segment now watched. Never moves
+ * Progress State: the outcome's engaged offer comes back for the learner to
+ * answer.
+ */
 export async function recordPlayback(learnerId: string, attachmentId: string, ranges: [number, number][], position?: number) {
-  const { attachment } = await getAttachment(learnerId, attachmentId);
+  const { attachment, outcome, resource } = await getAttachment(learnerId, attachmentId);
   const coverage = ranges.reduce(addCoverage, attachment.coverage);
   await db
     .update(attachments)
     .set({ coverage, ...(position !== undefined ? { lastPositionSeconds: Math.round(position) } : {}) })
     .where(eq(attachments.id, attachmentId));
-  return coverage;
+  const segments = resource.understanding?.segments ?? [];
+  const marks = ranges.length ? await leaveWatchedMarks(db, learnerId, { resourceId: resource.id, segments, coverage }) : [];
+  if (marks.length) await recordEvent(learnerId, "SegmentsWatched", { resourceId: resource.id, segments: [...new Set(marks.map((m) => m.segmentIndex))] }, outcome.id);
+  return { coverage, offer: await engagedOfferIn(learnerId, outcome.region) };
+}
+
+async function engagedOfferIn(learnerId: string, region: OutcomeRegion): Promise<EngagedOfferItem[]> {
+  const [marks, declined] = await Promise.all([loadWatchedMarks(db, learnerId), loadEngagedOfferDeclines(db, learnerId)]);
+  return engagedOffer({ region, marks, declined });
+}
+
+/** What Broadly may offer to raise to engaged on this outcome, from what the learner watched. */
+export async function getEngagedOffer(learnerId: string, outcomeId: string): Promise<EngagedOfferItem[]> {
+  return engagedOfferIn(learnerId, (await getOutcome(learnerId, outcomeId)).region);
+}
+
+/**
+ * The learner answers the engaged offer for some of its concepts. Accepting
+ * raises each to engaged (no evidence; watching is the reason); "not yet"
+ * quiets the offer until they watch the concept again. Concepts no longer on
+ * offer are ignored, so this never lowers a state. Returns the region's
+ * progress and what is still on offer.
+ */
+export async function answerEngagedOffer(learnerId: string, outcomeId: string, nodeIds: string[], accept: boolean) {
+  const outcome = await getOutcome(learnerId, outcomeId);
+  const offered = new Set((await engagedOfferIn(learnerId, outcome.region)).map((o) => o.nodeId));
+  const chosen = [...new Set(nodeIds)].filter((id) => offered.has(id));
+  let progress = outcome.region.progress;
+  if (chosen.length && accept) {
+    const write = acceptInRegion(outcome.region, { outcomeId, at: new Date().toISOString(), updates: chosen.map((nodeId) => ({ nodeId, to: "engaged" as const })) });
+    await db.transaction(async (tx) => {
+      await storeAcceptance(tx, learnerId, outcomeId, write);
+      await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcomeId));
+    });
+    await recordEvent(learnerId, ENGAGED_OFFER_ACCEPTED, { conceptKeys: chosen }, outcomeId);
+    progress = write.progress;
+  } else if (chosen.length) {
+    await recordEvent(learnerId, ENGAGED_OFFER_DECLINED, { conceptKeys: chosen, at: new Date().toISOString() }, outcomeId);
+  }
+  return { progress, offer: await getEngagedOffer(learnerId, outcomeId) };
+}
+
+/** The ids of the learner's Facts met by watching, for practice to draw on. */
+export async function listMetFactIds(learnerId: string): Promise<Set<string>> {
+  return loadMetFactIds(db, learnerId);
 }
 
 // ---------------------------------------------------------------------------
