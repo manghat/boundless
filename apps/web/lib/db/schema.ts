@@ -352,7 +352,7 @@ export const learningEvents = broadly.table(
  * One Gemini request and what it used. Owners' calls are recorded too. Cost is
  * never stored: `estimatedCostUsd` in `lib/learning/cost.ts` derives it from
  * the dated price table and `createdAt`. Only the metered kinds
- * (`AiUsageKind`) count against the daily call allowance.
+ * (`METERED_KINDS` in `lib/learning/budget.ts`) draw from the daily dollar pool.
  */
 export const aiUsage = broadly.table(
   "ai_usage",
@@ -376,6 +376,23 @@ export const aiUsage = broadly.table(
     createdAt: createdAt(),
   },
   (t) => [index("ai_usage_learner_created").on(t.learnerId, t.createdAt)],
+);
+
+/**
+ * Alerts for the owner, not tied to any learner (no learner ids). `key`
+ * dedupes: one alert per kind per key, e.g. `spend` once per UTC day.
+ */
+export const ownerAlerts = broadly.table(
+  "owner_alerts",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").$type<"spend" | (string & {})>().notNull(),
+    key: text("key").notNull(),
+    message: text("message").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("owner_alerts_kind_key").on(t.kind, t.key)],
 );
 
 // ---------------------------------------------------------------------------
