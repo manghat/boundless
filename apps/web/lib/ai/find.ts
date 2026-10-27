@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import type { GoogleProviderMetadata } from "@ai-sdk/google";
 import { newId } from "@/lib/id";
 import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
-import { MODEL_IDS, models, searchTools } from "@/lib/ai/models";
+import { tutor } from "@/lib/ai/tutor";
 import { candidateCheckPrompt, findSearchPrompt } from "@/lib/ai/prompts";
 import { modelCandidateCheck, toCandidateCheck } from "@/lib/ai/understanding";
 import {
@@ -67,7 +67,7 @@ export async function findResponse(input: {
     async function check(video: FoundVideo): Promise<ResourceCandidate | null> {
       try {
         const { output } = await generateText({
-          model: models.find,
+          model: tutor().model("find"),
           output: Output.object({ schema: modelCandidateCheck }),
           providerOptions: { google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } } },
           abortSignal: AbortSignal.timeout(120_000),
@@ -91,8 +91,8 @@ export async function findResponse(input: {
 
     async function* run(): AsyncGenerator<string> {
       const search = await generateText({
-        model: models.find,
-        tools: searchTools,
+        model: tutor().model("find"),
+        tools: tutor().searchTools,
         providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
         prompt: findSearchPrompt({ ...context, avoid }),
       });
@@ -111,7 +111,7 @@ export async function findResponse(input: {
         )
         .slice(0, CHECK_LIMIT);
 
-      yield* findStream({ searchedFor, videos, model: MODEL_IDS.find, check, store: input.store });
+      yield* findStream({ searchedFor, videos, model: tutor().modelId("find"), check, store: input.store });
     }
 
     // The run is saved as it streams; nothing is left to do once it ends.
