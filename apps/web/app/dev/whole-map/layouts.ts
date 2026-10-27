@@ -1,10 +1,10 @@
 /** PROTOTYPE (throwaway) — deterministic layouts for the three whole-map variants and the workspace. */
-import { CONCEPTS, CONCEPT_BY_ID, EDGES, OUTCOMES, STACK_PAIRS, membersOf, type Concept } from "./data";
+import { CHAINS, CONCEPTS, CONCEPT_BY_ID, EDGES, OUTCOMES, STACK_PAIRS, chainConcepts, membersOf, type Concept } from "./data";
 
 export type Variant = "A" | "B" | "C";
 export type Pt = { x: number; y: number };
 export const VARIANTS: { key: Variant; name: string; idea: string }[] = [
-  { key: "A", name: "Washes", idea: "Outcomes are soft pools of colour on one canvas; shared ideas sit where the pools overlap." },
+  { key: "A", name: "Pillars", idea: "Each outcome is a pillar that builds upward from its roots; an idea sits above the ideas its reasoning rests on, and shared ideas stand between pillars." },
   { key: "B", name: "Petals", idea: "Outcomes are petals of one flower; the more outcomes an idea serves, the nearer the centre it sits." },
   { key: "C", name: "Threads", idea: "Outcomes are lanes; a shared idea sits in each lane it belongs to, joined by a thread. Quiet until asked." },
 ];
@@ -69,6 +69,9 @@ export type WholeLayout = {
   dot: number;
   minD: number;
   anchors: Map<string, Pt>;
+  /** A: the pillars, standing on one ground line. */
+  pillars?: { outcome: string; x: number; w: number; top: number; bottom: number }[];
+  levels?: number;
   /** B: the flower. */
   cx?: number;
   cy?: number;
@@ -96,63 +99,87 @@ function withStacks(bodies: Body[], pos: Map<string, Pt>, dot: number) {
   };
 }
 
+/**
+ * Inference depth: how many steps of reasoning stand beneath an idea (roots = 0). Read from the chains,
+ * as LearnHarness's depth layout does; ideas no chain touches fall back to their role in the outcome.
+ */
+const ROLE_DEPTH = { prerequisite: 0, core: 1, supporting: 2, "next-level": 3, goal: 0 } as const;
+export const DEPTH = (() => {
+  const under = new Map<string, string[]>();
+  const touched = new Set<string>();
+  for (const ch of CHAINS) {
+    const cc = chainConcepts(ch);
+    if (!cc.premises.length) continue;
+    touched.add(cc.conclusion);
+    cc.premises.forEach((x) => touched.add(x));
+    under.set(cc.conclusion, [...(under.get(cc.conclusion) ?? []), ...cc.premises]);
+  }
+  const memo = new Map<string, number>();
+  const walking = new Set<string>();
+  const depth = (id: string): number => {
+    const m = memo.get(id);
+    if (m != null) return m;
+    if (walking.has(id)) return 0; // a cycle: mutual support reads as equal footing
+    walking.add(id);
+    let d = 0;
+    for (const x of under.get(id) ?? []) d = Math.max(d, depth(x) + 1);
+    walking.delete(id);
+    memo.set(id, d);
+    return d;
+  };
+  const out = new Map<string, number>();
+  for (const c of CONCEPTS) {
+    const d = touched.has(c.id) ? depth(c.id) : ROLE_DEPTH[c.role[c.outcomes[0]!]!];
+    out.set(c.id, Math.min(d, 7));
+  }
+  return out;
+})();
+export const PILLAR_ORDER = ["au", "df", "nn", "st", "ab"];
+
 export type ForceOpts = { spacing: number; pull: number };
 export function layoutWhole(variant: Variant, w: number, h: number, force: ForceOpts = { spacing: 1, pull: 0 }): WholeLayout {
   w = Math.max(280, Math.round(w / 20) * 20);
   h = Math.max(240, Math.round(h / 20) * 20);
   if (variant === "C") return layoutLanes(w, h);
-  return variant === "A" ? layoutWashes(w, h, force) : layoutPetals(w, h);
+  return variant === "A" ? layoutPillars(w, h, force) : layoutPetals(w, h);
 }
 
-function layoutWashes(w: number, h: number, force: ForceOpts): WholeLayout {
-  const stretch = clamp((h / w) * 0.78, 1, 1.55);
-  const blobR = Math.min((w - 24) / 4, (h - 24) / (2 * (stretch + 1)));
-  const baseD = clamp(Math.sqrt((Math.PI * blobR * blobR * 0.6) / 55), 5.5, 26);
-  const dot = clamp(baseD * 0.3, 2.4, 7);
+function layoutPillars(w: number, h: number, force: ForceOpts): WholeLayout {
+  const m = 12;
+  const topPad = 28;
+  const bottomPad = 18;
+  const plotH = h - topPad - bottomPad;
+  const colW = (w - 2 * m) / PILLAR_ORDER.length;
+  const pillarW = colW * 0.84;
+  const levels = Math.max(...DEPTH.values()) + 1;
+  const stepY = plotH / levels;
+  const baseD = clamp(Math.sqrt((plotH * pillarW * 0.5) / 62), 5.5, 22);
+  const dot = clamp(baseD * 0.3, 2.4, 6.5);
   const minD = baseD * force.spacing;
-  const ring = blobR * 1.02;
-  const cx = w / 2;
-  const cy = h / 2;
-  const anchors = new Map<string, Pt>();
-  OUTCOMES.forEach((o, i) => {
-    const th = -Math.PI / 2 + (i * 2 * Math.PI) / OUTCOMES.length;
-    anchors.set(o.id, { x: cx + ring * Math.cos(th), y: cy + ring * stretch * Math.sin(th) });
+  const centre = new Map(PILLAR_ORDER.map((o, i) => [o, m + (i + 0.5) * colW]));
+  const yOf = (lvl: number) => h - bottomPad - (lvl + 0.5) * stepY;
+  const bodies: Body[] = CONCEPTS.map((c) => {
+    const xs = c.outcomes.map((o) => centre.get(o)!);
+    const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const spread = c.outcomes.length > 1 ? pillarW * 0.25 : pillarW * 0.42;
+    const tx = cx + (hash01(c.id) - 0.5) * 2 * spread;
+    const ty = yOf(DEPTH.get(c.id)!) + (hash01(c.id + "y") - 0.5) * stepY * 0.5;
+    return { id: c.id, x: tx, y: ty, tx: cx + (hash01(c.id) - 0.5) * 2 * spread, ty: yOf(DEPTH.get(c.id)!), pull: c.outcomes.length > 1 ? 1.8 : 1 };
   });
-  const bodies: Body[] = [];
-  const idx: Record<string, number> = {};
-  for (const c of CONCEPTS) {
-    let tx: number, ty: number, pull: number;
-    if (c.outcomes.length > 1) {
-      const pts = c.outcomes.map((o) => anchors.get(o)!);
-      tx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-      ty = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-      pull = 1.6;
-    } else {
-      const o = c.outcomes[0]!;
-      const n = membersOf(o).filter((m) => m.outcomes.length === 1).length;
-      const k = (idx[o] = (idx[o] ?? 0) + 1);
-      const rr = blobR * 0.8 * Math.sqrt(k / n) * Math.sqrt(force.spacing);
-      const a = anchors.get(o)!;
-      tx = a.x + rr * Math.cos(k * 2.399);
-      ty = a.y + rr * Math.sin(k * 2.399) * Math.sqrt(stretch);
-      pull = 0.7;
-    }
-    const jx = (hash01(c.id) - 0.5) * minD;
-    const jy = (hash01(c.id + "y") - 0.5) * minD;
-    bodies.push({ id: c.id, x: tx + jx, y: ty + jy, tx, ty, pull });
-  }
   const pos = new Map<string, Pt>();
-  const s = withStacks(bodies, pos, dot);
-  const at = new Map(s.live.map((b, i) => [b.id, i]));
+  const st = withStacks(bodies, pos, dot);
+  const at = new Map(st.live.map((b, i) => [b.id, i]));
   const canon = (id: string) => (twinIds(id) ? STACK_PAIRS.find(([, b]) => b === id)![0] : id);
   const pairs: [number, number][] = [];
   for (const e of EDGES) {
     const i = at.get(canon(e.from)), j = at.get(canon(e.to));
     if (i != null && j != null && i !== j) pairs.push([i, j]);
   }
-  relax(s.live, minD, 70, { x0: 14, y0: 14, x1: w - 14, y1: h - 14 }, { pairs, k: force.pull * 0.08, rest: minD * 1.6 });
-  s.finish();
-  return { variant: "A", w, h, pos, dot, minD, anchors };
+  relax(st.live, minD, 70, { x0: m + dot, y0: topPad, x1: w - m - dot, y1: h - bottomPad }, { pairs, k: force.pull * 0.08, rest: minD * 1.6 });
+  st.finish();
+  const anchors = new Map(PILLAR_ORDER.map((o) => [o, { x: centre.get(o)!, y: topPad }]));
+  const pillars = PILLAR_ORDER.map((o) => ({ outcome: o, x: centre.get(o)!, w: pillarW, top: topPad - 6, bottom: h - bottomPad + 4 }));
+  return { variant: "A", w, h, pos, dot, minD, anchors, pillars, levels };
 }
 
 function layoutPetals(w: number, h: number): WholeLayout {

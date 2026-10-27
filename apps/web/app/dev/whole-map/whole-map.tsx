@@ -48,6 +48,37 @@ function Washes({ L, focus, vis, hidden, strength = 1 }: { L: WholeLayout; focus
   );
 }
 
+/** A: pillars standing on one ground line, strongest at the roots and fading toward the edge of what you know. */
+function Pillars({ L, focus, vis, hidden, unit = 1, labels = true }: { L: WholeLayout; focus?: string | null; vis?: Set<string>; hidden?: Set<string>; unit?: number; labels?: boolean }) {
+  const gid = useId().replace(/:/g, "");
+  const ground = L.h - 14;
+  return (
+    <g aria-hidden>
+      <defs>
+        {OUTCOMES.map((o) => (
+          <linearGradient key={o.id} id={`${gid}-${o.id}`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" style={{ stopColor: o.color, stopOpacity: 0.34 }} />
+            <stop offset="100%" style={{ stopColor: o.color, stopOpacity: 0.04 }} />
+          </linearGradient>
+        ))}
+      </defs>
+      {L.pillars!.map((pl) => {
+        if (hidden?.has(pl.outcome)) return null;
+        if (vis && !membersOf(pl.outcome).some((c) => vis.has(c.id))) return null;
+        const dim = focus ? (focus === pl.outcome ? 1 : 0.3) : 1;
+        return <rect key={pl.outcome} x={pl.x - pl.w / 2} y={pl.top} width={pl.w} height={pl.bottom - pl.top} rx={pl.w * 0.2} fill={`url(#${gid}-${pl.outcome})`} opacity={dim} style={{ transition: "opacity .5s" }} />;
+      })}
+      <line x1={8} x2={L.w - 8} y1={ground} y2={ground} className="stroke-ink-faint/50" strokeWidth={1 * unit} />
+      {labels && (
+        <g className="fill-ink-faint" fontSize={9 * unit} fontFamily="var(--font-mono)">
+          <text x={10} y={ground + 11 * unit}>roots</text>
+          <text x={L.w - 10} y={ground + 11 * unit} textAnchor="end">builds upward ↑</text>
+        </g>
+      )}
+    </g>
+  );
+}
+
 function crossPath(L: WholeLayout, a: Pt, b: Pt, bundle = 0.4) {
   const mx = (a.x + b.x) / 2;
   const my = (a.y + b.y) / 2;
@@ -176,9 +207,8 @@ function Spatial({ L, settings, vis, focus, selected, onSelect, onFocus, compact
       const ang = Math.atan2(a.y - L.cy!, a.x - L.cx!);
       return { o, x: L.cx! + (L.R! + 12) * Math.cos(ang), y: L.cy! + (L.R! + 12) * Math.sin(ang), anchor: Math.cos(ang) > 0.3 ? "start" : Math.cos(ang) < -0.3 ? "end" : "middle" } as const;
     }
-    const ex = membersOf(o.id).filter((c) => c.outcomes.length === 1 && vis.has(c.id)).map((c) => L.pos.get(c.id)!);
-    const pts = ex.length ? ex : [L.anchors.get(o.id)!];
-    return { o, x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: Math.min(...pts.map((p) => p.y)) - L.minD * 1.1, anchor: "middle" } as const;
+    const pl = L.pillars!.find((x) => x.outcome === o.id)!;
+    return { o, x: pl.x, y: pl.top - 4, anchor: "middle" } as const;
   });
   const showTitles = !(L.variant === "B" && compact);
   const both = (a: string, b: string) => vis.has(a) && vis.has(b);
@@ -197,7 +227,7 @@ function Spatial({ L, settings, vis, focus, selected, onSelect, onFocus, compact
         onClick={() => !justDragged.current && (onSelect(null), focus && onFocus(null))}
       >
         <g style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, transformOrigin: "0 0", transition: panning ? "none" : "transform .7s var(--ease-out-soft)" }}>
-          <Washes L={L} focus={focus} vis={vis} hidden={hidden} />
+          {L.variant === "A" ? <Pillars L={L} focus={focus} vis={vis} hidden={hidden} unit={1 / Math.sqrt(view.k)} labels={!compact} /> : <Washes L={L} focus={focus} vis={vis} hidden={hidden} />}
           {L.variant === "B" && (
             <g aria-hidden className="fill-ink-faint" fontSize={9 / view.k} fontFamily="var(--font-mono)">
               {[{ r: 0.5, t: "in two outcomes ↓" }, { r: 0.17, t: "three" }].map((g) => (
@@ -424,6 +454,8 @@ export function MiniWhole({ variant, w = 300, h = 180 }: { variant: Variant; w?:
         L.lanes!.map((lane) => (
           <rect key={lane.outcome} x={4} y={lane.y} width={L.w - 8} height={lane.h} rx={6} fill={OUTCOME_BY_ID.get(lane.outcome)!.color} opacity={0.14} />
         ))
+      ) : variant === "A" ? (
+        <Pillars L={L} labels={false} />
       ) : (
         <Washes L={L} />
       )}

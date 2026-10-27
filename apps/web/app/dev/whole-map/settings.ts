@@ -16,7 +16,7 @@ export type Settings = {
   /** Draw reasoning chains (premises ∧ … ⇒ conclusion) and open a tapped idea into its facts. */
   reasoning: boolean;
   sizeByFacts: boolean;
-  /** null = the lens's own default (Threads is quiet until asked; the others always show them). */
+  /** null = the lens's own default (Threads is quiet until asked; Pillars and Petals always show them). */
   links: LinkMode | null;
   spacing: number;
   pull: number;

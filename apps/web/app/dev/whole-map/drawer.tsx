@@ -129,7 +129,7 @@ export function Drawer({ settings, set, lens, shown, selected, onClose }: { sett
         <Section title="Forces">
           <Slider label="Spacing" value={settings.spacing} min={0.6} max={1.6} step={0.1} onChange={(spacing) => patch({ spacing })} disabled={!forces} left="Snug" right="Airy" />
           <Slider label="Link pull" value={settings.pull} min={0} max={1} step={0.1} onChange={(pull) => patch({ pull })} disabled={!forces} left="Loose" right="Tight" />
-          {!forces && <p className="text-caption text-ink-faint">Only Washes is force-directed. {lens === "B" ? "Petals" : "Threads"} places ideas by rule, so there’s nothing to tune.</p>}
+          {!forces && <p className="text-caption text-ink-faint">Only Pillars is force-directed. {lens === "B" ? "Petals" : "Threads"} places ideas by rule, so there’s nothing to tune.</p>}
         </Section>
 
         <Section title="Depth around an idea">
