@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProgressState } from "@/lib/learning/schemas";
+import { voiceHub } from "./voice";
 import { CHECK_CHOICE, CHECK_OPEN, GOAL_ID, MAP_NODES, STOPS, VERDICT, type Stop } from "./content";
 
 export type Gut = "guessing" | "think-so" | "sure";
@@ -121,11 +122,21 @@ export function useSession(auto = false) {
           return { ...c, order };
         }),
       setHunch: (hunch: string) => setS((c) => ({ ...c, hunch })),
-      next: () => setS(advance),
+      next: () => {
+        voiceHub.commit(); // file what was said so far (the hunch box, the thinking) before moving on
+        setS(advance);
+      },
+      appendHunch: (txt: string) => setS((c) => ({ ...c, hunch: c.hunch ? `${c.hunch.replace(/\s*$/, " ")}${txt}` : txt })),
+      appendThinking: (id: "c1" | "c2", txt: string) =>
+        setS((c) => ({
+          ...c,
+          checks: { ...c.checks, [id]: { ...c.checks[id], thinking: c.checks[id].thinking ? `${c.checks[id].thinking.replace(/\s*$/, " ")}${txt}` : txt } },
+        })),
       accept: () => setS((c) => ({ ...c, accepted: true })),
       reveal: (id: "c1" | "c2") => patchCheck(id, { revealed: true }),
       patchCheck,
-      submit: (id: "c1" | "c2") =>
+      submit: (id: "c1" | "c2") => {
+        voiceHub.commit(); // whatever was said but not yet filed joins the thinking first
         setS((cur) => {
           const c = cur.checks[id];
           const j = judge(id, c);
@@ -139,7 +150,8 @@ export function useSession(auto = false) {
           };
           // Feedback, then straight on to the next question, unless a contrast question must be answered first.
           return autoRef.current && !suspected ? advance(done) : done;
-        }),
+        });
+      },
       answerContrast: (id: "c1" | "c2", broke: boolean) =>
         setS((cur) => {
           const done: Session = { ...cur, checks: { ...cur.checks, [id]: { ...cur.checks[id], contrast: broke ? "broke" : "held" } } };

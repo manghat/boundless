@@ -12,7 +12,17 @@ import { CHECK_CHOICE, CHECK_OPEN, HUNCH, NEXT, STOPS, TEACH, type Terms } from 
 import { creditMove, type Check as CheckState, type Gut, type SessionApi, type Verdict } from "./session";
 import { useVoice } from "./voice";
 
-export type Ctx = { api: SessionApi; t: Terms; voice: "live" | "mock"; /** the linear flow: no Continue buttons, Enter drives */ auto: boolean };
+export type Ctx = {
+  api: SessionApi;
+  t: Terms;
+  voice: "live" | "mock";
+  /** the linear flow: no Continue buttons, Enter drives */
+  auto: boolean;
+  /** think out loud: listening starts with each section and is filed when you move on */
+  thinkAloud: boolean;
+  /** how Gut Check is coloured */
+  gutStyle: GutStyle;
+};
 
 /** A tiny key hint on a button. */
 export function Kbd({ children }: { children: React.ReactNode }) {
@@ -86,10 +96,17 @@ const GUTS: { id: Gut; label: string }[] = [
   { id: "think-so", label: "Think so" },
   { id: "sure", label: "Sure" },
 ];
-// One ink hue, pale → deep. Never red → green, which would read as a verdict first.
-const GUT_FILL = ["bg-ink/25", "bg-ink/55", "bg-ink"];
+// #152: one hue, pale → deep, never red → green (that would read as a verdict before the verdict).
+// The styles are here to compare: plain ink, one violet hue, and a warmer multi-hue ramp.
+export type GutStyle = "ink" | "hue" | "spectrum";
+export const GUT_STYLES: Record<GutStyle, { label: string; fill: [string, string, string]; text: [string, string, string] }> = {
+  ink: { label: "Ink, pale → deep", fill: ["bg-ink/25", "bg-ink/55", "bg-ink"], text: ["text-ink-soft", "text-ink-soft", "text-ink"] },
+  hue: { label: "One hue (violet), pale → deep", fill: ["bg-dusk/25", "bg-dusk/60", "bg-dusk"], text: ["text-dusk", "text-dusk", "text-dusk"] },
+  spectrum: { label: "Three hues (clay → amber → green)", fill: ["bg-clay", "bg-ember", "bg-living"], text: ["text-ink-soft", "text-ember-deep", "text-living"] },
+};
 
-export function GutCheck({ value, onChange, disabled }: { value: Gut | null; onChange: (g: Gut | null) => void; disabled?: boolean }) {
+export function GutCheck({ value, onChange, disabled, look = "ink" }: { value: Gut | null; onChange: (g: Gut | null) => void; disabled?: boolean; look?: GutStyle }) {
+  const gs = GUT_STYLES[look];
   const idx = GUTS.findIndex((g) => g.id === value);
   const track = useRef<HTMLDivElement>(null);
   const label = useId();
@@ -144,13 +161,14 @@ export function GutCheck({ value, onChange, disabled }: { value: Gut | null; onC
         className="relative mx-3 h-8 cursor-pointer touch-none"
       >
         <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-rule" />
+        {idx > 0 && <span aria-hidden className={cn("absolute left-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full transition-[width,background] duration-300", gs.fill[idx])} style={{ width: `${idx * 50}%` }} />}
         {GUTS.map((g, i) => (
           <span key={g.id} aria-hidden className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-ink-faint bg-paper-raised" style={{ left: `${i * 50}%` }} />
         ))}
         {idx >= 0 && (
           <span
             aria-hidden
-            className={cn("absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-ink/40 shadow-[var(--shadow-lift)] transition-[left,background] duration-300 ease-[var(--ease-spring)]", GUT_FILL[idx] ?? "")}
+            className={cn("absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-ink/40 shadow-[var(--shadow-lift)] transition-[left,background] duration-300 ease-[var(--ease-spring)]", gs.fill[idx] ?? "")}
             style={{ left: `${idx * 50}%` }}
           />
         )}
@@ -161,7 +179,7 @@ export function GutCheck({ value, onChange, disabled }: { value: Gut | null; onC
             key={g.id}
             type="button"
             onClick={() => onChange(g.id)}
-            className={cn("rounded px-1 py-0.5 transition-colors", idx === i ? "font-medium text-ink" : "text-ink-faint hover:text-ink-soft")}
+            className={cn("rounded px-1 py-0.5 transition-colors", idx === i ? cn("font-medium", gs.text[i]) : "text-ink-faint hover:text-ink-soft")}
           >
             {g.label}
           </button>
@@ -175,12 +193,18 @@ export function GutCheck({ value, onChange, disabled }: { value: Gut | null; onC
 // The thinking box (voice-capable)
 // ---------------------------------------------------------------------------
 
-export function ThinkingBox({ value, onChange, vocab, voice, disabled }: { value: string; onChange: (v: string) => void; vocab: string[]; voice: "live" | "mock"; disabled?: boolean }) {
-  const valueRef = useRef(value);
+export function ThinkingBox({ value, onChange, onAppend, vocab, voice, auto, disabled }: { value: string; onChange: (v: string) => void; onAppend: (txt: string) => void; vocab: string[]; voice: "live" | "mock"; auto?: boolean; disabled?: boolean }) {
+  const v = useVoice({ vocab, mode: voice, onFinal: onAppend });
+  // Think out loud: start listening as the section appears (live voice only; never the canned mock on its own).
+  const startRef = useRef(v.start);
   useEffect(() => {
-    valueRef.current = value;
+    startRef.current = v.start;
   });
-  const v = useVoice({ vocab, mode: voice, onFinal: (txt) => onChange((valueRef.current ? valueRef.current.replace(/\s*$/, " ") : "") + txt) });
+  useEffect(() => {
+    if (auto && !disabled && voice === "live") void startRef.current({ auto: true });
+    // once per mount: a section is one listening session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const live = v.state === "listening" || v.state === "mock";
   return (
     <div>
@@ -195,7 +219,7 @@ export function ThinkingBox({ value, onChange, vocab, voice, disabled }: { value
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           rows={2}
-          placeholder="What are you weighing? Typing or talking, whatever's easier."
+          placeholder={auto && voice === "live" ? "Just think out loud — it's written here as you talk." : "What are you weighing? Typing or talking, whatever's easier."}
           className="block w-full resize-none bg-transparent px-3 pt-2.5 text-ui leading-relaxed outline-none placeholder:text-ink-faint"
         />
         {live && v.interim && <p className="px-3 pb-1 text-ui italic text-ink-faint">{v.interim}…</p>}
@@ -352,6 +376,37 @@ export function RouteView({ ctx, compact, link }: { ctx: Ctx; compact?: boolean;
 // Hunch (arrives open), teaching, Check (behind a reveal), recap
 // ---------------------------------------------------------------------------
 
+/** The Hunch is thinking too: it listens as the section opens and the words land in the box. */
+function HunchVoice({ ctx }: { ctx: Ctx }) {
+  const { api, voice, thinkAloud } = ctx;
+  const v = useVoice({ vocab: ["softmax", "scores", "weights"], mode: voice, onFinal: api.actions.appendHunch });
+  const startRef = useRef(v.start);
+  useEffect(() => {
+    startRef.current = v.start;
+  });
+  useEffect(() => {
+    if (thinkAloud && voice === "live") void startRef.current({ auto: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const live = v.state === "listening" || v.state === "mock";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => (live ? v.stop() : v.start())}
+        aria-pressed={live}
+        className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-small transition-colors", live ? "border-living bg-living-wash text-ink" : "border-rule text-ink-soft hover:border-ink-faint hover:text-ink")}
+      >
+        {live ? <Square className="size-3 fill-current" /> : <Mic className="size-3.5" />}
+        {v.state === "connecting" ? "Connecting…" : live ? (v.paused ? "Paused · keep going" : "Listening — think out loud") : "Talk it through"}
+      </button>
+      {live && <span aria-hidden className="size-1.5 rounded-full bg-living animate-breathe" />}
+      {live && v.interim && <span className="text-small italic text-ink-faint">{v.interim}…</span>}
+      {v.note && <span className="text-caption text-ink-faint">{v.note}</span>}
+    </div>
+  );
+}
+
 export function HunchView({ ctx, locked }: { ctx: Ctx; locked: boolean }) {
   const { api, t } = ctx;
   return (
@@ -367,6 +422,7 @@ export function HunchView({ ctx, locked }: { ctx: Ctx; locked: boolean }) {
         placeholder={HUNCH.placeholder}
         className="mt-3 block w-full resize-none rounded-[var(--radius-control)] border border-rule bg-paper-raised px-3 py-2.5 text-ui leading-relaxed outline-none placeholder:text-ink-faint focus:border-ink-faint"
       />
+      {!locked && <HunchVoice ctx={ctx} />}
       {!locked && (
         <div className="mt-2 flex items-center gap-3">
           <Button onClick={api.actions.next}>Show me <Kbd>↵</Kbd></Button>
@@ -490,8 +546,8 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
 
       {!c.submitted && !locked && (
         <div className="mt-4 space-y-4">
-          <ThinkingBox value={c.thinking} onChange={(v) => api.actions.patchCheck(id, { thinking: v })} vocab={def.vocab} voice={voice} />
-          <GutCheck value={c.gut} onChange={(g) => api.actions.patchCheck(id, { gut: g })} />
+          <ThinkingBox value={c.thinking} onChange={(v) => api.actions.patchCheck(id, { thinking: v })} onAppend={(txt) => api.actions.appendThinking(id, txt)} vocab={def.vocab} voice={voice} auto={ctx.thinkAloud} />
+          <GutCheck value={c.gut} look={ctx.gutStyle} onChange={(g) => api.actions.patchCheck(id, { gut: g })} />
           <div>
             <Button size="lg" disabled={!canSubmit} onClick={() => api.actions.submit(id)}>
               Submit <Kbd>↵</Kbd>
@@ -535,7 +591,12 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
           )}
         </div>
       )}
-      {c.submitted && c.gut && <p className="mt-3 font-mono text-caption text-ink-faint">gut check: {c.gut.replace("-", " ")}</p>}
+      {c.submitted && c.gut && (
+        <p className="mt-3 inline-flex items-center gap-1.5 font-mono text-caption text-ink-faint">
+          <span aria-hidden className={cn("size-2 rounded-full", GUT_STYLES[ctx.gutStyle].fill[["guessing", "think-so", "sure"].indexOf(c.gut)])} />
+          gut check: {c.gut.replace("-", " ")}
+        </p>
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { CHECK_CHOICE, DEFAULT_NAMES, WORD_SETS, terms, type Names } from "./content";
-import type { Ctx } from "./parts";
+import { GUT_STYLES, type Ctx, type GutStyle } from "./parts";
 import { useSession } from "./session";
 import { VariantA, VariantB, VariantC, VariantD } from "./variants";
 
@@ -50,12 +50,14 @@ function Inner() {
   const idx = Math.max(0, VARIANTS.findIndex((v) => v.key === key));
   const [names, setNames] = useState<Names>(DEFAULT_NAMES);
   const [voice, setVoice] = useState<"live" | "mock">("live");
+  const [thinkAloud, setThinkAloud] = useState(true);
+  const [gutStyle, setGutStyle] = useState<GutStyle>("hue");
   const [open, setOpen] = useState(false);
   // B and D are the linear flow: feedback, then the next question by itself.
   const auto = VARIANTS[idx]!.key === "B" || VARIANTS[idx]!.key === "D";
   const api = useSession(auto);
   const t = terms(names);
-  const ctx: Ctx = { api, t, voice, auto };
+  const ctx: Ctx = { api, t, voice, auto, thinkAloud, gutStyle };
 
   // Keyboard-driven: Enter does the primary thing, letters pick answers, digits answer the contrast question.
   useEffect(() => {
@@ -147,6 +149,8 @@ function Inner() {
               onChange={(v) => set("words", v)}
               options={(Object.keys(WORD_SETS) as Names["words"][]).map((k) => ({ value: k, label: WORD_SETS[k].label }))}
             />
+            <Seg label="Think out loud (listening starts with each section)" value={thinkAloud ? "on" : "off"} onChange={(v) => setThinkAloud(v === "on")} options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]} />
+            <Seg label="Gut Check colour (#152 said one hue, never red → green)" value={gutStyle} onChange={setGutStyle} options={(Object.keys(GUT_STYLES) as GutStyle[]).map((k) => ({ value: k, label: GUT_STYLES[k].label }))} />
             <Seg label="Voice button" value={voice} onChange={setVoice} options={[{ value: "live", label: "Live (Gemini token)" }, { value: "mock", label: "Mock" }]} />
             <div className="flex items-center justify-between border-t border-rule-soft pt-3">
               <p className="text-caption text-ink-faint">Tip: in a check, submit “I don't know”, a wrong option, or “Sure” on a miss to see each verdict.</p>
