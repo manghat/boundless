@@ -5,6 +5,7 @@ import { bodyClass, innerClass, STATE_COPY, ROLE_COPY } from "@/components/map/v
 import { CHAINS, CONCEPT_BY_ID, FACT_BY_ID, OUTCOME_BY_ID, chainsOfConcept, neighbours, type Concept } from "./data";
 import { STATE_ORDER } from "@/components/map/visual-language";
 import type { Pt } from "./layouts";
+import { DEPTH } from "./layouts";
 import { ChainLine } from "./reasoning";
 
 export function useSize<T extends HTMLElement>() {
@@ -148,6 +149,7 @@ export function Detail({
           <OutcomeChip key={o} id={o} />
         ))}
       </div>
+      <p className="mt-2 text-small text-ink-soft">{DEPTH.get(c.id)! > 0 ? `Stands on ${DEPTH.get(c.id)} ${DEPTH.get(c.id) === 1 ? "step" : "steps"} of reasoning, so it sits ${DEPTH.get(c.id)} ${DEPTH.get(c.id) === 1 ? "level" : "levels"} up a pillar.` : "A root: nothing else here derives it, so it sits at the foot of its pillar."}</p>
       {others.length > 0 && here && c.outcomes.includes(here) && (
         <p className="mt-2 text-small text-ink-soft">
           Also in {others.map((o) => OUTCOME_BY_ID.get(o)!.short).join(" and ")}. You reached this at one level, and it counts in each.
@@ -279,6 +281,7 @@ export function HoverCard({ at, here, box }: { at: { id: string; x: number; y: n
           </span>
         ))}
       </div>
+      <p className="mt-2 text-small leading-snug text-ink-soft">{DEPTH.get(c.id)! > 0 ? `Stands on ${DEPTH.get(c.id)} ${DEPTH.get(c.id) === 1 ? "step" : "steps"} of reasoning.` : "A root: nothing else here derives it."}</p>
       <p className="mt-2.5 border-t border-rule-soft pt-2 font-mono text-label tracking-wide text-ink-faint uppercase">
         {c.facts.length} {c.facts.length === 1 ? "fact" : "facts"} · {nb.length} links{across ? ` · ${across} across outcomes` : ""}
       </p>

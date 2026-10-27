@@ -48,33 +48,50 @@ function Washes({ L, focus, vis, hidden, strength = 1 }: { L: WholeLayout; focus
   );
 }
 
-/** A: pillars standing on one ground line, strongest at the roots and fading toward the edge of what you know. */
-function Pillars({ L, focus, vis, hidden, unit = 1, labels = true }: { L: WholeLayout; focus?: string | null; vis?: Set<string>; hidden?: Set<string>; unit?: number; labels?: boolean }) {
+/** A: pillars in the same faint wash as the petals, each standing on its own roots. Height = steps of reasoning beneath. */
+function Pillars({ L, focus, vis, hidden, unit = 1, labels = true, strength = 1 }: { L: WholeLayout; focus?: string | null; vis?: Set<string>; hidden?: Set<string>; unit?: number; labels?: boolean; strength?: number }) {
   const gid = useId().replace(/:/g, "");
-  const ground = L.h - 14;
+  const colW = L.pillars![0]!.w;
+  const levels = L.levels!;
+  const stepY = (L.pillars![0]!.ground - 6 - 28) / levels;
   return (
     <g aria-hidden>
       <defs>
-        {OUTCOMES.map((o) => (
-          <linearGradient key={o.id} id={`${gid}-${o.id}`} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" style={{ stopColor: o.color, stopOpacity: 0.34 }} />
-            <stop offset="100%" style={{ stopColor: o.color, stopOpacity: 0.04 }} />
-          </linearGradient>
-        ))}
+        <filter id={`${gid}b`} x="-40%" y="-20%" width="180%" height="140%">
+          <feGaussianBlur stdDeviation={Math.max(3, colW * 0.07)} />
+        </filter>
       </defs>
+      {labels && (
+        <g className="fill-ink-faint" fontSize={8.5 * unit} fontFamily="var(--font-mono)" textAnchor="start">
+          {Array.from({ length: levels }, (_, i) => {
+            const y = L.pillars![0]!.ground - 6 - (i + 0.5) * stepY;
+            return (
+              <g key={i}>
+                <line x1={18} x2={L.w - 8} y1={y} y2={y} className="stroke-ink-faint/25" strokeWidth={0.7 * unit} strokeDasharray={`${1.5 * unit} ${5 * unit}`} />
+                <text x={3} y={y + 3 * unit}>{i === 0 ? "root" : i}</text>
+              </g>
+            );
+          })}
+        </g>
+      )}
       {L.pillars!.map((pl) => {
         if (hidden?.has(pl.outcome)) return null;
         if (vis && !membersOf(pl.outcome).some((c) => vis.has(c.id))) return null;
-        const dim = focus ? (focus === pl.outcome ? 1 : 0.3) : 1;
-        return <rect key={pl.outcome} x={pl.x - pl.w / 2} y={pl.top} width={pl.w} height={pl.bottom - pl.top} rx={pl.w * 0.2} fill={`url(#${gid}-${pl.outcome})`} opacity={dim} style={{ transition: "opacity .5s" }} />;
+        const o = OUTCOME_BY_ID.get(pl.outcome)!;
+        const op = (focus ? (focus === pl.outcome ? 0.34 : 0.07) : 0.2) * strength;
+        return (
+          <g key={pl.outcome} style={{ transition: "opacity .5s" }}>
+            <rect x={pl.x - pl.w / 2} y={pl.top} width={pl.w} height={pl.ground - pl.top} rx={pl.w * 0.3} fill={o.color} opacity={op} filter={`url(#${gid}b)`} />
+            {/* its own roots */}
+            <g fill="none" stroke={o.color} strokeLinecap="round" opacity={focus && focus !== pl.outcome ? 0.2 : 0.6}>
+              <line x1={pl.x - pl.w * 0.4} x2={pl.x + pl.w * 0.4} y1={pl.ground} y2={pl.ground} className="stroke-ink-faint/60" strokeWidth={1 * unit} style={{ stroke: undefined }} />
+              {[-2, -1, 0, 1, 2].map((i) => (
+                <path key={i} d={`M${pl.x + i * pl.w * 0.07} ${pl.ground}Q${pl.x + i * pl.w * 0.12} ${pl.ground + 9 * unit} ${pl.x + i * pl.w * 0.22} ${pl.ground + (22 - Math.abs(i) * 3) * unit}`} strokeWidth={1.2 * unit} />
+              ))}
+            </g>
+          </g>
+        );
       })}
-      <line x1={8} x2={L.w - 8} y1={ground} y2={ground} className="stroke-ink-faint/50" strokeWidth={1 * unit} />
-      {labels && (
-        <g className="fill-ink-faint" fontSize={9 * unit} fontFamily="var(--font-mono)">
-          <text x={10} y={ground + 11 * unit}>roots</text>
-          <text x={L.w - 10} y={ground + 11 * unit} textAnchor="end">builds upward ↑</text>
-        </g>
-      )}
     </g>
   );
 }
@@ -455,7 +472,7 @@ export function MiniWhole({ variant, w = 300, h = 180 }: { variant: Variant; w?:
           <rect key={lane.outcome} x={4} y={lane.y} width={L.w - 8} height={lane.h} rx={6} fill={OUTCOME_BY_ID.get(lane.outcome)!.color} opacity={0.14} />
         ))
       ) : variant === "A" ? (
-        <Pillars L={L} labels={false} />
+        <Pillars L={L} labels={false} strength={1} />
       ) : (
         <Washes L={L} />
       )}

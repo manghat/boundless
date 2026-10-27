@@ -4,7 +4,7 @@ import { CHAINS, CONCEPTS, CONCEPT_BY_ID, EDGES, OUTCOMES, STACK_PAIRS, chainCon
 export type Variant = "A" | "B" | "C";
 export type Pt = { x: number; y: number };
 export const VARIANTS: { key: Variant; name: string; idea: string }[] = [
-  { key: "A", name: "Pillars", idea: "Each outcome is a pillar that builds upward from its roots; an idea sits above the ideas its reasoning rests on, and shared ideas stand between pillars." },
+  { key: "A", name: "Pillars", idea: "Each outcome is a pillar on its own roots. Height is how many steps of reasoning stand beneath an idea; roots are ideas nothing else here derives. Shared ideas stand between pillars." },
   { key: "B", name: "Petals", idea: "Outcomes are petals of one flower; the more outcomes an idea serves, the nearer the centre it sits." },
   { key: "C", name: "Threads", idea: "Outcomes are lanes; a shared idea sits in each lane it belongs to, joined by a thread. Quiet until asked." },
 ];
@@ -70,7 +70,7 @@ export type WholeLayout = {
   minD: number;
   anchors: Map<string, Pt>;
   /** A: the pillars, standing on one ground line. */
-  pillars?: { outcome: string; x: number; w: number; top: number; bottom: number }[];
+  pillars?: { outcome: string; x: number; w: number; top: number; ground: number }[];
   levels?: number;
   /** B: the flower. */
   cx?: number;
@@ -100,10 +100,9 @@ function withStacks(bodies: Body[], pos: Map<string, Pt>, dot: number) {
 }
 
 /**
- * Inference depth: how many steps of reasoning stand beneath an idea (roots = 0). Read from the chains,
- * as LearnHarness's depth layout does; ideas no chain touches fall back to their role in the outcome.
+ * Inference depth: how many steps of reasoning stand beneath an idea. Read from the chains, as
+ * LearnHarness's depth layout does. 0 = a root: nothing else here derives it (that includes ideas no chain touches yet).
  */
-const ROLE_DEPTH = { prerequisite: 0, core: 1, supporting: 2, "next-level": 3, goal: 0 } as const;
 export const DEPTH = (() => {
   const under = new Map<string, string[]>();
   const touched = new Set<string>();
@@ -129,8 +128,7 @@ export const DEPTH = (() => {
   };
   const out = new Map<string, number>();
   for (const c of CONCEPTS) {
-    const d = touched.has(c.id) ? depth(c.id) : ROLE_DEPTH[c.role[c.outcomes[0]!]!];
-    out.set(c.id, Math.min(d, 7));
+    out.set(c.id, touched.has(c.id) ? Math.min(depth(c.id), 7) : 0);
   }
   return out;
 })();
@@ -147,7 +145,7 @@ export function layoutWhole(variant: Variant, w: number, h: number, force: Force
 function layoutPillars(w: number, h: number, force: ForceOpts): WholeLayout {
   const m = 12;
   const topPad = 28;
-  const bottomPad = 18;
+  const bottomPad = 38;
   const plotH = h - topPad - bottomPad;
   const colW = (w - 2 * m) / PILLAR_ORDER.length;
   const pillarW = colW * 0.84;
@@ -178,7 +176,11 @@ function layoutPillars(w: number, h: number, force: ForceOpts): WholeLayout {
   relax(st.live, minD, 70, { x0: m + dot, y0: topPad, x1: w - m - dot, y1: h - bottomPad }, { pairs, k: force.pull * 0.08, rest: minD * 1.6 });
   st.finish();
   const anchors = new Map(PILLAR_ORDER.map((o) => [o, { x: centre.get(o)!, y: topPad }]));
-  const pillars = PILLAR_ORDER.map((o) => ({ outcome: o, x: centre.get(o)!, w: pillarW, top: topPad - 6, bottom: h - bottomPad + 4 }));
+  // Each pillar stands on its own roots and is as tall as the deepest reasoning in it.
+  const pillars = PILLAR_ORDER.map((o) => {
+    const deepest = Math.max(...membersOf(o).map((c) => DEPTH.get(c.id)!));
+    return { outcome: o, x: centre.get(o)!, w: pillarW, top: Math.max(topPad - 8, yOf(deepest) - stepY * 0.7), ground: h - bottomPad + 6 };
+  });
   return { variant: "A", w, h, pos, dot, minD, anchors, pillars, levels };
 }
 
