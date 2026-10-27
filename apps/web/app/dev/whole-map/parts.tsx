@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { bodyClass, innerClass, STATE_COPY, ROLE_COPY } from "@/components/map/visual-language";
 import { CONCEPT_BY_ID, OUTCOME_BY_ID, neighbours, type Concept } from "./data";
+import { STATE_ORDER } from "@/components/map/visual-language";
 import type { Pt } from "./layouts";
 
 export function useSize<T extends HTMLElement>() {
@@ -23,10 +24,10 @@ const FILL: Record<string, number> = { "not-yet": 0, "in-view": 0.3, engaged: 0.
 
 /** A concept as a dot, in the Living Map's own language: fill = Progress State; ring segments = which outcomes hold it. */
 export function Dot({
-  c, x, y, r, dim = 1, selected, lit, onSelect, ghostTint, ring = true, showGap, pips,
+  c, x, y, r, dim = 1, selected, lit, onSelect, onHover, ghostTint, ring = true, showGap, pips,
 }: {
   c: Concept; x: number; y: number; r: number; dim?: number; selected?: boolean; lit?: boolean;
-  onSelect?: (id: string) => void; ghostTint?: string; ring?: boolean; showGap?: boolean; pips?: string[];
+  onSelect?: (id: string) => void; onHover?: (id: string | null, el?: Element) => void; ghostTint?: string; ring?: boolean; showGap?: boolean; pips?: string[];
 }) {
   const shared = c.outcomes.length > 1;
   const f = FILL[c.state]!;
@@ -36,6 +37,8 @@ export function Dot({
       opacity={dim}
       style={{ cursor: onSelect ? "pointer" : undefined, transition: "opacity .4s" }}
       onClick={onSelect ? (e) => (e.stopPropagation(), onSelect(c.id)) : undefined}
+      onPointerEnter={onHover ? (e) => e.pointerType === "mouse" && onHover(c.id, e.currentTarget) : undefined}
+      onPointerLeave={onHover ? () => onHover(null) : undefined}
     >
       {onSelect && <circle cx={x} cy={y} r={Math.max(r + 5, 10)} fill="transparent" />}
       {(selected || lit) && <circle cx={x} cy={y} r={r + 6} className="fill-living-bright/25 stroke-living-bright" strokeWidth={1.2} />}
@@ -136,7 +139,7 @@ export function Detail({
         </button>
       </div>
       <p className="mt-2 text-ui text-ink-soft">
-        <span className="font-medium text-ink">{STATE_COPY[c.state].label}.</span> {STATE_COPY[c.state].gloss}
+        <span className="font-medium text-ink">{STATE_COPY[c.state].label}.</span> {STATE_COPY[c.state].gloss} Broadly’s read of this: <b className="font-medium text-ink">{c.confidence}</b>.
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -200,5 +203,62 @@ export function Detail({
         </ul>
       </div>
     </aside>
+  );
+}
+
+/** Hover plumbing: the container to measure against, and where the hovered dot sits inside it. */
+export function useHoverCard() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState<{ id: string; x: number; y: number; r: number } | null>(null);
+  const onHover = (id: string | null, el?: Element) => {
+    if (!id || !el || !ref.current) return setH(null);
+    const b = el.getBoundingClientRect();
+    const c = ref.current.getBoundingClientRect();
+    setH({ id, x: b.left + b.width / 2 - c.left, y: b.top + b.height / 2 - c.top, r: Math.min(b.width, b.height) / 2 });
+  };
+  return { ref, h, onHover };
+}
+
+const CONF_WORD: Record<string, string> = { foggy: "Broadly’s still guessing", sketched: "Broadly has a rough picture", charted: "Broadly is fairly sure" };
+
+/** A quiet, read-only card for the idea under the pointer. Tapping still opens the full card. */
+export function HoverCard({ at, here, box }: { at: { id: string; x: number; y: number; r: number }; here?: string; box: { w: number; h: number } }) {
+  const c = CONCEPT_BY_ID.get(at.id)!;
+  const nb = neighbours(c.id);
+  const across = nb.filter((n) => !n.other.outcomes.some((o) => c.outcomes.includes(o))).length;
+  const twin = c.stackWith ? CONCEPT_BY_ID.get(c.stackWith) : undefined;
+  const idx = STATE_ORDER.indexOf(c.state);
+  const W = 248;
+  const right = at.x + at.r + 14 + W <= box.w - 4;
+  const left = right ? at.x + at.r + 14 : Math.max(4, at.x - at.r - 14 - W);
+  const top = Math.min(Math.max(at.y, 110), Math.max(110, box.h - 110));
+  const role = here && c.outcomes.includes(here) ? ROLE_COPY[c.role[here]!] : c.outcomes.length > 1 ? `In ${c.outcomes.length} outcomes` : OUTCOME_BY_ID.get(c.outcomes[0]!)!.short;
+  return (
+    <div role="tooltip" className="animate-rise pointer-events-none absolute z-30 rounded-[var(--radius-card)] border border-rule-soft bg-paper-raised p-3 shadow-[var(--shadow-float)]" style={{ left, top, width: W, transform: "translateY(-50%)" }}>
+      <p className="eyebrow">{role}</p>
+      <p className="display mt-0.5 text-lead leading-tight font-medium">{c.label}</p>
+      <div className="mt-2.5 flex items-center gap-2">
+        <span className="flex gap-0.5" aria-hidden>
+          {STATE_ORDER.map((s, i) => (
+            <span key={s} className={`h-1.5 w-6 rounded-full ${i <= idx && idx > 0 ? (i === idx ? "bg-living-bright" : "bg-living/60") : i === 0 && idx === 0 ? "bg-ink-faint/30" : "bg-rule"}`} />
+          ))}
+        </span>
+        <span className="text-small font-medium text-ink">{STATE_COPY[c.state].label}</span>
+      </div>
+      <p className="mt-1 text-small leading-snug text-ink-soft">{STATE_COPY[c.state].gloss} {CONF_WORD[c.confidence]} ({c.confidence}).</p>
+      <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1">
+        {c.outcomes.map((o) => (
+          <span key={o} className="inline-flex items-center gap-1.5 text-caption text-ink-soft">
+            <span className="size-2 rounded-full" style={{ background: OUTCOME_BY_ID.get(o)!.color }} />
+            {OUTCOME_BY_ID.get(o)!.short}
+          </span>
+        ))}
+      </div>
+      <p className="mt-2.5 border-t border-rule-soft pt-2 font-mono text-label tracking-wide text-ink-faint uppercase">
+        {c.facts.length} {c.facts.length === 1 ? "fact" : "facts"} · {nb.length} links{across ? ` · ${across} across outcomes` : ""}
+      </p>
+      {twin && <p className="mt-1.5 text-small text-ink-soft">Looks like the same idea as <b className="font-medium text-ink">{twin.label}</b> ({OUTCOME_BY_ID.get(twin.outcomes[0]!)!.short}). Tap to decide.</p>}
+      {here && c.gapIn === here && <p className="mt-1.5 text-small text-ink-soft">A gap: nothing attached to this outcome covers it yet.</p>}
+    </div>
   );
 }

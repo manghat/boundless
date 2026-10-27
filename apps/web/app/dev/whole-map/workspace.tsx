@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { EDGE_STYLE } from "@/components/map/visual-language";
 import { CONCEPT_BY_ID, EDGES, OUTCOME_BY_ID, membersOf } from "./data";
 import { layoutWorkspace, type Variant } from "./layouts";
-import { Dot, OutcomeChip, pickLabels, StackLoop, useSize } from "./parts";
+import { Dot, HoverCard, OutcomeChip, pickLabels, StackLoop, useHoverCard, useSize } from "./parts";
 
 export function Workspace({
   outcome, variant, compact, selected, onSelect, onOpenMap,
@@ -14,6 +14,7 @@ export function Workspace({
 }) {
   const [ref, size] = useSize<HTMLDivElement>();
   const [hover, setHover] = useState<string | null>(null);
+  const hc = useHoverCard();
   const gid = useId().replace(/:/g, "");
   const w = size.w;
   const h = compact ? Math.min(560, Math.max(420, w * 1.3)) : 560;
@@ -31,6 +32,7 @@ export function Workspace({
   return (
     <div>
       <div ref={ref} className="w-full">
+       <div className="relative" ref={hc.ref}>
         {L && (
           <svg viewBox={`0 0 ${L.w} ${L.h}`} width={L.w} height={L.h} className="block max-w-full" role="img" aria-label={`${o.title}: ${mem.length} ideas in this outcome, with neighbouring ideas from your other outcomes at the edge.`} onClick={() => onSelect(null)}>
             <defs>
@@ -76,13 +78,13 @@ export function Workspace({
               return (
                 <g key={c.id}>
                   {L.twins.has(c.stackWith ?? "") && <StackLoop a={p} b={L.twins.get(c.stackWith!)!} r={L.dot} />}
-                  <Dot c={c} x={p.x} y={p.y} r={L.dot} ring={false} pips={pips} showGap={c.gapIn === outcome} selected={selected === c.id} onSelect={onSelect} dim={selected && selected !== c.id ? 0.7 : 1} />
+                  <Dot c={c} x={p.x} y={p.y} r={L.dot} ring={false} pips={pips} showGap={c.gapIn === outcome} selected={selected === c.id} lit={hc.h?.id === c.id} onHover={hc.onHover} onSelect={onSelect} dim={selected && selected !== c.id ? 0.7 : 1} />
                 </g>
               );
             })}
             {[...L.twins].map(([id, p]) => {
               const c = CONCEPT_BY_ID.get(id)!;
-              return <Dot key={id} c={c} x={p.x} y={p.y} r={L.dot} ring={false} pips={c.outcomes} selected={selected === id} onSelect={onSelect} />;
+              return <Dot key={id} c={c} x={p.x} y={p.y} r={L.dot} ring={false} pips={c.outcomes} selected={selected === id} lit={hc.h?.id === id} onHover={hc.onHover} onSelect={onSelect} />;
             })}
 
             {/* ---- the ghosts ---- */}
@@ -91,14 +93,9 @@ export function Workspace({
               const col = OUTCOME_BY_ID.get(g.outcome)!.color;
               const on = hover === g.id || selected === g.id;
               return (
-                <g key={g.id} onClick={(e) => (e.stopPropagation(), onSelect(g.id))} onPointerEnter={() => setHover(g.id)} onPointerLeave={() => setHover(null)} style={{ cursor: "pointer" }}>
+                <g key={g.id} onClick={(e) => (e.stopPropagation(), onSelect(g.id))} onPointerEnter={(e) => { setHover(g.id); if (e.pointerType === "mouse") hc.onHover(g.id, e.currentTarget); }} onPointerLeave={() => (setHover(null), hc.onHover(null))} style={{ cursor: "pointer" }}>
                   <circle cx={g.at.x} cy={g.at.y} r={Math.max(L.dot + 6, 11)} fill="transparent" />
                   <circle cx={g.at.x} cy={g.at.y} r={L.dot * (variant === "B" ? 0.75 : 0.9)} className="fill-paper-raised" stroke={variant === "C" ? "var(--color-ink-faint)" : col} strokeWidth={1.2} strokeDasharray="2 2" opacity={on ? 1 : variant === "C" ? 0.5 : 0.7} />
-                  {on && (
-                    <text x={g.at.x} y={g.at.y - L.dot - 5} textAnchor="middle" fontSize={10.5} className="fill-ink" style={{ paintOrder: "stroke", stroke: "var(--color-paper)", strokeWidth: 3 }}>
-                      {c.label}
-                    </text>
-                  )}
                 </g>
               );
             })}
@@ -147,6 +144,8 @@ export function Workspace({
             </g>
           </svg>
         )}
+        {L && hc.h && hc.h.id !== selected && <HoverCard at={hc.h} here={outcome} box={{ w: L.w, h: L.h }} />}
+       </div>
       </div>
 
       {/* C: a tray under the map */}

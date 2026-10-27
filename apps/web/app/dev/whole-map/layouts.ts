@@ -20,8 +20,18 @@ export function hash01(s: string) {
 }
 
 type Body = { id: string; x: number; y: number; tx: number; ty: number; pull: number };
-function relax(bodies: Body[], minD: number, iters: number, b: { x0: number; y0: number; x1: number; y1: number }) {
+function relax(bodies: Body[], minD: number, iters: number, b: { x0: number; y0: number; x1: number; y1: number }, springs?: { pairs: [number, number][]; k: number; rest: number }) {
   for (let it = 0; it < iters; it++) {
+    if (springs && springs.k > 0) {
+      for (const [i, j] of springs.pairs) {
+        const a = bodies[i]!, c = bodies[j]!;
+        const dx = c.x - a.x, dy = c.y - a.y;
+        const d = Math.hypot(dx, dy) || 0.001;
+        if (d <= springs.rest) continue;
+        const f = ((d - springs.rest) * springs.k * 0.5) / d;
+        a.x += dx * f; a.y += dy * f; c.x -= dx * f; c.y -= dy * f;
+      }
+    }
     for (const p of bodies) {
       p.x += (p.tx - p.x) * 0.06 * p.pull;
       p.y += (p.ty - p.y) * 0.06 * p.pull;
@@ -68,6 +78,8 @@ export type WholeLayout = {
   place?: Map<string, Pt>;
 };
 
+const twinIds = (id: string) => STACK_PAIRS.some(([, b]) => b === id);
+
 /** Stacks are laid out as one body; the twin is parked just beside it. */
 function withStacks(bodies: Body[], pos: Map<string, Pt>, dot: number) {
   const twins = new Set(STACK_PAIRS.map(([, b]) => b));
@@ -84,18 +96,20 @@ function withStacks(bodies: Body[], pos: Map<string, Pt>, dot: number) {
   };
 }
 
-export function layoutWhole(variant: Variant, w: number, h: number): WholeLayout {
+export type ForceOpts = { spacing: number; pull: number };
+export function layoutWhole(variant: Variant, w: number, h: number, force: ForceOpts = { spacing: 1, pull: 0 }): WholeLayout {
   w = Math.max(280, Math.round(w / 20) * 20);
   h = Math.max(240, Math.round(h / 20) * 20);
   if (variant === "C") return layoutLanes(w, h);
-  return variant === "A" ? layoutWashes(w, h) : layoutPetals(w, h);
+  return variant === "A" ? layoutWashes(w, h, force) : layoutPetals(w, h);
 }
 
-function layoutWashes(w: number, h: number): WholeLayout {
+function layoutWashes(w: number, h: number, force: ForceOpts): WholeLayout {
   const stretch = clamp((h / w) * 0.78, 1, 1.55);
   const blobR = Math.min((w - 24) / 4, (h - 24) / (2 * (stretch + 1)));
-  const minD = clamp(Math.sqrt((Math.PI * blobR * blobR * 0.6) / 55), 5.5, 26);
-  const dot = clamp(minD * 0.3, 2.4, 7);
+  const baseD = clamp(Math.sqrt((Math.PI * blobR * blobR * 0.6) / 55), 5.5, 26);
+  const dot = clamp(baseD * 0.3, 2.4, 7);
+  const minD = baseD * force.spacing;
   const ring = blobR * 1.02;
   const cx = w / 2;
   const cy = h / 2;
@@ -117,7 +131,7 @@ function layoutWashes(w: number, h: number): WholeLayout {
       const o = c.outcomes[0]!;
       const n = membersOf(o).filter((m) => m.outcomes.length === 1).length;
       const k = (idx[o] = (idx[o] ?? 0) + 1);
-      const rr = blobR * 0.8 * Math.sqrt(k / n);
+      const rr = blobR * 0.8 * Math.sqrt(k / n) * Math.sqrt(force.spacing);
       const a = anchors.get(o)!;
       tx = a.x + rr * Math.cos(k * 2.399);
       ty = a.y + rr * Math.sin(k * 2.399) * Math.sqrt(stretch);
@@ -129,7 +143,14 @@ function layoutWashes(w: number, h: number): WholeLayout {
   }
   const pos = new Map<string, Pt>();
   const s = withStacks(bodies, pos, dot);
-  relax(s.live, minD, 70, { x0: 14, y0: 14, x1: w - 14, y1: h - 14 });
+  const at = new Map(s.live.map((b, i) => [b.id, i]));
+  const canon = (id: string) => (twinIds(id) ? STACK_PAIRS.find(([, b]) => b === id)![0] : id);
+  const pairs: [number, number][] = [];
+  for (const e of EDGES) {
+    const i = at.get(canon(e.from)), j = at.get(canon(e.to));
+    if (i != null && j != null && i !== j) pairs.push([i, j]);
+  }
+  relax(s.live, minD, 70, { x0: 14, y0: 14, x1: w - 14, y1: h - 14 }, { pairs, k: force.pull * 0.08, rest: minD * 1.6 });
   s.finish();
   return { variant: "A", w, h, pos, dot, minD, anchors };
 }

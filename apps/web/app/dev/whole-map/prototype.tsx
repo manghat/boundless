@@ -9,7 +9,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CONCEPTS, OUTCOMES, OUTCOME_BY_ID, SHARED_COUNT, STACK_PAIRS, membersOf } from "./data";
 import { layoutWorkspace, VARIANTS, type Variant } from "./layouts";
+import { Drawer, DrawerButton } from "./drawer";
 import { Detail, OutcomeChip, useSize, type Verdicts } from "./parts";
+import { DEFAULTS, isDefault, loadLens, loadSettings, saveLens, saveSettings, visibleSet, type Settings } from "./settings";
 import { MiniWhole, WholeMap } from "./whole-map";
 import { Workspace } from "./workspace";
 
@@ -21,8 +23,8 @@ const SCENES: { key: Scene; label: string }[] = [
 ];
 const LOOK_AT: Record<Scene, string> = {
   desk: "Does the glimpse feel like a live window onto your map, and does it invite a tap? Click it.",
-  map: "Can you read overlaps, shared ideas and cross-outcome links at 270 ideas? Tap an outcome name or chip to zoom; tap an idea. Try the phone width.",
-  workspace: "Is “there’s more nearby” a pull or a distraction? Hover or tap the faint ideas at the edge; find the dashed Stacks and the “also in” dots.",
+  map: "Switch lenses, then open the settings icon (top left of the map). Hover an idea for its card; tap one for the full card. Try the phone width.",
+  workspace: "Is “there’s more nearby” a pull or a distraction? Hover the faint ideas at the edge and the ideas in the region; find the dashed Stacks and the “also in” dots.",
 };
 
 function RegionMini({ outcome }: { outcome: string }) {
@@ -95,7 +97,20 @@ export function WholeMapPrototype() {
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
-  const variant = (["A", "B", "C"].includes(sp.get("variant") ?? "") ? sp.get("variant") : "A") as Variant;
+  // The lens is the learner's choice, remembered. Washes is the default; ?variant= overrides for sharing a link.
+  const [variant, setVariant] = useState<Variant>("A");
+  const [settings, setSettingsState] = useState<Settings>(DEFAULTS);
+  const [ready, setReady] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => {
+    const q = sp.get("variant");
+    setVariant(q === "A" || q === "B" || q === "C" ? q : (loadLens() ?? "A"));
+    setSettingsState(loadSettings());
+    setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const setLens = (v: Variant) => (setVariant(v), saveLens(v));
+  const setSettings = (s: Settings) => (setSettingsState(s), saveSettings(s));
   const scene = (["desk", "map", "workspace"].includes(sp.get("scene") ?? "") ? sp.get("scene") : "map") as Scene;
   const phone = sp.get("phone") === "1";
   const outcome = OUTCOME_BY_ID.has(sp.get("outcome") ?? "") ? sp.get("outcome")! : "ab";
@@ -133,11 +148,12 @@ export function WholeMapPrototype() {
       if (t.closest("input,textarea,[contenteditable]")) return;
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       const i = VARIANTS.findIndex((v) => v.key === variant);
-      setParams({ variant: VARIANTS[(i + (e.key === "ArrowRight" ? 1 : VARIANTS.length - 1)) % VARIANTS.length]!.key });
+      setLens(VARIANTS[(i + (e.key === "ArrowRight" ? 1 : VARIANTS.length - 1)) % VARIANTS.length]!.key);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [variant, setParams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variant]);
 
   const v = VARIANTS.find((x) => x.key === variant)!;
   const detail = selected ? (
@@ -148,7 +164,7 @@ export function WholeMapPrototype() {
   const hint = (
     <Panel compact={compact}>
       <p className="eyebrow">Tap an idea</p>
-      <p className="mt-1.5 text-ui text-ink-soft">It shows where you stand with it, which outcomes hold it, what it connects to across them, and any Stack it’s part of.</p>
+      <p className="mt-1.5 text-ui text-ink-soft">Hover for a quick look. Tap and it shows where you stand with it, which outcomes hold it, what it connects to across them, and any Stack it’s part of.</p>
       <dl className="mt-4 space-y-1.5 text-small text-ink-soft">
         <div className="flex items-center gap-2"><dt className="size-3 rounded-full border border-ink-faint bg-paper-raised" /><dd>empty → full: how far you’ve got with it</dd></div>
         <div className="flex items-center gap-2"><dt className="size-3 rounded-full border-2 border-dashed border-ink-soft/70" /><dd>dashed loop: a Stack (maybe the same idea twice)</dd></div>
@@ -173,7 +189,7 @@ export function WholeMapPrototype() {
           <input type="checkbox" checked={phone} onChange={(e) => setParams({ phone: e.target.checked ? "1" : null })} />
           Phone width
         </label>
-        <span className="text-small text-ink-faint">Layout <b className="font-medium text-ink">{variant} · {v.name}</b>: {v.idea}</span>
+        <span className="text-small text-ink-faint">Lens <b className="font-medium text-ink">{v.name}</b> (remembered; switch it on the whole map). The Desk glimpse and workspace use it with default settings.</span>
       </div>
       <p className="mt-2 text-small text-ink-faint">Look at: {LOOK_AT[scene]}</p>
 
@@ -186,14 +202,26 @@ export function WholeMapPrototype() {
               <p className="eyebrow">Your whole map</p>
               <h2 className="display mt-1.5 text-display-lg font-medium">{CONCEPTS.length} ideas across {OUTCOMES.length} outcomes</h2>
               <p className="mt-1 text-ui text-ink-soft">{SHARED_COUNT} are in more than one outcome. {STACK_PAIRS.length} look like the same idea twice.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div role="group" aria-label="Lens" className="flex rounded-control border border-rule-soft p-0.5">
+                  {VARIANTS.map((l) => (
+                    <button key={l.key} type="button" aria-pressed={variant === l.key} title={l.idea} onClick={() => setLens(l.key)} className={`rounded-[0.4rem] px-3 py-1.5 text-small ${variant === l.key ? "bg-ink text-paper" : "text-ink-soft hover:bg-paper-sunk"}`}>
+                      {l.name}
+                    </button>
+                  ))}
+                </div>
+                <p className="min-w-0 flex-1 text-small text-ink-faint">{v.idea}</p>
+              </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {OUTCOMES.map((o) => (
                   <OutcomeChip key={o.id} id={o.id} active={focus === o.id} count={membersOf(o.id).length} onClick={() => setFocus(focus === o.id ? null : o.id)} />
                 ))}
               </div>
               <div className={`mt-4 ${stage}`}>
-                <div className="min-w-0 rounded-[var(--radius-card)] bg-paper-sunk/50">
-                  <WholeMap variant={variant} focus={focus} selected={selected} onSelect={setSelected} onFocus={setFocus} compact={compact} />
+                <div className="relative min-w-0 rounded-[var(--radius-card)] bg-paper-sunk/50">
+                  {ready && <WholeMap variant={variant} settings={settings} focus={focus} selected={selected} onSelect={setSelected} onFocus={setFocus} compact={compact} />}
+                  <DrawerButton open={drawer} changed={!isDefault(settings)} onClick={() => setDrawer((d) => !d)} />
+                  {drawer && <Drawer settings={settings} set={setSettings} lens={variant} shown={visibleSet(settings, selected).size} selected={selected} onClose={() => setDrawer(false)} />}
                 </div>
                 {selected ? detail : hint}
               </div>
@@ -224,9 +252,9 @@ export function WholeMapPrototype() {
       </div>
 
       <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full bg-ink px-2 py-1.5 text-paper shadow-[var(--shadow-float)]" role="group" aria-label="Layout variant">
-        <button className="size-8 rounded-full hover:bg-paper/15" aria-label="Previous variant" onClick={() => setParams({ variant: VARIANTS[(VARIANTS.findIndex((x) => x.key === variant) + 2) % 3]!.key })}>←</button>
+        <button className="size-8 rounded-full hover:bg-paper/15" aria-label="Previous variant" onClick={() => setLens(VARIANTS[(VARIANTS.findIndex((x) => x.key === variant) + 2) % 3]!.key)}>←</button>
         <span className="min-w-36 px-2 text-center font-mono text-caption">{variant} ({v.name})</span>
-        <button className="size-8 rounded-full hover:bg-paper/15" aria-label="Next variant" onClick={() => setParams({ variant: VARIANTS[(VARIANTS.findIndex((x) => x.key === variant) + 1) % 3]!.key })}>→</button>
+        <button className="size-8 rounded-full hover:bg-paper/15" aria-label="Next variant" onClick={() => setLens(VARIANTS[(VARIANTS.findIndex((x) => x.key === variant) + 1) % 3]!.key)}>→</button>
       </div>
     </div>
   );

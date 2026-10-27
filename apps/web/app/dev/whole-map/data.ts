@@ -30,7 +30,11 @@ export type Concept = {
   /** A possible duplicate living in another outcome: drawn as a Stack. */
   stackWith?: string;
   facts: string[];
+  /** How sure Broadly is of its read of the learner's state with this concept (working words). */
+  confidence: Confidence;
 };
+export type Confidence = "foggy" | "sketched" | "charted";
+export const CONFIDENCE_ORDER: Confidence[] = ["foggy", "sketched", "charted"];
 export type Edge = { key: string; from: string; to: string; type: RelationshipType; cross: boolean };
 
 const SHARED: [string, string[]][] = [
@@ -89,7 +93,8 @@ function build() {
       outcomes,
       state: "not-yet",
       role: {},
-      facts: [`What ${label.toLowerCase()} is, in one sentence`, `Why ${label.toLowerCase()} matters for ${OUTCOME_BY_ID.get(outcomes[0]!)!.short.toLowerCase()}`],
+      facts: [],
+      confidence: "foggy",
     };
     concepts.push(c);
     byLabel.set(label, c);
@@ -173,6 +178,17 @@ function build() {
     const r = rand();
     addEdge(a.id, b.id, r < 0.6 ? "adjacent-to" : r < 0.88 ? "prerequisite" : "part-of");
     cross++;
+  }
+  // Added after everything else, from its own stream, so the picture above is unchanged.
+  const r2 = rng(99);
+  const CONF: Record<string, [number, number]> = { "not-yet": [0.7, 0.95], "in-view": [0.4, 0.85], engaged: [0.15, 0.6], demonstrated: [0.05, 0.3] };
+  for (const c of concepts) {
+    const [a, b] = CONF[c.state]!;
+    const u = r2();
+    c.confidence = u < a ? "foggy" : u < b ? "sketched" : "charted";
+    const n = 1 + Math.floor(r2() ** 1.4 * 7);
+    const l = c.label.toLowerCase();
+    c.facts = [`What ${l} is, in one sentence`, `Why ${l} matters for ${OUTCOME_BY_ID.get(c.outcomes[0]!)!.short.toLowerCase()}`, `When ${l} breaks down`, `How ${l} follows from what came before`, `A worked case of ${l}`, `The usual slip with ${l}`, `${l[0]!.toUpperCase()}${l.slice(1)}, said another way`].slice(0, n);
   }
   return { concepts, edges };
 }
