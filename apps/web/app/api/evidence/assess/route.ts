@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { newId } from "@/lib/id";
 import { route } from "@/lib/http";
-import { googleOptions, models } from "@/lib/ai/models";
+import { googleOptions, tutor } from "@/lib/ai/tutor";
 import { assessPrompt } from "@/lib/ai/prompts";
 import { challengeSource, evidenceAssessment } from "@/lib/learning/schemas";
 import { callRecordFromEnd } from "@/lib/learning/cost";
@@ -46,7 +46,7 @@ export const POST = route(async (req: Request) => {
   const evidenceId = newId("evd");
 
   const result = streamText({
-    model: models.reason,
+    model: tutor().model("reason"),
     output: Output.object({ schema: evidenceAssessment }),
     providerOptions: googleOptions({ thinkingConfig: { thinkingLevel: "low" } }),
     prompt: assessPrompt({

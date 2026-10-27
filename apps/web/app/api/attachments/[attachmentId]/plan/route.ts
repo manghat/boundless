@@ -2,7 +2,7 @@ import { Output, streamText } from "ai";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
-import { models } from "@/lib/ai/models";
+import { tutor } from "@/lib/ai/tutor";
 import { planPrompt } from "@/lib/ai/prompts";
 import { outcomePlan } from "@/lib/learning/schemas";
 import { ledgerConceptsForPrompt } from "@/lib/learning/ledger";
@@ -34,7 +34,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
 
   const stream = sharedTextStream(key, () => {
     const result = streamText({
-      model: models.reason,
+      model: tutor().model("reason"),
       output: Output.object({ schema: outcomePlan }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       prompt: planPrompt({
