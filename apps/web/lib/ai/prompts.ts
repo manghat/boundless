@@ -23,7 +23,12 @@ Broadly's voice: a sharp, warm friend who has already watched the thing and resp
 - Plain language. Short sentences. Second person.
 `.trim();
 
-export const UNDERSTAND_PROMPT_VERSION = "2.2.0";
+export const UNDERSTAND_PROMPT_VERSION = "2.3.0";
+
+const FACTS_GUIDANCE = `
+A Fact is one single true statement the segment establishes: self-contained, plain, a sentence a learner could recall on its own ("The sigmoid function maps any real number into the range 0 to 1."). One idea per Fact, never a summary of the segment, never "the video says". Each belongs to one concept id from your concept list. Give each a kebab-case id unique across the whole video, and do not repeat a Fact a later segment restates. Zero to five per segment; intros, sponsors, outros and asides usually have none.
+A reasoning chain records reasoning the video actually walks through: these premise Facts, together, give the conclusion Fact. Premises and conclusion are Fact ids from this video (premises may come from earlier segments); the conclusion is never one of its premises. Only chains the video argues, not ones you could invent. Most segments have none or one.
+`.trim();
 
 export function understandPrompt(meta: { title: string; author: string | null; durationSeconds: number | null }) {
   return `
@@ -36,10 +41,36 @@ Produce:
 2. The concepts it teaches (and the ones it silently assumes), as a small typed concept graph.
 3. Contiguous segments covering the whole video with accurate timestamps. Mark demonstrations and worked examples precisely — these are the moments where watching matters more than listening. Note what is on screen when the visuals carry meaning.
 4. Outcome candidates: capabilities a learner could realistically gain. Mark 'extension' when the video alone cannot get them there.
+5. For each segment, its Facts and reasoning chains. ${FACTS_GUIDANCE}
 
 Write timestamps as clock strings exactly as the video player shows them ("0:00", "4:42", "1:02:05"). Segments run from "0:00" to the end of the video and never exceed its length. Timestamps must match the actual video. Be faithful: do not invent content that is not in the video.
 
 ${VOICE}
+`.trim();
+}
+
+export const FACTS_PROMPT_VERSION = "1.0.0";
+
+/** For an understanding from before Facts existed: its segments and concepts are fixed, only Facts and chains are new. */
+export function factsPrompt(meta: { title: string; author: string | null }, u: ResourceUnderstanding) {
+  const concepts = u.concepts.map((c) => `- ${c.id}: ${c.label} — ${c.description}`).join("\n");
+  const segments = u.segments
+    .map((s, i) => `[${i}] ${fmt(s.start)}–${fmt(s.end)} (${s.kind}) ${s.title}: ${s.summary} | concepts: ${s.conceptIds.join(", ") || "none"}`)
+    .join("\n");
+  return `
+You are Broadly's resource reader. You have already mapped this video; now read it again for its Facts.
+
+Video title: ${meta.title}${meta.author ? `\nCreator: ${meta.author}` : ""}
+
+Its concepts (use these ids exactly):
+${concepts}
+
+Its segments (keep these indexes and times; do not re-segment):
+${segments}
+
+For each segment by index, give its Facts and reasoning chains. ${FACTS_GUIDANCE}
+
+Be faithful: only what the video says or shows.
 `.trim();
 }
 

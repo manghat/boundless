@@ -72,7 +72,9 @@ import {
 } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
-import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
+import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
+import { ensureFacts, type ExtractFacts } from "./facts-store";
+import { extractFacts } from "@/lib/ai/facts";
 import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
@@ -209,6 +211,22 @@ export async function saveUnderstanding(learnerId: string, resourceId: string, r
     .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
   await writeUnderstandingToMap(db, learnerId, resource, understanding);
   await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
+}
+
+/**
+ * The learner's understanding of a resource with its Facts, extracting them
+ * once per video if it was understood before Facts existed. Call it where
+ * Facts are first needed (watched marks, practice, an Untangle step). Null
+ * when the resource isn't understood yet. Guests never start an extraction.
+ */
+export async function understandingWithFacts(learner: { id: string; isGuest: boolean }, resourceId: string) {
+  const extract: ExtractFacts = async (resource, understanding) => {
+    if (learner.isGuest) throw new LearningError(GUEST_UNPROCESSED_MESSAGE, 403, "guest-unprocessed");
+    const result = await extractFacts(resource, understanding);
+    await recordAiCall(learner.id, "facts", result.call);
+    return result;
+  };
+  return ensureFacts(db, learner.id, resourceId, extract);
 }
 
 /** Expand step: a video's concepts join the learner's one map, alongside the old per-outcome maps. */
