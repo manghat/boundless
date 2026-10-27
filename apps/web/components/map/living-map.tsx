@@ -69,6 +69,16 @@ export type LivingMapProps = {
    * canonical layout. Without it, the map settles after a quiet spell.
    */
   growing?: boolean;
+  /** PROTOTYPE (#155): a preview Route — these nodes draw faint and dashed until confirmed. */
+  ghostIds?: string[];
+  /** PROTOTYPE (#155): nodes taken off the route, drawn very quietly. */
+  fadedIds?: string[];
+  /** PROTOTYPE (#155): a small number beside a node, matching a list elsewhere. */
+  badges?: Record<string, string>;
+  /** PROTOTYPE (#155): a node lit from outside (e.g. hovering its row in a list). */
+  emphasis?: string | null;
+  /** PROTOTYPE (#155): tells the host which node the pointer is over. */
+  onHoverNode?: (id: string | null) => void;
 };
 
 export function LivingMap(props: LivingMapProps) {
@@ -104,6 +114,11 @@ function FullMap({
   fill = false,
   details = true,
   growing,
+  ghostIds,
+  fadedIds,
+  badges,
+  emphasis,
+  onHoverNode,
 }: LivingMapProps) {
   const reduced = useReducedMotion() ?? false;
   const gid = useId().replace(/:/g, "");
@@ -113,6 +128,8 @@ function FullMap({
   const [engine] = useState(() => new MapMotion());
 
   const map = useMemo(() => cleanMap(nodes, edges), [nodes, edges]);
+  const ghosts = useMemo(() => new Set(ghostIds ?? []), [ghostIds]);
+  const faded = useMemo(() => new Set(fadedIds ?? []), [fadedIds]);
   const lit = useMemo(() => new Set(highlight ?? []), [highlight]);
   const burst = useMemo(() => new Set(celebrate ?? []), [celebrate]);
   const gaps = useMemo(() => new Set(gapNodeIds ?? []), [gapNodeIds]);
@@ -220,7 +237,11 @@ function FullMap({
   const clearLeave = () => clearTimeout(leaveTimer.current);
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
 
-  const activeId = [hoverId, focusId, selected].find((id) => id && map.byId.has(id)) ?? null;
+  useEffect(() => {
+    onHoverNode?.(hoverId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hoverId]);
+  const activeId = [hoverId, focusId, selected, emphasis].find((id) => id && map.byId.has(id)) ?? null;
   const activeNode = activeId ? map.byId.get(activeId) : undefined;
   const near = activeId ? map.neighbours.get(activeId) : undefined;
   const pinned = !!activeNode && activeId === selected;
@@ -446,6 +467,7 @@ function FullMap({
                     dimmed={!!activeId && !touches}
                     emphasised={touches}
                     sparks={sparks && !reduced}
+                    soft={faded.has(e.from) || faded.has(e.to) ? "faded" : ghosts.has(e.from) || ghosts.has(e.to) ? "ghost" : null}
                   />
                 );
               })}
@@ -478,7 +500,7 @@ function FullMap({
                   aria-pressed={selected === n.id}
                   aria-describedby={isActive && detailNode ? cardId : undefined}
                   className="cursor-pointer outline-none transition-opacity duration-300"
-                  style={{ opacity: related ? 1 : 0.42 }}
+                  style={{ opacity: faded.has(n.id) ? 0.2 : related ? 1 : 0.42 }}
                   onPointerEnter={(e) => {
                     if (e.pointerType !== "mouse") return;
                     clearLeave();
@@ -517,7 +539,16 @@ function FullMap({
                     animated={!reduced}
                     glowId={glowId(gid)}
                     delay={delay}
+                    ghost={ghosts.has(n.id)}
                   />
+                  {badges?.[n.id] && (
+                    <g transform={`translate(${round1(-p.r * 0.85)} ${round1(-p.r * 0.85)})`} pointerEvents="none">
+                      <circle r={7.5} className="fill-paper-raised stroke-ink-faint" strokeWidth={1} />
+                      <text textAnchor="middle" y={3.4} className="fill-ink font-mono" style={{ fontSize: 10, fontWeight: 600 }}>
+                        {badges[n.id]}
+                      </text>
+                    </g>
+                  )}
                   <motion.g
                     initial={reduced ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -609,7 +640,9 @@ function EdgeView({
   dimmed,
   emphasised,
   sparks,
+  soft = null,
 }: {
+  soft?: "ghost" | "faded" | null;
   engine: MapMotion;
   edgeKey: string;
   type: keyof typeof EDGE_STYLE;
@@ -630,12 +663,12 @@ function EdgeView({
   }, [engine, edgeKey, sparks, emphasised]);
 
   return (
-    <g className="transition-opacity duration-300" style={{ opacity: dimmed ? 0.22 : 1 }}>
+    <g className="transition-opacity duration-300" style={{ opacity: soft === "faded" ? 0.08 : dimmed ? 0.22 : soft === "ghost" ? 0.55 : 1 }}>
       <path
         ref={path}
         className={style.stroke}
         strokeWidth={emphasised ? style.width + 0.7 : style.width}
-        strokeDasharray={style.dash}
+        strokeDasharray={style.dash ?? (soft === "ghost" ? "4 5" : undefined)}
         strokeLinecap={style.cap}
         markerEnd={style.arrow ? `url(#${arrowId(gid, type)})` : undefined}
         style={{ transition: "stroke-width 0.3s" }}

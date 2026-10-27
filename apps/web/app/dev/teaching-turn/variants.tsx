@@ -5,22 +5,34 @@
  *   B  Its own route   — a focused lesson page; the Route is a rail, the map a thumbnail
  *   C  Coach panel     — a docked conversation beside the map; history reads as a transcript
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { LivingMap } from "@/components/map/living-map";
 import { Wordmark } from "@/components/ui/brand";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { cn } from "@/lib/cn";
 import { CHECK_CHOICE, GOAL_ID, HUNCH, OUTCOME, STOPS, TEACH } from "./content";
-import { CheckView, ConfWord, ConfidenceChip, HunchView, NextView, RecapView, RouteView, TeachView, type Ctx } from "./parts";
+import { CheckView, ConfWord, ConfidenceChip, HunchView, NextView, RecapView, RouteView, TeachView, type Ctx, type RouteLink } from "./parts";
 import { SCRIPT } from "./session";
 
 // ---------------------------------------------------------------------------
 // shared bits
 // ---------------------------------------------------------------------------
 
-function MapBlock({ ctx, className, mini }: { ctx: Ctx; className?: string; mini?: boolean }) {
+function MapBlock({ ctx, className, mini, link, onSelect, selectedId }: { ctx: Ctx; className?: string; mini?: boolean; link?: RouteLink; onSelect?: (id: string | null) => void; selectedId?: string | null }) {
   const { api } = ctx;
+  // On confirm the ghosts become solid: bloom them once.
+  const [bloom, setBloom] = useState(false);
+  const was = useRef(api.s.confirmed);
+  useEffect(() => {
+    if (api.s.confirmed && !was.current) {
+      setBloom(true);
+      const t = setTimeout(() => setBloom(false), 1800);
+      was.current = true;
+      return () => clearTimeout(t);
+    }
+    if (!api.s.confirmed) was.current = false;
+  }, [api.s.confirmed]);
   return (
     <LivingMap
       variant={mini ? "mini" : "full"}
@@ -31,7 +43,14 @@ function MapBlock({ ctx, className, mini }: { ctx: Ctx; className?: string; mini
       edges={api.map.edges}
       states={api.map.states}
       highlight={api.currentStop ? [api.currentStop] : []}
-      celebrate={api.s.accepted ? ["softmax"] : []}
+      celebrate={api.s.accepted ? ["softmax"] : bloom ? api.map.ghostIdsAtConfirm : []}
+      ghostIds={api.map.ghostIds}
+      fadedIds={api.map.fadedIds}
+      badges={api.map.badges}
+      emphasis={link?.hover ?? null}
+      onHoverNode={link ? (id) => link.onHover(id === GOAL_ID ? null : id) : undefined}
+      selectedId={selectedId}
+      onSelect={onSelect}
       ariaLabel="Your learning map, with the current stop highlighted"
       className={className}
     />
@@ -60,15 +79,15 @@ function Hero({ ctx }: { ctx: Ctx }) {
 }
 
 /** The current item of the script, interactive. */
-function Current({ ctx }: { ctx: Ctx }) {
-  return <Item ctx={ctx} index={ctx.api.s.pos} locked={false} />;
+function Current({ ctx, link }: { ctx: Ctx; link?: RouteLink }) {
+  return <Item ctx={ctx} index={ctx.api.s.pos} locked={false} link={link} />;
 }
 
-function Item({ ctx, index, locked }: { ctx: Ctx; index: number; locked: boolean }) {
+function Item({ ctx, index, locked, link }: { ctx: Ctx; index: number; locked: boolean; link?: RouteLink }) {
   const k = SCRIPT[index];
   switch (k) {
     case "route":
-      return <RouteView ctx={ctx} />;
+      return <RouteView ctx={ctx} link={link} />;
     case "hunch":
       return <HunchView ctx={ctx} locked={locked} />;
     case "teach":
@@ -300,6 +319,18 @@ function Transcript({ ctx }: { ctx: Ctx }) {
 
 export function VariantC({ ctx }: { ctx: Ctx }) {
   const { api, t } = ctx;
+  // Two-way link between the coach's stop list and the map's nodes.
+  const [hover, setHover] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const link: RouteLink = { hover, flash, onHover: setHover };
+  const tapNode = (id: string | null) => {
+    if (!id || id === GOAL_ID) return;
+    setFlash(id);
+    document.getElementById(`stop-row-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), 2200);
+  };
   return (
     <div className="min-h-dvh pb-28">
       <Header ctx={ctx} label="Outcome workspace · coach open" />
@@ -307,11 +338,11 @@ export function VariantC({ ctx }: { ctx: Ctx }) {
       <main className="mx-auto grid max-w-[88rem] gap-6 px-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_28rem]">
         <section aria-label="Living map" className="min-w-0">
           <div className="h-[24rem] lg:h-[38rem]">
-            <MapBlock ctx={ctx} className="h-full w-full" />
+            <MapBlock ctx={ctx} className="h-full w-full" link={link} onSelect={tapNode} selectedId={flash} />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
             {api.s.confirmed && api.route.map((s) => (
-              <span key={s.id} className={cn("inline-flex items-center gap-2 text-small", s.id === api.currentStop ? "text-ink" : "text-ink-faint")}>
+              <span key={s.id} onPointerEnter={() => setHover(s.id)} onPointerLeave={() => setHover(null)} className={cn("inline-flex items-center gap-2 text-small", s.id === api.currentStop ? "text-ink" : "text-ink-faint")}>
                 {s.label}
                 <ConfWord value={api.confidence[s.id] ?? 0} t={t} />
               </span>
@@ -330,7 +361,7 @@ export function VariantC({ ctx }: { ctx: Ctx }) {
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
             <Transcript ctx={ctx} />
             <div className="animate-rise border-t border-rule-soft pt-4">
-              <Current ctx={ctx} />
+              <Current ctx={ctx} link={link} />
             </div>
           </div>
         </aside>

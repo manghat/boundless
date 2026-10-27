@@ -6,7 +6,7 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import type { ProgressState } from "@/lib/learning/schemas";
-import { CHECK_CHOICE, CHECK_OPEN, GOAL_ID, MAP_EDGES, MAP_NODES, STOPS, type Stop } from "./content";
+import { CHECK_CHOICE, CHECK_OPEN, GOAL_ID, MAP_NODES, STOPS, type Stop } from "./content";
 
 export type Gut = "guessing" | "think-so" | "sure";
 export type Verdict = "it" | "partly" | "notquite" | "edge";
@@ -49,13 +49,15 @@ export type Session = {
   pos: number;
   confirmed: boolean;
   dropped: string[];
+  /** Stop ids in route order; the learner can reorder before confirming. */
+  order: string[];
   hunch: string;
   checks: Record<"c1" | "c2", Check>;
   accepted: boolean;
 };
 
 const initial = (): Session => ({
-  pos: 0, confirmed: false, dropped: [], hunch: "",
+  pos: 0, confirmed: false, dropped: [], order: STOPS.map((x) => x.id), hunch: "",
   checks: { c1: blankCheck(), c2: blankCheck() }, accepted: false,
 });
 
@@ -91,6 +93,15 @@ export function useSession() {
       confirmRoute: () => setS((c) => ({ ...c, confirmed: true, pos: Math.max(c.pos, 1) })),
       toggleDropped: (id: string) =>
         setS((c) => ({ ...c, dropped: c.dropped.includes(id) ? c.dropped.filter((d) => d !== id) : [...c.dropped, id] })),
+      move: (id: string, dir: -1 | 1) =>
+        setS((c) => {
+          const i = c.order.indexOf(id);
+          const j = i + dir;
+          if (i < 0 || j < 0 || j >= c.order.length) return c;
+          const order = [...c.order];
+          [order[i], order[j]] = [order[j]!, order[i]!];
+          return { ...c, order };
+        }),
       setHunch: (hunch: string) => setS((c) => ({ ...c, hunch })),
       next: () => setS((c) => ({ ...c, pos: Math.min(c.pos + 1, SCRIPT.length - 1) })),
       accept: () => setS((c) => ({ ...c, accepted: true })),
@@ -144,7 +155,8 @@ export function useSession() {
   const c1Done = c1.submitted && (c1.contrast === "none" || c1.contrast === "broke" || c1.contrast === "held" || c1.contrast === "cleared");
   const c2Done = c2.submitted;
 
-  const route: Stop[] = STOPS.filter((st) => !s.dropped.includes(st.id));
+  const ordered: Stop[] = s.order.map((id) => STOPS.find((x) => x.id === id)!);
+  const route: Stop[] = ordered.filter((st) => !s.dropped.includes(st.id));
 
   /** Broadly's confidence per stop rises as checks land (never from Gut Check alone). */
   const confidence = useMemo(() => {
@@ -161,18 +173,23 @@ export function useSession() {
 
   const currentStop = s.pos >= 6 ? "queries-keys" : s.pos >= 1 ? "softmax" : null;
 
-  // The map only gains the Route's stops once the learner confirms it.
+  // PROTOTYPE (#155): before confirming, the proposed stops are drawn as ghosts (a preview, not
+  // part of the map). Edges follow the route order, so reordering redraws the path.
   const map = useMemo(() => {
-    const ids = new Set([GOAL_ID, ...(s.confirmed ? route.map((r) => r.id) : [])]);
-    const nodes = MAP_NODES.filter((n) => ids.has(n.id));
-    const edges = MAP_EDGES.filter((e) => ids.has(e.from) && ids.has(e.to));
+    const nodes = MAP_NODES.slice().sort((x, y) => Number(y.id === GOAL_ID) - Number(x.id === GOAL_ID));
+    const live = s.order.filter((id) => !s.dropped.includes(id));
+    const chain = [...live, GOAL_ID];
+    const edges = chain.slice(0, -1).map((from, i) => ({ from, to: chain[i + 1]!, type: "prerequisite" as const }));
     const states: Record<string, ProgressState> = { [GOAL_ID]: "not-yet" };
     for (const st of STOPS) states[st.id] = st.held;
     // Teaching never moves a Progress State by itself; only the learner accepting an offer does.
     if (s.accepted) states.softmax = "engaged";
-    return { nodes, edges, states };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.confirmed, s.dropped, s.accepted]);
+    const ghostIds = s.confirmed ? [] : STOPS.filter((st) => st.held !== "demonstrated").map((st) => st.id);
+    const badges: Record<string, string> = {};
+    s.order.forEach((id, i) => (badges[id] = String(i + 1)));
+    const ghostIdsAtConfirm = STOPS.filter((st) => st.held !== "demonstrated").map((st) => st.id);
+    return { nodes, edges, states, ghostIds, ghostIdsAtConfirm, fadedIds: s.dropped, badges };
+  }, [s.confirmed, s.dropped, s.order, s.accepted]);
 
   const evidence = useMemo(() => {
     const cameToMind: string[] = [];
@@ -186,7 +203,7 @@ export function useSession() {
     return { cameToMind, another };
   }, [c1, c2]);
 
-  return { s, kind, actions, route, confidence, currentStop, map, c1Done, c2Done, evidence };
+  return { s, kind, actions, route, ordered, confidence, currentStop, map, c1Done, c2Done, evidence };
 }
 
 export type SessionApi = ReturnType<typeof useSession>;

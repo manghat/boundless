@@ -35,6 +35,8 @@ export type NodeVisualProps = {
   glowId: string;
   /** Seconds before the entrance pop (staggered outward from the goal). */
   delay?: number;
+  /** PROTOTYPE (#155): a not-yet-confirmed preview — dashed outline, no fill, no growth. */
+  ghost?: boolean;
 };
 
 export function NodeVisual({
@@ -54,10 +56,11 @@ export function NodeVisual({
   pulse = animated,
   glowId,
   delay = 0,
+  ghost = false,
 }: NodeVisualProps) {
   const isGoal = role === "goal";
   const fill = STATE_COPY[state].fill;
-  const showGap = gap && state !== "demonstrated";
+  const showGap = gap && state !== "demonstrated" && !ghost;
   const showPartial = coverage === "partial" && !showGap;
   const innerR = Math.max(1, r - (compact ? 1.4 : 4.2));
   const stroke = compact ? 1 : isGoal ? 2 : 1.6;
@@ -172,7 +175,12 @@ export function NodeVisual({
           />
         )}
 
-        <circle r={r} strokeWidth={stroke} className={`${bodyClass(state, showGap)} transition-colors duration-700`} />
+        <circle
+          r={r}
+          strokeWidth={stroke}
+          strokeDasharray={ghost ? "3.5 3.5" : undefined}
+          className={`${ghost ? "fill-paper-raised/40 stroke-ink-faint" : bodyClass(state, showGap)} transition-colors duration-700`}
+        />
 
         {/* progress: the inner disc grows from a seed to full */}
         <motion.circle
@@ -180,7 +188,7 @@ export function NodeVisual({
           className={`${innerClass(state)} transition-colors duration-700`}
           style={ORIGIN}
           initial={animated ? { scale: 0 } : { scale: fill }}
-          animate={{ scale: fill }}
+          animate={{ scale: ghost ? 0 : fill }}
           transition={
             celebrating && animated
               ? { type: "spring", stiffness: 140, damping: 8, delay: 0.15 }

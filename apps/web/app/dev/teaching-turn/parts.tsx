@@ -263,7 +263,9 @@ export function VerdictLine({ ctx, c }: { ctx: Ctx; c: CheckState }) {
 // Route presented + confirmed
 // ---------------------------------------------------------------------------
 
-export function RouteView({ ctx, compact }: { ctx: Ctx; compact?: boolean }) {
+export type RouteLink = { hover: string | null; flash: string | null; onHover: (id: string | null) => void };
+
+export function RouteView({ ctx, compact, link }: { ctx: Ctx; compact?: boolean; link?: RouteLink }) {
   const { api, t } = ctx;
   const { s } = api;
   const confirmed = s.confirmed;
@@ -272,16 +274,23 @@ export function RouteView({ ctx, compact }: { ctx: Ctx; compact?: boolean }) {
       <p className="eyebrow">{confirmed ? "Your route" : "Here's the route I'd take"}</p>
       {!compact && (
         <p className="mt-1 text-ui leading-relaxed text-ink-soft">
-          From where you said you are (“I've seen the formula”) and {t.edge}'s six questions. Change anything before we start; nothing joins your map until you confirm.
+          From where you said you are (“I've seen the formula”) and {t.edge}'s six questions. Change anything before we start: the dashed nodes on the map are only a preview, and nothing joins your map until you confirm.
         </p>
       )}
       <ol className="mt-3 divide-y divide-rule-soft border-y border-rule-soft">
-        {STOPS.map((st, i) => {
+        {api.ordered.map((st, i) => {
           const off = s.dropped.includes(st.id);
           const held = st.held === "demonstrated";
+          const lit = link?.hover === st.id || link?.flash === st.id;
           return (
-            <li key={st.id} className={cn("flex items-start gap-3 py-2.5", off && "opacity-55")}>
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-ink-faint/60 font-mono text-label text-ink-faint">{i + 1}</span>
+            <li
+              key={st.id}
+              id={`stop-row-${st.id}`}
+              onPointerEnter={() => link?.onHover(st.id)}
+              onPointerLeave={() => link?.onHover(null)}
+              className={cn("-mx-2 flex items-start gap-3 rounded-md px-2 py-2.5 transition-[background,opacity] duration-300", off && "opacity-55", lit && "bg-living-wash", link?.flash === st.id && "ring-1 ring-living")}
+            >
+              <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border font-mono text-label", lit ? "border-living bg-living text-paper" : "border-ink-faint/60 text-ink-faint")}>{i + 1}</span>
               <div className="min-w-0 flex-1">
                 <p className={cn("text-ui font-medium", off && "line-through decoration-ink-faint")}>
                   {st.label}
@@ -294,10 +303,22 @@ export function RouteView({ ctx, compact }: { ctx: Ctx; compact?: boolean }) {
                   {st.minutes > 0 && <span className="font-mono text-caption text-ink-faint">~{st.minutes} min</span>}
                 </div>
               </div>
-              {!confirmed && !held && (
-                <button type="button" onClick={() => api.actions.toggleDropped(st.id)} className="shrink-0 text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline">
-                  {off ? "Put it back" : "I already know this"}
-                </button>
+              {!confirmed && (
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {!held && (
+                    <button type="button" onClick={() => api.actions.toggleDropped(st.id)} className="text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+                      {off ? "Put it back" : "I already know this"}
+                    </button>
+                  )}
+                  <span className="inline-flex gap-0.5">
+                    <button type="button" aria-label={`Move ${st.label} earlier`} disabled={i === 0} onClick={() => api.actions.move(st.id, -1)} className="grid size-5 place-items-center rounded text-ink-faint hover:bg-paper-sunk hover:text-ink disabled:opacity-25">
+                      <ChevronDown className="size-3.5 rotate-180" />
+                    </button>
+                    <button type="button" aria-label={`Move ${st.label} later`} disabled={i === api.ordered.length - 1} onClick={() => api.actions.move(st.id, 1)} className="grid size-5 place-items-center rounded text-ink-faint hover:bg-paper-sunk hover:text-ink disabled:opacity-25">
+                      <ChevronDown className="size-3.5" />
+                    </button>
+                  </span>
+                </div>
               )}
             </li>
           );
