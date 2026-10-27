@@ -24,7 +24,16 @@ import {
   type ResourceCandidateRow,
 } from "@/lib/db";
 import { newId } from "@/lib/id";
-import { AI_DAILY_LIMIT, AI_WINDOW_MS, budgetMessage, withinBudget, type AiUsageKind } from "@/lib/learning/budget";
+import {
+  AI_DAILY_LIMIT,
+  AI_WINDOW_MS,
+  budgetMessage,
+  METERED_KINDS,
+  withinBudget,
+  type AiCallKind,
+  type AiUsageKind,
+} from "@/lib/learning/budget";
+import type { AiCallRecord } from "@/lib/learning/cost";
 import type {
   AttachmentFocus,
   Calibration,
@@ -959,22 +968,77 @@ export async function listDueFollowUps(learnerId: string, now = new Date()): Pro
 
 /**
  * Spend one unit of the daily AI budget. Counts this learner's calls in the
- * rolling window, applies `withinBudget`, and records the call when allowed.
- * Over the cap it throws a warm 429.
+ * rolling window, applies `withinBudget`, and records the call when allowed
+ * (owners too: they are recorded and costed, never capped). Over the cap it
+ * throws a warm 429.
+ *
+ * Returns a meter: hand it each model call the request makes and its tokens
+ * and search queries are added to this request's usage row.
  */
-export async function spendAiBudget(learner: { id: string; isOwner: boolean }, kind: AiUsageKind): Promise<void> {
+export async function spendAiBudget(
+  learner: { id: string; isOwner: boolean },
+  kind: AiUsageKind,
+  opts: { sessionId?: string | null } = {},
+): Promise<AiMeter> {
   const now = new Date();
   if (!learner.isOwner) {
     const since = new Date(now.getTime() - AI_WINDOW_MS);
     const [row] = await db
       .select({ used: sql<number>`count(*)::int`, oldest: sql<Date | null>`min(${aiUsage.createdAt})` })
       .from(aiUsage)
-      .where(and(eq(aiUsage.learnerId, learner.id), gt(aiUsage.createdAt, since)));
+      .where(
+        and(
+          eq(aiUsage.learnerId, learner.id),
+          gt(aiUsage.createdAt, since),
+          inArray(aiUsage.kind, [...METERED_KINDS]),
+        ),
+      );
     const used = row?.used ?? 0;
     if (!withinBudget({ isOwner: false, usedInWindow: used, limit: AI_DAILY_LIMIT })) {
       await recordEvent(learner.id, "AiBudgetReached", { kind, used });
       throw new LearningError(budgetMessage({ oldest: new Date(row?.oldest ?? now), now }), 429);
     }
   }
-  await db.insert(aiUsage).values({ id: newId("use"), learnerId: learner.id, kind });
+  const id = newId("use");
+  await db.insert(aiUsage).values({ id, learnerId: learner.id, kind, sessionId: opts.sessionId ?? null });
+  return (call) =>
+    quietly(
+      db
+        .update(aiUsage)
+        .set({
+          model: call.model,
+          inputTokens: sql`${aiUsage.inputTokens} + ${call.inputTokens}`,
+          cachedInputTokens: sql`${aiUsage.cachedInputTokens} + ${call.cachedInputTokens}`,
+          outputTokens: sql`${aiUsage.outputTokens} + ${call.outputTokens}`,
+          searchQueries: sql`${aiUsage.searchQueries} + ${call.searchQueries}`,
+        })
+        .where(eq(aiUsage.id, id)),
+    );
+}
+
+/** Adds one model call's usage to a request's `ai_usage` row. Never throws. */
+export type AiMeter = (call: AiCallRecord) => Promise<void>;
+
+/**
+ * Record an AI call that isn't metered against the daily allowance (watching
+ * a video, planning, assessing, writing a challenge), so its cost is still
+ * known. Never throws: recording must not break the learner's request.
+ */
+export async function recordAiCall(
+  learnerId: string,
+  kind: AiCallKind,
+  call: AiCallRecord,
+  opts: { sessionId?: string | null } = {},
+): Promise<void> {
+  await quietly(
+    db.insert(aiUsage).values({ id: newId("use"), learnerId, kind, sessionId: opts.sessionId ?? null, ...call }),
+  );
+}
+
+async function quietly(write: PromiseLike<unknown>): Promise<void> {
+  try {
+    await write;
+  } catch (err) {
+    console.error("recording AI usage failed", err);
+  }
 }
