@@ -108,6 +108,10 @@ _Avoid_: Objective, learning statement, goal text
 The part of an outcome statement saying how the learner would show they have the capability, as a demonstration rather than a score.
 _Avoid_: Criterion, success metric, degree
 
+**Show It**:
+An optional moment, offered once most of an outcome's region is demonstrated, where the learner does what the outcome's **Shown By** describes. It adds evidence to the concepts it touches; it never marks the outcome complete.
+_Avoid_: Final exam, capstone, completion
+
 **Outcome Purpose**:
 The learner's own reason for pursuing a learning outcome, kept beside the outcome statement and never drafted for them.
 _Avoid_: Motivation, why-statement
@@ -197,11 +201,11 @@ A learner-facing label that describes movement through learning without implying
 _Avoid_: Grade, mastery level, completion status
 
 **Demonstrated Progress**:
-Learner progress supported by assessed learning evidence.
+Learner progress on a concept supported by evidence that it comes to mind after a gap and can be built on, not only recalled: every fact the learner has met under the concept came back unprompted after time away, and the concept was used to rebuild a step, told apart from a neighbour, or recalled again in a later sitting. Broadly offers it when the evidence is there; the learner accepts it. Teaching alone never reaches it.
 _Avoid_: Mastered, completed
 
 **Evidence Coverage**:
-How well learning evidence covers the scope of a concept or learning outcome.
+How well learning evidence covers the scope of a concept or learning outcome. For a concept, it is covered when every fact the learner has met under it has evidence.
 _Avoid_: Score, completion percentage
 
 **Resource Coverage**:
@@ -249,7 +253,7 @@ A later evidence prompt that helps the learner revisit or transfer prior learnin
 _Avoid_: Reminder, spaced repetition
 
 **Held Up**:
-What a demonstrated node is when a **Follow-up Challenge** (later, a **Practice Session**) shows it again, solidly, in a new situation. When it doesn't hold, the read may propose re-opening the node (back to engaged, with a **Repair Activity**); the learner decides.
+What a demonstrated concept is when a later **Practice Session** shows it again, unprompted and solidly, after more time away. It is a mark, not a progress state, so it needs no acceptance. When a confident miss or a repeated miss shows it no longer holds, Broadly offers another pass (back to engaged); the learner decides.
 _Avoid_: Passed, retained, mastered
 
 **Learning Coach**:
@@ -519,7 +523,7 @@ _Avoid_: Advancement gap
 - A **Follow-up Challenge** can create later **Learning Evidence**
 - A **Practice Session** adds evidence to **Facts** the learner has already met, and never creates concepts or facts
 - **Learning Evidence** updates **Learner Progress**
-- Assessed **Learning Evidence** can create **Demonstrated Progress**
+- **Learning Evidence** from practice, gathered after a gap, can lead to an offer of **Demonstrated Progress**
 - **Evidence Coverage** determines whether **Demonstrated Progress** applies to a narrow concept or broader learning outcome
 - An **Evidence Assessment** proposes updates to **Learner Progress**
 - An **Evidence Assessment** uses an **Evidence Rubric**
