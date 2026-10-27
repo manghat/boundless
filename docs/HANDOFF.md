@@ -2,7 +2,7 @@
 
 Paused 2026-10-27. Pick up from [Map: Teach and practise without a video](https://github.com/manghat/boundless/issues/146).
 
-It charts LearnHarness's ideas (probe → plan → predict/teach/check, a separate practice engine, a graph of reasoning) as an alternative path through Broadly. It also merges everything into one learner-wide Learning Map of Concepts over Facts. The destination is a spec ready for `/to-issues`.
+It charts LearnHarness's ideas (probe → plan → predict/teach/check, a separate practice engine, a graph of reasoning) as an alternative path through Broadly. It also merges everything into one learner-wide Learning Map of Concepts over Facts. The destination is a spec written with `/to-spec`, then split into tickets with `/to-tickets`.
 
 - **Decisions so far** on the map hold the gist of every closed ticket: 17 of them as of 2026-10-27, covering research, the First Move, Edge Finding, nodes, identity, Route, regions, merge, ingestion, verdicts, budget, practice material and the whole-map prototype.
 - **Frontier:** [What counts as Demonstrated once practice exists?](https://github.com/manghat/boundless/issues/157) (recommended next: its inputs from practice and checks are posted as comments on it) and [Prototype: What does a practice session look like?](https://github.com/manghat/boundless/issues/156). [Prototype: What does a teaching turn look like?](https://github.com/manghat/boundless/issues/155) is claimed by another session.
@@ -22,7 +22,7 @@ Paused 2026-10-25. Pick up from the map: [Map: Articulate the Outcome Statement]
 
 ## Where we are
 
-We're charting with Wayfinder how a Learning Outcome's **Outcome Statement** gets drafted, nudged toward Bloom's taxonomy, confirmed and edited. That covers three paths: picking a candidate from a video, starting from a goal with no video, and refining the outcome in the workspace. The **destination** is a spec ready to hand to `/to-issues`.
+We're charting with Wayfinder how a Learning Outcome's **Outcome Statement** gets drafted, nudged toward Bloom's taxonomy, confirmed and edited. That covers three paths: picking a candidate from a video, starting from a goal with no video, and refining the outcome in the workspace. The **destination** is a spec written with `/to-spec`, then split into tickets with `/to-tickets`.
 
 All eight decision tickets are closed. The map has **no open tickets**. Before the spec can be written, the map's three **Not yet specified** items still need charting:
 
@@ -77,7 +77,7 @@ path in the handoff) on https://github.com/manghat/boundless/issues/136.
 
 The map has no open tickets. Grill me on the three "Not yet specified" items and graduate whatever
 is now specifiable into tickets (create, then wire blocking), or rule it out of scope. Once the
-fog is clear, write the spec, the map's destination, ready for /to-issues.
+fog is clear, run /to-spec for the map's destination, then /to-tickets.
 ```
 
 To run tickets in parallel, start Herdr sessions with `claude --model 'opus[1m]' --effort high --permission-mode auto`. That matches the profile used for this session. Before ending a session, check its pane, then remove any worktrees it created.
