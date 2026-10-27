@@ -13,7 +13,7 @@ import type {
   ResourceCandidate,
   ResourceSegment,
 } from "@/lib/learning/schemas";
-import type { AlsoIn } from "@/lib/learning/learner-map-read";
+import type { AlsoIn, RegionNeighbour } from "@/lib/learning/learner-map-read";
 import type { PlanView } from "./derive";
 import type { RunInfo } from "./plan-runner";
 
@@ -96,6 +96,8 @@ export type WorkspaceData = {
   evidence: WorkspaceEvidence[];
   /** Concepts this outcome shares with the learner's other outcomes, by node id. */
   alsoIn: Record<string, AlsoIn[]>;
+  /** Held ideas from the learner's other outcomes just past this region's edge. */
+  neighbours: RegionNeighbour[];
   finds: WorkspaceFind[];
   repairs: WorkspaceRepair[];
   repairFinds: WorkspaceRepairFind[];
