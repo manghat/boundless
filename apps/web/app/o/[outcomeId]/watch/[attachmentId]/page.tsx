@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getLearner } from "@/lib/learner";
-import { getAttachment, getOutcomeWorkspace, LearningError } from "@/lib/learning/service";
+import { getAttachment, getEngagedOffer, LearningError } from "@/lib/learning/service";
 import { resolveStart } from "@/components/study/model";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { StudyView, type StudyData } from "@/components/study/study-view";
@@ -37,14 +37,7 @@ export default async function StudyPage({
   const understanding = resource.understanding;
   if (!attachment.plan || !understanding || !understanding.segments.length) redirect(`/o/${outcome.id}`);
 
-  const workspace = await getOutcomeWorkspace(learner.id, outcome.id);
-  const siblings = workspace.attachments
-    .filter((a) => a.id !== attachment.id)
-    .map((a) => ({
-      plan: a.plan,
-      segments: a.resource.understanding?.segments ?? [],
-      coverage: a.coverage,
-    }));
+  const engagedOffer = await getEngagedOffer(learner.id, outcome.id);
 
   const duration = resource.durationSeconds ?? understanding.segments[understanding.segments.length - 1]!.end;
   const linkT = Number.parseFloat(Array.isArray(t) ? (t[0] ?? "") : (t ?? ""));
@@ -81,7 +74,7 @@ export default async function StudyPage({
       segments: understanding.segments,
       concepts: understanding.concepts,
     },
-    siblings,
+    engagedOffer,
     start: { at: start.startAt, source: start.source },
   };
 

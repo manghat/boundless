@@ -60,6 +60,7 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
     ],
     evidence: [],
     alsoIn: {},
+    neighbours: [],
     finds: [],
     repairs: [],
     repairFinds: [],
@@ -139,5 +140,26 @@ describe("Workspace (server render)", () => {
     // Opens on Sources: adding a resource is the only useful move.
     expect(html).toContain("Nothing attached");
     expect(html).toContain("Add another resource");
+  });
+
+  it("names the ideas nearby in the learner's other outcomes, each outcome a chip that opens the whole map", () => {
+    const d = data();
+    const nb = (nodeId: string, outcomeId: string, label: string) => ({
+      nodeId,
+      label: nodeId,
+      state: "engaged" as const,
+      outcome: { outcomeId, label },
+      linkedTo: "sigmoid-function",
+      type: "prerequisite" as const,
+    });
+    d.neighbours = [nb("matrices", "out_2", "Fit a logistic regression"), nb("dot-product", "out_2", "Fit a logistic regression"), nb("odds", "out_3", "Pass the stats exam")];
+    const html = renderToString(createElement(Workspace, { data: d }));
+    expect(html).toContain("3 ideas nearby in");
+    expect(html).toMatch(/href="\/map\?outcome=out_2"[^>]*>.*Fit a logistic regression.*2</);
+    expect(html).toMatch(/href="\/map\?outcome=out_3"[^>]*>.*Pass the stats exam.*1</);
+  });
+
+  it("says nothing about neighbours when there are none", () => {
+    expect(renderToString(createElement(Workspace, { data: data() }))).not.toContain("nearby in");
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "./fixtures";
 import type { MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
-import { acceptInRegion, heldConcepts, regionOf, withAliases, type LearnerMapView } from "./learner-map-read";
+import { acceptInRegion, heldConcepts, neighboursOf, regionOf, withAliases, type LearnerMapView } from "./learner-map-read";
 import type { OutcomePlan } from "./schemas";
 
 const concept = (key: string, label = key): MapConcept => ({ id: `con_${key}`, key, label, definition: null, source: { kind: "migration", outcomeId: "out_a", nodeId: key } });
@@ -121,7 +121,7 @@ describe("regionOf: an outcome's region of the one Learning Map", () => {
   });
 
   it("is empty before anything links to the outcome and no plan drew it", () => {
-    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {} });
+    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [] });
   });
 
   it("still centres on the outcome when concepts are linked but no plan named a goal", () => {
@@ -231,9 +231,10 @@ describe("withAliases: Same Idea merges resolve on read", () => {
     expect(view.edges.filter((e) => e.fromConceptId === "con_matrix").map((e) => e.toConceptId)).toEqual(["con_sigmoid"]);
   });
 
-  it("still lands an acceptance addressed by the alias's old key on the canonical concept", () => {
-    const region = regionOf(withAliases(twinned(), merge), outcomeC);
-    expect(region.conceptIds["logistic-fn"]).toBe("con_sigmoid");
+  it("still lands an acceptance addressed by the alias's old key on the canonical concept, and names where the alias's Facts now read", () => {
+    const view = withAliases(twinned(), merge);
+    expect(regionOf(view, outcomeC).conceptIds["logistic-fn"]).toBe("con_sigmoid");
+    expect(view.aliasOf).toEqual({ "con_logistic-fn": "con_sigmoid" });
   });
 
   it("keeps the canonical's Progress State, never mixing in the alias's", () => {
@@ -263,5 +264,84 @@ describe("withAliases: Same Idea merges resolve on read", () => {
 
   it("is lossless: with the alias gone (undo), the map reads exactly as before the merge", () => {
     expect(withAliases(twinned(), [])).toEqual(twinned());
+  });
+});
+
+describe("neighboursOf: held ideas just past a region's edge", () => {
+  const held = (key: string, outcomeId = "out_b", state: "engaged" | "demonstrated" = "engaged") => ({
+    conceptId: `con_${key}`,
+    state,
+    evidenceIds: [],
+    updatedAt: "2026-10-01",
+    outcomeId,
+  });
+
+  it("is a held concept from another outcome, one link from a concept in the region", () => {
+    const view = { ...twoOutcomes(), progress: [held("matrix")] };
+    expect(neighboursOf(view, "out_a")).toEqual([
+      { nodeId: "matrix", label: "Matrix", state: "engaged", outcome: { outcomeId: "out_b", label: "Fit a logistic regression" }, linkedTo: "sigmoid", type: "prerequisite" },
+    ]);
+  });
+
+  it("leaves out ideas the learner doesn't hold yet", () => {
+    const notYet = { ...held("matrix"), state: "not-yet" as const };
+    expect(neighboursOf({ ...twoOutcomes(), progress: [notYet] }, "out_a")).toEqual([]);
+    expect(neighboursOf(twoOutcomes(), "out_a")).toEqual([]);
+  });
+
+  it("reaches only one link out, and never shows a concept already in the region", () => {
+    const view = twoOutcomes();
+    view.concepts.push(concept("far", "Far"));
+    view.edges.push(edge("far", "matrix", "prerequisite"));
+    view.links.push(link("out_b", "far"));
+    view.progress = [held("far"), held("sigmoid", "out_a")];
+    expect(neighboursOf(view, "out_a")).toEqual([]);
+  });
+
+  it("keeps about six, best-connected first, taking turns across the other outcomes", () => {
+    const view: LearnerMapView = {
+      concepts: [concept("hub", "Hub")],
+      edges: [],
+      links: [link("out_a", "hub")],
+      progress: [],
+      outcomes: [
+        { id: "out_a", label: "Here" },
+        { id: "out_b", label: "Busy" },
+        { id: "out_c", label: "Quiet" },
+      ],
+    };
+    const add = (key: string, outcomeId: string, links = 1) => {
+      view.concepts.push(concept(key, key));
+      view.links.push(link(outcomeId, key));
+      view.progress.push(held(key, outcomeId));
+      for (let i = 0; i < links; i++) view.edges.push({ ...edge(key, "hub", "part-of"), id: `edg_${key}_${i}` });
+    };
+    for (const k of ["b1", "b2", "b3", "b4", "b5", "b6", "b7"]) add(k, "out_b");
+    add("b8", "out_b", 3);
+    add("c1", "out_c");
+    add("c2", "out_c");
+
+    const got = neighboursOf(view, "out_a");
+    expect(got.map((n) => n.nodeId)).toEqual(["b8", "c1", "b1", "c2", "b2", "b3"]);
+    expect(got.length).toBe(6);
+  });
+
+  it("is empty for a learner with one outcome", () => {
+    const view: LearnerMapView = {
+      concepts: [concept("neuron"), concept("sigmoid")],
+      edges: [edge("neuron", "sigmoid", "part-of")],
+      links: [link("out_a", "neuron")],
+      progress: [held("sigmoid", "out_a")],
+      outcomes: [{ id: "out_a", label: "Only one" }],
+    };
+    expect(neighboursOf(view, "out_a")).toEqual([]);
+  });
+
+  it("shows a neighbour in another outcome even when it was accepted here, and as more in the outcome it was accepted in", () => {
+    const view = twoOutcomes();
+    view.outcomes.push({ id: "out_c", label: "Third" });
+    view.links.push(link("out_c", "matrix"));
+    expect(neighboursOf({ ...view, progress: [held("matrix", "out_c")] }, "out_a")[0]!.outcome).toEqual({ outcomeId: "out_c", label: "Third" });
+    expect(neighboursOf({ ...view, progress: [held("matrix", "out_a")] }, "out_a")[0]!.outcome).toEqual({ outcomeId: "out_b", label: "Fit a logistic regression" });
   });
 });

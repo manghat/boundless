@@ -24,7 +24,8 @@ const body = z.object({
 /**
  * Playback Activity from the Study View. The client sends watched ranges,
  * the current position, and (once) the true duration; this folds them into the
- * attachment's coverage. It is raw interaction, not Learner Progress.
+ * attachment's coverage and leaves watched marks. It is raw interaction, not
+ * Learner Progress: it never moves Progress State.
  *
  * Called with `fetch(..., { keepalive })` and `navigator.sendBeacon`, so it
  * accepts both `application/json` and `text/plain` bodies.
@@ -50,10 +51,8 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
     .map(([a, b]) => [a, known ? Math.min(b, known) : b] as [number, number])
     .filter(([a, b]) => b - a >= 1 && b - a <= MAX_RANGE_SECONDS);
 
-  const coverage =
-    usable.length || position !== undefined
-      ? await recordPlayback(learner.id, attachmentId, usable, position ?? usable[usable.length - 1]?.[1])
-      : attachment.coverage;
-
-  return NextResponse.json({ ok: true, coverage });
+  if (!usable.length && position === undefined) return NextResponse.json({ ok: true, coverage: attachment.coverage });
+  // Watching leaves watched marks; the engaged offer comes back for the learner to answer.
+  const { coverage, offer } = await recordPlayback(learner.id, attachmentId, usable, position ?? usable[usable.length - 1]?.[1]);
+  return NextResponse.json({ ok: true, coverage, offer });
 });

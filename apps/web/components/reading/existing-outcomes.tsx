@@ -16,7 +16,7 @@ export function ExistingOutcomes({ outcomes }: { outcomes: Outcome[] }) {
       </h2>
       <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
         {outcomes.map((o) => {
-          const states = deriveNodeStates({ nodes: o.mapNodes, progress: o.progress, attachments: [] });
+          const states = deriveNodeStates({ nodes: o.mapNodes, progress: o.progress });
           return (
             <li key={o.id}>
               <Link

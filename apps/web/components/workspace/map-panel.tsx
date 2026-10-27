@@ -5,8 +5,11 @@
  * are still on their way.
  */
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { LivingMap, type LivingMapProps } from "@/components/map/living-map";
+import { outcomeColor, wholeMapHref } from "@/components/map/outcome-color";
+import type { RegionNeighbour } from "@/lib/learning/learner-map-read";
 import { ConstellationSketch, Pulse } from "./ui";
 
 export function MapPanel({
@@ -16,7 +19,7 @@ export function MapPanel({
   hasAttachments,
   className,
 }: {
-  map: Pick<LivingMapProps, "nodes" | "edges" | "states" | "highlight" | "celebrate" | "gapNodeIds" | "heldUpIds" | "selectedId" | "onSelect">;
+  map: Pick<LivingMapProps, "nodes" | "edges" | "states" | "highlight" | "celebrate" | "gapNodeIds" | "heldUpIds" | "selectedId" | "onSelect" | "neighbours">;
   working: boolean;
   stageLabel: string | null;
   hasAttachments: boolean;
@@ -57,6 +60,7 @@ export function MapPanel({
             celebrate={map.celebrate}
             gapNodeIds={map.gapNodeIds}
             heldUpIds={map.heldUpIds}
+            neighbours={map.neighbours}
             growing={working}
             selectedId={map.selectedId}
             onSelect={map.onSelect}
@@ -85,7 +89,35 @@ export function MapPanel({
           </div>
         ) : null}
       </div>
+
+      {ideas > 0 && map.neighbours?.length ? <NearbyLine neighbours={map.neighbours} /> : null}
     </section>
+  );
+}
+
+/** "N ideas nearby in" and a chip per other outcome, each opening the whole map there. */
+function NearbyLine({ neighbours }: { neighbours: RegionNeighbour[] }) {
+  const byOutcome = new Map<string, { label: string; count: number }>();
+  for (const n of neighbours) {
+    const o = byOutcome.get(n.outcome.outcomeId) ?? { label: n.outcome.label, count: 0 };
+    o.count++;
+    byOutcome.set(n.outcome.outcomeId, o);
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-small text-ink-soft">
+      <span>{`${neighbours.length} ${neighbours.length === 1 ? "idea" : "ideas"} nearby in`}</span>
+      {[...byOutcome].map(([id, o]) => (
+        <Link
+          key={id}
+          href={wholeMapHref(id)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-rule-soft px-2.5 py-1 text-caption text-ink-soft transition-colors hover:bg-paper-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-living"
+        >
+          <span aria-hidden className="size-2 rounded-full" style={{ background: outcomeColor(id) }} />
+          {o.label}
+          <span className="font-mono text-label text-ink-faint">{o.count}</span>
+        </Link>
+      ))}
+    </div>
   );
 }
 
