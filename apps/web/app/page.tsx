@@ -13,7 +13,8 @@ import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
 import { remainingAllowance } from "@/lib/learning/allowance";
 import { countHeldResources } from "@/lib/learning/held";
-import { listDueFollowUps, readyVideoIds } from "@/lib/learning/service";
+import { listDueFollowUps, readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
+import { RoomLeft } from "@/components/desk/room-left";
 import { SectionHead } from "@/components/ui/section-head";
 
 export const metadata: Metadata = { title: { absolute: "Broadly — your desk" } };
@@ -22,11 +23,14 @@ export default async function HomePage() {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
 
-  const [{ outcomes, resources }, followUps, heldCount, readySamples] = await Promise.all([
+  const [{ outcomes, resources }, followUps, heldCount, readySamples, roomLeft, ownerAlerts] = await Promise.all([
     loadLibrary(learner.id),
     listDueFollowUps(learner.id),
     countHeldResources(learner.id),
     learner.isGuest ? readyVideoIds(SAMPLES.map((s) => s.id)) : Promise.resolve([]),
+    // Teaching and practice need an account, so guests aren't shown a teaching allowance.
+    learner.isGuest ? Promise.resolve(null) : roomLeftFor(learner),
+    learner.isOwner ? recentOwnerAlerts() : Promise.resolve([]),
   ]);
   // Guests can only open what Broadly has already watched; signed-in learners see every sample as before.
   const lockedIds = learner.isGuest ? SAMPLES.filter((s) => !readySamples.includes(s.id)).map((s) => s.id) : [];
@@ -75,6 +79,7 @@ export default async function HomePage() {
             )}
             <div className="mt-4">
               <ImportBar allowance={allowance} />
+              <RoomLeft words={roomLeft} ownerAlerts={ownerAlerts} />
             </div>
           </div>
         </section>
