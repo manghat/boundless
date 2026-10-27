@@ -4,7 +4,7 @@ import { CHAINS, CONCEPTS, CONCEPT_BY_ID, EDGES, OUTCOMES, STACK_PAIRS, chainCon
 export type Variant = "A" | "B" | "C";
 export type Pt = { x: number; y: number };
 export const VARIANTS: { key: Variant; name: string; idea: string }[] = [
-  { key: "A", name: "Pillars", idea: "Each outcome is a pillar on its own roots. Height is how many steps of reasoning stand beneath an idea; roots are ideas nothing else here derives. Shared ideas stand between pillars." },
+  { key: "A", name: "Pillars", idea: "Each outcome is a pillar. Height is how many steps of reasoning stand beneath an idea; roots are ideas nothing else here derives. Shared ideas stand between pillars." },
   { key: "B", name: "Petals", idea: "Outcomes are petals of one flower; the more outcomes an idea serves, the nearer the centre it sits." },
   { key: "C", name: "Threads", idea: "Outcomes are lanes; a shared idea sits in each lane it belongs to, joined by a thread. Quiet until asked." },
 ];
@@ -145,7 +145,7 @@ export function layoutWhole(variant: Variant, w: number, h: number, force: Force
 function layoutPillars(w: number, h: number, force: ForceOpts): WholeLayout {
   const m = 12;
   const topPad = 28;
-  const bottomPad = 38;
+  const bottomPad = 20;
   const plotH = h - topPad - bottomPad;
   const colW = (w - 2 * m) / PILLAR_ORDER.length;
   const pillarW = colW * 0.84;

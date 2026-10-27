@@ -82,13 +82,6 @@ function Pillars({ L, focus, vis, hidden, unit = 1, labels = true, strength = 1 
         return (
           <g key={pl.outcome} style={{ transition: "opacity .5s" }}>
             <rect x={pl.x - pl.w / 2} y={pl.top} width={pl.w} height={pl.ground - pl.top} rx={pl.w * 0.3} fill={o.color} opacity={op} filter={`url(#${gid}b)`} />
-            {/* its own roots */}
-            <g fill="none" stroke={o.color} strokeLinecap="round" opacity={focus && focus !== pl.outcome ? 0.2 : 0.6}>
-              <line x1={pl.x - pl.w * 0.4} x2={pl.x + pl.w * 0.4} y1={pl.ground} y2={pl.ground} className="stroke-ink-faint/60" strokeWidth={1 * unit} style={{ stroke: undefined }} />
-              {[-2, -1, 0, 1, 2].map((i) => (
-                <path key={i} d={`M${pl.x + i * pl.w * 0.07} ${pl.ground}Q${pl.x + i * pl.w * 0.12} ${pl.ground + 9 * unit} ${pl.x + i * pl.w * 0.22} ${pl.ground + (22 - Math.abs(i) * 3) * unit}`} strokeWidth={1.2 * unit} />
-              ))}
-            </g>
           </g>
         );
       })}
