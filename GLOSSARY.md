@@ -108,6 +108,10 @@ _Avoid_: Objective, learning statement, goal text
 The part of an outcome statement saying how the learner would show they have the capability, as a demonstration rather than a score.
 _Avoid_: Criterion, success metric, degree
 
+**Show It**:
+An optional moment, offered once most of an outcome's region is demonstrated, where the learner does what the outcome's **Shown By** describes. It adds evidence to the concepts it touches; it never marks the outcome complete.
+_Avoid_: Final exam, capstone, completion
+
 **Outcome Purpose**:
 The learner's own reason for pursuing a learning outcome, kept beside the outcome statement and never drafted for them.
 _Avoid_: Motivation, why-statement
@@ -129,8 +133,60 @@ An outcome candidate that is worth pursuing but not substantially achievable fro
 _Avoid_: Stretch outcome
 
 **Learning Map**:
-An evolving representation of a learner's progress toward learning outcomes across resources, gaps, and evidence.
-_Avoid_: Course, playlist, curriculum
+The one evolving representation of everything a learner is learning, across all their outcomes, resources, gaps and evidence. Each learning outcome is a region of it, and an idea held in one region shows as held wherever it appears.
+_Avoid_: Course, playlist, curriculum, outcome map
+
+**Concept**:
+A named idea in a learner's learning map, such as "Attention", defined in words that hold across every outcome it appears in. How it matters to a particular outcome belongs to that outcome, not to the concept.
+_Avoid_: Topic, skill, map node (in learner-facing copy)
+
+**Fact**:
+A single true claim that sits under a concept and rests on other facts by reasoning, such as "attention weights each value by how well its key matches the query". Facts are what a teaching step teaches and what practice brings back to mind. "Nugget" and "Claim" are the alternative names, still to be decided.
+_Avoid_: Proposition, statement, atom
+
+**Same Idea**:
+A judgement that two concepts or two facts in a learner's learning map are one idea at the same grain, said in different words. A narrower or broader idea is never the same idea; it is part of it. Broadly or the learner can make the judgement, the learner's always wins, and it can be undone by saying "not the same".
+_Avoid_: Duplicate, match, dedupe, merge (in learner-facing copy)
+
+**Stack**:
+Two ideas in a learning map that might be the same idea, drawn on top of each other until the learner says "same idea" or "not the same". The learner never has to act on a stack. "Twins" is the alternative name, still to be decided in the UI.
+_Avoid_: Conflict, duplicate warning
+
+**Edge Finding**:
+A short, skippable run of questions that locates where a learner's understanding of each part of a goal ends, so that teaching starts at that edge. Its result is a route, never a score. "Edge hunt" is the alternative name, still to be decided in the UI.
+_Avoid_: Probe, diagnostic, test, placement quiz
+
+**First Move**:
+The opening step Broadly suggests once a goal-first outcome statement is confirmed: start from the ground, find your edge, go straight to practice, or find something to watch. It is chosen from the statement's parts and the learner's starting point, with the other moves one tap away.
+_Avoid_: Onboarding, default path
+
+**Hunch**:
+The learner's guess at what comes next, made before a teaching step. The teaching resolves it in its own words; a hunch is never judged right or wrong and never counts as learning evidence.
+_Avoid_: Prediction quiz, pre-test
+
+**Gut Check**:
+The learner's own read of how sure they are of an answer, given in one optional tap before they see whether it was right: guessing, think so, or sure, never a number. It belongs to the learner; how sure Broadly is stays a **Confidence Signal**.
+_Avoid_: Confidence (unqualified), confidence score, self-assessment, Sureness
+
+**Check**:
+A question after a teaching step, or a practice question, whose answer Broadly calls plainly: that's it, partly, not quite, or that's the edge (for "I don't know"). The call is about the answer, never the learner, and is never counted up into a score.
+_Avoid_: Quiz, test question, grade
+
+**Practice Session**:
+A separate sitting, offered on any outcome, where facts the learner has already met have to come to mind in situations unlike the ones they were learned in: first plain recall, then telling similar ideas apart, then putting several together. Broadly picks what's due across all the learner's outcomes, or only one outcome's, or the concepts the learner chooses. A session only adds evidence to facts; it never adds ideas to the map.
+_Avoid_: Quiz, drill, review, spaced repetition
+
+**Untangle**:
+Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on after each answer. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves.
+_Avoid_: Lesson, tutorial, course, Scribble
+
+**Teachable moment**:
+The one thing a session's answers revealed, used to shape the next piece ("You leaned on picking the biggest score. Queries & keys starts right there."). It closes an Untangle by moving forward; there is no recap, list or count.
+_Avoid_: Recap, summary, results, takeaways
+
+**Route**:
+The ordered stops one Untangle takes toward a goal, each stop a concept, which the learner sees and confirms before teaching starts. A route can change along the way; a stop it drops stays on the learning map. "Route" is a working name.
+_Avoid_: Plan, lesson plan, curriculum, path
 
 **Shared Learning Snapshot**:
 A learner-approved shareable view of part of a learning map.
@@ -141,15 +197,15 @@ The learner's current state relative to selected learning outcomes, learning gap
 _Avoid_: Completion, consumption
 
 **Progress State**:
-A learner-facing label that describes movement through learning without implying pass or fail.
+A learner-facing label that describes movement through learning without implying pass or fail. A learner holds one progress state per concept, shared by every outcome the concept appears in, and it moves only when the learner accepts it.
 _Avoid_: Grade, mastery level, completion status
 
 **Demonstrated Progress**:
-Learner progress supported by assessed learning evidence.
+Learner progress on a concept supported by evidence that it comes to mind after a gap and can be built on, not only recalled: every fact the learner has met under the concept came back unprompted after time away, and the concept was used to rebuild a step, told apart from a neighbour, or recalled again in a later sitting. Broadly offers it when the evidence is there; the learner accepts it. Teaching alone never reaches it.
 _Avoid_: Mastered, completed
 
 **Evidence Coverage**:
-How well learning evidence covers the scope of a concept or learning outcome.
+How well learning evidence covers the scope of a concept or learning outcome. For a concept, it is covered when every fact the learner has met under it has evidence.
 _Avoid_: Score, completion percentage
 
 **Resource Coverage**:
@@ -193,11 +249,11 @@ A creation-oriented evidence prompt framed as an achievable and worthwhile learn
 _Avoid_: Assignment, homework
 
 **Follow-up Challenge**:
-A later evidence prompt that helps the learner revisit or transfer prior learning.
+A later evidence prompt that helps the learner revisit or transfer prior learning. Retiring: once practice ships, a **Practice Session** brings facts back when they're due, and its transfer problems do this job.
 _Avoid_: Reminder, spaced repetition
 
 **Held Up**:
-What a demonstrated node is when a **Follow-up Challenge** shows it again, solidly, in a new situation. When it doesn't hold, the read may propose re-opening the node (back to engaged, with a **Repair Activity**); the learner decides.
+What a demonstrated concept is when a later **Practice Session** shows it again, unprompted and solidly, after more time away. It is a mark, not a progress state, so it needs no acceptance. When a confident miss or a repeated miss shows it no longer holds, Broadly offers another pass (back to engaged); the learner decides.
 _Avoid_: Passed, retained, mastered
 
 **Learning Coach**:
@@ -213,7 +269,7 @@ A concise reason explaining an important generated claim or recommendation.
 _Avoid_: Chain of thought, hidden reasoning
 
 **Confidence Signal**:
-A learner-friendly expression of how certain the system is about a generated claim or recommendation.
+A learner-friendly expression of how certain the system is about a generated claim or recommendation. For the parts of a route it is said in map words: foggy, sketched or charted (overall, "mostly charted").
 _Avoid_: Probability, confidence score
 
 **Challenge Tone**:
@@ -465,8 +521,9 @@ _Avoid_: Advancement gap
 - **Learning Evidence** can include **Reflection Notes**, **Evidence Conversations**, and **Creation Artifacts**
 - A **Creation Challenge** can produce a **Creation Artifact**
 - A **Follow-up Challenge** can create later **Learning Evidence**
+- A **Practice Session** adds evidence to **Facts** the learner has already met, and never creates concepts or facts
 - **Learning Evidence** updates **Learner Progress**
-- Assessed **Learning Evidence** can create **Demonstrated Progress**
+- **Learning Evidence** from practice, gathered after a gap, can lead to an offer of **Demonstrated Progress**
 - **Evidence Coverage** determines whether **Demonstrated Progress** applies to a narrow concept or broader learning outcome
 - An **Evidence Assessment** proposes updates to **Learner Progress**
 - An **Evidence Assessment** uses an **Evidence Rubric**
@@ -508,6 +565,12 @@ _Avoid_: Advancement gap
 - A **Learner** selects or refines **Learning Outcomes**
 - A **Learning Map** belongs to one **Learner**
 - A **Learning Map** can span many **Learning Resources**
+- A **Concept** groups **Facts**; facts rest on other facts, and two concepts connect only through the facts or concepts they share
+- A **Same Idea** judgement belongs to one learner's **Learning Map**; it never changes another learner's map
+- A **Route** belongs to one Untangle; its stops join an outcome's region of the **Learning Map** once the learner confirms it, and the map is never rewritten to match it
+- An outcome's region is the set of **Concepts** linked to that outcome, so regions overlap wherever outcomes share a concept
+- Two concepts with different **Progress States** become one only when the learner says they are the **Same Idea**; until then they show as a **Stack**
+- A **Learner** has exactly one **Learning Map**; each **Learning Outcome** is a region of it, and regions can share ideas
 - A **Learning Map** is private by default
 - A **Shared Learning Snapshot** can expose learner-approved parts of a **Learning Map**
 
