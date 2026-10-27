@@ -1,0 +1,71 @@
+/**
+ * Database-backed checks for the learner map's writer, against the dev
+ * database only (`DEV_DATABASE_URL`), inside a transaction that is rolled
+ * back. Skipped when it isn't set; never pointed at `DATABASE_URL`.
+ */
+import { drizzle } from "drizzle-orm/postgres-js";
+import { eq } from "drizzle-orm";
+import postgres from "postgres";
+import { afterAll, describe, expect, it } from "vitest";
+import * as schema from "@/lib/db/schema";
+import { newId } from "@/lib/id";
+import { samplePlan, sampleUnderstanding, sampleVideoId } from "./fixtures";
+import { writeToLearnerMap } from "./learner-map-store";
+
+const url = process.env.DEV_DATABASE_URL;
+const safe = Boolean(url) && url !== process.env.DATABASE_URL;
+const sql = safe ? postgres(url!, { max: 1, prepare: false }) : null;
+afterAll(async () => {
+  await sql?.end();
+});
+
+class Rollback extends Error {}
+
+describe.skipIf(!safe)("learner map writer on the dev database", () => {
+  it("planning an outcome stores learner-wide concepts, edges and links alongside the old map, and a rerun adds nothing", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: { concepts: number; edges: number; links: number; events: number; again: number } | null = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "Test", email: `${learnerId}@example.test` });
+        const [resource] = await tx
+          .insert(schema.resources)
+          .values({ id: newId("res"), learnerId, provider: "youtube", externalId: sampleVideoId, url: "https://youtu.be/x", title: "t", status: "ready", understanding: sampleUnderstanding })
+          .returning();
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({
+          id: outcomeId,
+          learnerId,
+          label: "Explain a forward pass",
+          calibration: { familiarity: "new", intent: "curious", path: "thorough" },
+          mapNodes: samplePlan.map.nodes,
+          mapEdges: samplePlan.map.edges,
+        });
+        const attachmentId = newId("att");
+        await tx.insert(schema.attachments).values({ id: attachmentId, outcomeId, resourceId: resource!.id, plan: samplePlan });
+
+        const video = { kind: "video-understanding" as const, resourceId: resource!.id, externalId: sampleVideoId, understanding: sampleUnderstanding };
+        const planner = { kind: "planner-link" as const, outcomeId, attachmentId, plan: samplePlan };
+        await writeToLearnerMap(tx, learnerId, video);
+        await writeToLearnerMap(tx, learnerId, planner);
+        const again = [await writeToLearnerMap(tx, learnerId, video), await writeToLearnerMap(tx, learnerId, planner)];
+
+        const count = async (rows: Promise<unknown[]>) => (await rows).length;
+        seen = {
+          concepts: await count(tx.select().from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId))),
+          edges: await count(tx.select().from(schema.conceptEdges).where(eq(schema.conceptEdges.learnerId, learnerId))),
+          links: await count(tx.select().from(schema.outcomeConcepts).where(eq(schema.outcomeConcepts.outcomeId, outcomeId))),
+          events: await count(tx.select().from(schema.learningEvents).where(eq(schema.learningEvents.learnerId, learnerId))),
+          again: again.reduce((n, w) => n + w.concepts.length + w.edges.length + w.links.length + w.log.length, 0),
+        };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    // 10 video concepts + 4 the plan alone names; 6 prerequisite/part-of edges; 8 non-goal plan nodes.
+    expect(seen).toEqual({ concepts: 14, edges: 6, links: 8, events: 14 + 6 + 8, again: 0 });
+  }, 60_000);
+});

@@ -55,6 +55,7 @@ import {
   type FollowUpResult,
 } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
+import { writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
 import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
@@ -114,6 +115,7 @@ export async function reuseUnderstanding(learnerId: string, resource: Resource) 
   if (!reusable) return null;
   const durationSeconds = resource.durationSeconds ?? reusable.durationSeconds;
   await markUnderstanding(resource.id, "ready", { understanding: reusable.understanding, model: reusable.model, durationSeconds, error: null });
+  await writeUnderstandingToMap(db, learnerId, resource, reusable.understanding);
   return reusable.understanding;
 }
 
@@ -156,6 +158,7 @@ export async function importResource(learnerId: string, input: string): Promise<
       ...(reusable && { status: "ready" as const, understanding: reusable.understanding, model: reusable.model }),
     })
     .returning();
+  if (reusable) await writeUnderstandingToMap(db, learnerId, row!, reusable.understanding);
   await recordEvent(learnerId, "LearningResourceImported", {
     resourceId: row!.id,
     provider: "youtube",
@@ -188,7 +191,29 @@ export async function saveUnderstanding(learnerId: string, resourceId: string, r
     .update(resources)
     .set({ status: "ready", understanding, model, error: null, durationSeconds: resource.durationSeconds ?? (last ? Math.round(last.end) : null) })
     .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
+  await writeUnderstandingToMap(db, learnerId, resource, understanding);
   await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
+}
+
+/** Expand step: a video's concepts join the learner's one map, alongside the old per-outcome maps. */
+async function writeUnderstandingToMap(dbOrTx: MapDb, learnerId: string, resource: Pick<Resource, "id" | "externalId">, understanding: ResourceUnderstanding) {
+  await alongsideOldMap(() =>
+    writeToLearnerMap(dbOrTx, learnerId, { kind: "video-understanding", resourceId: resource.id, externalId: resource.externalId, understanding }),
+  );
+}
+
+/**
+ * While the old per-outcome maps are still what the learner sees, a failed
+ * learner-map write (say, a database not yet migrated) must never fail the
+ * old path. Each write runs in its own savepoint, so a failure rolls back
+ * only itself.
+ */
+async function alongsideOldMap(write: () => Promise<unknown>) {
+  try {
+    await write();
+  } catch (error) {
+    console.error("[learner-map] write failed; the old map is unaffected", error);
+  }
 }
 
 export async function setResourceDuration(learnerId: string, resourceId: string, durationSeconds: number) {
@@ -329,6 +354,9 @@ export async function savePlan(learnerId: string, attachmentId: string, generate
   await db.transaction(async (tx) => {
     await tx.update(attachments).set({ plan, planForLabel: outcome.label }).where(eq(attachments.id, attachmentId));
     await tx.update(outcomes).set({ mapNodes: merged.nodes, mapEdges: merged.edges }).where(eq(outcomes.id, outcome.id));
+    // Expand step: the learner-wide map, alongside the old per-outcome map.
+    if (resource.understanding) await writeUnderstandingToMap(tx, learnerId, resource, resource.understanding);
+    await alongsideOldMap(() => writeToLearnerMap(tx, learnerId, { kind: "planner-link", outcomeId: outcome.id, attachmentId, plan }));
   });
   await recordEvent(learnerId, "ResourceFitComputed", { attachmentId, verdict: plan.fit.verdict, nodes: merged.nodes.length }, outcome.id);
 }
