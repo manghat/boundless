@@ -188,9 +188,15 @@ export function VariantA({ ctx }: { ctx: Ctx }) {
 // B — Its own route
 // ---------------------------------------------------------------------------
 
-export function VariantB({ ctx }: { ctx: Ctx }) {
+export function VariantB({ ctx, fromIndex = 0 }: { ctx: Ctx; fromIndex?: number }) {
   const { api, t } = ctx;
-  const items = SCRIPT.slice(0, api.s.pos + 1).map((k, i) => ({ k, i }));
+  const items = SCRIPT.slice(0, api.s.pos + 1).map((k, i) => ({ k, i })).filter(({ i }) => i >= fromIndex);
+  // The newest step comes into view by itself; no scrolling to find the next question.
+  useEffect(() => {
+    if (api.s.pos <= fromIndex) return;
+    const el = document.getElementById(`flow-item-${api.s.pos}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [api.s.pos, fromIndex]);
   return (
     <div className="min-h-dvh pb-28">
       <header className="mx-auto flex h-14 max-w-[88rem] items-center gap-4 px-5 sm:px-8">
@@ -243,12 +249,17 @@ export function VariantB({ ctx }: { ctx: Ctx }) {
             {items.map(({ k, i }) => {
               const here = i === api.s.pos;
               return (
-                <section key={k} aria-label={ITEM_TITLE[k]} className={cn("border-t border-rule-soft pt-5 animate-rise", !here && "opacity-75")}>
+                <section key={k} id={`flow-item-${i}`} aria-label={ITEM_TITLE[k]} className={cn("scroll-mt-6 border-t border-rule-soft pt-5 animate-rise", !here && "opacity-75")}>
                   <Item ctx={ctx} index={i} locked={!here} />
                 </section>
               );
             })}
           </div>
+          {api.s.pos >= fromIndex && (
+            <p className="mt-10 border-t border-rule-soft pt-3 font-mono text-caption text-ink-faint">
+              ↵ Enter moves on · A–D pick an answer · 1 2 3 gut check · Shift+Enter for a new line
+            </p>
+          )}
         </main>
         <div className="hidden lg:block" />
       </div>
@@ -366,6 +377,22 @@ export function VariantC({ ctx }: { ctx: Ctx }) {
           </div>
         </aside>
       </main>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// D — Context, then flow: C's screen to set the scene, B's linear flow once you start
+// ---------------------------------------------------------------------------
+
+export function VariantD({ ctx }: { ctx: Ctx }) {
+  return ctx.api.s.confirmed ? (
+    <div key="flow" className="animate-rise">
+      <VariantB ctx={ctx} fromIndex={1} />
+    </div>
+  ) : (
+    <div key="context">
+      <VariantC ctx={ctx} />
     </div>
   );
 }

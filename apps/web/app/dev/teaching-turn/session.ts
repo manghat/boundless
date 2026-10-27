@@ -4,7 +4,7 @@
  * shared by every variant so switching placement keeps your progress.
  * Everything lives in memory; the "judge" is a keyword mock, not an AI.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProgressState } from "@/lib/learning/schemas";
 import { CHECK_CHOICE, CHECK_OPEN, GOAL_ID, MAP_NODES, STOPS, VERDICT, type Stop } from "./content";
 
@@ -82,8 +82,24 @@ function judge(id: "c1" | "c2", c: Check) {
   return { verdict, unsure, held, missing, shorts: { held: heldP.map((p) => p.short), missing: missingP.map((p) => p.short) }, idea: null, why: null };
 }
 
-export function useSession() {
+/** Move to the next script item; arriving at a check opens it (no extra click in the flow). */
+function advance(c: Session): Session {
+  const pos = Math.min(c.pos + 1, SCRIPT.length - 1);
+  const k = SCRIPT[pos];
+  if (k === "c1" || k === "c2") return { ...c, pos, checks: { ...c.checks, [k]: { ...c.checks[k], revealed: true } } };
+  return { ...c, pos };
+}
+
+/**
+ * `auto` is the linear flow: feedback is shown and the next question follows by itself
+ * (after a pending contrast question, if there is one). Off, every step has a Continue button.
+ */
+export function useSession(auto = false) {
   const [s, setS] = useState<Session>(initial);
+  const autoRef = useRef(auto);
+  useEffect(() => {
+    autoRef.current = auto;
+  });
 
   const patchCheck = useCallback((id: "c1" | "c2", p: Partial<Check>) => {
     setS((cur) => ({ ...cur, checks: { ...cur.checks, [id]: { ...cur.checks[id], ...p } } }));
@@ -105,7 +121,7 @@ export function useSession() {
           return { ...c, order };
         }),
       setHunch: (hunch: string) => setS((c) => ({ ...c, hunch })),
-      next: () => setS((c) => ({ ...c, pos: Math.min(c.pos + 1, SCRIPT.length - 1) })),
+      next: () => setS(advance),
       accept: () => setS((c) => ({ ...c, accepted: true })),
       reveal: (id: "c1" | "c2") => patchCheck(id, { revealed: true }),
       patchCheck,
@@ -117,13 +133,23 @@ export function useSession() {
           const confidentMiss = j.verdict === "notquite" && c.gut === "sure";
           // A wrong idea behind any answer (even a right one) triggers one contrast question.
           const suspected = id === "c1" && (j.verdict === "notquite" ? !!j.idea : j.verdict === "it" && WRONG_REASON.test(c.thinking));
-          return {
+          const done: Session = {
             ...cur,
             checks: { ...cur.checks, [id]: { ...c, ...j, submitted: true, lucky, confidentMiss, contrast: suspected ? "asked" : "none" } },
           };
+          // Feedback, then straight on to the next question, unless a contrast question must be answered first.
+          return autoRef.current && !suspected ? advance(done) : done;
         }),
-      answerContrast: (id: "c1" | "c2", broke: boolean) => patchCheck(id, { contrast: broke ? "broke" : "held" }),
-      clearSuspicion: (id: "c1" | "c2") => patchCheck(id, { contrast: "cleared" }),
+      answerContrast: (id: "c1" | "c2", broke: boolean) =>
+        setS((cur) => {
+          const done: Session = { ...cur, checks: { ...cur.checks, [id]: { ...cur.checks[id], contrast: broke ? "broke" : "held" } } };
+          return autoRef.current ? advance(done) : done;
+        }),
+      clearSuspicion: (id: "c1" | "c2") =>
+        setS((cur) => {
+          const done: Session = { ...cur, checks: { ...cur.checks, [id]: { ...cur.checks[id], contrast: "cleared" } } };
+          return autoRef.current ? advance(done) : done;
+        }),
       /** "I think I'm right": Broadly re-reads the answer WITH the learner's argument, then changes its verdict or explains why it stays. */
       dispute: (id: "c1" | "c2", text: string) =>
         setS((cur) => {

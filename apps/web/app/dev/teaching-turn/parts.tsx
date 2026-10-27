@@ -12,7 +12,12 @@ import { CHECK_CHOICE, CHECK_OPEN, HUNCH, NEXT, STOPS, TEACH, type Terms } from 
 import { creditMove, type Check as CheckState, type Gut, type SessionApi, type Verdict } from "./session";
 import { useVoice } from "./voice";
 
-export type Ctx = { api: SessionApi; t: Terms; voice: "live" | "mock" };
+export type Ctx = { api: SessionApi; t: Terms; voice: "live" | "mock"; /** the linear flow: no Continue buttons, Enter drives */ auto: boolean };
+
+/** A tiny key hint on a button. */
+export function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-label opacity-70">{children}</kbd>;
+}
 
 // ---------------------------------------------------------------------------
 // Broadly's confidence (the system's Confidence Signal), in words
@@ -263,6 +268,8 @@ export function VerdictLine({ ctx, c }: { ctx: Ctx; c: CheckState }) {
 // Route presented + confirmed
 // ---------------------------------------------------------------------------
 
+const LETTER: Record<string, string> = { a: "a", b: "b", c: "c", idk: "d" };
+
 export type RouteLink = { hover: string | null; flash: string | null; onHover: (id: string | null) => void };
 
 export function RouteView({ ctx, compact, link }: { ctx: Ctx; compact?: boolean; link?: RouteLink }) {
@@ -328,7 +335,7 @@ export function RouteView({ ctx, compact, link }: { ctx: Ctx; compact?: boolean;
         <ConfidenceChip ctx={ctx} inline />
         {!confirmed && (
           <Button onClick={api.actions.confirmRoute} size="lg">
-            Looks right — start
+            Looks right — start <Kbd>↵</Kbd>
           </Button>
         )}
         {confirmed && (
@@ -353,6 +360,7 @@ export function HunchView({ ctx, locked }: { ctx: Ctx; locked: boolean }) {
       <p className="display mt-1 text-lead">{HUNCH.prompt}</p>
       <textarea
         value={api.s.hunch}
+        autoFocus
         onChange={(e) => api.actions.setHunch(e.target.value)}
         disabled={locked}
         rows={2}
@@ -361,7 +369,7 @@ export function HunchView({ ctx, locked }: { ctx: Ctx; locked: boolean }) {
       />
       {!locked && (
         <div className="mt-2 flex items-center gap-3">
-          <Button onClick={api.actions.next}>Show me</Button>
+          <Button onClick={api.actions.next}>Show me <Kbd>↵</Kbd></Button>
           <span className="text-caption text-ink-faint">Hunches aren't judged and leave no mark. {t.mode} starts open on purpose.</span>
         </div>
       )}
@@ -402,7 +410,7 @@ export function TeachView({ ctx, locked }: { ctx: Ctx; locked: boolean }) {
       </div>
       {!locked && (
         <div className="mt-4">
-          <Button onClick={api.actions.next}>Got it — check me</Button>
+          <Button onClick={api.actions.next}>Got it — check me <Kbd>↵</Kbd></Button>
         </div>
       )}
     </div>
@@ -461,7 +469,8 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
                   <span className={cn("mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border", on ? "border-ink" : "border-ink-faint/60")}>
                     {on && <span className="size-2 rounded-full bg-ink" />}
                   </span>
-                  {o.text}
+                  <span className="flex-1">{o.text}</span>
+                  <span aria-hidden className="mt-0.5 font-mono text-caption uppercase text-ink-faint">{LETTER[o.id]}</span>
                 </button>
               </li>
             );
@@ -470,6 +479,7 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
       ) : (
         <textarea
           value={c.text}
+          autoFocus
           disabled={c.submitted || locked}
           onChange={(e) => api.actions.patchCheck(id, { text: e.target.value })}
           rows={3}
@@ -484,7 +494,7 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
           <GutCheck value={c.gut} onChange={(g) => api.actions.patchCheck(id, { gut: g })} />
           <div>
             <Button size="lg" disabled={!canSubmit} onClick={() => api.actions.submit(id)}>
-              Submit
+              Submit <Kbd>↵</Kbd>
             </Button>
           </div>
         </div>
@@ -503,6 +513,7 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
               ) : (
                 <div className="space-y-2 animate-rise">
                   <textarea
+                    data-enter="skip"
                     value={argument}
                     onChange={(e) => setArgument(e.target.value)}
                     rows={2}
@@ -517,7 +528,7 @@ export function CheckView({ ctx, id, locked }: { ctx: Ctx; id: "c1" | "c2"; lock
             </div>
           )}
           {c.disputeReply && <p className="text-ui text-ink-soft animate-rise">{c.disputeReply}</p>}
-          {!locked && (isChoice ? api.c1Done : api.c2Done) && (
+          {!locked && !ctx.auto && (isChoice ? api.c1Done : api.c2Done) && (
             <div className="pt-1">
               <Button onClick={api.actions.next}>{isChoice ? "Next question" : "Wrap up this stop"}</Button>
             </div>
@@ -575,6 +586,7 @@ function VerdictBody({ ctx, id, c }: { ctx: Ctx; id: "c1" | "c2"; c: CheckState 
           {!c.feelShared ? (
             <div className="flex gap-2">
               <input
+                data-enter="skip"
                 value={c.feel}
                 onChange={(e) => api.actions.patchCheck(id, { feel: e.target.value })}
                 placeholder="What made it feel right? (optional)"
@@ -615,9 +627,9 @@ function ContrastBlock({ ctx, id, c }: { ctx: Ctx; id: "c1" | "c2"; c: CheckStat
       <p>{ct.ask}</p>
       {c.contrast === "asked" && (
         <div className="flex flex-wrap gap-2">
-          {ct.options.map((o) => (
+          {ct.options.map((o, i) => (
             <Button key={o.id} variant="secondary" size="md" onClick={() => api.actions.answerContrast(id, o.breaks)}>
-              {o.text}
+              {o.text} <Kbd>{i + 1}</Kbd>
             </Button>
           ))}
         </div>
@@ -640,7 +652,7 @@ export function RecapView({ ctx, locked }: { ctx: Ctx; locked: boolean }) {
       {!locked && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button size="lg" onClick={api.actions.next}>
-            On to {NEXT.label}
+            On to {NEXT.label} <Kbd>↵</Kbd>
           </Button>
           <span className="font-mono text-caption text-ink-faint">about {NEXT.minutes} min</span>
         </div>
