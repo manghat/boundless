@@ -7,7 +7,8 @@ import { route } from "@/lib/http";
 import { googleOptions, models } from "@/lib/ai/models";
 import { assessPrompt } from "@/lib/ai/prompts";
 import { challengeSource, evidenceAssessment } from "@/lib/learning/schemas";
-import { LearningError, saveEvidence } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import { LearningError, recordAiCall, saveEvidence } from "@/lib/learning/service";
 import { normalizeAssessment } from "@/components/coach/assessment";
 import { loadChallengeContext } from "@/app/api/coach/context";
 import { learnerCharCount, MIN_LEARNER_CHARS, toEvidenceTurns, transcriptFor } from "@/app/api/coach/messages";
@@ -56,6 +57,7 @@ export const POST = route(async (req: Request) => {
       guidance: ctx.guidance,
       followUp: ctx.followUp,
     }),
+    onEnd: (e) => recordAiCall(learner.id, "assess", callRecordFromEnd(e)),
   });
 
   after(async () => {

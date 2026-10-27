@@ -19,7 +19,8 @@ import {
   type FoundVideo,
 } from "@/lib/learning/finder";
 import type { Calibration, ResourceCandidate } from "@/lib/learning/schemas";
-import type { StoredCandidate } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import type { AiMeter, StoredCandidate } from "@/lib/learning/service";
 import { canonicalYouTubeUrl, fetchYouTubeMeta } from "@/lib/learning/youtube";
 
 const TEXT = { "content-type": "text/plain; charset=utf-8" };
@@ -43,8 +44,11 @@ export async function findResponse(input: {
   context: { outcomeLabel: string; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
   avoid: string[];
   store: FindStore;
-  /** Called once before a search that would call Gemini; cached and shared runs are free. */
-  spend?: () => Promise<void>;
+  /**
+   * Called once before a search that would call Gemini; cached and shared runs
+   * are free. Returns the meter the run's model calls are recorded on.
+   */
+  spend?: () => Promise<AiMeter>;
 }): Promise<Response> {
   const { key, context, avoid } = input;
 
@@ -60,7 +64,8 @@ export async function findResponse(input: {
     }
   }
 
-  if (!isInflight(key)) await input.spend?.();
+  const meter = isInflight(key) ? undefined : await input.spend?.();
+  const record = (e: Parameters<typeof callRecordFromEnd>[0]) => meter?.(callRecordFromEnd(e));
 
   const stream = sharedTextStream(key, () => {
 
@@ -71,6 +76,7 @@ export async function findResponse(input: {
           output: Output.object({ schema: modelCandidateCheck }),
           providerOptions: { google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } } },
           abortSignal: AbortSignal.timeout(120_000),
+          onEnd: record,
           messages: [
             {
               role: "user",
@@ -95,6 +101,7 @@ export async function findResponse(input: {
         tools: searchTools,
         providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
         prompt: findSearchPrompt({ ...context, avoid }),
+        onEnd: record,
       });
       const grounding = (search.providerMetadata?.google as GoogleProviderMetadata | undefined)?.groundingMetadata;
       const searchedFor = plainQueries(grounding?.webSearchQueries ?? []);

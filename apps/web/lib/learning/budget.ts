@@ -2,7 +2,12 @@
 export const AI_DAILY_LIMIT = 40;
 export const AI_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-export type AiUsageKind = "coach" | "find";
+/** The metered requests: only these count against `AI_DAILY_LIMIT`. */
+export const METERED_KINDS = ["coach", "find"] as const;
+export type AiUsageKind = (typeof METERED_KINDS)[number];
+
+/** Every kind of AI call recorded on `ai_usage`. The unmetered ones are recorded for cost only. */
+export type AiCallKind = AiUsageKind | "understand" | "plan" | "assess" | "challenge";
 
 /** Whether one more AI call is allowed. Owners are never limited. */
 export function withinBudget(input: { isOwner: boolean; usedInWindow: number; limit: number }): boolean {

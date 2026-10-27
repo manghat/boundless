@@ -5,7 +5,14 @@ import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
 import { models } from "@/lib/ai/models";
 import { transferChallengePrompt } from "@/lib/ai/prompts";
 import { transferChallenge } from "@/lib/learning/schemas";
-import { followUpBackground, getFollowUp, LearningError, saveFollowUpChallenge } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import {
+  followUpBackground,
+  getFollowUp,
+  LearningError,
+  recordAiCall,
+  saveFollowUpChallenge,
+} from "@/lib/learning/service";
 
 export const maxDuration = 60;
 
@@ -43,6 +50,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ followU
         round: followUp.round,
         ...background,
       }),
+      onEnd: (e) => recordAiCall(learner.id, "challenge", callRecordFromEnd(e)),
     });
     return {
       textStream: result.textStream,

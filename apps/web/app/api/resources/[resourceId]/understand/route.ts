@@ -6,7 +6,15 @@ import { MODEL_IDS, models } from "@/lib/ai/models";
 import { understandPrompt } from "@/lib/ai/prompts";
 import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
 import { GUEST_UNPROCESSED_MESSAGE } from "@/lib/learning/allowance";
-import { getResource, LearningError, markUnderstanding, reuseUnderstanding, saveUnderstanding } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import {
+  getResource,
+  LearningError,
+  markUnderstanding,
+  recordAiCall,
+  reuseUnderstanding,
+  saveUnderstanding,
+} from "@/lib/learning/service";
 
 export const maxDuration = 300;
 
@@ -42,6 +50,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
       providerOptions: {
         google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } },
       },
+      onEnd: (e) => recordAiCall(learner.id, "understand", callRecordFromEnd(e)),
       messages: [
         {
           role: "user",

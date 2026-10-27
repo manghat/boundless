@@ -6,7 +6,8 @@ import { models } from "@/lib/ai/models";
 import { planPrompt } from "@/lib/ai/prompts";
 import { outcomePlan } from "@/lib/learning/schemas";
 import { ledgerConceptsForPrompt } from "@/lib/learning/ledger";
-import { getAttachment, LearningError, listLedger, savePlan } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import { getAttachment, LearningError, listLedger, recordAiCall, savePlan } from "@/lib/learning/service";
 
 export const maxDuration = 120;
 
@@ -45,6 +46,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
         ledgerConcepts,
         focus: attachment.focus,
       }),
+      onEnd: (e) => recordAiCall(learner.id, "plan", callRecordFromEnd(e)),
     });
     return {
       textStream: result.textStream,
