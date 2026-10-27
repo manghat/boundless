@@ -172,6 +172,14 @@ _Avoid_: Quiz, test question, grade
 A separate sitting, offered on any outcome, where facts the learner has already met have to come to mind in situations unlike the ones they were learned in: first plain recall, then telling similar ideas apart, then putting several together. Broadly picks what's due across all the learner's outcomes, or only one outcome's, or the concepts the learner chooses. A session only adds evidence to facts; it never adds ideas to the map.
 _Avoid_: Quiz, drill, review, spaced repetition
 
+**Untangle**:
+Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on after each answer. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves.
+_Avoid_: Lesson, tutorial, course, Scribble
+
+**Teachable moment**:
+The one thing a session's answers revealed, used to shape the next piece ("You leaned on picking the biggest score. Queries & keys starts right there."). It closes an Untangle by moving forward; there is no recap, list or count.
+_Avoid_: Recap, summary, results, takeaways
+
 **Route**:
 The ordered stops one Untangle takes toward a goal, each stop a concept, which the learner sees and confirms before teaching starts. A route can change along the way; a stop it drops stays on the learning map. "Route" is a working name.
 _Avoid_: Plan, lesson plan, curriculum, path
@@ -257,7 +265,7 @@ A concise reason explaining an important generated claim or recommendation.
 _Avoid_: Chain of thought, hidden reasoning
 
 **Confidence Signal**:
-A learner-friendly expression of how certain the system is about a generated claim or recommendation.
+A learner-friendly expression of how certain the system is about a generated claim or recommendation. For the parts of a route it is said in map words: foggy, sketched or charted (overall, "mostly charted").
 _Avoid_: Probability, confidence score
 
 **Challenge Tone**:
