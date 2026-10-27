@@ -2,7 +2,7 @@ import { Output, streamText } from "ai";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
-import { models } from "@/lib/ai/models";
+import { tutor } from "@/lib/ai/tutor";
 import { transferChallengePrompt } from "@/lib/ai/prompts";
 import { transferChallenge } from "@/lib/learning/schemas";
 import { followUpBackground, getFollowUp, LearningError, saveFollowUpChallenge } from "@/lib/learning/service";
@@ -32,7 +32,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ followU
 
   const stream = sharedTextStream(key, () => {
     const result = streamText({
-      model: models.reason,
+      model: tutor().model("reason"),
       output: Output.object({ schema: transferChallenge }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       prompt: transferChallengePrompt({

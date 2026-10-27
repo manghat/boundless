@@ -2,7 +2,7 @@ import { createUIMessageStreamResponse, streamText, toUIMessageStream } from "ai
 import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { googleOptions, models } from "@/lib/ai/models";
+import { googleOptions, tutor } from "@/lib/ai/tutor";
 import { coachSystemPrompt, planSummaryForCoach } from "@/lib/ai/prompts";
 import { challengeSource } from "@/lib/learning/schemas";
 import { LearningError, spendAiBudget } from "@/lib/learning/service";
@@ -44,7 +44,7 @@ export const POST = route(async (req: Request) => {
     plan && segmentIndex != null ? planSummaryForCoach(plan, segmentIndex, ctx.resource?.understanding ?? null) : null;
 
   const result = streamText({
-    model: models.coach,
+    model: tutor().model("coach"),
     instructions: coachSystemPrompt({
       outcomeLabel: ctx.outcome.label,
       challenge: ctx.challenge,
