@@ -75,7 +75,7 @@ export function VariantB({ ctx, scope }: Props) {
     <div className="min-h-dvh pb-48">
       <Header ctx={ctx} scope={scope} />
       <main className="mx-auto grid max-w-[88rem] gap-8 px-5 pt-4 sm:px-8 lg:grid-cols-[13rem_minmax(0,40rem)_14rem]">
-        <nav aria-label="The shape of this session" className="hidden lg:block">
+        <nav aria-label="The shape of this session" className="hidden lg:sticky lg:top-20 lg:block lg:self-start">
           <p className="eyebrow">The shape</p>
           <ol className="mt-3 space-y-1">
             {api.problems.map((q, i) => (
@@ -109,7 +109,7 @@ export function VariantB({ ctx, scope }: Props) {
           )}
         </div>
 
-        <aside aria-label="Your map" className="hidden lg:block">
+        <aside aria-label="Your map" className="hidden lg:sticky lg:top-20 lg:block lg:self-start">
           <p className="eyebrow">Your map</p>
           <div className="mt-3 h-44">
             <LivingMap variant="mini" nodes={concepts(outs)} edges={edgesOf(outs)} states={Object.fromEntries(concepts(outs).map((n) => [n.id, HELD[n.id] ?? "not-yet"]))} highlight={met} className="h-full w-full" />
