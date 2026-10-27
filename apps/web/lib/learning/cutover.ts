@@ -15,7 +15,7 @@
  *
  * Idempotent: given what the learner's map already holds, a rerun adds nothing.
  */
-import { emptyLearnerMap, writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapFact, type MapLogEntry, type MapRecordSource } from "./learner-map";
+import { emptyLearnerMap, writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapFact, type MapRecordSource } from "./learner-map";
 import type { CoverageRanges, MapNode, MapProgress, ProgressState, ResourceUnderstanding } from "./schemas";
 import type { LedgerEntry } from "./ledger";
 import { coveredFraction } from "./map";
@@ -37,14 +37,12 @@ export type CutoverExisting = {
   goalHistoryOutcomeIds: string[];
   /** Watched marks already stored, as `watchedKey`s. */
   watchedKeys: string[];
-  /** Fact ids by key. */
-  factIdsByKey: Record<string, string>;
   /** Facts that already have a due date. */
   dueFactIds: string[];
 };
 
 export function noneExisting(): CutoverExisting {
-  return { map: emptyLearnerMap(), progressConceptIds: [], goalHistoryOutcomeIds: [], watchedKeys: [], factIdsByKey: {}, dueFactIds: [] };
+  return { map: emptyLearnerMap(), progressConceptIds: [], goalHistoryOutcomeIds: [], watchedKeys: [], dueFactIds: [] };
 }
 
 /** What the new records hold once a cutover write is stored on top of `existing`. */
@@ -54,7 +52,6 @@ export function afterCutover(existing: CutoverExisting, write: CutoverWrite): Cu
     progressConceptIds: [...existing.progressConceptIds, ...write.progress.map((p) => p.conceptId)],
     goalHistoryOutcomeIds: [...existing.goalHistoryOutcomeIds, ...write.goalHistory.map((g) => g.outcomeId)],
     watchedKeys: [...existing.watchedKeys, ...write.watched.map(watchedKey)],
-    factIdsByKey: { ...existing.factIdsByKey, ...Object.fromEntries(write.facts.map((f) => [f.key, f.id])) },
     dueFactIds: [...existing.dueFactIds, ...write.dueDates.map((d) => d.factId)],
   };
 }
@@ -74,26 +71,35 @@ export type CutoverWrite = {
   goalHistory: GoalHistory[];
   progress: ProgressRecord[];
   watched: WatchedMark[];
-  facts: MapFact[];
   dueDates: FactDueDate[];
 };
 
+const emptyWrite = (): LearnerMapWrite => ({ concepts: [], edges: [], facts: [], chains: [], links: [], log: [] });
+
+function mergeLinks<T extends { outcomeId: string; conceptId: string }>(a: T[], b: T[]): T[] {
+  const links = new Map(a.map((l) => [`${l.outcomeId} ${l.conceptId}`, l]));
+  for (const l of b) links.set(`${l.outcomeId} ${l.conceptId}`, l);
+  return [...links.values()];
+}
+
 /** Fold one writer result into a running snapshot, so later sources see what earlier ones added. */
 function fold(snapshot: LearnerMapSnapshot, write: LearnerMapWrite): LearnerMapSnapshot {
-  const links = new Map(snapshot.links.map((l) => [`${l.outcomeId} ${l.conceptId}`, l]));
-  for (const l of write.links) links.set(`${l.outcomeId} ${l.conceptId}`, l);
-  return { concepts: [...snapshot.concepts, ...write.concepts], edges: [...snapshot.edges, ...write.edges], links: [...links.values()] };
+  return {
+    concepts: [...snapshot.concepts, ...write.concepts],
+    edges: [...snapshot.edges, ...write.edges],
+    facts: [...snapshot.facts, ...write.facts],
+    chains: [...snapshot.chains, ...write.chains],
+    links: mergeLinks(snapshot.links, write.links),
+  };
 }
 
 function mergeWrites(a: LearnerMapWrite, b: LearnerMapWrite): LearnerMapWrite {
-  const links = new Map(a.links.map((l) => [`${l.outcomeId} ${l.conceptId}`, l]));
-  for (const l of b.links) links.set(`${l.outcomeId} ${l.conceptId}`, l);
-  return { concepts: [...a.concepts, ...b.concepts], edges: [...a.edges, ...b.edges], links: [...links.values()], log: [...a.log, ...b.log] };
+  return { ...fold(a, b), log: [...a.log, ...b.log] };
 }
 
 export function cutoverLearner(legacy: LegacyLearner, existing: CutoverExisting, newId: (prefix: string) => string): CutoverWrite {
   let snapshot = existing.map;
-  let map: LearnerMapWrite = { concepts: [], edges: [], links: [], log: [] };
+  let map = emptyWrite();
   const write = (w: LearnerMapWrite) => {
     snapshot = fold(snapshot, w);
     map = mergeWrites(map, w);
@@ -111,7 +117,7 @@ export function cutoverLearner(legacy: LegacyLearner, existing: CutoverExisting,
     if (known.has(e.conceptId)) continue;
     known.add(e.conceptId);
     const concept: MapConcept = { id: newId("con"), key: e.conceptId, label: e.label, definition: null, source: { kind: "migration", outcomeId: e.outcomeId, nodeId: e.conceptId } };
-    write({ concepts: [concept], edges: [], links: [], log: [{ type: "ConceptAdded", conceptId: concept.id, key: concept.key, source: concept.source }] });
+    write({ ...emptyWrite(), concepts: [concept], log: [{ type: "ConceptAdded", conceptId: concept.id, key: concept.key, source: concept.source }] });
   }
   const conceptFor = new Map(snapshot.concepts.map((c) => [c.key, c]));
 
@@ -125,63 +131,74 @@ export function cutoverLearner(legacy: LegacyLearner, existing: CutoverExisting,
     }
   }
 
+  const waiting = waitingRounds(legacy, conceptFor);
+  write(statementFacts(snapshot, waiting, conceptFor, newId));
+
   return {
     map,
     goalHistory,
     progress: progressStates(legacy, conceptFor, new Set(existing.progressConceptIds), newId),
     watched: watchedMarks(legacy, conceptFor, new Set(existing.watchedKeys), newId),
-    ...dueDates(legacy, snapshot, conceptFor, existing, newId, (e) => map.log.push(e)),
+    dueDates: dueDates(snapshot, waiting, conceptFor, new Set(existing.dueFactIds), newId),
   };
 }
 
-/** The key of the Fact that carries a migrated concept's statement (and its Follow-up due date). */
-export const statementFactKey = (conceptKey: string) => `${conceptKey}#statement`;
+type FollowUp = LegacyLearner["followUps"][number];
 
 /**
- * Each concept's waiting Follow-up round becomes a due date on a Fact under
- * it: the concept's statement, neutral where the video gave one. Done rounds
- * are history; a re-opened round waits until the concept is shown again.
- * The earliest waiting round wins when several outcomes followed it up.
+ * The round each concept's Follow-up Challenges are waiting on: done rounds
+ * are history, and a re-opened round waits until the concept is shown again.
+ * The earliest wins when several outcomes followed the concept up.
  */
-function dueDates(
-  legacy: LegacyLearner,
-  snapshot: LearnerMapSnapshot,
-  conceptFor: Map<string, MapConcept>,
-  existing: CutoverExisting,
-  newId: (prefix: string) => string,
-  log: (e: MapLogEntry) => void,
-): { facts: MapFact[]; dueDates: FactDueDate[] } {
-  const waiting = new Map<string, LegacyLearner["followUps"][number]>();
+function waitingRounds(legacy: LegacyLearner, conceptFor: Map<string, MapConcept>): Map<string, FollowUp> {
+  const waiting = new Map<string, FollowUp>();
   for (const f of legacy.followUps) {
     if (f.status !== "scheduled" || !conceptFor.has(f.nodeId)) continue;
     const prev = waiting.get(f.nodeId);
     if (!prev || f.dueAt < prev.dueAt) waiting.set(f.nodeId, f);
   }
-  const factIds = new Map(Object.entries(existing.factIdsByKey));
-  const due = new Set(existing.dueFactIds);
-  const facts: MapFact[] = [];
+  return waiting;
+}
+
+/** The key of the Fact that carries a migrated concept's statement, for a concept with no Facts of its own. */
+export const statementFactKey = (conceptKey: string) => `${conceptKey}#statement`;
+
+/**
+ * A followed-up concept with no Facts yet gets one: its statement, neutral
+ * where the video gave one, else the outcome's framing. Its due date needs a
+ * Fact to sit on.
+ */
+function statementFacts(snapshot: LearnerMapSnapshot, waiting: Map<string, FollowUp>, conceptFor: Map<string, MapConcept>, newId: (prefix: string) => string): LearnerMapWrite {
+  const write = emptyWrite();
+  const hasFacts = new Set(snapshot.facts.map((f) => f.conceptId));
+  for (const [key, f] of waiting) {
+    const concept = conceptFor.get(key)!;
+    if (hasFacts.has(concept.id)) continue;
+    const wording = snapshot.links.find((l) => l.conceptId === concept.id && l.outcomeId === f.outcomeId)?.wording;
+    const fact: MapFact = {
+      id: newId("fct"),
+      conceptId: concept.id,
+      key: statementFactKey(key),
+      statement: concept.definition ?? wording ?? concept.label,
+      source: { kind: "migration", outcomeId: f.outcomeId, nodeId: key },
+    };
+    write.facts.push(fact);
+    write.log.push({ type: "FactAdded", factId: fact.id, key: fact.key, conceptId: fact.conceptId, source: fact.source });
+  }
+  return write;
+}
+
+/** Each concept's waiting Follow-up round becomes a due date on every one of its Facts. */
+function dueDates(snapshot: LearnerMapSnapshot, waiting: Map<string, FollowUp>, conceptFor: Map<string, MapConcept>, done: Set<string>, newId: (prefix: string) => string): FactDueDate[] {
   const out: FactDueDate[] = [];
   for (const [key, f] of waiting) {
     const concept = conceptFor.get(key)!;
-    const factKey = statementFactKey(key);
-    let factId = factIds.get(factKey);
-    if (!factId) {
-      const wording = snapshot.links.find((l) => l.conceptId === concept.id && l.outcomeId === f.outcomeId)?.wording;
-      const fact: MapFact = {
-        id: newId("fct"),
-        conceptId: concept.id,
-        key: factKey,
-        statement: concept.definition ?? wording ?? concept.label,
-        source: { kind: "migration", outcomeId: f.outcomeId, nodeId: key },
-      };
-      facts.push(fact);
-      log({ type: "FactAdded", factId: fact.id, conceptId: fact.conceptId, key: fact.key, source: fact.source });
-      factId = fact.id;
+    for (const fact of snapshot.facts.filter((x) => x.conceptId === concept.id)) {
+      if (done.has(fact.id)) continue;
+      out.push({ id: newId("due"), factId: fact.id, round: f.round, dueAt: f.dueAt, source: { kind: "migration", followUpId: f.id } });
     }
-    if (due.has(factId)) continue;
-    out.push({ id: newId("due"), factId, round: f.round, dueAt: f.dueAt, source: { kind: "migration", followUpId: f.id } });
   }
-  return { facts, dueDates: out };
+  return out;
 }
 
 /** The share of a segment that counts as watched: the old engaged rule's 60%. */

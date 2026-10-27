@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
+  ownerAlerts,
   attachments,
   conceptLedger,
   db,
@@ -25,13 +26,19 @@ import {
 } from "@/lib/db";
 import { newId } from "@/lib/id";
 import {
-  AI_DAILY_LIMIT,
   AI_WINDOW_MS,
+  admitCall,
+  admitSession,
   budgetMessage,
+  GUEST_SESSION_MESSAGE,
+  mayTakeNextStep,
   METERED_KINDS,
-  withinBudget,
+  roomLeftWords,
+  spendFromTotals,
+  systemAlertLineUsd,
   type AiCallKind,
   type AiUsageKind,
+  type SessionKind,
 } from "@/lib/learning/budget";
 import type { AiCallRecord } from "@/lib/learning/cost";
 import type {
@@ -65,7 +72,9 @@ import {
 } from "./follow-ups";
 import { addCoverage, mergeMaps } from "./map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
-import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
+import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
+import { ensureFacts, type ExtractFacts } from "./facts-store";
+import { extractFacts } from "@/lib/ai/facts";
 import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
@@ -202,6 +211,22 @@ export async function saveUnderstanding(learnerId: string, resourceId: string, r
     .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
   await writeUnderstandingToMap(db, learnerId, resource, understanding);
   await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
+}
+
+/**
+ * The learner's understanding of a resource with its Facts, extracting them
+ * once per video if it was understood before Facts existed. Call it where
+ * Facts are first needed (watched marks, practice, an Untangle step). Null
+ * when the resource isn't understood yet. Guests never start an extraction.
+ */
+export async function understandingWithFacts(learner: { id: string; isGuest: boolean }, resourceId: string) {
+  const extract: ExtractFacts = async (resource, understanding) => {
+    if (learner.isGuest) throw new LearningError(GUEST_UNPROCESSED_MESSAGE, 403, "guest-unprocessed");
+    const result = await extractFacts(resource, understanding);
+    await recordAiCall(learner.id, "facts", result.call);
+    return result;
+  };
+  return ensureFacts(db, learner.id, resourceId, extract);
 }
 
 /** Expand step: a video's concepts join the learner's one map, alongside the old per-outcome maps. */
@@ -966,14 +991,60 @@ export async function listDueFollowUps(learnerId: string, now = new Date()): Pro
   }));
 }
 
+type LearnerSpend = { spentUsd: number; searchQueries: number; oldest: Date | null };
+
+/** Usage grouped per model per UTC day, so it is costed exactly at each day's price. */
+function usageTotals(where: SQL | undefined) {
+  const day = sql<string>`to_char(${aiUsage.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+  return db
+    .select({
+      model: aiUsage.model,
+      day,
+      inputTokens: sql<number>`coalesce(sum(${aiUsage.inputTokens}), 0)::int`,
+      cachedInputTokens: sql<number>`coalesce(sum(${aiUsage.cachedInputTokens}), 0)::int`,
+      outputTokens: sql<number>`coalesce(sum(${aiUsage.outputTokens}), 0)::int`,
+      searchQueries: sql<number>`coalesce(sum(${aiUsage.searchQueries}), 0)::int`,
+      oldest: sql<Date | null>`min(${aiUsage.createdAt})`,
+    })
+    .from(aiUsage)
+    .where(where)
+    .groupBy(aiUsage.model, day);
+}
+
+/** A learner's estimated spend from the pool (and search queries) in the rolling window. */
+async function learnerSpend(learnerId: string, now: Date): Promise<LearnerSpend> {
+  const since = new Date(now.getTime() - AI_WINDOW_MS);
+  const rows = await usageTotals(
+    and(eq(aiUsage.learnerId, learnerId), gt(aiUsage.createdAt, since), inArray(aiUsage.kind, [...METERED_KINDS])),
+  );
+  let oldest: Date | null = null;
+  for (const r of rows) {
+    const d = r.oldest ? new Date(r.oldest) : null;
+    if (d && (!oldest || d < oldest)) oldest = d;
+  }
+  return { spentUsd: spendFromTotals(rows), searchQueries: rows.reduce((n, r) => n + r.searchQueries, 0), oldest };
+}
+
+/** The Desk's room-left line, in words. Null for the owner, who isn't capped. */
+export async function roomLeftFor(learner: { id: string; isOwner: boolean }): Promise<string | null> {
+  if (learner.isOwner) return null;
+  const now = new Date();
+  const { spentUsd } = await learnerSpend(learner.id, now);
+  return roomLeftWords({ isOwner: false, spentUsd, at: now });
+}
+
+async function refuse(learnerId: string, spend: LearnerSpend, now: Date, payload: Record<string, unknown>): Promise<never> {
+  await recordEvent(learnerId, "AiBudgetReached", { ...payload, spentUsd: spend.spentUsd, searchQueries: spend.searchQueries });
+  throw new LearningError(budgetMessage({ oldest: spend.oldest ?? now, now }), 429);
+}
+
 /**
- * Spend one unit of the daily AI budget. Counts this learner's calls in the
- * rolling window, applies `withinBudget`, and records the call when allowed
- * (owners too: they are recorded and costed, never capped). Over the cap it
- * throws a warm 429.
+ * Admit one coach turn or find against the learner's dollar pool (and, for a
+ * find, the search-query cap), record its `ai_usage` row, and return a meter.
+ * The owner is recorded and costed but never refused. Refusal is a warm 429.
  *
- * Returns a meter: hand it each model call the request makes and its tokens
- * and search queries are added to this request's usage row.
+ * The meter: hand it each model call the request makes and its tokens and
+ * search queries are added to this request's usage row.
  */
 export async function spendAiBudget(
   learner: { id: string; isOwner: boolean },
@@ -982,27 +1053,14 @@ export async function spendAiBudget(
 ): Promise<AiMeter> {
   const now = new Date();
   if (!learner.isOwner) {
-    const since = new Date(now.getTime() - AI_WINDOW_MS);
-    const [row] = await db
-      .select({ used: sql<number>`count(*)::int`, oldest: sql<Date | null>`min(${aiUsage.createdAt})` })
-      .from(aiUsage)
-      .where(
-        and(
-          eq(aiUsage.learnerId, learner.id),
-          gt(aiUsage.createdAt, since),
-          inArray(aiUsage.kind, [...METERED_KINDS]),
-        ),
-      );
-    const used = row?.used ?? 0;
-    if (!withinBudget({ isOwner: false, usedInWindow: used, limit: AI_DAILY_LIMIT })) {
-      await recordEvent(learner.id, "AiBudgetReached", { kind, used });
-      throw new LearningError(budgetMessage({ oldest: new Date(row?.oldest ?? now), now }), 429);
-    }
+    const spend = await learnerSpend(learner.id, now);
+    const admission = admitCall({ isOwner: false, kind, spentUsd: spend.spentUsd, searchQueriesUsed: spend.searchQueries, at: now });
+    if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason });
   }
   const id = newId("use");
   await db.insert(aiUsage).values({ id, learnerId: learner.id, kind, sessionId: opts.sessionId ?? null });
-  return (call) =>
-    quietly(
+  return async (call) => {
+    await quietly(
       db
         .update(aiUsage)
         .set({
@@ -1014,6 +1072,70 @@ export async function spendAiBudget(
         })
         .where(eq(aiUsage.id, id)),
     );
+    await quietly(checkSystemSpend());
+  };
+}
+
+/**
+ * Admit an Untangle or Practice Session at its start, on estimated spend. A
+ * later-day resume passes `stepsLeft`, so only its remaining steps are
+ * admitted. There's no guest mode for teaching or practice. Throws a warm
+ * LearningError (429 over the pool, 403 for a guest). Each step is then
+ * recorded with `recordAiCall(learnerId, kind, call, { sessionId })`.
+ */
+export async function admitAiSession(
+  learner: { id: string; isOwner: boolean; isGuest: boolean },
+  kind: SessionKind,
+  opts: { stepsLeft?: number } = {},
+): Promise<void> {
+  if (learner.isOwner) return;
+  if (learner.isGuest) throw new LearningError(GUEST_SESSION_MESSAGE, 403);
+  const now = new Date();
+  const spend = await learnerSpend(learner.id, now);
+  const admission = admitSession({ isOwner: false, isGuest: false, kind, spentUsd: spend.spentUsd, at: now, stepsLeft: opts.stepsLeft });
+  if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason, stepsLeft: opts.stepsLeft ?? null });
+}
+
+/** Checked between steps, never mid-step: whether an admitted session may take another step. */
+export async function sessionMayContinue(
+  learner: { id: string; isOwner: boolean },
+  kind: SessionKind,
+  sessionId: string,
+): Promise<boolean> {
+  if (learner.isOwner) return true;
+  const rows = await usageTotals(and(eq(aiUsage.learnerId, learner.id), eq(aiUsage.sessionId, sessionId)));
+  return mayTakeNextStep({ isOwner: false, kind, spentInSessionUsd: spendFromTotals(rows), at: new Date() });
+}
+
+/**
+ * Raise the owner's spend alert, once per UTC day, when system-wide spend
+ * today (owner usage included) passes `BROADLY_SPEND_ALERT_USD`. The alert is
+ * a row on `owner_alerts`, shown on the owner's Desk, plus a server log line.
+ * Returns whether this call raised it.
+ */
+export async function checkSystemSpend(now = new Date()): Promise<boolean> {
+  const day = now.toISOString().slice(0, 10);
+  const line = systemAlertLineUsd(process.env.BROADLY_SPEND_ALERT_USD);
+  const spentUsd = spendFromTotals(await usageTotals(gte(aiUsage.createdAt, new Date(`${day}T00:00:00Z`))));
+  if (spentUsd < line) return false;
+  const message = `System-wide AI spend passed $${line.toFixed(2)} on ${day} (about $${spentUsd.toFixed(2)} so far).`;
+  const raised = await db
+    .insert(ownerAlerts)
+    .values({ id: newId("alr"), kind: "spend", key: day, message, payload: { day, lineUsd: line, spentUsd } })
+    .onConflictDoNothing()
+    .returning({ id: ownerAlerts.id });
+  if (raised.length > 0) console.error(`[owner-alert] ${message}`);
+  return raised.length > 0;
+}
+
+/** Owner alerts from the last two days, newest first, for the owner's Desk. */
+export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; message: string }[]> {
+  return db
+    .select({ id: ownerAlerts.id, message: ownerAlerts.message })
+    .from(ownerAlerts)
+    .where(gt(ownerAlerts.createdAt, new Date(now.getTime() - 2 * AI_WINDOW_MS)))
+    .orderBy(desc(ownerAlerts.createdAt))
+    .limit(3);
 }
 
 /** Adds one model call's usage to a request's `ai_usage` row. Never throws. */
@@ -1033,6 +1155,7 @@ export async function recordAiCall(
   await quietly(
     db.insert(aiUsage).values({ id: newId("use"), learnerId, kind, sessionId: opts.sessionId ?? null, ...call }),
   );
+  await quietly(checkSystemSpend());
 }
 
 async function quietly(write: PromiseLike<unknown>): Promise<void> {

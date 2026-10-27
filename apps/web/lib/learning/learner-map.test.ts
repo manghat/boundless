@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { samplePlan, sampleUnderstanding, sampleVideoId } from "./fixtures";
-import { emptyLearnerMap, writeLearnerMap, type LearnerMapSnapshot, type MapSource } from "./learner-map";
+import { samplePlan, sampleUnderstanding, sampleUnderstandingWithFacts, sampleVideoId } from "./fixtures";
+import { emptyLearnerMap, writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapSource } from "./learner-map";
 
 /** Ids unique across every write in the file, as stored ids are. */
 let n = 0;
@@ -23,7 +23,7 @@ describe("writeLearnerMap: video understanding", () => {
   it("writes nothing the second time the same understanding arrives", () => {
     const first = writeLearnerMap(emptyLearnerMap(), video, counter());
     const again = writeLearnerMap(applied(emptyLearnerMap(), first), video, counter());
-    expect(again).toEqual({ concepts: [], edges: [], links: [], log: [] });
+    expect(again).toEqual({ concepts: [], edges: [], facts: [], chains: [], links: [], log: [] });
   });
 
   it("keeps only prerequisite and part-of edges, dropping supports and adjacent-to", () => {
@@ -61,7 +61,60 @@ describe("writeLearnerMap: video understanding", () => {
   });
 });
 
-const planner: MapSource = { kind: "planner-link", outcomeId: "out_1", attachmentId: "att_1", plan: samplePlan };
+describe("writeLearnerMap: video Facts and reasoning chains", () => {
+  const withFacts: MapSource = { ...video, understanding: sampleUnderstandingWithFacts };
+
+  it("adds each segment's Facts under their concept, keyed to the video so every learner on it shares the ids, with a FactAdded entry", () => {
+    const write = writeLearnerMap(emptyLearnerMap(), withFacts, counter());
+    const sigmoid = write.concepts.find((c) => c.key === "sigmoid-function")!;
+    expect(write.facts).toHaveLength(8);
+    expect(write.facts.find((f) => f.statement.startsWith("The sigmoid function maps"))).toMatchObject({
+      key: `${sampleVideoId}/sigmoid-squashes-into-zero-one`,
+      conceptId: sigmoid.id,
+      source: { kind: "video-understanding", resourceId: "res_1", externalId: sampleVideoId, segmentIndex: 4, factSlug: "sigmoid-squashes-into-zero-one" },
+    });
+    expect(write.log.filter((e) => e.type === "FactAdded")).toHaveLength(8);
+  });
+
+  it("joins Facts by reasoning chains, premises ⇒ conclusion, with a ChainAdded entry", () => {
+    const write = writeLearnerMap(emptyLearnerMap(), withFacts, counter());
+    const slug = (id: string) => write.facts.find((f) => f.id === id)!.key.split("/")[1];
+    const chains = write.chains.map((c) => `${c.premiseFactIds.map(slug).join(" + ")} ⇒ ${slug(c.conclusionFactId)}`);
+    expect(chains).toEqual([
+      "weighted-sum-can-be-any-number + sigmoid-squashes-into-zero-one ⇒ activation-is-sigmoid-of-sum-plus-bias",
+      "activation-is-sigmoid-of-sum-plus-bias ⇒ layer-transition-is-sigma-wa-plus-b",
+    ]);
+    expect(write.log.filter((e) => e.type === "ChainAdded")).toHaveLength(2);
+  });
+
+  it("adds the Facts of a video already on the map when its understanding gains them, without re-adding its concepts", () => {
+    const before = applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), video, counter()));
+    const write = writeLearnerMap(before, withFacts, counter());
+    expect(write.concepts).toEqual([]);
+    expect(write.edges).toEqual([]);
+    expect(write.facts).toHaveLength(8);
+    expect(write.chains).toHaveLength(2);
+    const conceptIds = new Set(before.concepts.map((c) => c.id));
+    expect(write.facts.every((f) => conceptIds.has(f.conceptId))).toBe(true);
+  });
+
+  it("writes nothing the second time, nor when the learner imports the same video again", () => {
+    const first = applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), withFacts, counter()));
+    expect(writeLearnerMap(first, withFacts, counter())).toEqual({ concepts: [], edges: [], facts: [], chains: [], links: [], log: [] });
+    expect(writeLearnerMap(first, { ...withFacts, resourceId: "res_2" }, counter()).facts).toEqual([]);
+  });
+
+  it("drops a Fact whose concept isn't in the understanding, and any chain that leans on a Fact it doesn't have", () => {
+    const segments = sampleUnderstandingWithFacts.segments.map((s, i) =>
+      i === 4 ? { ...s, facts: s.facts!.map((f) => (f.id === "sigmoid-squashes-into-zero-one" ? { ...f, conceptId: "not-a-concept" } : f)) } : s,
+    );
+    const write = writeLearnerMap(emptyLearnerMap(), { ...withFacts, understanding: { ...sampleUnderstandingWithFacts, segments } }, counter());
+    expect(write.facts.map((f) => f.key)).not.toContain(`${sampleVideoId}/sigmoid-squashes-into-zero-one`);
+    expect(write.chains).toHaveLength(1);
+  });
+});
+
+const planner: MapSource ={ kind: "planner-link", outcomeId: "out_1", attachmentId: "att_1", plan: samplePlan };
 
 describe("writeLearnerMap: planner link", () => {
   const afterVideo = () => applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), video, counter()));
@@ -124,8 +177,14 @@ describe("writeLearnerMap: planner link", () => {
 });
 
 /** The snapshot after a write is stored: links upsert by (outcome, concept). */
-function applied(snapshot: LearnerMapSnapshot, write: { concepts: LearnerMapSnapshot["concepts"]; edges: LearnerMapSnapshot["edges"]; links: LearnerMapSnapshot["links"] }): LearnerMapSnapshot {
+function applied(snapshot: LearnerMapSnapshot, write: Omit<LearnerMapWrite, "log">): LearnerMapSnapshot {
   const links = new Map(snapshot.links.map((l) => [`${l.outcomeId} ${l.conceptId}`, l]));
   for (const l of write.links) links.set(`${l.outcomeId} ${l.conceptId}`, l);
-  return { concepts: [...snapshot.concepts, ...write.concepts], edges: [...snapshot.edges, ...write.edges], links: [...links.values()] };
+  return {
+    concepts: [...snapshot.concepts, ...write.concepts],
+    edges: [...snapshot.edges, ...write.edges],
+    facts: [...snapshot.facts, ...write.facts],
+    chains: [...snapshot.chains, ...write.chains],
+    links: [...links.values()],
+  };
 }

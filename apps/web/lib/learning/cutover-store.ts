@@ -26,6 +26,7 @@ import {
 } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { cutoverLearner, watchedKey, type CutoverExisting, type CutoverWrite, type LegacyLearner } from "./cutover";
+import type { MapFact } from "./learner-map";
 import { storeLearnerMapWrite, type MapDb } from "./learner-map-store";
 
 const iso = (d: Date) => d.toISOString();
@@ -52,7 +53,7 @@ export async function loadExisting(db: MapDb, learnerId: string): Promise<Cutove
   const links = conceptIds.length ? await db.select().from(outcomeConcepts).where(inArray(outcomeConcepts.conceptId, conceptIds)) : [];
   const progress = await db.select({ conceptId: progressStates.conceptId }).from(progressStates).where(eq(progressStates.learnerId, learnerId));
   const watched = await db.select().from(watchedMarks).where(eq(watchedMarks.learnerId, learnerId));
-  const facts = await db.select({ id: learnerFacts.id, key: learnerFacts.key }).from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId));
+  const facts = await db.select().from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId));
   const due = await db.select({ factId: factDueDates.factId }).from(factDueDates).where(eq(factDueDates.learnerId, learnerId));
   const kept = await db
     .select({ outcomeId: learningEvents.outcomeId })
@@ -62,24 +63,19 @@ export async function loadExisting(db: MapDb, learnerId: string): Promise<Cutove
     map: {
       concepts: concepts.map((c) => ({ id: c.id, key: c.key, label: c.label, definition: c.definition, source: c.source })),
       edges: [],
+      facts: facts.map((f) => ({ id: f.id, key: f.key, conceptId: f.conceptId, statement: f.statement, source: f.source as MapFact["source"] })),
+      chains: [],
       links: links.map((l) => ({ id: l.id, outcomeId: l.outcomeId, conceptId: l.conceptId, role: l.role, coverage: l.coverage, wording: l.wording, bloom: l.bloom, attachmentId: l.attachmentId })),
     },
     progressConceptIds: progress.map((p) => p.conceptId),
     goalHistoryOutcomeIds: kept.flatMap((k) => (k.outcomeId ? [k.outcomeId] : [])),
     watchedKeys: watched.map(watchedKey),
-    factIdsByKey: Object.fromEntries(facts.map((f) => [f.key, f.id])),
     dueFactIds: due.map((d) => d.factId),
   };
 }
 
 export async function storeCutover(db: MapDb, learnerId: string, write: CutoverWrite) {
   const id = await storeLearnerMapWrite(db, learnerId, write.map);
-  if (write.facts.length) {
-    await db
-      .insert(learnerFacts)
-      .values(write.facts.map((f) => ({ id: f.id, learnerId, conceptId: id(f.conceptId), key: f.key, statement: f.statement, source: f.source })))
-      .onConflictDoNothing({ target: [learnerFacts.learnerId, learnerFacts.key] });
-  }
   if (write.progress.length) {
     await db
       .insert(progressStates)
@@ -95,7 +91,7 @@ export async function storeCutover(db: MapDb, learnerId: string, write: CutoverW
   if (write.dueDates.length) {
     await db
       .insert(factDueDates)
-      .values(write.dueDates.map((d) => ({ id: d.id, learnerId, factId: d.factId, round: d.round, dueAt: new Date(d.dueAt), source: d.source })))
+      .values(write.dueDates.map((d) => ({ id: d.id, learnerId, factId: id(d.factId), round: d.round, dueAt: new Date(d.dueAt), source: d.source })))
       .onConflictDoNothing({ target: [factDueDates.learnerId, factDueDates.factId] });
   }
   if (write.goalHistory.length) {
@@ -122,7 +118,7 @@ function countWrite(w: CutoverWrite): CutoverCounts {
     concepts: w.map.concepts.length,
     edges: w.map.edges.length,
     links: w.map.links.filter((l) => w.map.log.some((e) => e.type === "ConceptLinked" && e.outcomeId === l.outcomeId && e.conceptId === l.conceptId)).length,
-    facts: w.facts.length,
+    facts: w.map.facts.length,
     progress: w.progress.length,
     watched: w.watched.length,
     dueDates: w.dueDates.length,

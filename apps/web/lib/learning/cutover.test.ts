@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { afterCutover, cutoverLearner, noneExisting, type LegacyLearner } from "./cutover";
-import { samplePlan, sampleUnderstanding, sampleVideoId } from "./fixtures";
+import { samplePlan, sampleUnderstanding, sampleUnderstandingWithFacts, sampleVideoId } from "./fixtures";
 import { deriveNodeStates } from "./map";
 import type { MapProgress } from "./schemas";
 
@@ -122,16 +122,24 @@ describe("cutover transform", () => {
 
     const bias = w.map.concepts.find((c) => c.key === "activation-bias")!;
     const fn = w.map.concepts.find((c) => c.key === "activation-function")!;
-    expect(w.facts.map((f) => [f.conceptId, f.statement])).toEqual([
-      // The neutral definition where the video gave one; the outcome's framing otherwise.
-      [bias.id, sampleUnderstanding.concepts.find((c) => c.id === "activation-bias")!.description],
-      [fn.id, samplePlan.map.nodes.find((n) => n.id === "activation-function")!.description],
+    // With no Facts of its own yet, a concept gets one: the neutral definition where the video gave one, the outcome's framing otherwise.
+    expect(w.map.facts.map((f) => [f.conceptId, f.key, f.statement])).toEqual([
+      [bias.id, "activation-bias#statement", sampleUnderstanding.concepts.find((c) => c.id === "activation-bias")!.description],
+      [fn.id, "activation-function#statement", samplePlan.map.nodes.find((n) => n.id === "activation-function")!.description],
     ]);
-    expect(w.dueDates.map((d) => [w.facts.find((f) => f.id === d.factId)!.conceptId, d.round, d.dueAt, d.source])).toEqual([
+    expect(w.dueDates.map((d) => [w.map.facts.find((f) => f.id === d.factId)!.conceptId, d.round, d.dueAt, d.source])).toEqual([
       [bias.id, 2, "2026-09-14T10:00:00.000Z", { kind: "migration", followUpId: "fup_2" }],
       [fn.id, 1, "2026-09-20T10:00:00.000Z", { kind: "migration", followUpId: "fup_3" }],
     ]);
     expect(w.map.log.filter((e) => e.type === "FactAdded")).toHaveLength(2);
+  });
+
+  it("puts the due date on every Fact the video already gave the concept, adding none", () => {
+    const followUps = [{ id: "fup_1", outcomeId: "out_1", nodeId: "sigmoid-function", round: 1, dueAt: "2026-09-04T10:00:00.000Z", status: "scheduled" }];
+    const w = cutoverLearner(legacy({ resources: [{ id: "res_1", externalId: sampleVideoId, understanding: sampleUnderstandingWithFacts }], followUps }), noneExisting(), ids());
+    const due = w.dueDates.map((d) => w.map.facts.find((f) => f.id === d.factId)!.key).sort();
+    expect(due).toEqual([`${sampleVideoId}/activation-is-sigmoid-of-sum-plus-bias`, `${sampleVideoId}/sigmoid-squashes-into-zero-one`]);
+    expect(w.map.facts.some((f) => f.key.endsWith("#statement"))).toBe(false);
   });
 
   it("adds nothing when run again over what it stored", () => {
@@ -150,10 +158,10 @@ describe("cutover transform", () => {
       followUps: [{ id: "fup_1", outcomeId: "out_1", nodeId: "activation-bias", round: 1, dueAt: T0, status: "scheduled" }],
     });
     const first = cutoverLearner(input, noneExisting(), ids());
-    expect(first.map.concepts.length && first.progress.length && first.watched.length && first.facts.length && first.dueDates.length && first.goalHistory.length).toBeTruthy();
+    expect(first.map.concepts.length && first.progress.length && first.watched.length && first.map.facts.length && first.dueDates.length && first.goalHistory.length).toBeTruthy();
 
     const again = cutoverLearner(input, afterCutover(noneExisting(), first), ids());
-    expect(again).toEqual({ map: { concepts: [], edges: [], links: [], log: [] }, goalHistory: [], progress: [], watched: [], facts: [], dueDates: [] });
+    expect(again).toEqual({ map: { concepts: [], edges: [], facts: [], chains: [], links: [], log: [] }, goalHistory: [], progress: [], watched: [], dueDates: [] });
   });
 
   it("drops supports edges and keeps only prerequisite and part-of", () => {

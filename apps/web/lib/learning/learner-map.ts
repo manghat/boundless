@@ -19,8 +19,14 @@ export type ConceptSource =
   | { kind: "planner-link"; outcomeId: string; attachmentId: string; nodeId: string }
   | { kind: "migration"; outcomeId: string; nodeId: string };
 
-/** Where a stored map record came from, at the finest grain known. */
-export type MapRecordSource = ConceptSource | { kind: "migration"; followUpId: string };
+/** A Fact or chain from a video names the segment it came from and the Fact's slug in the shared understanding. */
+export type FactSource =
+  | { kind: "video-understanding"; resourceId: string; externalId: string; segmentIndex: number; factSlug: string }
+  /** The cutover: a concept's statement, written to carry its Follow-up due date. */
+  | { kind: "migration"; outcomeId: string; nodeId: string };
+
+/** Where a stored map record came from, at the finest grain known. A migrated due date names its Follow-up round. */
+export type MapRecordSource = ConceptSource | FactSource | { kind: "migration"; followUpId: string };
 
 export type MapConcept = {
   id: string;
@@ -42,7 +48,30 @@ export type MapConceptEdge = {
   source: ConceptSource;
 };
 
-export type LinkRole = Exclude<MapNodeRole, "goal">;
+/**
+ * A Fact: one true statement under a concept. A video's Facts are keyed by
+ * the video and their slug in its shared understanding, so every learner on
+ * the same video holds the same ids, and two videos never collide by slug.
+ */
+export type MapFact = {
+  id: string;
+  /** `${externalId}/${factSlug}` for a video's Facts. */
+  key: string;
+  conceptId: string;
+  statement: string;
+  source: FactSource;
+};
+
+/** A reasoning chain: premises ⇒ conclusion, over Facts. */
+export type MapChain = {
+  id: string;
+  premiseFactIds: string[];
+  conclusionFactId: string;
+  /** Names the conclusion's slug. */
+  source: FactSource;
+};
+
+export type LinkRole =Exclude<MapNodeRole, "goal">;
 export type LinkCoverage = MapNode["coverage"];
 export type OutcomeConceptLink = {
   id: string;
@@ -57,18 +86,18 @@ export type OutcomeConceptLink = {
   attachmentId: string | null;
 };
 
-/** A Fact: one true statement under a concept. `key` is learner-scoped and never rewritten. */
-export type MapFact = { id: string; conceptId: string; key: string; statement: string; source: MapRecordSource };
-
 export type MapLogEntry =
-  | { type: "FactAdded"; factId: string; conceptId: string; key: string; source: MapRecordSource }
   | { type: "ConceptAdded"; conceptId: string; key: string; source: ConceptSource }
   | { type: "ConceptEdgeAdded"; edgeId: string; fromConceptId: string; toConceptId: string; edgeType: ConceptEdgeType }
-  | { type: "ConceptLinked"; outcomeId: string; conceptId: string; role: LinkRole; attachmentId: string | null };
+  | { type: "ConceptLinked"; outcomeId: string; conceptId: string; role: LinkRole; attachmentId: string | null }
+  | { type: "FactAdded"; factId: string; key: string; conceptId: string; source: FactSource }
+  | { type: "ChainAdded"; chainId: string; premiseFactIds: string[]; conclusionFactId: string };
 
 export type LearnerMapSnapshot = {
   concepts: MapConcept[];
   edges: MapConceptEdge[];
+  facts: MapFact[];
+  chains: MapChain[];
   links: OutcomeConceptLink[];
 };
 
@@ -82,6 +111,8 @@ export type MapSource =
 export type LearnerMapWrite = {
   concepts: MapConcept[];
   edges: MapConceptEdge[];
+  facts: MapFact[];
+  chains: MapChain[];
   links: OutcomeConceptLink[];
   log: MapLogEntry[];
 };
@@ -93,11 +124,11 @@ function isStoredEdgeType(type: string): type is ConceptEdgeType {
 }
 
 export function emptyLearnerMap(): LearnerMapSnapshot {
-  return { concepts: [], edges: [], links: [] };
+  return { concepts: [], edges: [], facts: [], chains: [], links: [] };
 }
 
 export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource, newId: (prefix: string) => string): LearnerMapWrite {
-  const write: LearnerMapWrite = { concepts: [], edges: [], links: [], log: [] };
+  const write: LearnerMapWrite = { concepts: [], edges: [], facts: [], chains: [], links: [], log: [] };
   const byKey = new Map(snapshot.concepts.map((c) => [c.key, c]));
   const addConcept = (concept: Omit<MapConcept, "id">) => {
     const added = { id: newId("con"), ...concept };
@@ -138,6 +169,7 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
       write.edges.push(edge);
       write.log.push({ type: "ConceptEdgeAdded", edgeId: edge.id, fromConceptId: from.id, toConceptId: to.id, edgeType: r.type });
     }
+    writeVideoFacts(snapshot, source, byKey, write, newId);
   }
 
   if (source.kind === "planner-link" || source.kind === "migration") {
@@ -175,4 +207,59 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
     }
   }
   return write;
+}
+
+/**
+ * A video's Facts join the map under their concepts, and its chains join
+ * them. A Fact whose concept the understanding doesn't name is dropped, and so
+ * is any chain leaning on a Fact that isn't there. A chain is written only
+ * alongside a Fact it adds, so no write ever joins Facts already on the map.
+ */
+function writeVideoFacts(
+  snapshot: LearnerMapSnapshot,
+  source: Extract<MapSource, { kind: "video-understanding" }>,
+  conceptsByKey: Map<string, MapConcept>,
+  write: LearnerMapWrite,
+  newId: (prefix: string) => string,
+) {
+  const named = new Set(source.understanding.concepts.map((c) => c.id));
+  const factsByKey = new Map(snapshot.facts.map((f) => [f.key, f]));
+  const keyOf = (slug: string) => `${source.externalId}/${slug}`;
+  const added = new Set<string>();
+  const at = (segmentIndex: number, factSlug: string): FactSource => ({
+    kind: "video-understanding",
+    resourceId: source.resourceId,
+    externalId: source.externalId,
+    segmentIndex,
+    factSlug,
+  });
+
+  source.understanding.segments.forEach((segment, segmentIndex) => {
+    for (const f of segment.facts ?? []) {
+      const concept = named.has(f.conceptId) ? conceptsByKey.get(f.conceptId) : undefined;
+      if (!concept || factsByKey.has(keyOf(f.id))) continue;
+      const fact: MapFact = { id: newId("fct"), key: keyOf(f.id), conceptId: concept.id, statement: f.statement, source: at(segmentIndex, f.id) };
+      factsByKey.set(fact.key, fact);
+      added.add(fact.id);
+      write.facts.push(fact);
+      write.log.push({ type: "FactAdded", factId: fact.id, key: fact.key, conceptId: fact.conceptId, source: fact.source });
+    }
+  });
+
+  const seen = new Set<string>();
+  source.understanding.segments.forEach((segment, segmentIndex) => {
+    for (const c of segment.chains ?? []) {
+      const conclusion = factsByKey.get(keyOf(c.conclusion));
+      const premises = [...new Set(c.premises)].map((p) => factsByKey.get(keyOf(p)));
+      if (!conclusion || !premises.length || premises.some((p) => !p || p.id === conclusion.id)) continue;
+      const premiseFactIds = premises.map((p) => p!.id);
+      if (!added.has(conclusion.id) && !premiseFactIds.some((id) => added.has(id))) continue;
+      const signature = `${[...premiseFactIds].sort().join(" ")} ⇒ ${conclusion.id}`;
+      if (seen.has(signature)) continue;
+      seen.add(signature);
+      const chain: MapChain = { id: newId("chn"), premiseFactIds, conclusionFactId: conclusion.id, source: at(segmentIndex, c.conclusion) };
+      write.chains.push(chain);
+      write.log.push({ type: "ChainAdded", chainId: chain.id, premiseFactIds, conclusionFactId: conclusion.id });
+    }
+  });
 }
