@@ -8,8 +8,10 @@
  * is kept separate so regenerating a snapshot never erases learner meaning.
  */
 import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import type { ConceptEdgeType, LinkCoverage, LinkRole, MapRecordSource } from "@/lib/learning/learner-map";
 import type {
   AttachmentFocus,
+  BloomLevel,
   CandidateStatus,
   Calibration,
   Challenge,
@@ -23,6 +25,7 @@ import type {
   MapProgress,
   OutcomeCandidate,
   OutcomePlan,
+  ProgressState,
   ResourceCandidate,
   RepairClearedBy,
   RepairStatus,
@@ -356,6 +359,193 @@ export const aiUsage = broadly.table(
     createdAt: createdAt(),
   },
   (t) => [index("ai_usage_learner_created").on(t.learnerId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// The one Learning Map per learner (written by `lib/learning/learner-map.ts`)
+// ---------------------------------------------------------------------------
+
+/**
+ * A Concept on the learner's one map. Holds only what is true everywhere;
+ * how it matters to an outcome lives on `outcome_concepts`. `key` is the
+ * learner-scoped arrival key (the slug it arrived with); never rewritten.
+ */
+export const learnerConcepts = broadly.table(
+  "learner_concepts",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    /** Neutral statement; null when only outcome-framed wording was known. */
+    definition: text("definition"),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("learner_concepts_learner_key").on(t.learnerId, t.key)],
+);
+
+/** A Fact: one true statement under a concept. */
+export const learnerFacts = broadly.table(
+  "learner_facts",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    statement: text("statement").notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("learner_facts_learner_key").on(t.learnerId, t.key), index("learner_facts_concept").on(t.conceptId)],
+);
+
+/** A reasoning chain: premises ⇒ conclusion, over Facts. */
+export const factChains = broadly.table(
+  "fact_chains",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conclusionFactId: text("conclusion_fact_id")
+      .notNull()
+      .references(() => learnerFacts.id, { onDelete: "cascade" }),
+    premiseFactIds: jsonb("premise_fact_ids").$type<string[]>().notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fact_chains_learner").on(t.learnerId)],
+);
+
+/** Prerequisite and part-of edges between concepts. `supports` is not stored. */
+export const conceptEdges = broadly.table(
+  "concept_edges",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fromConceptId: text("from_concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    toConceptId: text("to_concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    type: text("type").$type<ConceptEdgeType>().notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("concept_edges_learner_from_to_type").on(t.learnerId, t.fromConceptId, t.toConceptId, t.type)],
+);
+
+/** Same Idea aliases, resolved on read: `aliasId` reads as `canonicalId`. Deleting the row undoes the merge. */
+export const mapAliases = broadly.table(
+  "map_aliases",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"concept" | "fact">().notNull(),
+    aliasId: text("alias_id").notNull(),
+    canonicalId: text("canonical_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("map_aliases_learner_alias").on(t.learnerId, t.kind, t.aliasId)],
+);
+
+/** Append-only log of Same Idea verdicts. The learner's verdict overrides the model's. */
+export const mapIdentityVerdicts = broadly.table(
+  "map_identity_verdicts",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"concept" | "fact">().notNull(),
+    aId: text("a_id").notNull(),
+    bId: text("b_id").notNull(),
+    verdict: text("verdict").$type<"same" | "different" | "unsure">().notNull(),
+    by: text("by").$type<"model" | "learner">().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("map_identity_verdicts_pair").on(t.learnerId, t.aId, t.bId)],
+);
+
+/** An outcome's region of the map: the link carries role, coverage and outcome-framed wording. */
+export const outcomeConcepts = broadly.table(
+  "outcome_concepts",
+  {
+    id: text("id").primaryKey(),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    role: text("role").$type<LinkRole>().notNull(),
+    coverage: text("coverage").$type<LinkCoverage>().notNull(),
+    wording: text("wording").notNull(),
+    bloom: text("bloom").$type<BloomLevel>().notNull(),
+    /** The attachment whose plan last shaped this link. */
+    attachmentId: text("attachment_id").references(() => attachments.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("outcome_concepts_outcome_concept").on(t.outcomeId, t.conceptId), index("outcome_concepts_concept").on(t.conceptId)],
+);
+
+/** Watching a segment marks its concepts watched. It never sets Progress State. */
+export const watchedMarks = broadly.table(
+  "watched_marks",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    resourceId: text("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    segmentIndex: integer("segment_index").notNull(),
+    watchedAt: timestamp("watched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("watched_marks_learner_concept_segment").on(t.learnerId, t.conceptId, t.resourceId, t.segmentIndex)],
+);
+
+/**
+ * Progress State, per concept per learner: the current accepted state (so a
+ * reopen lowers it). Moved only by the learner accepting an offer. Replaces
+ * the Concept Ledger once the cutover runs.
+ */
+export const progressStates = broadly.table(
+  "progress_states",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    state: text("state").$type<ProgressState>().notNull(),
+    evidenceIds: jsonb("evidence_ids").$type<string[]>().notNull().default([]),
+    /** The outcome the learner accepted this state in, if any. */
+    outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("progress_states_learner_concept").on(t.learnerId, t.conceptId)],
 );
 
 export type Resource = typeof resources.$inferSelect;
