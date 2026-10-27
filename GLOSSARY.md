@@ -162,7 +162,7 @@ _Avoid_: Prediction quiz, pre-test
 
 **Gut Check**:
 The learner's own read of how sure they are of an answer, given in one optional tap before they see whether it was right: guessing, think so, or sure, never a number. It belongs to the learner; how sure Broadly is stays a **Confidence Signal**.
-_Avoid_: Confidence (unqualified), confidence score, self-assessment
+_Avoid_: Confidence (unqualified), confidence score, self-assessment, Sureness
 
 **Check**:
 A question after a teaching step, or a practice question, whose answer Broadly calls plainly: that's it, partly, not quite, or that's the edge (for "I don't know"). The call is about the answer, never the learner, and is never counted up into a score.
