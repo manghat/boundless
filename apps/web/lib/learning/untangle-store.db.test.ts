@@ -80,6 +80,31 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
     });
   }, 60_000);
 
+  it("opens a Repair Activity for a repeated wrong idea, one per concept while it stays open", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        const repair = { kind: "open-repair" as const, stopKey: "softmax", belief: "softmax picks a winner", activity: "Work three score sets by hand." };
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [repair]);
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [{ ...repair, belief: "softmax picks one" }]);
+        seen = await tx
+          .select({ nodeId: schema.repairs.nodeId, belief: schema.repairs.belief, activity: schema.repairs.activity, status: schema.repairs.status })
+          .from(schema.repairs)
+          .where(eq(schema.repairs.outcomeId, outcomeId));
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+    expect(seen).toEqual([{ nodeId: "softmax", belief: "softmax picks a winner", activity: "Work three score sets by hand.", status: "open" }]);
+  }, 60_000);
+
   it("keeps typed drafts for the step in hand server-side, without moving the session", async () => {
     const db = drizzle(sql!, { schema });
     let seen: unknown = null;
@@ -108,7 +133,6 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
       .catch((e) => {
         if (!(e instanceof Rollback)) throw e;
       });
-
     expect(seen).toEqual({
       saved: [true, true, false, false],
       drafts: { step: 1, fields: { answer: "They become shares", thinking: "I tried 2, 1, 0" } },

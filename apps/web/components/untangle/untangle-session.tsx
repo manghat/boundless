@@ -6,7 +6,7 @@ import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
-import { currentRoute, offerAtClose, phaseOf, type DraftField, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import { currentRoute, disputable, offerAtClose, phaseOf, type DraftField, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
 import { routeRail, untangleMap, type RegionView } from "./view-model";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
@@ -453,15 +453,65 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
           ) : (
             <p className="text-ui leading-relaxed">{j.reply}</p>
           )}
-          {j.verdict === "partly" && (j.held.length > 0 || j.missing.length > 0) && (
-            <p className="text-ui text-ink-soft">
-              {j.held.join(" ")} {j.missing.join(" ")}
-            </p>
+          {j.quote && (
+            <blockquote className="text-ui text-ink-soft">
+              <span className="text-ink-faint">You wrote: </span>“{j.quote}”
+            </blockquote>
+          )}
+          {j.verdict === "partly" && (
+            <dl className="grid gap-1 text-ui text-ink-soft sm:grid-cols-[auto_1fr] sm:gap-x-3">
+              <dt className="eyebrow pt-0.5">What held</dt>
+              <dd>{j.held.join(" ")}</dd>
+              <dt className="eyebrow pt-0.5">What didn&apos;t</dt>
+              <dd>{j.missing.join(" ")}</dd>
+            </dl>
           )}
           {j.creditedMove && <p className="text-small text-ink-soft">One move worth keeping: {j.creditedMove}.</p>}
+          {step.dispute?.reply && <p className="text-ui leading-relaxed">{step.dispute.reply}</p>}
+          {step.dispute?.status === "asked" && (
+            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading it again…" />
+          )}
+          {disputable(state) === state.steps.indexOf(step) && (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => send({ type: "dispute" })}>
+              I think I&apos;m right
+            </Button>
+          )}
+          {step.contrast && <ContrastView state={state} step={step} live={live} busy={busy} send={send} />}
           {step.check?.gut && <p className="font-mono text-caption text-ink-faint">gut check: {step.check.gut.replace("-", " ")}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** One contrast question for a wrong idea, then the fix on the spot. */
+function ContrastView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [text, setText] = useState("");
+  const c = step.contrast!;
+  const submit = () => text.trim() && send({ type: "contrast-answer", text });
+  return (
+    <div className="mt-3 border-l-2 border-rule pl-3">
+      <p className="eyebrow">Try this one</p>
+      <p className="text-ui">{c.question}</p>
+      {c.answer === null && live ? (
+        <div className="mt-2 space-y-2">
+          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={field} />
+          <Button disabled={busy || !text.trim()} onClick={submit}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            Answer
+          </Button>
+        </div>
+      ) : (
+        c.answer && (
+          <p className="mt-1 text-ui text-ink-soft">
+            <span className="text-ink-faint">You said: </span>“{c.answer}”
+          </p>
+        )
+      )}
+      {c.answer !== null && !c.outcome && live && (
+        <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading your answer…" />
+      )}
+      {c.fix && <p className="mt-2 text-ui leading-relaxed">{c.fix}</p>}
     </div>
   );
 }

@@ -18,6 +18,7 @@ function map(): WholeMap {
     facts: [],
     chains: [chain("x", "a0", "b0"), chain("y", "b1", "c1"), chain("z", "c2", "a2")],
     levels: 2,
+    sameIdea: {},
   };
 }
 

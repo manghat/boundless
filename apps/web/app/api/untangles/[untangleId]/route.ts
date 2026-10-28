@@ -21,6 +21,8 @@ const learnerEvent = z.discriminatedUnion("type", [
     gut: gut.nullable(),
     dontKnow: z.boolean().optional(),
   }),
+  z.object({ type: z.literal("contrast-answer"), text: z.string().max(4000) }),
+  z.object({ type: z.literal("dispute") }),
   z.object({ type: z.literal("settle-offer"), accepted: z.boolean() }),
   z.object({ type: z.literal("resume") }),
 ]);
