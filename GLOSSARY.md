@@ -204,6 +204,14 @@ _Avoid_: Mastery, score, strength, level
 One of a closed set of ways to teach a fact: a worked example with numbers, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for the next angle not yet tried, so a re-teach never repeats one.
 _Avoid_: Style, mode, approach (unqualified)
 
+**Lost**:
+The learner can't get a foothold on a fact: they said so (*I'm lost*, at a hunch, a check or a contrast question), or the judge read an answer that way because nothing in it engages the fact. A lost learner is taught from the most concrete angle left, and the first time also steps down a **detour**. It stays on the fact until it lands.
+_Avoid_: Confused, stuck, struggling (as a state)
+
+**Explaining the goal**:
+Before an Untangle closes, the learner explains the goal in their own words, start to finish. Broadly reads it against the route's facts: a fact it misses or gets wrong is taught again, then they're asked again, a few times at most; they can always choose to stop instead. It is how the session checks the pieces came together, never a test or a score.
+_Avoid_: Summary, final exam, recap
+
 **Thinking out loud**:
 The learner speaking their reasoning instead of typing it, while they work through a check or a practice question. Broadly transcribes it word for word into the thinking box and keeps no audio. Speaking has its own daily minutes, apart from the teaching allowance.
 _Avoid_: Voice mode, dictation, recording
@@ -217,7 +225,7 @@ The ordered stops one Untangle takes toward a goal, each stop a concept, which t
 _Avoid_: Plan, lesson plan, curriculum, path
 
 **Detour**:
-A foundation stop Broadly puts on the Route, before the current stop, when a Fact isn't landing because something beneath it is missing. It happens without asking (the learner is told in a line), is skipped when the learner already holds that foundation anywhere on their map, and ends by taking the original Fact up again. Detours nest only so deep. The stop and its Facts join the map tagged as a detour.
+A foundation stop Broadly puts on the Route, before the current stop, when a Fact isn't landing because something beneath it is missing (the judge names it, the learner is **lost**, or it keeps not landing). It happens without asking (the learner is told in a line), is skipped when the learner has already landed that foundation anywhere on their map, routes back to it when it is already on the Route but hasn't landed, and ends by taking the original Fact up again. Detours nest only so deep. The stop and its Facts join the map tagged as a detour.
 _Avoid_: Prerequisite lesson, remedial step, side quest
 
 **Shared Learning Snapshot**:
