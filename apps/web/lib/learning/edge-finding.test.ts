@@ -124,11 +124,11 @@ describe("Edge Finding (Find your edge)", () => {
   });
 
   it("starts the Route where Edge Finding located the edge, and writes the answers as evidence once confirmed", async () => {
-    // softmax held (both right); the edge is in queries-keys ("I don't know"). The planner leaves softmax out.
+    // softmax held (both right); queries-keys is "I don't know", so the Route starts beneath it. The planner leaves softmax out.
     const { calls } = tutorWith(PARTS.slice(0, 2));
     const before = await drive(finding(), [{ type: "start" }, pick(0), pick(0), pick(null)]);
     expect(before.stores).toEqual([]);
-    expect(JSON.stringify(calls.find((c) => c.name === "route")!.prompt)).toContain("their edge is here");
+    expect(JSON.stringify(calls.find((c) => c.name === "route")!.prompt)).toContain("[queries-keys]: they don't know this yet");
     const { state, stores } = await drive(before.state, [{ type: "confirm-route" }]);
     expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
     expect(stopStatus(state, "softmax")).toBe("found");
