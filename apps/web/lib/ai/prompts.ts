@@ -476,13 +476,13 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.4.0";
+export const UNTANGLE_PROMPT_VERSION = "1.5.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
 - A Fact is one single true statement, plain and self-contained, that a learner could recall on its own.
-- A hunch is never judged. It invites a guess before teaching; the teaching answers it in its own words.
-- A check is an open question answered in a sentence or two. It never names its own answer.
+- A hunch is never judged. It invites a guess before teaching; the teaching answers it in its own words. A hunch never contains or implies its answer: its setup never states the result, and it never leads ("given both X and Y, what happens?" where X and Y give it away).
+- A check is an open question answered in a sentence or two. It never names its own answer, and it can't be passed by repeating the teaching or the hunch: it asks why, asks for a prediction on a new case the teaching didn't show, or asks the learner to explain it in their own words. Never ask for a value, label or phrase the teaching just stated.
 - Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
 - Quote the learner's own words back when it helps.
 ${VOICE}
@@ -521,13 +521,22 @@ function untangleSession(ctx: UntangleContext) {
   return lines.join("\n");
 }
 
-/** How each teaching angle teaches, for a re-teach (the closed set in schemas.ts, reached for in the teaching policy's order). */
+/**
+ * How each teaching angle teaches, for a re-teach (the closed set in
+ * schemas.ts, reached for in the teaching policy's order). Each says what the
+ * angle is and what it is not, so a re-teach can't relabel the last one.
+ */
 const ANGLE_GUIDE: Record<TeachingAngle, string> = {
-  "worked-example": "a worked example with real numbers, carried through step by step",
-  picture: "a picture in words: something the learner can see in their mind's eye",
-  analogy: "an analogy from everyday life, saying plainly where it stops holding",
-  derivation: "a step-by-step derivation in small moves, none skipped",
-  "contrasting-case": "a contrasting case: a near miss where the Fact fails, set beside one where it holds",
+  "worked-example":
+    "A worked example with real numbers. Pick specific values and compute with them, writing out each number that comes out, step by step, until the Fact shows up in the numbers. Every move has a number in it. It is not the general argument with letters: no step may be the same algebra as an earlier teaching.",
+  picture:
+    "A picture in words: one scene, shape or motion the learner can see in their mind's eye, and walk their eye across it, move by move, until the Fact is something they can see. No formulas, no symbols.",
+  analogy:
+    "An analogy: one everyday situation that works the same way. Map it onto the Fact part by part, then say plainly where the analogy stops holding. No formulas.",
+  derivation:
+    "A derivation: get from what the learner already holds to the Fact in small moves, each one said in words and justified, none skipped. Name the earlier Fact each move leans on.",
+  "contrasting-case":
+    "A contrasting case: two cases side by side, a near miss where the Fact fails and one where it holds. Show the one difference between them that makes the Fact true.",
 };
 
 const ASKED: Record<LearnerAsk, string> = {
@@ -539,22 +548,28 @@ const ASKED: Record<LearnerAsk, string> = {
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
   if (!c) return "";
-  const lines = [`Current stop: ${c.stop.label}: ${c.stop.definition}`, `Fact to teach: ${c.fact.statement}`];
-  if (!c.earlier.length) lines.push(`Hunch asked: ${c.fact.hunch}`, `Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`);
+  const lines = [`Current stop: ${c.stop.label}: ${c.stop.definition}`, `Fact to teach: ${c.fact.statement}`, `Hunch asked: ${c.fact.hunch}`];
+  if (!c.earlier.length) lines.push(`Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`);
   else {
     lines.push("This is another go at this Fact. Earlier goes, oldest first:");
     for (const e of c.earlier) {
-      if (e.asked) lines.push(`- Before answering, the learner ${ASKED[e.asked]}.${e.question ? ` (Check was: ${e.question})` : ""}`);
+      const taught = e.taught ? `- Taught ${e.taught.angle ? `through ${e.taught.angle}` : "its first way"}: ${e.taught.steps.join(" / ") || "(no steps)"}` : "- (not taught)";
+      if (e.asked) lines.push(`${taught}\n  Before answering, the learner ${ASKED[e.asked]}.${e.question ? ` (Check was: ${e.question})` : ""}`);
       else
         lines.push(
-          `- Check: ${e.question ?? "(none)"}\n  Their answer: ${e.answer ?? "(none)"}\n  Their thinking: ${e.thinking ?? "(none)"}\n  Verdict: ${e.verdict ?? "(none)"}${e.missing.length ? `\n  Missing: ${e.missing.join(" ")}` : ""}`,
+          `${taught}\n  Check: ${e.question ?? "(none)"}\n  Their answer: ${e.answer ?? "(none)"}\n  Their thinking: ${e.thinking ?? "(none)"}\n  Verdict: ${e.verdict ?? "(none)"}${e.missing.length ? `\n  Missing: ${e.missing.join(" ")}` : ""}`,
         );
     }
     if (c.wrongIdeas.length) lines.push(`Wrong ideas still open on this Fact: ${c.wrongIdeas.join("; ")}`);
-    if (c.lost) lines.push("The learner said they were lost.");
+    if (c.lost) lines.push("The learner is lost here: start smaller, and assume nothing they haven't shown they hold.");
   }
-  if (c.angle) lines.push(`Teach it this time through ${ANGLE_GUIDE[c.angle]}.`);
-  if (c.teaching) lines.push(`You taught: ${c.teaching.fact} ${c.teaching.because}`, `Check: ${c.teaching.check.question}`);
+  if (c.angle) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
+  if (c.teaching)
+    lines.push(
+      `You taught: ${c.teaching.fact} ${c.teaching.because}`,
+      ...c.teaching.steps.map((st) => `  ${st.head}: ${st.body}`),
+      `Check: ${c.teaching.check.question}`,
+    );
   if (c.check) lines.push(`Their answer: ${c.check.answer}`, `Their thinking out loud: ${c.check.thinking || "(none)"}`, `Their gut check: ${c.check.gut ?? "(not given)"}`);
   return lines.join("\n");
 }
@@ -565,6 +580,8 @@ export function untangleFactCheckPrompt(goal: string, stops: RouteStop[]) {
   return `You are fact-checking the Facts a tutor is about to teach toward this goal: ${goal}
 
 Check every Fact statement, and every number, formula and example in it or its hunch, for correctness. A Fact must be true as stated, not just roughly; an oversimplification that a learner would later have to unlearn counts as a problem. List only the Facts with a problem: give a corrected statement in the same plain style, or null when no true version belongs on this Route. Fix a hunch only when it carries the same error. Don't rephrase anything that is already correct.
+
+Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, and it doesn't lead ("with both more X and more Y, what happens to Z?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess. Leave a fair hunch alone.
 
 Facts:
 ${facts.join("\n")}`;
@@ -591,11 +608,11 @@ ${untangleSession(ctx)}`;
 
 export function untangleTeachPrompt(ctx: UntangleContext) {
   const task = ctx.current?.earlier.length
-    ? "Teach the current Fact again: it hasn't landed yet. Start from what the learner actually said and what was missing, and meet that, never repeating an earlier teaching. Use the angle given. In `resolution`, one or two sentences picking up from their own words, never judging them. End with one check question different from every earlier one."
+    ? "Teach the current Fact again: it hasn't landed yet. Start from what the learner actually said and thought and what was missing, and meet that; where a wrong idea is still open, the teaching shows where it breaks. Use the angle given, as described: it must look different from every earlier teaching listed, never the same steps under a new name. In `resolution`, one or two sentences picking up from their own words, never judging them. End with one check question different from every earlier one."
     : "Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check question.";
   return `${UNTANGLE_GUIDANCE}
 
-${task} The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route.
+${task} The check can't be passed by repeating your teaching or the hunch: ask why, ask for a prediction on a new case you haven't shown, or ask them to explain it in their own words. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).
 
 ${untangleSession(ctx)}
 
@@ -605,7 +622,9 @@ ${untangleCurrent(ctx)}`;
 export function untangleJudgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (always split what held from what didn't, at least one sentence each); "notquite" when it doesn't. Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
+Call the learner's answer to the check. "it" when the Fact is there in their own words with their own reasoning; "partly" when some of it holds (always split what held from what didn't, at least one sentence each); "notquite" when it doesn't. "it" needs their reasoning: a bare label or a restatement of the teaching's or the hunch's words, even a right one, is "partly", with the why named in missing.
+Set \`lost\` when the answer or thinking shows they are lost on this Fact: they say so, or nothing in it engages with the Fact. Set \`needsFoundation\` only when the answer shows a missing piece underneath the Fact, a plainer idea it rests on that the Route hasn't taught (say, what a ratio means, or that a limit is where values head): name it in a few words. Else null.
+Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
 Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
 
 Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.

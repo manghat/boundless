@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe } = await import("./untangle");
-type Judgement = import("./schemas").Judgement;
+type Judgement = import("./schemas").UntangleJudgement;
 type RouteStop = import("./schemas").RouteStop;
 type UntangleState = import("./untangle").UntangleState;
 
@@ -415,11 +415,37 @@ describe("An Untangle after Straight to practice", () => {
   });
 });
 
+describe("Honest checks", () => {
+  it("shows the judge the whole teaching and hunch, so a restatement of them is called Partly", async () => {
+    const { calls } = scripted([judged("it")]);
+    await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "biggest wins" }, answer()]);
+    const prompt = JSON.stringify(calls.find((c) => c.name === "judgement")!.prompt);
+    expect(prompt).toContain("Exponentiate: e to each score.");
+    expect(prompt).toContain("How would you make 2, 1, 0 all positive?");
+    expect(prompt).toContain("a bare label or a restatement");
+  });
+
+  it("asks every teaching for a check that can't be passed by repeating it", async () => {
+    const { calls } = scripted();
+    await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "biggest wins" }]);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("can't be passed by repeating");
+  });
+});
+
 describe("Fact-checking the Route at planning", () => {
+  it("rewrites a hunch that gives its answer away", async () => {
+    structuredTutorWith({
+      factcheck: () => ({ corrections: [], leakingHunches: [{ slug: "softmax-positive", hunch: "What could you do to a negative number to get a positive one?" }] }),
+    });
+    const { state } = await drive(fresh(), [{ type: "start" }]);
+    expect(state.routes.at(-1)!.stops[0]!.facts[0]).toMatchObject({ statement: "Softmax makes every weight positive.", hunch: "What could you do to a negative number to get a positive one?" });
+  });
+
   it("fixes a wrong Fact before the Route is shown, and teaches the checked statement", async () => {
     const { calls } = structuredTutorWith({
       factcheck: () => ({
         corrections: [{ slug: "softmax-sums-to-one", problem: "They sum to one, not two.", statement: "Softmax weights add up to one, every time.", hunch: null }],
+        leakingHunches: [],
       }),
       judgement: () => judged("it"),
     });
@@ -438,6 +464,7 @@ describe("Fact-checking the Route at planning", () => {
           { slug: "softmax-positive", problem: "Not as stated.", statement: null, hunch: null },
           { slug: "query-key-score", problem: "Wrong.", statement: null, hunch: null },
         ],
+        leakingHunches: [],
       }),
     });
     const { state } = await drive(fresh(), [{ type: "start" }]);
@@ -486,6 +513,15 @@ describe("Never moving on until a Fact lands", () => {
     expect(prompt).toContain("They add up to one.");
   });
 
+  it("shows a re-teach what earlier teachings of the Fact did, so the new angle doesn't redo them", async () => {
+    const { calls } = scripted([judged("partly")]);
+    await drive(fresh(), [...toCheck, answer("They all go up.")]);
+    const prompt = JSON.stringify(calls.at(-1)!.prompt);
+    expect(calls.at(-1)!.name).toBe("teaching");
+    expect(prompt).toContain("Exponentiate: e to each score.");
+    expect(prompt).toContain("Every move has a number in it");
+  });
+
   it("lets the learner ask for it explained differently, or for an example, instead of answering", async () => {
     const { calls } = scripted();
     let { state } = await drive(fresh(), [...toCheck, { type: "control", control: "differently" }]);
@@ -505,6 +541,13 @@ describe("Never moving on until a Fact lands", () => {
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "worked-example" });
     expect(untangleContext(state).current).toMatchObject({ lost: true, earlier: [{ asked: "lost", answer: null }] });
     expect(stores.some((s) => s.kind === "write-evidence")).toBe(false);
+  });
+
+  it("keeps the judge's lost and needsFoundation on the step, and re-teaches a lost learner as if they'd said so", async () => {
+    scripted([{ ...judged("notquite"), lost: true, needsFoundation: "What a ratio of two amounts means" }]);
+    const { state } = await drive(fresh(), [...toCheck, answer("No idea, honestly.")]);
+    expect(state.steps[0]!.judgement).toMatchObject({ lost: true, needsFoundation: "What a ratio of two amounts means" });
+    expect(untangleContext(state).current).toMatchObject({ lost: true, angle: "worked-example" });
   });
 
   it("moves on when the learner chooses Move on anyway, keeping the Fact and writing it down as shaky", async () => {

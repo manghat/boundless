@@ -414,7 +414,7 @@ export const routeFact = z.object({
   slug: z.string().describe("Kebab-case, unique within the Route."),
   statement: z.string().describe("One true claim, in plain words, that this step teaches."),
   premises: z.array(z.string()).describe("Slugs of earlier Facts on this Route this one rests on. Empty if none."),
-  hunch: z.string().describe("A question asked before teaching, inviting a guess at this Fact. Concrete, never a trick."),
+  hunch: z.string().describe("A question asked before teaching, inviting a guess at this Fact. Concrete, never a trick, and never containing or implying its answer."),
 });
 export type RouteFact = z.infer<typeof routeFact>;
 
@@ -445,6 +445,14 @@ export const factCheck = z.object({
       }),
     )
     .describe("Empty when every Fact and number is correct."),
+  leakingHunches: z
+    .array(
+      z.object({
+        slug: z.string().describe("The slug of the Fact whose hunch gives its answer away, exactly as given."),
+        hunch: z.string().describe("The hunch rewritten as a concrete question that invites a real guess, containing and implying no answer."),
+      }),
+    )
+    .describe("Hunches that contain or plainly imply their own answer, rewritten. Empty when every hunch is fair."),
 });
 export type FactCheck = z.infer<typeof factCheck>;
 
@@ -488,7 +496,9 @@ export const teaching = z.object({
   because: z.string().describe("Why it is true, in one sentence."),
   steps: z.array(z.object({ head: z.string(), body: z.string() })).max(4).describe("The reasoning in 1-4 short moves."),
   check: z.object({
-    question: z.string().describe("An open question, answered in a sentence or two, that shows whether the Fact landed. Never names the answer."),
+    question: z
+      .string()
+      .describe("An open question, answered in a sentence or two, that shows whether the Fact landed. Never names the answer, and can't be passed by repeating the teaching: asks why, for a prediction on a new case, or for it in their own words."),
     vocab: z.array(z.string()).describe("Terms the learner may use in their answer."),
   }),
 });
@@ -513,6 +523,23 @@ export const judgement = z.object({
     .describe("When the wrong idea is one already listed as shown: a positive, concrete activity that would revise it. Else null."),
 });
 export type Judgement = z.infer<typeof judgement>;
+
+/**
+ * An Untangle check's judgement: the judgement plus two signals the teaching
+ * policy reads with no extra call. Optional, so judgements stored before them still parse.
+ */
+export const untangleJudgement = judgement.extend({
+  lost: z
+    .boolean()
+    .optional()
+    .describe("True when the answer or thinking shows the learner is lost on this Fact: they say so, or nothing in it engages with the Fact at all. Else false."),
+  needsFoundation: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("When the answer shows a missing piece underneath this Fact, one the Fact rests on and the Route doesn't teach before it: name it in a few words. Else null."),
+});
+export type UntangleJudgement = z.infer<typeof untangleJudgement>;
 
 /** What the learner's answer to a contrast question showed, and the fix given on the spot. */
 export const contrastRead = z.object({
@@ -576,7 +603,7 @@ const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.strin
 const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
 
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
-export const storedJudgement = judgement.extend({ verdict });
+export const storedJudgement = untangleJudgement.extend({ verdict });
 
 /** A learner's answer to a check or a practice problem. */
 export const checkAnswer = z.object({ answer: z.string(), thinking: z.string(), gut: gut.nullable(), dontKnow: z.boolean() });

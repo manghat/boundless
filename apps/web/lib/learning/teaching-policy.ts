@@ -20,6 +20,12 @@ import { teachingAngle, type TeachingAngle } from "./schemas";
 /** The order a re-teach reaches for angles. A Fact's first teaching takes none: the tutor teaches it its own way. */
 export const ANGLE_ORDER: readonly TeachingAngle[] = teachingAngle.options;
 
+/**
+ * The order for a learner who is lost (they said so, or the judge read an
+ * answer that way): the most concrete angles first, the derivation last.
+ */
+export const LOST_ANGLE_ORDER: readonly TeachingAngle[] = ["worked-example", "picture", "analogy", "contrasting-case", "derivation"];
+
 /** The angle Show me an example asks for, even when it's been tried. */
 export const EXAMPLE_ANGLE: TeachingAngle = "worked-example";
 
@@ -64,8 +70,8 @@ export type Move =
   | { kind: "close" };
 
 /** The first angle this Fact hasn't been taught from, or null when they've all been tried. */
-export function nextAngle(tried: readonly TeachingAngle[]): TeachingAngle | null {
-  return ANGLE_ORDER.find((a) => !tried.includes(a)) ?? null;
+export function nextAngle(tried: readonly TeachingAngle[], lost = false): TeachingAngle | null {
+  return (lost ? LOST_ANGLE_ORDER : ANGLE_ORDER).find((a) => !tried.includes(a)) ?? null;
 }
 
 function again(input: PolicyInput): Move | null {
@@ -73,9 +79,9 @@ function again(input: PolicyInput): Move | null {
   if (!last || last.movedOn || !input.route.some((f) => f.factSlug === last.factSlug)) return null;
   const m = factModel(input.models, last.factSlug);
   if (m.grasp === "landed" && !last.asked) return null;
-  // The learner said they're lost (m.lost): a new angle for now. A detour to a
-  // missing foundation (#209), and the judge's own lost signal (#208), come in here.
-  const angle = last.asked === "example" ? EXAMPLE_ANGLE : nextAngle(m.anglesTried);
+  // Lost (the learner said so, or the judge read their answer that way): the
+  // most concrete angle left. A detour to a missing foundation (#209) comes in here.
+  const angle = last.asked === "example" ? EXAMPLE_ANGLE : nextAngle(m.anglesTried, m.lost);
   if (!angle) return null;
   return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle, again: true };
 }
