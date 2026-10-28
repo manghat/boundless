@@ -801,6 +801,27 @@ describe("Foundation detours", () => {
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "worked-example" });
   });
 
+  it("routes back to a foundation stop already on the Route that hasn't landed, re-teaching only what didn't land", async () => {
+    const { calls } = structuredTutorWith({ judgement: (n) => [judged("it"), needs("how softmax shares out")][n] ?? judged("it"), foundation: () => ({ stop: STOPS[0] }) });
+    let { state, stores } = await drive(fresh(), [
+      ...toCheck,
+      answer(),
+      { type: "control", control: "move-on" },
+      { type: "hunch", text: "" },
+      answer("No idea."),
+    ]);
+    expect(calls.filter((c) => c.name === "foundation")).toHaveLength(1);
+    // Not skipped: the softmax stop is on the Route but its second Fact was moved past.
+    expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
+    expect(state.detours).toEqual([expect.objectContaining({ factSlug: "query-key-score", status: "inserted", stop: "softmax" })]);
+    expect(stores).not.toContainEqual(expect.objectContaining({ kind: "join-region", detour: true }));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "check", angle: "worked-example" });
+
+    // It lands; the landed softmax Fact isn't taught again, and the Fact it stepped down from is taken up.
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "query-key-score", phase: "check", angle: "worked-example" });
+  });
+
   it("nests detours only so deep, then unwinds them in order back to the first Fact", async () => {
     const { calls } = structuredTutorWith({
       judgement: (n) => [needs("ratios"), needs("division"), needs("counting")][n] ?? judged("it"),

@@ -62,6 +62,12 @@ export type PolicyDetour = PolicyFact & {
   foundation: readonly string[] | null;
   /** The Fact it stepped down from has been taken up again. */
   resumed: boolean;
+  /**
+   * Facts with a step since the detour began. Given, a foundation Fact met
+   * before (the detour routed back to a stop already on the Route) is taught
+   * again unless it landed, once; absent, only Facts never taught are taught.
+   */
+  since?: ReadonlySet<string>;
 };
 
 export type PolicyInput = {
@@ -146,8 +152,15 @@ function detour(input: PolicyInput): Move | null {
 function detourNext(input: PolicyInput): Move | null {
   const open = openDetours(input).at(-1);
   if (!open?.foundation) return null;
-  const next = open.foundation.find((slug) => !input.taught.has(slug) && onRoute(input, slug));
-  if (next) return { kind: "teach", stopKey: input.route.find((f) => f.factSlug === next)!.stopKey, factSlug: next, angle: null, again: false };
+  const since = open.since;
+  const toTeach = (slug: string) => (since ? !since.has(slug) && factModel(input.models, slug).grasp !== "landed" : !input.taught.has(slug));
+  const next = open.foundation.find((slug) => toTeach(slug) && onRoute(input, slug));
+  if (next) {
+    const stopKey = input.route.find((f) => f.factSlug === next)!.stopKey;
+    if (!input.taught.has(next)) return { kind: "teach", stopKey, factSlug: next, angle: null, again: false };
+    const f = factModel(input.models, next);
+    return { kind: "teach", stopKey, factSlug: next, angle: nextAngle(f.anglesTried, f.lost), again: true };
+  }
   const m = factModel(input.models, open.factSlug);
   return { kind: "teach", stopKey: open.stopKey, factSlug: open.factSlug, angle: nextAngle(m.anglesTried, m.lost), again: true };
 }

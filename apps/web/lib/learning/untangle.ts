@@ -324,6 +324,7 @@ function policyInput(state: UntangleState, contrast: string | null = null): Poli
       factSlug: d.factSlug,
       foundation: d.status === "planning" ? null : d.status === "inserted" ? (route.find((s) => s.key === d.stop)?.facts.map((f) => f.slug) ?? []) : [],
       resumed: resumed(state, d),
+      since: new Set(state.steps.slice(d.at).map((s) => s.factSlug)),
     })),
     goal: goalPolicy(state),
   };
@@ -392,20 +393,30 @@ function keepFact(state: UntangleState, step: UntangleStep): UntangleStore[] {
 /**
  * The planner's foundation stop arrives. It goes in before the stop the
  * detour stepped down from, and joins the region as a detour, unless the
- * learner already holds it: on this Route already, Demonstrated, found by
- * Edge Finding, or landed on the learner model in any outcome. Then the
- * detour is skipped and the Fact is taught again instead.
+ * learner already holds it: Demonstrated, found by Edge Finding, or landed
+ * on the learner model (in any outcome, or every one of its Facts in this
+ * session). Then the detour is skipped and the Fact is taught again instead.
+ * A stop already on this Route that hasn't landed is routed back to: its
+ * Facts that didn't land are taught again, then the Fact is taken up.
  */
 function insertDetour(state: UntangleState, detour: UntangleDetour, planned: RouteStop, landed: string[]): { state: UntangleState; stores: UntangleStore[] } {
   const route = currentRoute(state);
   const slugs = new Set(route.flatMap((s) => s.facts.map((f) => f.slug)));
   const stop = { ...planned, role: "prerequisite" as const, facts: planned.facts.filter((f) => !slugs.has(f.slug)) };
   const at = route.findIndex((s) => s.key === detour.stopKey);
-  const held =
-    route.some((s) => s.key === stop.key) || state.held[stop.key] === "demonstrated" || foundKeys(state).includes(stop.key) || landed.includes(stop.key);
-  const stops = held || at < 0 || !stop.facts.length ? null : cleanRoute([...route.slice(0, at), stop, ...route.slice(at)]);
-  const added = stops?.find((s) => s.key === stop.key);
+  const existing = route.find((s) => s.key === stop.key);
+  const models = untangleFactModels(state);
+  const landedHere = !!existing && existing.facts.every((f) => models.get(f.slug)?.grasp === "landed");
+  const held = state.held[stop.key] === "demonstrated" || foundKeys(state).includes(stop.key) || landed.includes(stop.key) || landedHere;
   const settle = (patch: Partial<UntangleDetour>) => (state.detours ?? []).map((d) => (d === detour ? { ...d, ...patch } : d));
+  if (existing && !held && existing.key !== detour.stopKey) {
+    const back: UntangleState = { ...state, dropped: state.dropped.filter((k) => k !== existing.key), detours: settle({ status: "inserted", stop: existing.key }) };
+    // A stop left off the Route is back on it, and joins the region if it hadn't.
+    const rejoined: UntangleStore[] = state.dropped.includes(existing.key) ? [{ kind: "join-region", stops: [existing], detour: true }] : [];
+    return withStores(openNext(back), rejoined);
+  }
+  const stops = held || existing || at < 0 || !stop.facts.length ? null : cleanRoute([...route.slice(0, at), stop, ...route.slice(at)]);
+  const added = stops?.find((s) => s.key === stop.key);
   if (!stops || !added) return openNext({ ...state, detours: settle({ status: "skipped" }) });
   const next: UntangleState = { ...state, routes: [...state.routes, { version: state.routes.length + 1, stops }], detours: settle({ status: "inserted", stop: stop.key }) };
   return withStores(openNext(next), [{ kind: "join-region", stops: [added], detour: true }]);

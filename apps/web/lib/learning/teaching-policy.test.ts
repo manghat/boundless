@@ -166,6 +166,15 @@ describe("foundation detours", () => {
     expect(nextMove(done)).toEqual({ kind: "teach", stopKey: "derivative", factSlug: "difference-quotient", angle: "worked-example", again: true });
   });
 
+  it("on a foundation already met, teaches again only its Facts that haven't landed, once, then resumes", () => {
+    const slugs = ["rise-over-run", "secant-line"];
+    const events = [taught("rise-over-run"), checked("rise-over-run", "it"), taught("secant-line"), { kind: "moved-on" as const, fact: "secant-line" }, ...missed(1)];
+    const back = withFoundation({ ...input(events, { needsFoundation: "x" }), detours: [detour({ foundation: slugs, since: new Set() })] }, slugs);
+    expect(nextMove(back)).toEqual({ kind: "teach", stopKey: "slope", factSlug: "secant-line", angle: "worked-example", again: true });
+    const retaught = withFoundation({ ...back, last: { ...back.last!, stopKey: "slope", factSlug: "secant-line", movedOn: true }, detours: [detour({ foundation: slugs, since: new Set(["secant-line"]) })] }, slugs);
+    expect(nextMove(retaught)).toMatchObject({ kind: "teach", factSlug: "difference-quotient", again: true });
+  });
+
   it("re-teaches the Fact when its detour was skipped because the learner already holds the foundation", () => {
     const i = { ...input(missed(1), { needsFoundation: "x" }), detours: [detour({ foundation: [] })] };
     expect(nextMove(i)).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true });
