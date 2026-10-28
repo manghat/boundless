@@ -83,12 +83,12 @@ export function untangleContinue(state: UntangleState): UntangleContinue | null 
   return { href, label: "Continue your Untangle", stopKey: null, why };
 }
 
-/** Find something to watch is still to come; it is shown, a tap away once it arrives. */
+/** Whether each move can be taken yet. All can: Find something to watch opens the Sources tab to add a video. */
 const READY: Record<FirstMove, boolean> = {
   "from-the-ground": true,
   "find-your-edge": true,
   "straight-to-practice": true,
-  "find-something-to-watch": false,
+  "find-something-to-watch": true,
 };
 
 export type FirstMoveOption = { move: FirstMove; label: string; line: string; ready: boolean };

@@ -11,6 +11,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/learning/map";
 import { AddResourceForm } from "./add-resource";
+import { youtubeSearchFor } from "./find-to-watch";
 import { coverageWords, friendlyError, STAGE_LABELS, stagesOf } from "./derive";
 import type { AttachmentEntry } from "./types";
 import { CoverageRing, Pulse, SectionHeader } from "./ui";
@@ -19,6 +20,7 @@ import { SectionHead } from "@/components/ui/section-head";
 export function ResourcesSection({
   entries,
   outcomeId,
+  searchFor = null,
   onAttached,
   onDetached,
   onRefresh,
@@ -26,6 +28,8 @@ export function ResourcesSection({
 }: {
   entries: AttachmentEntry[];
   outcomeId: string;
+  /** Set after Find something to watch: the outcome, to seed a search for a video. */
+  searchFor?: string | null;
   onAttached: (attachmentId: string) => void;
   onDetached: (attachmentId: string) => void;
   onRefresh: (attachmentId: string) => void;
@@ -63,6 +67,15 @@ export function ResourcesSection({
       <div className="mt-5">
         <SectionHead label="Add another resource" className="mb-2.5" />
         <AddResourceForm outcomeId={outcomeId} attachedResourceIds={attachedIds} onAttached={onAttached} />
+        {searchFor ? (
+          <p className="mt-2 text-small text-ink-soft">
+            Nothing in mind?{" "}
+            <a href={youtubeSearchFor(searchFor)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-ink underline underline-offset-2">
+              Search YouTube for this outcome <ArrowUpRight className="size-3" aria-hidden />
+            </a>
+            , then paste the link here. It joins this same outcome.
+          </p>
+        ) : null}
       </div>
     </section>
   );

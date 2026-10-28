@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { postForId } from "@/lib/post-for-id";
 import { keepMyMaps } from "@/lib/auth-client";
+import { requestFindToWatch } from "@/components/workspace/find-to-watch";
 import type { FirstMoveCard as Card, FirstMoveOption } from "./view-model";
 
 /**
@@ -34,6 +35,8 @@ export function FirstMoveCard({ outcomeId, card, isGuest = false }: { outcomeId:
   const start = async (option: FirstMoveOption) => {
     if (!option.ready || busy) return;
     setError(null);
+    // Nothing to start: the Sources tab beside opens, ready for a video.
+    if (option.move === "find-something-to-watch") return requestFindToWatch();
     if (isGuest) {
       setBusy(true);
       const res = await keepMyMaps(`/o/${outcomeId}`).catch(() => null);
@@ -73,7 +76,7 @@ export function FirstMoveCard({ outcomeId, card, isGuest = false }: { outcomeId:
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button size="lg" disabled={busy || !card.suggested.ready} onClick={() => start(card.suggested)}>
             {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-            {busy ? "Getting ready…" : !card.suggested.ready ? "Coming soon" : isGuest ? "Sign in with Google to start" : "Let's go"}
+            {busy ? "Getting ready…" : !card.suggested.ready ? "Coming soon" : isGuest && card.suggested.move !== "find-something-to-watch" ? "Sign in with Google to start" : "Let's go"}
           </Button>
           {isGuest && !error && <p className="text-small text-ink-soft">Teaching and practice need an account. Everything you've started comes with you.</p>}
           {error && (
