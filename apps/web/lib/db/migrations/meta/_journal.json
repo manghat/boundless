@@ -169,6 +169,13 @@
       "when": 1793167137921,
       "tag": "0023_shared_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793167970198,
+      "tag": "0024_practice_entries",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@ const svc = vi.hoisted(() => ({
   admitAiSession: vi.fn(async () => {}),
   getOpenPractice: vi.fn(async () => null as unknown),
   createPractice: vi.fn(),
+  createStraightPractice: vi.fn(),
   savePractice: vi.fn(async () => {}),
   sessionMayContinue: vi.fn(async () => true),
   recordAiCall: vi.fn(async () => {}),
@@ -60,7 +61,7 @@ describe("POST /api/outcomes/:id/practice", () => {
     expect(res.status).toBe(200);
     expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "practice");
     expect(svc.admitAiSession.mock.invocationCallOrder[0]).toBeLessThan(svc.createPractice.mock.invocationCallOrder[0]!);
-    expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", ["softmax"], { due: false });
+    expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", ["softmax"], { kind: "workspace" });
     const [, , next] = svc.savePractice.mock.calls[0] as unknown as [string, unknown, { items: { problem: unknown }[] }];
     expect(next.items[0]?.problem).toEqual(problem());
     expect(svc.recordAiCall).toHaveBeenCalledWith("learner-1", "practice", expect.anything(), { sessionId: "prc_1" });
@@ -70,7 +71,33 @@ describe("POST /api/outcomes/:id/practice", () => {
   it("starts on the due Facts when it comes from Worth revisiting", async () => {
     structuredTutor({ problem });
     await call({ due: true });
-    expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", [], { due: true });
+    expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", [], { kind: "due" });
+  });
+
+  it("scopes each way in: concepts tapped on the map, a video after watching, after teaching", async () => {
+    structuredTutor({ problem });
+    await call({ conceptKeys: ["softmax"], from: "map" });
+    expect(svc.createPractice).toHaveBeenLastCalledWith("learner-1", "out_1", ["softmax"], { kind: "map" });
+    await call({ from: "video", resourceId: "res_1" });
+    expect(svc.createPractice).toHaveBeenLastCalledWith("learner-1", "out_1", [], { kind: "video", resourceId: "res_1" });
+    await call({ from: "taught" });
+    expect(svc.createPractice).toHaveBeenLastCalledWith("learner-1", "out_1", [], { kind: "taught" });
+    expect((await call({ from: "video" })).status).toBe(400);
+  });
+
+  it("Straight to practice plans the outcome first, metered against the new session, then sets the first problem", async () => {
+    const stops = [{ key: "softmax", label: "Softmax", definition: "d", why: "w", role: "core", facts: [{ slug: "s", statement: "S.", premises: [], hunch: "h" }] }];
+    const { calls } = structuredTutor({ route: () => ({ stops }), problem });
+    svc.createStraightPractice.mockImplementation(async (_l: string, _o: string, id: string, plan: (c: unknown) => Promise<unknown>) => {
+      expect(await plan({ goal: "g", gaps: [], known: [], route: [], edge: [], current: null, disputed: null, factsKept: [], evidence: [], openWrongIdeas: [], recent: [] })).toEqual(stops);
+      return { ...row(), id };
+    });
+    const res = await call({ from: "straight" });
+    expect(res.status).toBe(200);
+    expect(calls.map((c) => c.name)).toEqual(["route", "problem"]);
+    const id = ((await res.json()) as { id: string }).id;
+    expect(svc.recordAiCall).toHaveBeenCalledWith("learner-1", "practice", expect.anything(), { sessionId: id });
+    expect(svc.createPractice).not.toHaveBeenCalled();
   });
 
   it("starts nothing when the allowance refuses", async () => {

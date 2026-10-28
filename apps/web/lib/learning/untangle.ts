@@ -85,6 +85,8 @@ export type UntangleState = {
   stoppedFor: "ceiling" | null;
   /** The learner's answer to the close's offer. Only they move Progress State. */
   offerSettled: "accepted" | "declined" | null;
+  /** After Straight to practice: the stops whose every Fact came to mind cold. The Route starts past them. */
+  heldCold?: string[];
 };
 
 export type UntangleEvent =
@@ -179,9 +181,12 @@ const HELD_RANK: Record<ProgressState, number> = { "not-yet": 0, "in-view": 1, e
 
 export function startUntangle(
   input: Pick<UntangleState, "id" | "outcomeId" | "outcomeLabel" | "held" | "known">,
-  opts: { findEdge?: boolean; gaps?: UntangleGap[] } = {},
+  opts: { findEdge?: boolean; gaps?: UntangleGap[]; planned?: { stops: RouteStop[]; heldCold: string[] } } = {},
 ): UntangleState {
   if (opts.findEdge) return { ...startUntangle(input, { gaps: opts.gaps }), status: "finding", edge: startEdgeFinding() };
+  // After Straight to practice: its planned Route, waiting for a yes, starting past what held cold.
+  const planned = opts.planned && cleanRoute(opts.planned.stops);
+  if (planned?.length) return { ...startUntangle(input), status: "context", routes: [{ version: 1, stops: planned }], heldCold: opts.planned!.heldCold };
   return { ...input, ...(opts.gaps?.length ? { gaps: opts.gaps } : {}), status: "planning", routes: [], confirmed: false, dropped: [], steps: [], moment: null, stoppedFor: null, offerSettled: null };
 }
 
@@ -207,7 +212,8 @@ export function currentStep(state: UntangleState): (UntangleStep & { phase: Step
 
 /** Parts Edge Finding found the learner already holds. The Route starts past them. */
 export function foundKeys(state: UntangleState): string[] {
-  return state.edge ? locateParts(state.edge).filter((p) => p.located === "holds").map((p) => p.key) : [];
+  const edge = state.edge ? locateParts(state.edge).filter((p) => p.located === "holds").map((p) => p.key) : [];
+  return [...edge, ...(state.heldCold ?? [])];
 }
 
 /** The Facts still to teach, in Route order: stops not dropped, not already demonstrated, not found held by Edge Finding. */

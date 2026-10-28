@@ -4,7 +4,8 @@ vi.mock("server-only", () => ({}));
 
 const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { practiceTutor } = await import("@/lib/ai/practice-tutor");
-const { runPractice, startPractice, pickFacts, practiceView, stepsLeft, currentItem, PROBLEM_COUNT, RECENT_MS } = await import("./practice");
+const { runPractice, startPractice, pickFacts, practiceView, stepsLeft, currentItem, closeIfIdle, heldCold, IDLE_CLOSE_MS, PROBLEM_COUNT, RECENT_MS } = await import("./practice");
+type PracticeEntry = import("./practice").PracticeEntry;
 type Judgement = import("./schemas").Judgement;
 type PracticeState = import("./practice").PracticeState;
 type PracticeFact = import("./practice").PracticeFact;
@@ -79,6 +80,7 @@ describe("Practice Session", () => {
           hintRung: 0,
           recent: false,
           cameToMindUnprompted: false,
+          coldStart: false,
           misconception: "softmax picks a winner",
         },
       },
@@ -248,5 +250,72 @@ describe("Choosing the Facts", () => {
     );
     expect(picked.map((f) => f.id)).not.toContain("a0");
     expect(picked.map((f) => f.id)).not.toContain("a1");
+  });
+});
+
+describe("Ways into practice", () => {
+  it("each answer's evidence names the outcome its Fact came from, so a Desk session crosses outcomes", async () => {
+    scripted();
+    const desk = startPractice({
+      id: "prc_d",
+      outcomeId: null,
+      outcomeLabel: "What's due across your outcomes",
+      facts: [{ ...fact("f1"), outcomeId: "out_a" }, { ...fact("f2", "queries-keys"), outcomeId: "out_b" }],
+      entry: { kind: "desk" },
+    });
+    const { stores } = await drive(desk, [{ type: "start" }, answer(), answer()]);
+    expect(stores.map((s) => [s.evidence.factId, s.evidence.outcomeId])).toEqual([
+      ["f1", "out_a"],
+      ["f2", "out_b"],
+    ]);
+  });
+
+  it("a cold start never marks a Fact recent, so a clean first answer counts as having come to mind", async () => {
+    scripted();
+    const cold = startPractice({ id: "prc_s", outcomeId: "out_1", outcomeLabel: "Explain attention", facts: [fact("f1", "softmax", true)], entry: { kind: "straight" }, coldStart: true });
+    const { stores } = await drive(cold, [{ type: "start" }, answer()]);
+    expect(stores[0]!.evidence).toMatchObject({ recent: false, coldStart: true, cameToMindUnprompted: true });
+    scripted();
+    const warm = await drive(fresh([fact("f1", "softmax", true)]), [{ type: "start" }, answer()]);
+    expect(warm.stores[0]!.evidence).toMatchObject({ recent: true, coldStart: false, cameToMindUnprompted: false });
+  });
+
+  it("what held cold is where an Untangle would begin: concepts whose every answer came cleanly, unhelped", async () => {
+    scripted([judged("it"), judged("it"), judged("partly")]);
+    const cold = startPractice({
+      id: "prc_s",
+      outcomeId: "out_1",
+      outcomeLabel: "Explain attention",
+      facts: [fact("f1"), fact("f2", "queries-keys"), fact("f3", "queries-keys")],
+      entry: { kind: "straight" },
+      coldStart: true,
+    });
+    const { state } = await drive(cold, [{ type: "start" }, answer(), answer(), answer()]);
+    expect(heldCold(state)).toEqual(["softmax"]);
+    expect(heldCold({ ...state, coldStart: false })).toEqual([]);
+  });
+
+  it("the strip says where the learner came from", () => {
+    const strip = (entry: PracticeEntry) => practiceView(startPractice({ id: "p", outcomeId: "o", outcomeLabel: "Explain attention", facts: [fact("f1")], entry })).origin;
+    expect(strip({ kind: "desk" }).eyebrow).toBe("From your Desk");
+    expect(strip({ kind: "video", title: "Attention in 5 minutes" }).line).toContain("Attention in 5 minutes");
+    expect(strip({ kind: "taught" }).eyebrow).toBe("After teaching");
+    expect(strip({ kind: "map", concepts: ["Softmax", "Queries & keys"] }).line).toContain("Softmax and Queries & keys");
+    expect(strip({ kind: "straight" }).eyebrow).toBe("Straight to practice");
+    expect(practiceView(fresh()).origin.eyebrow).toBe("From the workspace");
+  });
+});
+
+describe("The idle close", () => {
+  const at = new Date("2026-10-28T10:00:00Z");
+  it("an open session idle about two hours closes quietly, with no teachable moment", () => {
+    const s = fresh();
+    expect(closeIfIdle(s, at, new Date(at.getTime() + IDLE_CLOSE_MS - 1000))).toBe(s);
+    expect(closeIfIdle(s, at, new Date(at.getTime() + IDLE_CLOSE_MS))).toMatchObject({ status: "closed", moment: null, closedIdle: true });
+  });
+
+  it("a closed session stays as it was", () => {
+    const s = { ...fresh(), status: "closed" as const };
+    expect(closeIfIdle(s, at, new Date(at.getTime() + 10 * IDLE_CLOSE_MS))).toBe(s);
   });
 });

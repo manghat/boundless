@@ -395,3 +395,15 @@ describe("Untangle", () => {
     });
   });
 });
+
+describe("An Untangle after Straight to practice", () => {
+  it("begins from the Route practice planned, past the stops that held cold, with no planning call", async () => {
+    const { calls } = scripted();
+    const start = startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, { planned: { stops: STOPS, heldCold: ["softmax"] } });
+    expect(start).toMatchObject({ status: "context", routes: [{ version: 1, stops: STOPS }] });
+    expect(stopStatus(start, "softmax")).toBe("found");
+    const { state } = await drive(start, [{ type: "start" }, { type: "confirm-route" }]);
+    expect(calls.map((c) => c.name)).toEqual([]);
+    expect(currentStep(state)).toMatchObject({ stopKey: "queries-keys", phase: "hunch" });
+  });
+});

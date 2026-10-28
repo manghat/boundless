@@ -53,7 +53,7 @@ describe.skipIf(!safe)("storing a Practice Session", () => {
         await storePracticeWrites(tx as MapDb, learnerId, state, [
           {
             kind: "write-evidence",
-            evidence: { factId: facts[0]!.id, outcomeId, mode: "recall", verdict: "it", gut: "sure", hintRung: 1, recent: true, cameToMindUnprompted: false, misconception: null },
+            evidence: { factId: facts[0]!.id, outcomeId, mode: "recall", verdict: "it", gut: "sure", hintRung: 1, recent: true, cameToMindUnprompted: false, coldStart: false, misconception: null },
           },
         ]);
         const first = await savePracticeState(tx as MapDb, learnerId, { id: state.id, rev: 0 }, state);

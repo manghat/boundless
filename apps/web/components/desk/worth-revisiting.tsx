@@ -1,10 +1,12 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { followUpLine } from "@/lib/learning/follow-ups";
 import type { RevisitGroup } from "@/lib/learning/learner-map-read";
 import { SectionHead } from "@/components/ui/section-head";
+import { Button, buttonClass } from "@/components/ui/button";
 
 const listed = (labels: string[]) => (labels.length <= 1 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`);
 
@@ -14,20 +16,21 @@ const listed = (labels: string[]) => (labels.length <= 1 ? (labels[0] ?? "") : `
  * counts, nothing overdue. Choosing one starts a Practice Session on that
  * outcome's due Facts. With nothing due it isn't there at all.
  */
-export function WorthRevisiting({ groups }: { groups: RevisitGroup[] }) {
+export function WorthRevisiting({ groups, openHref = null }: { groups: RevisitGroup[]; openHref?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (!groups.length) return null;
+  if (!groups.length && !openHref) return null;
 
-  const start = async (outcomeId: string) => {
+  /** One outcome's due Facts, or (with no outcome) one Desk session mixed across them all. */
+  const start = async (outcomeId: string | null) => {
     if (busy) return;
-    setBusy(outcomeId);
+    setBusy(outcomeId ?? "desk");
     setError(null);
-    const res = await fetch(`/api/outcomes/${outcomeId}/practice`, {
+    const res = await fetch(outcomeId ? `/api/outcomes/${outcomeId}/practice` : "/api/practice", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ due: true }),
+      body: JSON.stringify(outcomeId ? { from: "due" } : {}),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
     if (!res?.ok || !body?.id) {
@@ -35,7 +38,7 @@ export function WorthRevisiting({ groups }: { groups: RevisitGroup[] }) {
       setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
       return;
     }
-    router.push(`/o/${outcomeId}/practice/${body.id}`);
+    router.push(outcomeId ? `/o/${outcomeId}/practice/${body.id}` : `/practice/${body.id}`);
   };
 
   return (
@@ -67,6 +70,21 @@ export function WorthRevisiting({ groups }: { groups: RevisitGroup[] }) {
           </li>
         ))}
       </ul>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {openHref ? (
+          <Link href={openHref} className={buttonClass({ variant: "secondary" })}>
+            Carry on practising <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        ) : (
+          <>
+            <Button disabled={Boolean(busy)} onClick={() => start(null)}>
+              {busy === "desk" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              {busy === "desk" ? "Setting the first problem…" : "Practise what's due"}
+            </Button>
+            {groups.length > 1 && <span className="text-small text-ink-soft">A short session mixed across these. Tap a row to practise just that one.</span>}
+          </>
+        )}
+      </div>
       {error && (
         <p role="alert" className="mt-2 text-small text-ink-soft">
           {error}

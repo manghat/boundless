@@ -37,7 +37,7 @@ export function PracticeCard({ outcomeId, choices, openHref }: { outcomeId: stri
     const res = await fetch(`/api/outcomes/${outcomeId}/practice`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ conceptKeys: picked }),
+      body: JSON.stringify(picked.length ? { conceptKeys: picked, from: "map" } : {}),
     }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
     if (!res?.ok || !body?.id) {

@@ -76,3 +76,17 @@ describe("The Practice Session stack", () => {
     expect(html).toContain("What this wrote");
   });
 });
+
+describe("Where the learner came from", () => {
+  it("shows the strip above the stack", () => {
+    const html = render({ ...midway(), entry: { kind: "video", title: "Attention in 5 minutes" } });
+    expect(html).toContain("After watching");
+    expect(html).toContain("Attention in 5 minutes");
+  });
+
+  it("an idle-closed session says so quietly, and a Straight to practice close says where an Untangle begins", () => {
+    const html = render({ ...midway(), status: "closed", closedIdle: true, entry: { kind: "straight" } });
+    expect(html).toContain("closed itself after a while away");
+    expect(html).toContain("begins where your answers stopped landing");
+  });
+});

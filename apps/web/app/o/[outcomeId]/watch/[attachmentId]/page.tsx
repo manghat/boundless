@@ -81,6 +81,8 @@ export default async function StudyPage({
       concepts: understanding.concepts,
     },
     engagedOffer,
+    // Practice needs an account.
+    canPractise: !learner.isGuest,
     gaps: { all: gaps, untangles: gapUntangles(untangle?.state ?? null), hasUntangle: Boolean(untangle) },
     start: { at: start.startAt, source: start.source },
   };

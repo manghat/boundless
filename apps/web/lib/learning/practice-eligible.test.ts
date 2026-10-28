@@ -32,6 +32,11 @@ describe("Which Facts a Practice Session may set", () => {
     expect(out.map((f) => f.id).sort()).toEqual(["t1", "watched"]);
   });
 
+  it("a Fact planned by Straight to practice counts as met from when it was planned", () => {
+    const planned: PracticeFactRecord = { id: "p1", conceptId: "con_softmax", statement: "s", source: { kind: "straight-to-practice", practiceId: "prc_1", stopKey: "softmax", factSlug: "p1" }, createdAt: "2026-10-27T10:00:00Z" };
+    expect(practiceEligible(region, [], [planned], []).map((f) => [f.id, f.metAt])).toEqual([["p1", "2026-10-27T10:00:00.000Z"]]);
+  });
+
   it("a migrated statement is never met", () => {
     const migrated: PracticeFactRecord = { id: "m1", conceptId: "con_softmax", statement: "s", source: { kind: "migration", outcomeId: "out_1", nodeId: "softmax" }, createdAt: "2026-10-01T00:00:00Z" };
     expect(practiceEligible(region, [], [migrated], [])).toEqual([]);

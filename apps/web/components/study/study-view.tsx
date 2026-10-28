@@ -23,6 +23,7 @@ import { CoachPanel } from "@/components/coach/coach-panel";
 import { cn } from "@/lib/cn";
 import { FitRibbon } from "./fit-ribbon";
 import type { EngagedOfferItem } from "@/lib/learning/watching";
+import { PractiseOffer } from "@/components/practice/practise-offer";
 import { ChallengeNudge, ChallengeOffers, EngagedOffer, MapGlance, NowCard, SkipNotice, stateWords, UpNext } from "./guidance-rail";
 import {
   buildStudySegments,
@@ -68,6 +69,8 @@ export type StudyData = {
   };
   /** What Broadly may offer to raise to engaged from what the learner has watched. */
   engagedOffer: EngagedOfferItem[];
+  /** Signed in, so practice is on offer once the video is watched. Absent counts as no. */
+  canPractise?: boolean;
   /** The outcome's gaps an Untangle can teach, and how those already in its Untangle link to it. */
   gaps: { all: UntangleGap[]; untangles: Record<string, GapUntangle>; hasUntangle: boolean };
   start: { at: number; source: "link" | "resume" | "top" };
@@ -436,6 +439,18 @@ export function StudyView({ data }: { data: StudyData }) {
                   allGaps={data.gaps.all}
                   untangles={data.gaps.untangles}
                   hasUntangle={data.gaps.hasUntangle}
+                />
+              ) : null}
+
+              {/* After watching: a few problems on what this video met, while it's fresh. */}
+              {gapMoment === "close" && data.canPractise && !coachOpen && watchedShare > 0 ? (
+                <PractiseOffer
+                  className="mt-4"
+                  outcomeId={outcome.id}
+                  body={{ from: "video", resourceId: resource.id }}
+                  eyebrow="Offered after the video"
+                  title="Try a few problems on it while it's fresh?"
+                  line="They won't copy the video's own example. What you just watched counts as met, so these are marked recent: we'll come back to them after a gap."
                 />
               ) : null}
 

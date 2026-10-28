@@ -83,11 +83,11 @@ export function untangleContinue(state: UntangleState): UntangleContinue | null 
   return { href, label: "Continue your Untangle", stopKey: null, why };
 }
 
-/** Start from the ground and Find your edge are built so far; the other moves are shown, a tap away once they arrive. */
+/** Find something to watch is still to come; it is shown, a tap away once it arrives. */
 const READY: Record<FirstMove, boolean> = {
   "from-the-ground": true,
   "find-your-edge": true,
-  "straight-to-practice": false,
+  "straight-to-practice": true,
   "find-something-to-watch": false,
 };
 
