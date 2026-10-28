@@ -67,6 +67,10 @@ export function PracticeSession({ initial, outcomeHref }: { initial: PracticeVie
         <p className="eyebrow">Practice</p>
         <h1 className="display mt-1 text-display-lg">{state.outcomeLabel}</h1>
       </div>
+      <div className="sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-rule-soft bg-paper/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <ModeRail modes={state.modes} current={state.status === "open" ? state.items.at(-1)?.mode ?? state.modes[0] ?? null : null} />
+        <LightingMap nodes={state.map} />
+      </div>
 
       <div className="space-y-10">
         {state.items.map((item, i) => (
@@ -101,6 +105,56 @@ export function PracticeSession({ initial, outcomeHref }: { initial: PracticeVie
         </p>
       )}
     </div>
+  );
+}
+
+const MODES: PracticeMode[] = ["recall", "discrimination", "composition"];
+
+/** Recall → Tell apart → Chain: where the practice is going, the live problem's mode current. */
+function ModeRail({ modes, current }: { modes: PracticeMode[]; current: PracticeMode | null }) {
+  return (
+    <ol aria-label="Modes" className="flex items-center gap-1.5 text-small">
+      {MODES.map((m, i) => {
+        const count = modes.filter((x) => x === m).length;
+        return (
+          <li key={m} className="flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden className="h-px w-4 bg-rule" />}
+            <span
+              aria-current={m === current ? "step" : undefined}
+              className={cn(
+                "rounded-full border px-2.5 py-0.5 transition-colors",
+                m === current ? "border-ink bg-paper-sunk text-ink" : count ? "border-rule text-ink-soft" : "border-rule-soft text-ink-faint",
+              )}
+            >
+              {MODE_LABEL[m]}
+              {count > 0 && <span className="ml-1 text-caption text-ink-faint">{count}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** One node per concept in the session: dark and unnamed until a problem on it has its verdict, then lit. */
+function LightingMap({ nodes }: { nodes: PracticeView["map"] }) {
+  if (!nodes.length) return null;
+  return (
+    <ul aria-label="Concepts met" className="flex flex-wrap items-center gap-1.5">
+      {nodes.map((n, i) => (
+        <li
+          key={n.label ?? `dark-${i}`}
+          data-lit={n.lit}
+          className={cn(
+            "flex items-center gap-1.5 rounded-full px-2 py-0.5 text-caption transition-colors duration-700",
+            n.lit === "dark" ? "text-ink-faint" : n.lit === "held" ? "bg-living-wash text-ink" : "bg-paper-sunk text-ink-soft",
+          )}
+        >
+          <span aria-hidden className={cn("size-2 rounded-full", n.lit === "dark" ? "border border-rule" : n.lit === "held" ? "bg-living" : "bg-ink-faint")} />
+          {n.label ?? <span className="sr-only">Not met yet</span>}
+        </li>
+      ))}
+    </ul>
   );
 }
 

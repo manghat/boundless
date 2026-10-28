@@ -3,8 +3,10 @@
  * next state), and loads what choosing its Facts needs. Takes the database
  * handle (or a transaction) so the route stores one step atomically.
  */
-import { and, eq, sql } from "drizzle-orm";
-import { factEvidence, learnerFacts, practiceSessions, watchedMarks } from "@/lib/db/schema";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { factChains, factEvidence, learnerFacts, practiceSessions, watchedMarks } from "@/lib/db/schema";
+import { notSamePairs } from "./same-idea";
+import { loadIdentityState } from "./same-idea-store";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import type { PracticeFactRecord, PracticeWatchedMark } from "./learner-map-read";
@@ -39,9 +41,13 @@ export async function savePracticeState(db: MapDb, learnerId: string, row: { id:
   return saved.length > 0;
 }
 
-/** Every Fact, watched mark and evidence entry of the learner: what `practiceEligible` and `pickFacts` read. */
+/**
+ * Every Fact, watched mark, evidence entry (oldest first) and reasoning chain
+ * of the learner, and the concept pairs they said are Not the same: what
+ * `practiceEligible`, `pickFacts` and `practiceModes` read.
+ */
 export async function loadPracticeCandidates(db: MapDb, learnerId: string) {
-  const [facts, marks, evidence] = await Promise.all([
+  const [facts, marks, evidence, chains, identity] = await Promise.all([
     db
       .select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId, statement: learnerFacts.statement, source: learnerFacts.source, createdAt: learnerFacts.createdAt })
       .from(learnerFacts)
@@ -50,11 +56,23 @@ export async function loadPracticeCandidates(db: MapDb, learnerId: string) {
       .select({ resourceId: watchedMarks.resourceId, segmentIndex: watchedMarks.segmentIndex, watchedAt: watchedMarks.watchedAt })
       .from(watchedMarks)
       .where(eq(watchedMarks.learnerId, learnerId)),
-    db.select({ factId: factEvidence.factId }).from(factEvidence).where(eq(factEvidence.learnerId, learnerId)),
+    db
+      .select({ factId: factEvidence.factId, mode: factEvidence.mode, verdict: factEvidence.verdict, cameToMindUnprompted: factEvidence.cameToMindUnprompted })
+      .from(factEvidence)
+      .where(eq(factEvidence.learnerId, learnerId))
+      .orderBy(asc(factEvidence.createdAt), asc(factEvidence.id)),
+    db
+      .select({ premiseFactIds: factChains.premiseFactIds, conclusionFactId: factChains.conclusionFactId })
+      .from(factChains)
+      .where(eq(factChains.learnerId, learnerId))
+      .orderBy(asc(factChains.createdAt), asc(factChains.id)),
+    loadIdentityState(db, learnerId),
   ]);
   return {
     facts: facts as PracticeFactRecord[],
     marks: marks as PracticeWatchedMark[],
     evidence,
+    chains,
+    notSame: notSamePairs(identity.judgements),
   };
 }

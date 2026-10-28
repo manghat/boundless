@@ -13,7 +13,8 @@
  * outcome's plans, and its progress is the outcome's own history.
  */
 import type { ConceptEdgeType, MapConcept, MapConceptEdge, MapRecordSource, OutcomeConceptLink, SameIdeaJudge } from "./learner-map";
-import type { LedgerState, MapConfidence, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
+import type { LedgerState, MapConfidence, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType, Verdict } from "./schemas";
+import type { PracticeMode } from "./practice";
 
 /** One concept's current accepted state. A reopen lowers it. */
 export type ConceptProgress = {
@@ -650,6 +651,85 @@ export function practiceEligible(
       alsoMet[f.id];
     return metAt ? [{ id: f.id, conceptKey: key, conceptLabel: labelOf.get(key) ?? key, statement: f.statement, metAt }] : [];
   });
+}
+
+// ---------------------------------------------------------------------------
+// Practice: which mode each Fact is set in
+// ---------------------------------------------------------------------------
+
+/** What choosing a Fact's practice mode reads of the learner's map (concept ids as they read now). */
+export type PracticeModeMap = {
+  concepts: { id: string; label: string; definition: string | null }[];
+  edges: MapConceptEdge[];
+  /** Possible matches waiting as Stacks. */
+  stacks: { aId: string; bId: string }[];
+  /** Pairs the learner said are Not the same. */
+  notSame: { aId: string; bId: string }[];
+  chains: { premiseFactIds: string[]; conclusionFactId: string }[];
+  /** Facts the learner has met: only these join a chain problem. */
+  metFactIds: string[];
+  /** The learner's evidence, oldest first. */
+  evidence: { factId: string; mode: PracticeMode; verdict: Verdict; cameToMindUnprompted: boolean }[];
+};
+
+export type PracticeModePlan = {
+  mode: PracticeMode;
+  /** The concept a tell-apart problem sets this one beside. */
+  contrast: { conceptId: string; label: string; definition: string | null } | null;
+  /** The met Facts a chain problem joins it with. */
+  withFactIds: string[];
+};
+
+/** A chain problem joins the Fact with at most this many others. */
+const CHAIN_WITH = 2;
+
+/**
+ * Each Fact moves recall → tell apart → chain. Recall until it last came to
+ * mind unprompted; then tell it apart from a concept beside it (one the
+ * learner said is Not the same, else a Stack, else a sibling part of the same
+ * whole) until that last held; then chain it with the met Facts its reasoning
+ * chains join. A mode with nothing to work with is skipped; with nothing
+ * further, the Fact stays on the last mode it can do.
+ */
+export function practiceModes(facts: { id: string; conceptId: string }[], map: PracticeModeMap): Record<string, PracticeModePlan> {
+  const concept = new Map(map.concepts.map((c) => [c.id, c]));
+  const met = new Set(map.metFactIds);
+  const latest = new Map<string, PracticeModeMap["evidence"][number]>();
+  for (const e of map.evidence) latest.set(`${e.factId} ${e.mode}`, e);
+  const held = (factId: string, mode: PracticeMode) => {
+    const e = latest.get(`${factId} ${mode}`);
+    return !!e && (mode === "recall" ? e.cameToMindUnprompted : e.verdict === "it");
+  };
+  const other = (pairs: { aId: string; bId: string }[], id: string) => pairs.flatMap((p) => (p.aId === id ? [p.bId] : p.bId === id ? [p.aId] : []));
+  const contrastOf = (id: string): PracticeModePlan["contrast"] => {
+    const partOf = map.edges.filter((e) => e.type === "part-of");
+    const wholes = new Set(partOf.filter((e) => e.fromConceptId === id).map((e) => e.toConceptId));
+    const siblings = partOf.filter((e) => wholes.has(e.toConceptId)).map((e) => e.fromConceptId);
+    const pick = [...other(map.notSame, id), ...other(map.stacks, id), ...siblings].find((c) => c !== id && concept.has(c));
+    if (!pick) return null;
+    const c = concept.get(pick)!;
+    return { conceptId: c.id, label: c.label, definition: c.definition };
+  };
+  const chainedWith = (factId: string) => {
+    const out: string[] = [];
+    for (const c of map.chains) {
+      const all = [...c.premiseFactIds, c.conclusionFactId];
+      if (all.includes(factId)) for (const f of all) if (f !== factId && met.has(f) && !out.includes(f)) out.push(f);
+    }
+    return out.slice(0, CHAIN_WITH);
+  };
+  return Object.fromEntries(
+    facts.map((f): [string, PracticeModePlan] => {
+      const recall: PracticeModePlan = { mode: "recall", contrast: null, withFactIds: [] };
+      if (!held(f.id, "recall")) return [f.id, recall];
+      const contrast = contrastOf(f.conceptId);
+      const tellApart: PracticeModePlan | null = contrast && { mode: "discrimination", contrast, withFactIds: [] };
+      if (tellApart && !held(f.id, "discrimination")) return [f.id, tellApart];
+      const chain = chainedWith(f.id);
+      if (chain.length) return [f.id, { mode: "composition", contrast: null, withFactIds: chain }];
+      return [f.id, tellApart ?? recall];
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------

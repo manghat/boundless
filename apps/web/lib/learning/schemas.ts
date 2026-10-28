@@ -506,7 +506,7 @@ export type TeachableMoment = z.infer<typeof teachableMoment>;
 
 /** A Practice Session problem: a fresh setting for one met Fact, with its hint ladder. Names neither the Fact nor its concept. */
 export const practiceProblem = z.object({
-  question: z.string().describe("A recall problem in a setting unlike the lesson, answered in a sentence or two. Never names the Fact, its concept or the answer."),
+  question: z.string().describe("A problem in the given mode, in a setting unlike the lesson, answered in a sentence or two. Never names the Fact, its concept or the answer."),
   hints: z
     .array(z.string())
     .min(3)
