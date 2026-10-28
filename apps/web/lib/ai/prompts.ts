@@ -471,7 +471,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.0.0";
+export const UNTANGLE_PROMPT_VERSION = "1.1.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -486,6 +486,14 @@ ${VOICE}
 function untangleSession(ctx: UntangleContext) {
   const lines = [`Goal: ${ctx.goal}`];
   if (ctx.known.length) lines.push(`Concepts already on the learner's map (reuse a key when it's the same idea): ${ctx.known.map((k) => `${k.key} "${k.label}" (${k.held})`).join("; ")}`);
+  if (ctx.edge.length) {
+    lines.push("Edge Finding (where the learner's understanding of each part ends; a starting point, never a result):");
+    for (const p of ctx.edge) {
+      const where = p.located === "holds" ? "they hold this" : p.located === "edge" ? "their edge is here" : "not located";
+      lines.push(`- ${p.label} [${p.key}]: ${where} (${p.confidence})`);
+      for (const a of p.answers) lines.push(`  Asked: ${a.question} Chose: ${a.chose}${a.right === null ? "" : a.right ? " (right)" : " (wrong)"}${a.thinking ? ` Thinking: ${a.thinking}` : ""}`);
+    }
+  }
   if (ctx.route.length) {
     lines.push("Route:");
     ctx.route.forEach((s, i) => lines.push(`${i + 1}. ${s.label} [${s.key}] (${s.status}): ${s.why} Facts: ${s.facts.join(" | ")}`));
@@ -519,7 +527,15 @@ function untangleCurrent(ctx: UntangleContext) {
 export function untanglePlanPrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Plan the Route: the shortest path of concept stops from what this learner needs first to the goal. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Keep it short: 2-4 stops is usual.
+Plan the Route: the shortest path of concept stops from what this learner needs first to the goal. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Keep it short: 2-4 stops is usual. When Edge Finding located the learner's edge, start the Route there: leave out parts they hold, reuse a part's key for its stop, and start with the part where their edge is.
+
+${untangleSession(ctx)}`;
+}
+
+export function untangleEdgePrompt(ctx: UntangleContext) {
+  return `${UNTANGLE_GUIDANCE}
+
+Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact: 3-4 short options whose wrong ones are the likeliest wrong ideas, and the index of the right one. The learner can always answer "I don't know" instead. This is mapping, not a test: plain, concrete, never a trick.
 
 ${untangleSession(ctx)}`;
 }

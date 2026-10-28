@@ -2,14 +2,14 @@ import "server-only";
 import { generateText, Output } from "ai";
 import type { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
-import { untangleJudgePrompt, untangleMomentPrompt, untanglePlanPrompt, untangleTeachPrompt } from "@/lib/ai/prompts";
+import { untangleEdgePrompt, untangleJudgePrompt, untangleMomentPrompt, untanglePlanPrompt, untangleTeachPrompt } from "@/lib/ai/prompts";
 import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
-import { judgement, plannedRoute, teachableMoment, teaching } from "@/lib/learning/schemas";
+import { edgePlan, judgement, plannedRoute, teachableMoment, teaching } from "@/lib/learning/schemas";
 import type { UntangleTutor } from "@/lib/learning/untangle";
 
 /**
- * The model behind an Untangle: four structured calls on the reason role.
- * Each is named (route, teaching, judgement, moment) and reported to `record`
+ * The model behind an Untangle: five structured calls on the reason role.
+ * Each is named (edge, route, teaching, judgement, moment) and reported to `record`
  * so the route can meter it against the session.
  */
 export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}): UntangleTutor {
@@ -24,6 +24,7 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
     return output;
   }
   return {
+    findEdge: async (ctx) => (await call("edge", edgePlan, untangleEdgePrompt(ctx))).parts,
     planRoute: async (ctx) => (await call("route", plannedRoute, untanglePlanPrompt(ctx))).stops,
     teachStep: (ctx) => call("teaching", teaching, untangleTeachPrompt(ctx)),
     judge: (ctx) => call("judgement", judgement, untangleJudgePrompt(ctx)),

@@ -433,6 +433,32 @@ export const plannedRoute = z.object({
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;
 
+/** One Edge Finding question: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
+export const edgeQuestion = z.object({
+  factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
+  fact: z.string().describe("The Fact probed, one true claim in plain words."),
+  question: z.string().describe("A concrete question whose answer shows whether the learner holds the Fact. Never a trick."),
+  options: z.array(z.string()).min(2).max(4).describe("2-4 short options. The wrong ones are the likeliest wrong ideas."),
+  answer: z.number().int().describe("Index into options of the right one."),
+});
+export type EdgeQuestion = z.infer<typeof edgeQuestion>;
+
+/** A part of the goal Edge Finding locates the learner's edge on. A part is a concept, like a Route stop. */
+export const edgePart = z.object({
+  key: z.string().describe("Kebab-case concept slug. Reuse a known concept's key when it is the same idea."),
+  label: z.string().describe("Short concept name, 1-4 words."),
+  definition: z.string().describe("A neutral one-sentence definition that holds outside this goal."),
+  why: z.string().describe("Why this part matters to the goal, in one warm sentence."),
+  role: z.enum(["prerequisite", "core"]),
+  questions: z.array(edgeQuestion).min(1).max(2).describe("First a foundation question, then a harder one."),
+});
+export type EdgePart = z.infer<typeof edgePart>;
+
+export const edgePlan = z.object({
+  parts: z.array(edgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
+});
+export type EdgePlan = z.infer<typeof edgePlan>;
+
 export const teaching = z.object({
   resolution: z.string().describe("One or two sentences answering the learner's hunch in its own words, never judging it."),
   fact: z.string().describe("The Fact, stated plainly."),

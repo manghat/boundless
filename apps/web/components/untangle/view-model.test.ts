@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
 import type { MapNode } from "@/lib/learning/schemas";
-import { firstMoveCard, routeRail, untangleMap } from "./view-model";
+import { edgeView, firstMoveCard, routeRail, untangleMap } from "./view-model";
 
 const fact = (slug: string) => ({ slug, statement: `${slug} statement.`, premises: [], hunch: `${slug}?` });
 const stop = (key: string, facts = [fact(`${key}-1`)]) => ({ key, label: key, definition: "d", why: `why ${key}`, role: "core" as const, facts });
@@ -75,7 +75,7 @@ describe("the First Move card", () => {
       kind: "choose",
       suggested: { move: "from-the-ground", label: "Start from the ground", ready: true },
       others: [
-        { move: "find-your-edge", ready: false },
+        { move: "find-your-edge", ready: true },
         { move: "straight-to-practice", ready: false },
         { move: "find-something-to-watch", ready: false },
       ],
@@ -86,11 +86,42 @@ describe("the First Move card", () => {
     expect(firstMoveCard({ outcomeId: "out_1", calibration, goalFirst: false }, null)).toBeNull();
   });
 
+  it("names Edge Finding on Continue while it's still finding the edge", () => {
+    const finding = startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, { findEdge: true });
+    expect(firstMoveCard({ outcomeId: "out_1", calibration, goalFirst: true }, finding)).toMatchObject({ label: "Continue · finding your edge" });
+  });
+
   it("turns into one Continue for an Untangle in progress, naming its stop", () => {
     expect(firstMoveCard({ outcomeId: "out_1", calibration, goalFirst: true }, lesson())).toEqual({
       kind: "continue",
       href: "/o/out_1/untangle/unt_1",
       label: "Continue · softmax",
     });
+  });
+});
+
+describe("Edge Finding's view", () => {
+  const q = (slug: string) => ({ factSlug: slug, fact: "f", question: `${slug}?`, options: ["a", "b"], answer: 0 });
+  const part = (key: string) => ({ key, label: key, definition: "d", why: "w", role: "core" as const, questions: [q(`edge-${key}-1`), q(`edge-${key}-2`)] });
+  const finding = (): UntangleState => ({
+    ...startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, { findEdge: true }),
+    edge: { parts: [part("softmax"), part("scaling")], skipped: false, answers: [{ partKey: "softmax", factSlug: "edge-softmax-1", choice: null, thinking: "" }] },
+  });
+
+  it("shows progress as parts of the goal located, Broadly's confidence in words, and the question being asked", () => {
+    expect(edgeView(finding())).toEqual({
+      located: 1,
+      total: 2,
+      overall: "sketched",
+      parts: [
+        { key: "softmax", label: "softmax", located: "edge", confidence: "sketched" },
+        { key: "scaling", label: "scaling", located: null, confidence: "foggy" },
+      ],
+      question: { partLabel: "scaling", question: "edge-scaling-1?", options: ["a", "b"] },
+    });
+  });
+
+  it("is nothing on an Untangle that didn't find its edge", () => {
+    expect(edgeView(context())).toBeNull();
   });
 });
