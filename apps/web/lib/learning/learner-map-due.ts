@@ -57,6 +57,17 @@ export function firstDueDates(factIds: string[], current: FactDue[], at: Date): 
 }
 
 /**
+ * Facts left shaky (a check that didn't land, or Move on anyway) come back
+ * soon: a day on, at the first spacing step. One already due sooner keeps
+ * its date. Returns the due dates it changed, one per Fact.
+ */
+export function shakyDueDates(factIds: string[], current: FactDue[], at: Date): FactDue[] {
+  const dated = new Map(current.map((d) => [d.factId, d]));
+  const soon = daysAfter(at, RETRY_DAYS);
+  return [...new Set(factIds)].filter((id) => !(dated.get(id) && dated.get(id)!.dueAt <= soon)).map((factId) => ({ factId, round: 1, dueAt: soon }));
+}
+
+/**
  * Held Up, read from practice: a Demonstrated concept whose Facts keep coming
  * to mind unprompted. At least two such answers since it was Demonstrated,
  * the latest a gap after it, and the latest answer on it holding. The round

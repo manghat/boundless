@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ConceptProgress, type LearnerMapView } from "./learner-map-read";
-import { dueDatesAfter, firstDueDates, heldUpFrom, nextDue, worthRevisiting } from "./learner-map-due";
+import { dueDatesAfter, firstDueDates, heldUpFrom, nextDue, shakyDueDates, worthRevisiting } from "./learner-map-due";
 
 const DAY = 24 * 60 * 60 * 1000;
 const t0 = new Date("2026-10-01T09:00:00.000Z");
@@ -58,6 +58,20 @@ describe("dueDatesAfter: a session's answers, applied in order", () => {
 describe("firstDueDates: a newly Demonstrated concept's Facts come back a few days on", () => {
   it("dates each Fact without one, and leaves dated Facts alone", () => {
     expect(firstDueDates(["a", "b"], [{ factId: "b", round: 2, dueAt: at(5) }], new Date(at(0)))).toEqual([{ factId: "a", round: 1, dueAt: at(3) }]);
+  });
+});
+
+describe("shakyDueDates: a Fact left shaky comes back soon", () => {
+  it("dates a shaky Fact a day on, at the first spacing step", () => {
+    expect(shakyDueDates(["a"], [], new Date(at(0)))).toEqual([{ factId: "a", round: 1, dueAt: at(1) }]);
+  });
+
+  it("brings a later due date forward and starts the spacing again", () => {
+    expect(shakyDueDates(["a"], [{ factId: "a", round: 3, dueAt: at(30) }], new Date(at(0)))).toEqual([{ factId: "a", round: 1, dueAt: at(1) }]);
+  });
+
+  it("leaves a Fact already due sooner alone, so dating it again changes nothing", () => {
+    expect(shakyDueDates(["a", "a"], [{ factId: "a", round: 1, dueAt: at(1) }], new Date(at(0.5)))).toEqual([]);
   });
 });
 

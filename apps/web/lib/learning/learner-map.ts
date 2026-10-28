@@ -83,7 +83,9 @@ export type MapRecordSource =
   | FactSource
   | { kind: "migration"; followUpId: string }
   | { kind: "practice"; sessionId: string }
-  | { kind: "demonstrated"; evidenceId: string };
+  | { kind: "demonstrated"; evidenceId: string }
+  /** An Untangle left the Fact shaky. */
+  | { kind: "untangle"; untangleId: string };
 
 export type MapConcept = {
   id: string;
