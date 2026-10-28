@@ -11,8 +11,8 @@
  * learner model, for Practice and Repairs to pick up.
  *
  * A Fact that rests on something missing steps down first: when the judge
- * names a missing foundation, reads the learner as lost, or the Fact keeps
- * not landing, a detour plans a foundation stop beneath it (automatically;
+ * names a missing foundation, the learner is lost (they pressed I'm lost, or
+ * the judge read an answer that way), or the Fact keeps not landing, a detour plans a foundation stop beneath it (automatically;
  * the learner is told in a line). Its Facts are taught first, then the Fact
  * it stepped down from is taken up again. A Fact steps down once, and
  * detours nest only so deep.
@@ -131,12 +131,14 @@ const openDetours = (input: PolicyInput) => (input.detours ?? []).filter((d) => 
 
 function detour(input: PolicyInput): Move | null {
   const last = input.last;
-  if (!last || last.movedOn || last.asked || !onRoute(input, last.factSlug)) return null;
+  // I'm lost, pressed by the learner, steps down like a judge-read lost; Explain it differently and Show me an example re-teach.
+  const pressedLost = last?.asked === "lost";
+  if (!last || last.movedOn || (last.asked && !pressedLost) || !onRoute(input, last.factSlug)) return null;
   const m = factModel(input.models, last.factSlug);
-  if (m.grasp === "landed" || !m.checks) return null;
+  if (m.grasp === "landed" || (!m.checks && !pressedLost)) return null;
   if ((input.detours ?? []).some((d) => d.factSlug === last.factSlug) || openDetours(input).length >= MAX_DETOUR_DEPTH) return null;
-  const need = last.needsFoundation?.trim() || null;
-  if (!need && !last.judgedLost && m.checks < DETOUR_AFTER_CHECKS) return null;
+  const need = (!pressedLost && last.needsFoundation?.trim()) || null;
+  if (!need && !last.judgedLost && !pressedLost && m.checks < DETOUR_AFTER_CHECKS) return null;
   return { kind: "detour", stopKey: last.stopKey, factSlug: last.factSlug, need };
 }
 

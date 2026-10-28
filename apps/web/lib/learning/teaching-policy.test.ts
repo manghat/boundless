@@ -42,7 +42,6 @@ describe("the teaching policy's next move", () => {
     ],
     ["Move on anyway moves on although it hasn't landed", [taught("difference-quotient"), checked("difference-quotient", "partly")], { movedOn: true }, { kind: "teach", factSlug: "proportional-slope", again: false }],
     ["Explain it differently, before checking, re-teaches from a new angle", [taught("difference-quotient")], { asked: "differently" }, { kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true }],
-    ["I'm lost re-teaches from a new angle", [taught("difference-quotient", "worked-example"), { kind: "lost", fact: "difference-quotient" }], { asked: "lost" }, { kind: "teach", factSlug: "difference-quotient", angle: "picture", again: true }],
     ["Show me an example asks for a worked example, even after one", [taught("difference-quotient", "worked-example")], { asked: "example" }, { kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true }],
     ["a new wrong idea gets its contrast question first", [taught("difference-quotient"), checked("difference-quotient", "partly")], { contrast: "What if the curve is flat?" }, { kind: "contrast", question: "What if the curve is flat?" }],
   ])("%s", (_, events, last, move) => {
@@ -126,6 +125,16 @@ describe("foundation detours", () => {
     ["the Fact keeps not landing", {}, DETOUR_AFTER_CHECKS],
   ])("steps down to a foundation when %s", (_, last, checks) => {
     expect(nextMove(input(missed(checks), last))).toEqual({ kind: "detour", stopKey: "derivative", factSlug: "difference-quotient", need: last.needsFoundation ?? null });
+  });
+
+  it("steps down when the learner presses I'm lost, even before any check", () => {
+    const pressed = [taught("difference-quotient"), { kind: "lost" as const, fact: "difference-quotient" }];
+    expect(nextMove(input(pressed, { asked: "lost" }))).toEqual({ kind: "detour", stopKey: "derivative", factSlug: "difference-quotient", need: null });
+    // Once it has stepped down, I'm lost re-teaches it instead.
+    const lostAgain = [taught("difference-quotient", "worked-example"), { kind: "lost" as const, fact: "difference-quotient" }];
+    expect(nextMove({ ...input(lostAgain, { asked: "lost" }), detours: [steppedDown] })).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle: "picture", again: true });
+    // Explain it differently and Show me an example stay re-teaches.
+    expect(nextMove(input([taught("difference-quotient")], { asked: "example" }))).toMatchObject({ kind: "teach", again: true });
   });
 
   it("keeps re-teaching a Fact that hasn't landed yet but hasn't kept missing either", () => {

@@ -614,13 +614,19 @@ describe("Never moving on until a Fact lands", () => {
     expect(calls.filter((c) => c.name === "judgement")).toHaveLength(0);
   });
 
-  it("records I'm lost on the step and teaches it again", async () => {
-    scripted();
-    const { state, stores } = await drive(fresh(), [...toCheck, { type: "control", control: "lost" }]);
+  it("records I'm lost on the step and steps down to a foundation, then teaches the Fact again", async () => {
+    const { calls } = structuredTutorWith({ judgement: () => judged("it"), foundation: () => ({ stop: FOUNDATION }) });
+    let { state, stores } = await drive(fresh(), [...toCheck, { type: "control", control: "lost" }]);
     expect(state.steps[0]).toMatchObject({ lost: true, check: null });
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "foundation"]);
+    expect(currentStep(state)).toMatchObject({ stopKey: "ratios", phase: "hunch" });
+    expect(stores.some((s) => s.kind === "write-evidence")).toBe(false);
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "worked-example" });
     expect(untangleContext(state).current).toMatchObject({ lost: true, earlier: [{ asked: "lost", answer: null }] });
-    expect(stores.some((s) => s.kind === "write-evidence")).toBe(false);
+    // Stepped down once already: I'm lost now re-teaches from the next concrete angle.
+    ({ state } = await drive(state, [{ type: "control", control: "lost" }]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "picture" });
   });
 
   it("keeps the judge's lost and needsFoundation on the step", async () => {
