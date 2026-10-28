@@ -1,7 +1,8 @@
 /**
  * The learner model: for each Fact a learner has met, how well it has landed
  * (its grasp), the wrong ideas still open on it, the teaching angles already
- * tried, and whether the learner said they were lost. Pure — no IO.
+ * tried, and whether the learner is lost (they said so, or the judge read an
+ * answer that way). Pure — no IO.
  *
  * It is a fold over Fact events, oldest first. Events come from two places,
  * through the adapters below: `fact_evidence` on the one Learning Map (every
@@ -24,7 +25,8 @@ export type Grasp = "unseen" | "met" | "shaky" | "landed";
 /** One thing that happened to one Fact. `fact` is whatever names it for the caller: a Route slug in an Untangle, a Fact id on the map. */
 export type FactEvent =
   | { kind: "taught"; fact: string; angle: TeachingAngle | null }
-  | { kind: "checked"; fact: string; verdict: Verdict; misconception: string | null; missing?: string[]; diagnostic?: boolean }
+  /** `lost`: the judge read the answer as lost (the learner said so, or nothing in it engages the Fact). */
+  | { kind: "checked"; fact: string; verdict: Verdict; misconception: string | null; missing?: string[]; diagnostic?: boolean; lost?: boolean }
   /** A contrast question broke a wrong idea. */
   | { kind: "wrong-idea-broke"; fact: string; belief: string }
   | { kind: "lost"; fact: string }
@@ -62,7 +64,7 @@ function apply(m: FactModel, e: FactEvent): FactModel {
       if (e.verdict === "it") return { ...m, grasp: "landed", openWrongIdeas: [], lost: false, missing: [], checks: m.checks + 1 };
       const idea = e.misconception?.trim();
       const open = idea && !m.openWrongIdeas.some((w) => sameWrongIdea(w, idea)) ? [...m.openWrongIdeas, idea] : m.openWrongIdeas;
-      return { ...m, grasp: "shaky", openWrongIdeas: open, missing: e.missing ?? [], checks: m.checks + 1 };
+      return { ...m, grasp: "shaky", openWrongIdeas: open, lost: m.lost || !!e.lost, missing: e.missing ?? [], checks: m.checks + 1 };
     }
     case "wrong-idea-broke":
       return { ...m, openWrongIdeas: m.openWrongIdeas.filter((w) => !sameWrongIdea(w, e.belief)) };
@@ -98,7 +100,7 @@ export function untangleFactEvents(state: UntangleState): FactEvent[] {
       if (s.lost) out.push({ kind: "lost", fact });
       const j = s.judgement;
       if (j) {
-        out.push({ kind: "checked", fact, verdict: j.verdict, misconception: j.misconception, missing: j.missing });
+        out.push({ kind: "checked", fact, verdict: j.verdict, misconception: j.misconception, missing: j.missing, ...(j.lost ? { lost: true } : {}) });
         if (j.misconception && s.contrast?.outcome === "broke") out.push({ kind: "wrong-idea-broke", fact, belief: j.misconception });
       }
       if (s.movedOn) out.push({ kind: "moved-on", fact });

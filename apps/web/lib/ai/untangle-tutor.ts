@@ -5,7 +5,7 @@ import { tutor } from "@/lib/ai/tutor";
 import { untangleContrastPrompt, untangleEdgePrompt, untangleFactCheckPrompt, untangleJudgePrompt, untangleMomentPrompt, untanglePlanPrompt, untangleRereadPrompt, untangleTeachPrompt } from "@/lib/ai/prompts";
 import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
 import { applyFactCheck } from "@/lib/learning/fact-check";
-import { contrastRead, edgePlan, factCheck, judgement, plannedRoute, teachableMoment, teaching } from "@/lib/learning/schemas";
+import { contrastRead, edgePlan, factCheck, judgement, plannedRoute, teachableMoment, teaching, untangleJudgement } from "@/lib/learning/schemas";
 import type { UntangleTutor } from "@/lib/learning/untangle";
 
 /**
@@ -37,7 +37,7 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
       }
     },
     teachStep: (ctx) => call("teaching", teaching, untangleTeachPrompt(ctx)),
-    judge: (ctx) => call("judgement", judgement, untangleJudgePrompt(ctx)),
+    judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),
     readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
     reread: (ctx) => call("reread", judgement, untangleRereadPrompt(ctx)),
     teachableMoment: (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx)),

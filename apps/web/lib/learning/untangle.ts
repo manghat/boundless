@@ -32,6 +32,7 @@ import type {
   factEvidence,
   Gut,
   Judgement,
+  UntangleJudgement,
   ProgressState,
   RouteFact,
   routeVersion,
@@ -85,7 +86,7 @@ export type UntangleEvent =
   | { type: "hunch"; text: string }
   | { type: "taught"; teaching: Teaching }
   | { type: "answer"; answer: string; thinking: string; gut: Gut | null; dontKnow?: boolean }
-  | { type: "judged"; judgement: Judgement }
+  | { type: "judged"; judgement: UntangleJudgement }
   /** The learner's answer to a contrast question. */
   | { type: "contrast-answer"; text: string }
   | { type: "contrast-read"; read: ContrastRead }
@@ -149,10 +150,19 @@ export type UntangleContext = {
     /** The angle this teaching takes, chosen by the teaching policy. Null on a Fact's first teaching. */
     angle: TeachingAngle | null;
     /** Earlier goes at this Fact in this Untangle, oldest first: the check, the learner's own words, what was missing, and what they asked for instead. Empty on a first teaching. */
-    earlier: { question: string | null; answer: string | null; thinking: string | null; verdict: Verdict | null; missing: string[]; asked: LearnerAsk | null }[];
+    earlier: {
+      /** What that go taught: its angle (null for the Fact's first teaching) and its moves, so a re-teach doesn't redo them. */
+      taught: { angle: TeachingAngle | null; steps: string[] } | null;
+      question: string | null;
+      answer: string | null;
+      thinking: string | null;
+      verdict: Verdict | null;
+      missing: string[];
+      asked: LearnerAsk | null;
+    }[];
     /** Wrong ideas still open on this Fact. */
     wrongIdeas: string[];
-    /** The learner said they were lost on this Fact, and it hasn't landed since. */
+    /** The learner is lost on this Fact (they said so, or the judge read an answer that way), and it hasn't landed since. */
     lost: boolean;
   } | null;
   /** The check the learner thinks was misread, while it waits for a re-read. */
@@ -171,7 +181,7 @@ export type UntangleTutor = {
   findEdge(ctx: UntangleContext): Promise<EdgePart[]>;
   planRoute(ctx: UntangleContext): Promise<RouteStop[]>;
   teachStep(ctx: UntangleContext): Promise<Teaching>;
-  judge(ctx: UntangleContext): Promise<Judgement>;
+  judge(ctx: UntangleContext): Promise<UntangleJudgement>;
   readContrast(ctx: UntangleContext): Promise<ContrastRead>;
   reread(ctx: UntangleContext): Promise<Judgement>;
   teachableMoment(ctx: UntangleContext): Promise<TeachableMoment>;
@@ -310,7 +320,7 @@ function withCurrent(state: UntangleState, patch: Partial<UntangleStep>): Untang
  * didn't, so a Partly with nothing held is Not quite and one with nothing
  * missing is That's it. A quote of their thinking stays only if it is theirs.
  */
-function settle(raw: Judgement, check: CheckAnswer | null): StepJudgement {
+function settle(raw: UntangleJudgement, check: CheckAnswer | null): StepJudgement {
   let verdict: Verdict = raw.verdict;
   if (verdict === "partly" && !raw.held.length) verdict = "notquite";
   else if (verdict === "partly" && !raw.missing.length) verdict = "it";
@@ -399,7 +409,7 @@ function finishStep(state: UntangleState, misconception: string | null, extra: U
  * question before the step settles (the policy's call); a wrong idea seen
  * once before earns a Repair Activity instead.
  */
-function judgedStep(state: UntangleState, raw: Judgement): { state: UntangleState; stores: UntangleStore[] } {
+function judgedStep(state: UntangleState, raw: UntangleJudgement): { state: UntangleState; stores: UntangleStore[] } {
   const step = state.steps.at(-1)!;
   const judgement = settle(raw, step.check);
   const judged = withCurrent(state, { judgement });
@@ -611,6 +621,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
                 : null,
             angle: step.angle ?? null,
             earlier: earlier.map((s) => ({
+              taught: s.teaching ? { angle: s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
               question: s.teaching?.check.question ?? null,
               answer: s.check?.dontKnow ? "I don't know" : (s.check?.answer ?? null),
               thinking: s.check?.thinking || null,
