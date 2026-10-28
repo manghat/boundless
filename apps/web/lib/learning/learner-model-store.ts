@@ -40,7 +40,14 @@ export async function loadFactModels(db: MapDb, learnerId: string, ask: { factId
 
   const reading = facts.filter((f) => wanted.has(factOf(f.id))).map((f) => f.id);
   const rows = await db
-    .select({ factId: factEvidence.factId, verdict: factEvidence.verdict, misconception: factEvidence.misconception, diagnostic: factEvidence.diagnostic })
+    .select({
+      factId: factEvidence.factId,
+      verdict: factEvidence.verdict,
+      misconception: factEvidence.misconception,
+      diagnostic: factEvidence.diagnostic,
+      angle: factEvidence.angle,
+      movedOn: factEvidence.movedOn,
+    })
     .from(factEvidence)
     .where(and(eq(factEvidence.learnerId, learnerId), inArray(factEvidence.factId, reading)))
     .orderBy(asc(factEvidence.createdAt), asc(factEvidence.id));
@@ -48,7 +55,13 @@ export async function loadFactModels(db: MapDb, learnerId: string, ask: { factId
   const order = [...wanted];
   const events: FactEvent[] = [
     ...order.map((fact): FactEvent => ({ kind: "taught", fact, angle: null })),
-    ...rows.map((r): FactEvent => ({ kind: "checked", fact: factOf(r.factId), verdict: r.verdict, misconception: r.misconception, diagnostic: r.diagnostic })),
+    // A row's angle is the teaching just before its check; Move on anyway is no check, only shaky.
+    ...rows.flatMap((r): FactEvent[] => {
+      const fact = factOf(r.factId);
+      const taught: FactEvent[] = r.angle ? [{ kind: "taught", fact, angle: r.angle }] : [];
+      if (r.movedOn) return [...taught, { kind: "moved-on", fact }];
+      return [...taught, { kind: "checked", fact, verdict: r.verdict, misconception: r.misconception, diagnostic: r.diagnostic }];
+    }),
   ];
   const models = factModels(events);
   return order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!) }));

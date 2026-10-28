@@ -16,6 +16,7 @@ const svc = vi.hoisted(() => ({
   sessionMayContinue: vi.fn(async () => true),
   recordAiCall: vi.fn(async () => {}),
   acceptUntangleOffer: vi.fn(async () => {}),
+  openRepairBeliefs: vi.fn(async () => [] as string[]),
 }));
 
 vi.mock("@/lib/learning/service", () => {
@@ -74,6 +75,20 @@ describe("POST /api/untangles/:id", () => {
     expect(svc.admitAiSession).not.toHaveBeenCalled();
   });
 
+  it("takes the learner's controls on a live check, and shows the tutor the Repairs open on the Route", async () => {
+    const { calls } = structuredTutor({ teaching: teachingAnswer });
+    svc.openRepairBeliefs.mockResolvedValueOnce(["softmax picks a winner"]);
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    const res = await send({ type: "control", control: "example" });
+    const body = (await res.json()) as { state: UntangleState };
+    expect(body.state.steps.map((s) => s.angle ?? null)).toEqual([null, "worked-example"]);
+    expect(svc.openRepairBeliefs).toHaveBeenCalledWith("learner-1", ["softmax"]);
+    expect(JSON.stringify(calls[0]!.prompt)).toContain("softmax picks a winner");
+    expect((await send({ type: "control", control: "skip-it" })).status).toBe(400);
+  });
+
   it("refuses events only the tutor makes", async () => {
     const res = await send({ type: "judged", judgement: { verdict: "it", held: [], missing: [], creditedMove: null, misconception: null, reply: "" } });
     expect(res.status).toBe(400);
@@ -96,7 +111,8 @@ describe("POST /api/untangles/:id", () => {
       return { ...s, routes: [{ version: 1, stops: [stop] }], steps: [{ ...s.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() }] };
     };
     svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 3, state: lastCheck(), lastActivityAt }));
-    const res = await send({ type: "answer", answer: "", thinking: "", gut: null, dontKnow: true });
+    // The last Fact moved past (Move on anyway): nothing left to teach, so it closes.
+    const res = await send({ type: "control", control: "move-on" });
     expect(((await res.json()) as { state: UntangleState }).state.status).toBe("closed");
     expect(checkpoint.scheduleCheckpoint).toHaveBeenCalledWith("learner-1");
 

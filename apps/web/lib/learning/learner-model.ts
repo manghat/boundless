@@ -17,6 +17,7 @@
 import { edgeEvidence } from "./edge-finding";
 import type { TeachingAngle, Verdict } from "./schemas";
 import type { UntangleState } from "./untangle";
+import { sameWrongIdea } from "./wrong-idea";
 
 export type Grasp = "unseen" | "met" | "shaky" | "landed";
 
@@ -46,9 +47,6 @@ export type FactModel = {
 
 export type FactModels = ReadonlyMap<string, FactModel>;
 
-/** Wrong ideas match loosely: case, spacing and end punctuation aside. */
-const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").replace(/[.!?;:,]+$/, "").trim();
-
 const unseen = (fact: string): FactModel => ({ fact, grasp: "unseen", openWrongIdeas: [], anglesTried: [], lost: false, missing: [], checks: 0 });
 
 function apply(m: FactModel, e: FactEvent): FactModel {
@@ -63,11 +61,11 @@ function apply(m: FactModel, e: FactEvent): FactModel {
       if (e.diagnostic) return m.grasp === "unseen" ? { ...m, grasp: "met" } : m;
       if (e.verdict === "it") return { ...m, grasp: "landed", openWrongIdeas: [], lost: false, missing: [], checks: m.checks + 1 };
       const idea = e.misconception?.trim();
-      const open = idea && !m.openWrongIdeas.some((w) => norm(w) === norm(idea)) ? [...m.openWrongIdeas, idea] : m.openWrongIdeas;
+      const open = idea && !m.openWrongIdeas.some((w) => sameWrongIdea(w, idea)) ? [...m.openWrongIdeas, idea] : m.openWrongIdeas;
       return { ...m, grasp: "shaky", openWrongIdeas: open, missing: e.missing ?? [], checks: m.checks + 1 };
     }
     case "wrong-idea-broke":
-      return { ...m, openWrongIdeas: m.openWrongIdeas.filter((w) => norm(w) !== norm(e.belief)) };
+      return { ...m, openWrongIdeas: m.openWrongIdeas.filter((w) => !sameWrongIdea(w, e.belief)) };
     case "lost":
       return { ...m, lost: true };
     case "moved-on":

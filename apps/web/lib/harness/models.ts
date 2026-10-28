@@ -4,7 +4,7 @@ import { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
 import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
 import { RUBRIC, sessionGrade, type Outcome, type Persona, type SessionGrade } from "./cases";
-import type { Learner, LearnerAsk, LearnerReply } from "./play";
+import { CONTROL_LABEL, type Learner, type LearnerAsk, type LearnerReply } from "./play";
 
 /**
  * The evaluation harness's own model calls: a persona playing the learner and
@@ -33,6 +33,12 @@ const checkReply = z.object({
   answer: z.string().describe("Your answer, a sentence or two."),
   thinking: z.string().describe("What you, the learner, would type as your thinking out loud, in the first person. Often empty. Never comment on the role-play."),
   dontKnow: z.boolean().describe("True to press \"I don't know\" instead of answering."),
+  control: z
+    .enum(["differently", "example", "lost", "move-on"])
+    .nullable()
+    .describe(
+      `Null to answer. Or press one of the page's buttons instead, as this learner really would: "differently" (${CONTROL_LABEL.differently}), "example" (${CONTROL_LABEL.example}), "lost" (${CONTROL_LABEL.lost}), "move-on" (${CONTROL_LABEL["move-on"]}).`,
+    ),
 });
 const contrastReply = z.object({ text: z.string().describe("Your answer to the question.") });
 
@@ -43,7 +49,7 @@ function askText(ask: LearnerAsk): string {
     case "hunch":
       return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}`;
     case "check":
-      return `Broadly taught you:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check:\n${ask.question}`;
+      return `${ask.attempt > 1 ? "This idea hadn't landed, so Broadly taught it to you again, another way" : "Broadly taught you"}:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check:\n${ask.question}\n\nInstead of answering you can press "I don't know", or one of: ${Object.values(CONTROL_LABEL).join(", ")}.`;
     case "contrast":
       return `Broadly replied: ${ask.reply}\nThen asked:\n${ask.question}`;
   }
@@ -83,7 +89,7 @@ export function personaLearner(persona: Persona, outcome: Outcome, record: (c: A
 
 /** The grader: reads the whole session, Broadly's hidden calls included, and scores it on the rubric. */
 export function gradeSession(input: { transcript: string; persona: Persona; outcome: Outcome }, record: (c: AiCallRecord) => void): Promise<SessionGrade> {
-  const prompt = `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. Lines in [brackets] are Broadly's private reading of an answer.
+  const prompt = `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". Lines in [brackets] are Broadly's private reading of an answer.
 
 Be strict and specific. Flag each instance once, under the item it best fits, citing the step. An empty list means you found none.
 

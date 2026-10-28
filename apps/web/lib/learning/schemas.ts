@@ -433,6 +433,21 @@ export const plannedRoute = z.object({
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;
 
+/** One fact-check pass over a planned Route: only the Facts with a problem are listed. */
+export const factCheck = z.object({
+  corrections: z
+    .array(
+      z.object({
+        slug: z.string().describe("The slug of the Fact with a problem, exactly as given."),
+        problem: z.string().describe("What is wrong or misleading, in one sentence."),
+        statement: z.string().nullable().describe("The corrected statement, as plain and short as the original; null when no true version of it belongs on this Route."),
+        hunch: z.string().nullable().describe("A corrected hunch question when the hunch carries the same error; null to keep it."),
+      }),
+    )
+    .describe("Empty when every Fact and number is correct."),
+});
+export type FactCheck = z.infer<typeof factCheck>;
+
 /** One Edge Finding question: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
 export const edgeQuestion = z.object({
   factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
@@ -675,6 +690,8 @@ export const untangleStep = z.object({
   lost: z.boolean().optional(),
   /** The learner chose Move on anyway: the Fact stays shaky. */
   movedOn: z.boolean().optional(),
+  /** Instead of answering, the learner asked for Explain it differently or Show me an example: a re-teach follows. */
+  asked: z.enum(["differently", "example"]).optional(),
 });
 
 export const untangleGap = z.object({
@@ -730,6 +747,10 @@ export const factEvidence = z.object({
   misconception: z.string().nullable(),
   /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar. */
   diagnostic: z.boolean().optional(),
+  /** The angle the Untangle taught the Fact from before this check. */
+  angle: teachingAngle.optional(),
+  /** The learner chose Move on anyway before the Fact landed: written as "edge", read as shaky, never as a check. */
+  movedOn: z.boolean().optional(),
 });
 
 // ---------------------------------------------------------------------------
