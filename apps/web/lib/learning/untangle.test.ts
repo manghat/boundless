@@ -647,6 +647,21 @@ describe("Never moving on until a Fact lands", () => {
     ]);
   });
 
+  it("leaves a Fact shaky, never just met, when its angles run out with only presses and no check", async () => {
+    scripted();
+    const presses = Array.from({ length: 6 }, () => ({ type: "control" as const, control: "differently" as const }));
+    const { state, stores } = await drive(fresh(), [...toCheck, ...presses]);
+    const written = stores.filter((s) => s.kind !== "join-region");
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    expect(state.steps.at(-2)).toMatchObject({ factSlug: "softmax-positive", asked: "differently", movedOn: true });
+    expect(written).toEqual([
+      { kind: "keep-fact", stopKey: "softmax", fact: STOPS[0]!.facts[0] },
+      { kind: "write-evidence", evidence: expect.objectContaining({ factSlug: "softmax-positive", verdict: "edge", movedOn: true }) },
+    ]);
+    const { untangleFactModels } = await import("./learner-model");
+    expect(untangleFactModels(state).get("softmax-positive")?.grasp).toBe("shaky");
+  });
+
   it("takes the learner's controls only on a live check", async () => {
     scripted();
     const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
