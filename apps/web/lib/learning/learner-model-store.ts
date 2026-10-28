@@ -54,7 +54,7 @@ async function readFactModels(
   learnerId: string,
   ask: { factIds?: string[]; conceptIds?: string[] },
   opts: { exceptSession?: string },
-): Promise<{ models: MapFactModel[]; factOf: (id: string) => string }> {
+): Promise<{ models: MapFactModel[]; factOf: (id: string) => string; conceptOf: (id: string) => string }> {
   const [aliases, facts] = await Promise.all([
     db.select({ kind: mapAliases.kind, aliasId: mapAliases.aliasId, canonicalId: mapAliases.canonicalId }).from(mapAliases).where(eq(mapAliases.learnerId, learnerId)),
     db.select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId }).from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId)),
@@ -71,7 +71,7 @@ async function readFactModels(
   const wanted = new Set(facts.filter((f) => askedFacts.has(factOf(f.id)) || askedConcepts.has(conceptOf(f.conceptId))).map((f) => factOf(f.id)));
   // Only Facts this learner holds: a merge pointing elsewhere reads nothing.
   for (const id of wanted) if (!conceptById.has(id)) wanted.delete(id);
-  if (!wanted.size) return { models: [], factOf };
+  if (!wanted.size) return { models: [], factOf, conceptOf };
 
   const reading = facts.filter((f) => wanted.has(factOf(f.id))).map((f) => f.id);
   const rows = await db
@@ -105,7 +105,7 @@ async function readFactModels(
     }),
   ];
   const models = factModels(events);
-  return { models: order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!) })), factOf };
+  return { models: order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!) })), factOf, conceptOf };
 }
 
 /**
@@ -119,10 +119,14 @@ export async function landedConceptKeys(db: MapDb, learnerId: string, keys: stri
     .select({ id: learnerConcepts.id, key: learnerConcepts.key })
     .from(learnerConcepts)
     .where(and(eq(learnerConcepts.learnerId, learnerId), inArray(learnerConcepts.key, keys)));
-  const landed: string[] = [];
-  for (const c of concepts) {
-    const models = await loadFactModels(db, learnerId, { conceptIds: [c.id] });
-    if (models.some((m) => m.grasp === "landed") && !models.some((m) => m.grasp === "shaky")) landed.push(c.key);
-  }
+  if (!concepts.length) return [];
+  // One read for every concept; each Fact model carries its canonical concept.
+  const { models, conceptOf } = await readFactModels(db, learnerId, { conceptIds: concepts.map((c) => c.id) }, {});
+  const landed = concepts
+    .filter((c) => {
+      const under = models.filter((m) => m.conceptId === conceptOf(c.id));
+      return under.some((m) => m.grasp === "landed") && !under.some((m) => m.grasp === "shaky");
+    })
+    .map((c) => c.key);
   return keys.filter((k) => landed.includes(k));
 }

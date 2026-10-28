@@ -78,7 +78,8 @@ export async function createUntangle(learnerId: string, outcomeId: string, opts:
 export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id" | "rev">, next: UntangleState, stores: UntangleStore[]) {
   await db.transaction(async (tx) => {
     await storeUntangleWrites(tx, learnerId, next, stores);
-    await storeUntangleShakyDue(tx, learnerId, next, new Date());
+    // Due dates move only when a step settles or is moved past: that is when evidence is written.
+    if (stores.some((s) => s.kind === "write-evidence")) await storeUntangleShakyDue(tx, learnerId, next, new Date());
     if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
     if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
   });

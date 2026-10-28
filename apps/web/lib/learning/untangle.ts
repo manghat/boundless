@@ -144,6 +144,9 @@ export type UntangleStore =
  */
 export type UntangleOutside = { openRepairs?: string[]; landed?: (conceptKeys: string[]) => Promise<string[]>; prior?: FactModels };
 
+/** What `runUntangle` is given from outside: the open Repairs are read only once a model call needs them, at most once per run. */
+export type UntangleRunOutside = Omit<UntangleOutside, "openRepairs"> & { openRepairs?: () => Promise<string[]> };
+
 /** No learner model from before this session. */
 const NO_PRIOR: FactModels = new Map();
 
@@ -1024,16 +1027,20 @@ async function perform(work: UntangleWork, tutor: UntangleTutor, ctx: UntangleCo
 export async function runUntangle(
   state: UntangleState,
   event: UntangleEvent,
-  deps: { tutor: UntangleTutor; mayContinue?: () => Promise<boolean>; outside?: UntangleOutside },
+  deps: { tutor: UntangleTutor; mayContinue?: () => Promise<boolean>; outside?: UntangleRunOutside },
 ): Promise<{ state: UntangleState; stores: UntangleStore[] }> {
   const prior = deps.outside?.prior ?? NO_PRIOR;
+  let outside: UntangleOutside | null = null;
+  const loaded = async (): Promise<UntangleOutside> =>
+    (outside ??= { ...deps.outside, openRepairs: (await deps.outside?.openRepairs?.()) ?? [] });
   const first = reduce(state, event, prior);
   let next = first.state === state ? state : { ...first.state, stoppedFor: null };
   if (event.type === "resume" || event.type === "start") next = { ...next, stoppedFor: null };
   const stores = [...first.stores];
   for (let work = pendingWork(next, prior); work; work = pendingWork(next, prior)) {
     if (deps.mayContinue && !(await deps.mayContinue())) return { state: { ...next, stoppedFor: "ceiling" }, stores };
-    const r = reduce(next, await perform(work, deps.tutor, untangleContext(next, deps.outside), deps.outside), prior);
+    const known = await loaded();
+    const r = reduce(next, await perform(work, deps.tutor, untangleContext(next, known), known), prior);
     if (r.state === next) break;
     next = r.state;
     stores.push(...r.stores);

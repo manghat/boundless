@@ -16,7 +16,8 @@ export async function runAndSave(
   event: UntangleEvent,
 ): Promise<UntangleState> {
   const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }));
-  const openRepairs = await openRepairBeliefs(learner.id, currentRoute(row.state).map((s) => s.key));
+  // Read only if a model call follows the event.
+  const openRepairs = () => openRepairBeliefs(learner.id, currentRoute(row.state).map((s) => s.key));
   // Once per request, and only once there is a Route to teach: the learner model from before this session.
   const teaching = row.state.status === "context" || row.state.status === "lesson";
   const prior = teaching ? await priorFactModels(learner.id, row.state) : undefined;

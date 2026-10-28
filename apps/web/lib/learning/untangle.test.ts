@@ -741,6 +741,20 @@ describe("Never moving on until a Fact lands", () => {
     expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "judgement", "teaching", "reread"]);
   });
 
+  it("reads the open Repairs only when a model call follows, once per run", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [...toCheck]);
+    const openRepairs = vi.fn(async () => ["softmax picks a winner"]);
+    // Move on anyway at the check: the next hunch waits on the learner, no model call.
+    const moved = await runUntangle(state, { type: "control", control: "move-on" }, { tutor: untangleTutor(), outside: { openRepairs } });
+    expect(openRepairs).not.toHaveBeenCalled();
+    // The hunch is answered: a teaching follows, and the tutor sees the Repair.
+    const { calls } = scripted();
+    await runUntangle(moved.state, { type: "hunch", text: "" }, { tutor: untangleTutor(), outside: { openRepairs } });
+    expect(openRepairs).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("softmax picks a winner");
+  });
+
   it("folds open Repairs on the Route's concepts into the wrong ideas the tutor sees, each once", async () => {
     scripted([judged("partly", "softmax picks a winner")]);
     const { state } = await drive(fresh(), [...toCheck, answer()]);
