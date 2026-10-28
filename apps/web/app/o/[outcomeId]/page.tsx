@@ -8,6 +8,7 @@ import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
 import { getFollowUp, getOutcomeUntangle, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
 import { FirstMoveCard } from "@/components/untangle/first-move";
 import { firstMoveCard, untangleContinue } from "@/components/untangle/view-model";
+import { gapUntangles } from "@/lib/learning/gap-untangle";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { Workspace } from "@/components/workspace/workspace";
@@ -18,7 +19,7 @@ type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ 
 /** One load per request, shared by the page and its metadata. */
 const load = cache(async (outcomeId: string) => {
   const learner = await getLearner();
-  if (!learner) return { learner: null, data: null, firstMove: null, untangle: null };
+  if (!learner) return { learner: null, data: null, firstMove: null, untangle: null, gapUntangles: {}, hasUntangle: false };
   try {
     const [ws, finds, repairFinds, untangle] = await Promise.all([
       getOutcomeWorkspace(learner.id, outcomeId),
@@ -27,9 +28,16 @@ const load = cache(async (outcomeId: string) => {
       getOutcomeUntangle(learner.id, outcomeId),
     ]);
     const firstMove = firstMoveCard({ outcomeId, calibration: ws.outcome.calibration, goalFirst: ws.attachments.length === 0 }, untangle?.state ?? null);
-    return { learner, data: toWorkspaceData(ws, finds, repairFinds), firstMove, untangle: untangle ? untangleContinue(untangle.state) : null };
+    return {
+      learner,
+      data: toWorkspaceData(ws, finds, repairFinds),
+      firstMove,
+      untangle: untangle ? untangleContinue(untangle.state) : null,
+      gapUntangles: gapUntangles(untangle?.state ?? null),
+      hasUntangle: Boolean(untangle),
+    };
   } catch (err) {
-    if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null, untangle: null };
+    if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null, untangle: null, gapUntangles: {}, hasUntangle: false };
     throw err;
   }
 });
@@ -57,7 +65,7 @@ async function openingFollowUp(learnerId: string, outcomeId: string, raw: string
 
 export default async function OutcomePage({ params, searchParams }: Params) {
   const { outcomeId } = await params;
-  const { learner, data, firstMove, untangle } = await load(outcomeId);
+  const { learner, data, firstMove, untangle, gapUntangles: gapLinks, hasUntangle } = await load(outcomeId);
   if (!learner) return <GuestGate />;
   if (!data) notFound();
   // Map housekeeping on the learner's visit, after the page is sent.
@@ -84,7 +92,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
       }
     >
       {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
-      <Workspace data={data} followUp={followUp} untangle={untangle} />
+      <Workspace data={data} followUp={followUp} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} />
     </AppShell>
   );
 }

@@ -43,6 +43,22 @@ export type UntangleStep = {
 export type DraftField = "hunch" | "answer" | "thinking";
 export type UntangleDrafts = { step: number; fields: Partial<Record<DraftField, string>> };
 
+/**
+ * A video outcome's Prerequisite or Coverage Gap the Untangle was opened to fill.
+ * Named by its pocket key (plan + gap id). `back` is the moment in the video it
+ * unlocks: "Back to 4:12, it'll land now".
+ */
+export type UntangleGap = {
+  key: string;
+  kind: "prerequisite" | "coverage";
+  title: string;
+  description: string;
+  closureTarget: string;
+  /** The concept the gap blocks, when it names one; the Route reuses it as a stop key. */
+  conceptKey: string | null;
+  back: { attachmentId: string; at: number } | null;
+};
+
 export type StepPhase = "hunch" | "teach" | "check" | "judging" | "contrast" | "contrast-reading" | "done";
 
 export type UntangleState = {
@@ -52,6 +68,8 @@ export type UntangleState = {
   status: "finding" | "planning" | "context" | "lesson" | "closed";
   /** Find your edge: the Edge Finding run before the Route is planned. Absent on the other First Moves. */
   edge?: EdgeFinding | null;
+  /** On a video outcome: the gaps this Untangle fills, the one tapped first leading. Absent on goal-first outcomes. */
+  gaps?: UntangleGap[];
   /** Versioned: the latest is the Route in force. */
   routes: RouteVersion[];
   confirmed: boolean;
@@ -121,6 +139,8 @@ export type UntangleWork = "find-edge" | "plan-route" | "teach-step" | "judge" |
 /** Everything a model call sees, built from the state alone. Fixed parts first. */
 export type UntangleContext = {
   goal: string;
+  /** The video outcome's gaps the Route is pre-filled from, the tapped one first. */
+  gaps: { title: string; kind: UntangleGap["kind"]; description: string; closureTarget: string; conceptKey: string | null }[];
   known: { key: string; label: string; held: ProgressState }[];
   route: { key: string; label: string; why: string; status: StopStatus; facts: string[] }[];
   /** What Edge Finding located, per part, with the learner's answers. Empty on the other First Moves. */
@@ -157,9 +177,12 @@ export type UntangleTutor = {
 const RECENT_STEPS = 3;
 const HELD_RANK: Record<ProgressState, number> = { "not-yet": 0, "in-view": 1, engaged: 2, demonstrated: 3 };
 
-export function startUntangle(input: Pick<UntangleState, "id" | "outcomeId" | "outcomeLabel" | "held" | "known">, opts: { findEdge?: boolean } = {}): UntangleState {
-  if (opts.findEdge) return { ...startUntangle(input), status: "finding", edge: startEdgeFinding() };
-  return { ...input, status: "planning", routes: [], confirmed: false, dropped: [], steps: [], moment: null, stoppedFor: null, offerSettled: null };
+export function startUntangle(
+  input: Pick<UntangleState, "id" | "outcomeId" | "outcomeLabel" | "held" | "known">,
+  opts: { findEdge?: boolean; gaps?: UntangleGap[] } = {},
+): UntangleState {
+  if (opts.findEdge) return { ...startUntangle(input, { gaps: opts.gaps }), status: "finding", edge: startEdgeFinding() };
+  return { ...input, ...(opts.gaps?.length ? { gaps: opts.gaps } : {}), status: "planning", routes: [], confirmed: false, dropped: [], steps: [], moment: null, stoppedFor: null, offerSettled: null };
 }
 
 export function currentRoute(state: UntangleState): RouteStop[] {
@@ -488,6 +511,7 @@ export function untangleContext(state: UntangleState): UntangleContext {
   const currentFact = step && factOf(step);
   return {
     goal: state.outcomeLabel,
+    gaps: (state.gaps ?? []).map(({ title, kind, description, closureTarget, conceptKey }) => ({ title, kind, description, closureTarget, conceptKey })),
     known: state.known.map((k) => ({ ...k, held: state.held[k.key] ?? "not-yet" })),
     route: route.map((s) => ({
       key: s.key,

@@ -83,7 +83,7 @@ import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
-import { offerAtClose, startUntangle, type DraftField, type UntangleState, type UntangleStore } from "./untangle";
+import { offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
 import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 
 export type UntangleRow = typeof untangles.$inferSelect;
@@ -851,7 +851,7 @@ export async function getOutcomeUntangle(learnerId: string, outcomeId: string): 
 }
 
 /** A fresh Untangle for the outcome, knowing what the learner already holds. Admission is the caller's. */
-export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean } = {}): Promise<UntangleRow> {
+export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean; gaps?: UntangleGap[] } = {}): Promise<UntangleRow> {
   const outcome = await getOutcome(learnerId, outcomeId);
   const view = await loadLearnerMapView(db, learnerId);
   const keyOf = new Map(view.concepts.map((c) => [c.id, c.key]));

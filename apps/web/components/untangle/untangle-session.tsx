@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -133,6 +134,7 @@ export function UntangleSession({
                 send={send}
               />
             ))}
+            <BackToVideo state={state} />
             {state.status === "lesson" && here && phaseOf(here) === "done" && (
               <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Thinking about what this showed…" />
             )}
@@ -551,6 +553,27 @@ function VerdictGlyph({ v }: { v: Verdict }) {
       )}
       {v === "edge" && <circle cx="10" cy="10" r="6" className="fill-dusk-wash stroke-dusk" strokeWidth="1.5" strokeDasharray="3 2.4" />}
     </svg>
+  );
+}
+
+/** Opened on a video outcome's gaps: once a gap is untangled, the way back to the moment in the video it unlocks. */
+function BackToVideo({ state }: { state: UntangleState }) {
+  const links = backLinks(state);
+  if (!links.length) return null;
+  return (
+    <section aria-label="Back to your video" className="rounded-lg border border-rule-soft bg-paper-raised p-4">
+      <p className="eyebrow">Untangled</p>
+      <ul className="mt-2 space-y-1.5">
+        {links.map((l) => (
+          <li key={l.gapKey} className="text-ui">
+            {l.title}:{" "}
+            <Link href={l.href} className="inline-flex items-center gap-1 font-medium text-living underline-offset-4 hover:underline">
+              {l.label} <ArrowRight className="size-3" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

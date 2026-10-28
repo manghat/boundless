@@ -38,6 +38,9 @@ import { SegmentOutline } from "./segment-outline";
 import { StudyHeader } from "./study-header";
 import { Switch } from "./switch";
 import { usePlaybackTracker } from "./use-playback-tracker";
+import { GapOffer } from "./gap-offer";
+import { gapsToOffer, type GapUntangle } from "@/lib/learning/gap-untangle";
+import type { UntangleGap } from "@/lib/learning/untangle";
 import { useYouTubePlayer } from "./use-youtube-player";
 import { VideoStage } from "./video-stage";
 
@@ -65,6 +68,8 @@ export type StudyData = {
   };
   /** What Broadly may offer to raise to engaged from what the learner has watched. */
   engagedOffer: EngagedOfferItem[];
+  /** The outcome's gaps an Untangle can teach, and how those already in its Untangle link to it. */
+  gaps: { all: UntangleGap[]; untangles: Record<string, GapUntangle>; hasUntangle: boolean };
   start: { at: number; source: "link" | "resume" | "top" };
 };
 
@@ -285,6 +290,10 @@ export function StudyView({ data }: { data: StudyData }) {
 
   const worth = worthYourTime(segments);
 
+  // Untangle it: Prerequisite Gaps before watching, Coverage Gaps at the close.
+  const gapMoment = state === "unstarted" ? "before" : state === "ended" || (!playing && lastEnd > 0 && time >= lastEnd - 2) ? "close" : null;
+  const gapOffers = gapMoment ? gapsToOffer(data.gaps.all, gapMoment, data.gaps.untangles) : [];
+
   return (
     <>
       <AppHeader learner={learner}>
@@ -418,6 +427,17 @@ export function StudyView({ data }: { data: StudyData }) {
                   />
                 )}
               </AnimatePresence>
+
+              {gapMoment && gapOffers.length > 0 && !coachOpen ? (
+                <GapOffer
+                  outcomeId={outcome.id}
+                  moment={gapMoment}
+                  offered={gapOffers}
+                  allGaps={data.gaps.all}
+                  untangles={data.gaps.untangles}
+                  hasUntangle={data.gaps.hasUntangle}
+                />
+              ) : null}
 
               <AnimatePresence initial={false}>
                 {startNote && (
