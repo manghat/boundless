@@ -178,17 +178,11 @@ export type UntangleContext = {
     contrast: { wrongIdea: string; question: string; answer: string | null } | null;
     /** The angle this teaching takes, chosen by the teaching policy. Null on a Fact's first teaching. */
     angle: TeachingAngle | null;
-    /** Earlier goes at this Fact in this Untangle, oldest first: the check, the learner's own words, what was missing, and what they asked for instead. Empty on a first teaching. */
-    earlier: {
+    /** Earlier goes at this Fact in this Untangle, oldest first. Empty on a first teaching. */
+    earlier: (FactGo & {
       /** What that go taught: its angle (null for the Fact's first teaching) and its moves, so a re-teach doesn't redo them. */
       taught: { angle: TeachingAngle | null; steps: string[] } | null;
-      question: string | null;
-      answer: string | null;
-      thinking: string | null;
-      verdict: Verdict | null;
-      missing: string[];
-      asked: LearnerAsk | null;
-    }[];
+    })[];
     /** Wrong ideas still open on this Fact. */
     wrongIdeas: string[];
     /** The learner is lost on this Fact (they said so, or the judge read an answer that way), and it hasn't landed since. */
@@ -205,7 +199,7 @@ export type UntangleContext = {
     stop: string;
     fact: string;
     need: string | null;
-    goes: { question: string | null; answer: string | null; thinking: string | null; verdict: Verdict | null; missing: string[] }[];
+    goes: FactGo[];
   } | null;
   /** The learner's explanation of the goal, while it waits for its read: the Route's Facts it is read against, and earlier goes. */
   goalCheck: {
@@ -223,6 +217,20 @@ export type UntangleContext = {
 };
 
 export type PartKnowing = "held" | "edge" | "dont-know" | null;
+
+/** One go at a Fact as a model call sees it: the check, the learner's own words (or "I don't know"), the call and what was missing, or what they pressed instead of answering. */
+export type FactGo = { question: string | null; answer: string | null; thinking: string | null; verdict: Verdict | null; missing: string[]; asked: LearnerAsk | null };
+
+function factGo(s: UntangleStep): FactGo {
+  return {
+    question: s.teaching?.check.question ?? null,
+    answer: s.check?.dontKnow ? "I don't know" : (s.check?.answer ?? null),
+    thinking: s.check?.thinking || null,
+    verdict: s.judgement?.verdict ?? null,
+    missing: s.judgement?.missing ?? [],
+    asked: askedOn(s),
+  };
+}
 
 /** The model, as an Untangle needs it. */
 export type UntangleTutor = {
@@ -294,7 +302,9 @@ function schedule(state: UntangleState): { stop: RouteStop; fact: RouteFact }[] 
   return teachable(state).filter(({ stop, fact }) => !done.has(`${stop.key}/${fact.slug}`));
 }
 
-const sameFact = (a: UntangleStep, b: UntangleStep) => a.factSlug === b.factSlug && a.stopKey === b.stopKey;
+/** The same Fact on the same stop: steps, detours and moves all name a Fact this way. */
+export const sameFact = (a: FactRef, b: FactRef) => a.factSlug === b.factSlug && a.stopKey === b.stopKey;
+type FactRef = { stopKey: string; factSlug: string };
 
 /** Step `i` is another go at a Fact an earlier step already taught. */
 export function anotherGo(state: UntangleState, i: number): boolean {
@@ -306,7 +316,7 @@ export function anotherGo(state: UntangleState, i: number): boolean {
 const askedOn = (s: UntangleStep): LearnerAsk | null => s.asked ?? (s.lost ? "lost" : null);
 
 /** The detour has been left behind: the Fact it stepped down from has a step since it began. */
-const resumed = (state: UntangleState, d: UntangleDetour) => state.steps.slice(d.at).some((s) => s.stopKey === d.stopKey && s.factSlug === d.factSlug);
+const resumed = (state: UntangleState, d: UntangleDetour) => state.steps.slice(d.at).some((s) => sameFact(s, d));
 
 /** The detour waiting on the planner, if any. */
 const planningDetour = (state: UntangleState) => state.detours?.find((d) => d.status === "planning");
@@ -332,12 +342,19 @@ function policyInput(state: UntangleState, prior: FactModels): PolicyInput {
     detours: (state.detours ?? []).map((d) => ({
       stopKey: d.stopKey,
       factSlug: d.factSlug,
-      foundation: d.status === "planning" ? null : d.status === "inserted" ? (route.find((s) => s.key === d.stop)?.facts.map((f) => f.slug) ?? []) : [],
+      foundation: detourFoundation(route, d),
       resumed: resumed(state, d),
       since: new Set(state.steps.slice(d.at).map((s) => s.factSlug)),
     })),
     goal: goalPolicy(state),
   };
+}
+
+/** A detour's foundation, as the policy reads it: null while it is being planned, its stop's Facts once inserted, empty once skipped or cancelled. */
+function detourFoundation(route: RouteStop[], d: UntangleDetour): readonly string[] | null {
+  if (d.status === "planning") return null;
+  if (d.status !== "inserted") return [];
+  return route.find((s) => s.key === d.stop)?.facts.map((f) => f.slug) ?? [];
 }
 
 /** The explanation of the goal in hand: asked, not yet read, and not stopped. */
@@ -385,13 +402,13 @@ export function detourAt(state: UntangleState, i: number): { kind: "into"; need:
 function detourBack(state: UntangleState, i: number): UntangleDetour | null {
   return (
     (state.detours ?? []).find(
-      (d) => d.status === "inserted" && i >= d.at && state.steps.findIndex((s, j) => j >= d.at && s.stopKey === d.stopKey && s.factSlug === d.factSlug) === i,
+      (d) => d.status === "inserted" && i >= d.at && state.steps.findIndex((s, j) => j >= d.at && sameFact(s, d)) === i,
     ) ?? null
   );
 }
 
-/** A foundation stop a detour put in. */
-const isDetourStop = (state: UntangleState, key: string) => !!state.detours?.some((d) => d.status === "inserted" && d.stop === key);
+/** A foundation stop a detour put in (or routed back to). The page marks it as a step down. */
+export const isDetourStop = (state: UntangleState, key: string) => !!state.detours?.some((d) => d.status === "inserted" && d.stop === key);
 
 /** The step's Fact kept on the map, tagged when it sits on a detour's stop. */
 function keepFact(state: UntangleState, step: UntangleStep): UntangleStore[] {
@@ -476,9 +493,9 @@ function movedOnStores(state: UntangleState, step: UntangleStep): UntangleStore[
 function leaveBehind(state: UntangleState, move: Move, prior: FactModels): Reduced {
   const last = state.steps.at(-1);
   if (!last || last.check || last.movedOn || !askedOn(last)) return unchanged(state);
-  if ((move.kind === "teach" || move.kind === "detour") && move.stopKey === last.stopKey && move.factSlug === last.factSlug) return unchanged(state);
+  if ((move.kind === "teach" || move.kind === "detour") && sameFact(move, last)) return unchanged(state);
   // Stepped down from: it is taken up again after the foundation.
-  if (state.detours?.some((d) => d.status === "inserted" && d.stopKey === last.stopKey && d.factSlug === last.factSlug && !resumed(state, d))) return unchanged(state);
+  if (state.detours?.some((d) => d.status === "inserted" && sameFact(d, last) && !resumed(state, d))) return unchanged(state);
   if (untangleFactModels(state, prior).get(last.factSlug)?.grasp === "landed") return unchanged(state);
   const moved = withCurrent(state, { movedOn: true });
   return { state: moved, stores: movedOnStores(moved, last) };
@@ -645,7 +662,7 @@ export function disputable(state: UntangleState): number | null {
   if (step.judgement!.verdict !== "partly" && step.judgement!.verdict !== "notquite") return null;
   const later = state.steps.slice(i + 1);
   // A detour the check began counts as still on it: its first step may already be under way.
-  const detoured = !!state.detours?.some((d) => d.at === i + 1 && d.stopKey === step.stopKey && d.factSlug === step.factSlug);
+  const detoured = !!state.detours?.some((d) => d.at === i + 1 && sameFact(d, step));
   if (later.length > 1 || later.some((s) => s.check || phaseOf(s) === "done" || (!sameFact(s, step) && s.hunch.answer !== null && !detoured))) return null;
   return i;
 }
@@ -879,13 +896,8 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
                 : null,
             angle: step.angle ?? null,
             earlier: earlier.map((s) => ({
+              ...factGo(s),
               taught: s.teaching ? { angle: s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
-              question: s.teaching?.check.question ?? null,
-              answer: s.check?.dontKnow ? "I don't know" : (s.check?.answer ?? null),
-              thinking: s.check?.thinking || null,
-              verdict: s.judgement?.verdict ?? null,
-              missing: s.judgement?.missing ?? [],
-              asked: askedOn(s),
             })),
             wrongIdeas: model?.openWrongIdeas ?? [],
             lost: model?.lost ?? false,
@@ -946,22 +958,15 @@ function beneathOf(state: UntangleState, step: UntangleStep, factOf: (s: Untangl
 
 function foundationContext(state: UntangleState, factOf: (s: UntangleStep) => RouteFact | undefined): UntangleContext["foundation"] {
   const d = planningDetour(state);
-  const from = d && state.steps.filter((s) => s.stopKey === d.stopKey && s.factSlug === d.factSlug);
+  const from = d && state.steps.filter((s) => sameFact(s, d));
   const fact = from?.[0] && factOf(from[0]);
   if (!d || !from || !fact) return null;
   return {
     stop: currentRoute(state).find((s) => s.key === d.stopKey)?.label ?? d.stopKey,
     fact: fact.statement,
     need: d.need,
-    goes: from
-      .filter((s) => s.check)
-      .map((s) => ({
-        question: s.teaching?.check.question ?? null,
-        answer: s.check!.dontKnow ? "I don't know" : s.check!.answer,
-        thinking: s.check!.thinking || null,
-        verdict: s.judgement?.verdict ?? null,
-        missing: s.judgement?.missing ?? [],
-      })),
+    // Every go answered or set aside: I'm lost, pressed before any check, steps down too.
+    goes: from.filter((s) => s.check || askedOn(s)).map(factGo),
   };
 }
 

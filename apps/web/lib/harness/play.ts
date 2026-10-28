@@ -13,6 +13,7 @@ import {
   goalInHand,
   pendingWork,
   runUntangle,
+  sameFact,
   startUntangle,
   type LearnerControl,
   type UntangleEvent,
@@ -145,7 +146,7 @@ function askOf(state: UntangleState): LearnerAsk | null {
   const step = state.status === "lesson" ? currentStep(state) : null;
   if (step?.phase === "hunch") return { soFar, kind: "hunch", prompt: step.hunch.prompt };
   if (step?.phase === "check") {
-    const attempt = state.steps.filter((s) => s.stopKey === step.stopKey && s.factSlug === step.factSlug).length;
+    const attempt = state.steps.filter((s) => sameFact(s, step)).length;
     return { soFar, kind: "check", question: step.teaching!.check.question, teaching: step.teaching!, attempt };
   }
   if (step?.phase === "contrast") return { soFar, kind: "contrast", question: step.contrast!.question, reply: step.judgement!.reply };

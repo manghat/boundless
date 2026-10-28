@@ -621,6 +621,8 @@ describe("Never moving on until a Fact lands", () => {
     let { state, stores } = await drive(fresh(), [...toCheck, { type: "control", control: "lost" }]);
     expect(state.steps[0]).toMatchObject({ lost: true, check: null });
     expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "foundation"]);
+    // The planner sees the go the learner set aside.
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("said they were lost");
     expect(currentStep(state)).toMatchObject({ stopKey: "ratios", phase: "hunch" });
     expect(stores.some((s) => s.kind === "write-evidence")).toBe(false);
     ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));

@@ -12,7 +12,7 @@ import type {
   RouteStop,
   TeachingAngle,
 } from "@/lib/learning/schemas";
-import type { UntangleContext } from "@/lib/learning/untangle";
+import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL } from "@/lib/learning/schemas";
 import type { Outcome, Persona } from "@/lib/harness/cases";
@@ -479,7 +479,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.8.0";
+export const UNTANGLE_PROMPT_VERSION = "1.9.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -548,6 +548,12 @@ const ASKED: Record<LearnerAsk, string> = {
   lost: "said they were lost",
 };
 
+/** One go at a Fact, as every Untangle prompt shows it: the check and the learner's words, or what they pressed instead. */
+function renderGo(g: FactGo, lead = "-"): string {
+  if (g.asked) return `${lead} Before answering, the learner ${ASKED[g.asked]}.${g.question ? ` (Check was: ${g.question})` : ""}`;
+  return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}`;
+}
+
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
   if (!c) return "";
@@ -557,11 +563,7 @@ function untangleCurrent(ctx: UntangleContext) {
     lines.push("This is another go at this Fact. Earlier goes, oldest first:");
     for (const e of c.earlier) {
       const taught = e.taught ? `- Taught ${e.taught.angle ? `through ${e.taught.angle}` : "its first way"}: ${e.taught.steps.join(" / ") || "(no steps)"}` : "- (not taught)";
-      if (e.asked) lines.push(`${taught}\n  Before answering, the learner ${ASKED[e.asked]}.${e.question ? ` (Check was: ${e.question})` : ""}`);
-      else
-        lines.push(
-          `${taught}\n  Check: ${e.question ?? "(none)"}\n  Their answer: ${e.answer ?? "(none)"}\n  Their thinking: ${e.thinking ?? "(none)"}\n  Verdict: ${e.verdict ?? "(none)"}${e.missing.length ? `\n  Missing: ${e.missing.join(" ")}` : ""}`,
-        );
+      lines.push(`${taught}\n${renderGo(e, " ")}`);
     }
     if (c.wrongIdeas.length) lines.push(`Wrong ideas still open on this Fact: ${c.wrongIdeas.join("; ")}`);
     if (c.lost) lines.push("The learner is lost here: start smaller, and assume nothing they haven't shown they hold.");
@@ -607,9 +609,7 @@ ${untangleSession(ctx)}`;
 /** A foundation detour: one stop for the missing piece beneath a Fact that isn't landing. */
 export function untangleFoundationPrompt(ctx: UntangleContext) {
   const f = ctx.foundation;
-  const goes = (f?.goes ?? []).map(
-    (g) => `- Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}`,
-  );
+  const goes = (f?.goes ?? []).map((g) => renderGo(g));
   return `${UNTANGLE_GUIDANCE}
 
 A Fact isn't landing because something beneath it is missing. Plan one foundation stop to teach first: ${f?.need ? `the missing piece is "${f.need}"` : "the plainest idea this Fact rests on that the learner hasn't shown they hold"}. The stop is that one plainer idea, not the Fact again and not a step toward the goal: a concept with 1-2 Facts, taught from the ground in everyday words, each with a hunch. Its Facts name no premises. Reuse a known concept's key when it is the same idea. Never plan a concept already on the Route.
