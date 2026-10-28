@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLearner } from "@/lib/learner";
-import { getWholeMap } from "@/lib/learning/service";
+import { getMapView, getWholeMap } from "@/lib/learning/service";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { WholeMapView } from "@/components/whole-map/whole-map-view";
@@ -9,11 +9,11 @@ export const metadata: Metadata = { title: "Your whole map" };
 
 type Props = { searchParams: Promise<{ outcome?: string | string[] }> };
 
-/** The whole Learning Map, every region at once, through the Pillars lens. `?outcome=` opens it on one outcome. */
+/** The whole Learning Map, every region at once, through the learner's lens. `?outcome=` opens it on one outcome. */
 export default async function WholeMapPage({ searchParams }: Props) {
   const learner = await getLearner();
   if (!learner) return <GuestGate />;
-  const [whole, { outcome }] = await Promise.all([getWholeMap(learner.id), searchParams]);
+  const [whole, view, { outcome }] = await Promise.all([getWholeMap(learner.id), getMapView(learner.id), searchParams]);
 
   return (
     <AppShell learner={learner} active={{ kind: "map" }}>
@@ -21,7 +21,7 @@ export default async function WholeMapPage({ searchParams }: Props) {
         <p className="eyebrow">Your whole map</p>
         <h1 className="display mt-2 text-display-lg font-medium">Everything you’re learning, standing on its reasons.</h1>
         <div className="mt-6">
-          <WholeMapView whole={whole} initialFocus={typeof outcome === "string" ? outcome : null} />
+          <WholeMapView whole={whole} initialView={view} initialFocus={typeof outcome === "string" ? outcome : null} />
         </div>
       </main>
     </AppShell>

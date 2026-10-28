@@ -13,7 +13,7 @@
  * outcome's plans, and its progress is the outcome's own history.
  */
 import type { ConceptEdgeType, MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
-import type { LedgerState, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
+import type { LedgerState, MapConfidence, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
 
 /** One concept's current accepted state. A reopen lowers it. */
 export type ConceptProgress = {
@@ -379,6 +379,8 @@ export type WholeMapConcept = {
   /** Steps of reasoning beneath it; 0 = a root. */
   depth: number;
   factIds: string[];
+  /** Charted: evidence stands behind its Progress State. Sketched: a read without evidence. Foggy: no read yet. */
+  confidence: MapConfidence;
 };
 
 /** A chain seen from the concept level: which concepts its premises sit in, and where it concludes. */
@@ -398,6 +400,11 @@ export type WholeMap = {
   /** How many height levels the Pillars need: the deepest concept + 1, or 0 for an empty map. */
   levels: number;
 };
+
+function confidenceOf(read: { state: ProgressState; evidenceIds: string[] } | undefined): MapConfidence {
+  if (!read || read.state === "not-yet") return "foggy";
+  return read.evidenceIds.length ? "charted" : "sketched";
+}
 
 /** Every region at once: each concept linked to an outcome, once, with its height and the reasoning between them. */
 export function wholeMapOf(snapshot: WholeMapSnapshot): WholeMap {
@@ -419,15 +426,16 @@ export function wholeMapOf(snapshot: WholeMapSnapshot): WholeMap {
   });
 
   const depth = reasoningDepth([...ids], facts, chains);
-  const state = new Map(snapshot.progress.map((p) => [p.conceptId, p.state]));
+  const read = new Map(snapshot.progress.map((p) => [p.conceptId, p]));
   const concepts = linked.map((c) => ({
     id: c.id,
     key: c.key,
     label: c.label,
     outcomeIds: outcomesOf.get(c.id)!.sort((a, b) => order.get(a)! - order.get(b)!),
-    state: state.get(c.id) ?? ("not-yet" as const),
+    state: read.get(c.id)?.state ?? ("not-yet" as const),
     depth: depth[c.id]!,
     factIds: facts.filter((f) => f.conceptId === c.id).map((f) => f.id),
+    confidence: confidenceOf(read.get(c.id)),
   }));
   const levels = concepts.length ? Math.max(...concepts.map((c) => c.depth)) + 1 : 0;
   return { outcomes: snapshot.outcomes, concepts, facts, chains, levels };

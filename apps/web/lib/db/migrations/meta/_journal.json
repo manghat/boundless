@@ -113,6 +113,13 @@
       "when": 1793117996346,
       "tag": "0015_progress_held_up",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1793136244283,
+      "tag": "0016_map_view_preferences",
+      "breakpoints": true
     }
   ]
 }

@@ -71,6 +71,8 @@ import { addCoverage } from "./map";
 import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
+import { loadMapView, storeMapView } from "./map-view-store";
+import type { MapView } from "./schemas";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
 import { pickReusable } from "./reuse";
@@ -713,6 +715,16 @@ export async function acceptProgress(
 /** Every region of the learner's one Learning Map at once, for the whole-map view and the Desk glimpse. */
 export async function getWholeMap(learnerId: string): Promise<WholeMap> {
   return wholeMapOf(await loadWholeMapSnapshot(db, learnerId));
+}
+
+/** How the learner likes to look at their whole map: lens and tuning drawer. Defaults until they change it. */
+export async function getMapView(learnerId: string): Promise<MapView> {
+  return loadMapView(db, learnerId);
+}
+
+/** Remember the learner's lens and drawer. Only the view preference is written; the map itself is untouched. */
+export async function saveMapView(learnerId: string, view: MapView): Promise<MapView> {
+  return storeMapView(db, learnerId, view);
 }
 
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */

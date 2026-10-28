@@ -92,6 +92,17 @@ describe("wholeMapOf: every region of the one Learning Map at once", () => {
     expect(across).toMatchObject({ premiseConceptIds: ["con_derivative"], conclusionConceptId: "con_backprop", crossOutcome: true });
   });
 
+  it("says how sure Broadly is of each read: charted with evidence behind it, sketched without, foggy before any read", () => {
+    const snap = twoRegions();
+    snap.progress.push({ conceptId: "con_chain", state: "engaged", evidenceIds: [], updatedAt: "2026-10-02T00:00:00.000Z", outcomeId: "out_calc" });
+    const whole = wholeMapOf(snap);
+    expect(whole.concepts.map((c) => [c.label, c.confidence])).toEqual([
+      ["Derivative", "charted"],
+      ["Chain rule", "sketched"],
+      ["Backpropagation", "foggy"],
+    ]);
+  });
+
   it("has no levels to draw for a learner with no map yet", () => {
     const whole = wholeMapOf({ concepts: [], edges: [], links: [], progress: [], outcomes: [], facts: [], chains: [] });
     expect(whole).toMatchObject({ concepts: [], chains: [], levels: 0 });
