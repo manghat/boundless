@@ -6,8 +6,22 @@ import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import type { Gut, Verdict } from "@/lib/learning/schemas";
-import { currentRoute, disputable, offerAtClose, phaseOf, stopStatus, type DraftField, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
+import {
+  anotherGo,
+  currentRoute,
+  detourAt,
+  disputable,
+  goalInHand,
+  offerAtClose,
+  phaseOf,
+  stopStatus,
+  type DraftField,
+  type UntangleDrafts,
+  type UntangleEvent,
+  type UntangleState,
+  type UntangleStep,
+} from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
 import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { Waiting } from "@/components/ui/waiting";
@@ -18,6 +32,44 @@ import { PractiseOffer } from "@/components/practice/practise-offer";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
+/** What a re-teach says it's doing, per angle. No counts. */
+const ANGLE_LINE: Record<TeachingAngle, string> = {
+  "worked-example": "This time with an example, numbers and all.",
+  picture: "This time as a picture you can see.",
+  analogy: "This time through something you already know.",
+  derivation: "This time step by step, nothing skipped.",
+  "contrasting-case": "This time side by side with a case where it breaks.",
+};
+
+/** The learner's controls on a live check: they own the pace. */
+const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
+
+/** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. */
+const AWAY = CONTROLS.filter((c) => c.id === "lost" || c.id === "move-on");
+
+/** A row of the learner's controls, offered instead of answering. */
+function ControlRow({ controls, disabled, onPress }: { controls: typeof CONTROLS; disabled: boolean; onPress: (c: LearnerControl) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule-soft pt-3" role="group" aria-label="Instead of answering">
+      {controls.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          disabled={disabled}
+          onClick={() => onPress(c.id)}
+          className="text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A check the learner set aside, as it reads afterwards. */
+const SET_ASIDE = (s: UntangleStep) =>
+  s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
+
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
   { id: "think-so", label: "Think so" },
@@ -131,20 +183,23 @@ export function UntangleSession({
           <Rail state={state} map={map} current={current} />
           <main className="space-y-8">
             {state.steps.map((s, i) => (
-              <StepView
-                key={`${s.stopKey}/${s.factSlug}`}
-                state={state}
-                step={s}
-                index={i}
-                drafts={drafts?.step === i ? drafts.fields : {}}
-                live={i === state.steps.length - 1 && state.status === "lesson"}
-                busy={busy}
-                send={send}
-              />
+              <div key={i} className="space-y-8">
+                <GoalGoes state={state} at={i} busy={busy} send={send} />
+                <StepView
+                  state={state}
+                  step={s}
+                  index={i}
+                  drafts={drafts?.step === i ? drafts.fields : {}}
+                  live={i === state.steps.length - 1 && state.status === "lesson"}
+                  busy={busy}
+                  send={send}
+                />
+              </div>
             ))}
+            <GoalGoes state={state} at={state.steps.length} busy={busy} send={send} />
             {waitingOn && <Waiting context={waitingOn} />}
             <BackToVideo state={state} />
-            {state.status === "lesson" && here && phaseOf(here) === "done" && (
+            {state.status === "lesson" && here && phaseOf(here) === "done" && goalInHand(state)?.answer !== null && (
               <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
             )}
             {state.status === "closed" && <Close state={state} busy={busy} send={send} outcomeHref={outcomeHref} />}
@@ -298,20 +353,27 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
           const here = s.status === "here";
           const done = s.status === "taught" || s.status === "held" || s.status === "found";
           return (
-            <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.status === "off" && "opacity-45")}>
+            <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.detour && "pl-4", s.status === "off" && "opacity-45")}>
               {i < rail.length - 1 && <span aria-hidden className="absolute left-[9px] top-5 h-full w-px bg-rule" />}
+              {/* A step down sits indented off the rail, joined to it: dashed lines stay reserved for gaps. */}
+              {s.detour && <span aria-hidden className="absolute left-[9px] top-[11px] h-px w-[18px] bg-rule" />}
               <span
                 aria-hidden
-                className={cn("relative z-10 mt-0.5 grid size-[19px] shrink-0 place-items-center rounded-full border bg-paper", here ? "border-living" : done ? "border-living/60" : "border-ink-faint/60")}
+                className={cn(
+                  "relative z-10 mt-0.5 grid size-[19px] shrink-0 place-items-center rounded-full border bg-paper",
+                  here ? "border-living" : done ? "border-living/60" : "border-ink-faint/60",
+                )}
               >
                 <span className={cn("rounded-full", here ? "size-2.5 bg-living" : done ? "size-2 bg-living/60" : "size-1.5")} />
               </span>
               <div className="min-w-0">
                 <p className={cn("text-ui", here ? "font-medium" : "text-ink-soft")} aria-current={here ? "step" : undefined}>
                   {s.label}
-                  {s.status === "off" && <span className="ml-2 text-caption text-ink-faint">off the route</span>}
+                  {s.detour && <span className="ml-2 text-caption text-ink-faint">a step down</span>}
+                  {s.status === "off" &&<span className="ml-2 text-caption text-ink-faint">off the route</span>}
                   {s.status === "held" && <span className="ml-2 text-caption text-living">you hold this</span>}
                   {s.status === "found" && <span className="ml-2 text-caption text-living">you showed this</span>}
+                  {s.again && <span className="ml-2 text-caption text-ink-faint">another go</span>}
                 </p>
                 {s.factsKept.map((f) => (
                   <p key={f} className="mt-1 text-small text-ink-soft">
@@ -346,8 +408,23 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
   const stop = currentRoute(state).find((s) => s.key === step.stopKey);
   const phase = phaseOf(step);
   const [hunch, setHunch] = useDraft(state.id, index, "hunch", drafts.hunch ?? "");
+  const again = anotherGo(state, index);
+  const detour = detourAt(state, index);
   return (
     <section aria-label={`${stop?.label ?? step.stopKey}: step`} className={cn("space-y-6 border-t border-rule-soft pt-5", !live && "opacity-80")}>
+      {detour && (
+        <p className="text-ui text-ink-soft">
+          {detour.kind === "into"
+            ? `Let's step down first: ${stop?.label ?? "a foundation"}${detour.need ? ` (${detour.need})` : ""} sits underneath ${detour.from}. Then we'll come back up.`
+            : `Back to ${stop?.label}, with ${detour.foundation} under you now.`}
+        </p>
+      )}
+      {again ? (
+        <div>
+          <p className="eyebrow">Another go · {stop?.label}</p>
+          <p className="mt-1 text-ui text-ink-soft">{step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way."}</p>
+        </div>
+      ) : (
       <div>
         <p className="eyebrow">Hunch · {stop?.label}</p>
         <p className="display mt-1 text-lead">{step.hunch.prompt}</p>
@@ -369,11 +446,17 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
               </Button>
               <span className="text-caption text-ink-faint">Hunches aren&apos;t judged and leave no mark.</span>
             </div>
+            <div className="mt-3">
+              <ControlRow controls={AWAY} disabled={busy} onPress={(c) => send({ type: "control", control: c })} />
+            </div>
           </>
+        ) : step.hunch.answer === null ? (
+          phase === "done" && <p className="mt-2 text-small text-ink-faint">{SET_ASIDE(step)}</p>
         ) : (
           step.hunch.answer && <p className="mt-2 text-small text-ink-faint">You guessed: “{step.hunch.answer}”</p>
         )}
       </div>
+      )}
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {step.teaching && <TeachingView step={step} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
@@ -422,6 +505,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
           </blockquote>
         )
       )}
+      {!step.check && phase === "done" && <p className="mt-2 text-small text-ink-faint">{SET_ASIDE(step)}</p>}
       {phase === "judging" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {j && (
         <div className="mt-4 space-y-2" role="status">
@@ -492,6 +576,10 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
     await voice.stop();
     send({ type: "answer", answer: "", thinking: latest.current, gut: null, dontKnow: true });
   };
+  const control = async (c: LearnerControl) => {
+    await voice.stop();
+    send({ type: "control", control: c });
+  };
   const moving = busy || voice.status === "transcribing";
   return (
     <div className="mt-3 space-y-4">
@@ -525,6 +613,7 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
           I don&apos;t know
         </Button>
       </div>
+      <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} />
     </div>
   );
 }
@@ -564,14 +653,17 @@ function ContrastView({ state, step, live, busy, send }: { state: UntangleState;
     <div className="mt-3 border-l-2 border-rule pl-3">
       <p className="eyebrow">Try this one</p>
       <p className="text-ui">{c.question}</p>
-      {c.answer === null && live ? (
+      {c.answer === null && live && phaseOf(step) === "contrast" ? (
         <div className="mt-2 space-y-2">
           <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={field} />
           <Button disabled={busy || !text.trim()} onClick={submit}>
             {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
             Answer
           </Button>
+          <ControlRow controls={AWAY} disabled={busy} onPress={(control) => send({ type: "control", control })} />
         </div>
+      ) : c.answer === null && (step.movedOn || step.lost) ? (
+        <p className="mt-1 text-small text-ink-faint">{SET_ASIDE(step)}</p>
       ) : (
         c.answer && (
           <p className="mt-1 text-ui text-ink-soft">
@@ -584,6 +676,48 @@ function ContrastView({ state, step, live, busy, send }: { state: UntangleState;
       )}
       {c.fix && <p className="mt-2 text-ui leading-relaxed">{c.fix}</p>}
     </div>
+  );
+}
+
+/** The goes at explaining the goal asked after `at` steps: the learner's words, then what Broadly made of them. */
+function GoalGoes({ state, at, busy, send }: { state: UntangleState; at: number; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const goes = (state.goal ?? []).filter((g) => g.afterStep === at);
+  if (!goes.length) return null;
+  const inHand = goalInHand(state);
+  return goes.map((g, i) => <GoalGo key={i} state={state} go={g} live={g === inHand && state.status === "lesson"} busy={busy} send={send} />);
+}
+
+function GoalGo({ state, go, live, busy, send }: { state: UntangleState; go: NonNullable<UntangleState["goal"]>[number]; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [text, setText] = useState("");
+  const submit = () => text.trim() && send({ type: "explain-goal", text });
+  return (
+    <section className="border-t border-rule-soft pt-6">
+      <p className="eyebrow">In your own words</p>
+      <p className="mt-1 text-ui">Explain it as if to a friend: {state.outcomeLabel}</p>
+      {go.answer === null && live ? (
+        <div className="mt-3 space-y-2">
+          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={4} placeholder="How it all fits together, start to finish." className={field} />
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || !text.trim()} onClick={submit}>
+              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              Explain
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => send({ type: "goal-stop" })}>
+              Stop here
+            </Button>
+          </div>
+        </div>
+      ) : go.stopped ? (
+        <p className="mt-2 text-small text-ink-faint">You stopped here.</p>
+      ) : (
+        go.answer && (
+          <p className="mt-2 text-ui text-ink-soft">
+            <span className="text-ink-faint">You said: </span>“{go.answer}”
+          </p>
+        )
+      )}
+      {go.read && <p className="mt-2 text-ui leading-relaxed">{go.read.reply}</p>}
+    </section>
   );
 }
 

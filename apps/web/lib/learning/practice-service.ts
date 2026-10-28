@@ -13,6 +13,7 @@ import { closeOffer, type CloseConcept, type CloseOffer } from "./demonstrated";
 import { worthRevisiting, type RevisitGroup } from "./learner-map-due";
 import { practiceEligible, practiceModes, type PracticeFactRecord } from "./learner-map-practice";
 import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
+import { loadFactModels } from "./learner-model-store";
 import { LearningError, recordEvent, getOutcome, recordAiCall, regionMetFacts, type RegionalOutcome } from "./service";
 import { untangleStart } from "./untangle-service";
 
@@ -104,7 +105,10 @@ async function pickPracticeFacts(
   const datedIds = new Set(dated.map((d) => d.factId));
   const alsoMet = Object.fromEntries(candidates.facts.filter((f) => datedIds.has(f.id)).map((f) => [f.id, new Date(f.createdAt).toISOString()]));
   const eligible = practiceEligible(scope, conceptKeys, candidates.facts.filter(only), candidates.marks, view.aliasOf, alsoMet);
-  const picked = pickFacts(eligible, candidates.evidence, now);
+  // The learner model, read across every outcome: Facts left shaky come first.
+  const models = await loadFactModels(db, learnerId, { factIds: eligible.map((f) => f.id) });
+  const shaky = new Set(models.filter((m) => m.grasp === "shaky").map((m) => m.factId));
+  const picked = pickFacts(eligible, candidates.evidence, now, undefined, shaky);
   if (!picked.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
   // The learner map chooses each Fact's mode: recall → tell apart → chain.
   const met = new Map(practiceEligible(scope, [], candidates.facts, candidates.marks, view.aliasOf, alsoMet).map((f) => [f.id, f]));

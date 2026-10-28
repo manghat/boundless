@@ -58,8 +58,8 @@ export type ConceptSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; conceptSlug: string }
   | { kind: "planner-link"; outcomeId: string; attachmentId: string; nodeId: string }
   | { kind: "migration"; outcomeId: string; nodeId: string }
-  /** A stop on a Route the learner confirmed. */
-  | { kind: "untangle-route"; outcomeId: string; untangleId: string; conceptSlug: string }
+  /** A stop on a Route the learner confirmed; `detour`: a foundation stop a detour put in. */
+  | { kind: "untangle-route"; outcomeId: string; untangleId: string; conceptSlug: string; detour?: true }
   /** A stop on the Route Straight to practice planned before its first problem. */
   | { kind: "straight-to-practice"; outcomeId: string; practiceId: string; conceptSlug: string };
 
@@ -68,8 +68,8 @@ export type FactSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; segmentIndex: number; factSlug: string }
   /** The cutover: a concept's statement, written to carry its Follow-up due date. */
   | { kind: "migration"; outcomeId: string; nodeId: string }
-  /** A Fact taught by an Untangle step. */
-  | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string }
+  /** A Fact taught by an Untangle step; `detour`: on a detour's foundation stop. */
+  | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string; detour?: true }
   /** A Fact Straight to practice planned: met by being planned for practice, never taught. */
   | { kind: "straight-to-practice"; practiceId: string; stopKey: string; factSlug: string };
 
@@ -83,7 +83,9 @@ export type MapRecordSource =
   | FactSource
   | { kind: "migration"; followUpId: string }
   | { kind: "practice"; sessionId: string }
-  | { kind: "demonstrated"; evidenceId: string };
+  | { kind: "demonstrated"; evidenceId: string }
+  /** An Untangle left the Fact shaky. */
+  | { kind: "untangle"; untangleId: string };
 
 export type MapConcept = {
   id: string;
@@ -169,10 +171,10 @@ export type MapSource =
   | { kind: "planner-link"; outcomeId: string; attachmentId: string; plan: OutcomePlan }
   /** The cutover: an old per-outcome map's merged nodes. Like a planner link, it writes only links. */
   | { kind: "migration"; outcomeId: string; nodes: MapNode[] }
-  /** A Route the learner confirmed: its stops join the outcome's region. Writes links, and concepts new to the map. */
-  | { kind: "untangle-route"; outcomeId: string; untangleId: string; stops: RouteStop[] }
+  /** A Route the learner confirmed: its stops join the outcome's region. Writes links, and concepts new to the map. `detour`: a foundation stop a detour put in, tagged so. */
+  | { kind: "untangle-route"; outcomeId: string; untangleId: string; stops: RouteStop[]; detour?: true }
   /** A check in an Untangle: the Fact taught joins the map under its stop, chained to the Facts it rests on. */
-  | { kind: "untangle-step"; untangleId: string; stopKey: string; fact: RouteFact }
+  | { kind: "untangle-step"; untangleId: string; stopKey: string; fact: RouteFact; detour?: true }
   /**
    * Straight to practice: the Route planned before the first problem. Its
    * stops join the region and every Fact is kept at once, since practising
@@ -290,7 +292,13 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
     }
   }
   if (source.kind === "untangle-route") {
-    const at = (conceptSlug: string): ConceptSource => ({ kind: "untangle-route", outcomeId: source.outcomeId, untangleId: source.untangleId, conceptSlug });
+    const at = (conceptSlug: string): ConceptSource => ({
+      kind: "untangle-route",
+      outcomeId: source.outcomeId,
+      untangleId: source.untangleId,
+      conceptSlug,
+      ...(source.detour ? { detour: true as const } : {}),
+    });
     writeRoute(snapshot, source, at, byKey, addConcept, write, newId);
   }
   if (source.kind === "untangle-step") writeTaughtFact(snapshot, source, byKey, write, newId);
@@ -353,7 +361,13 @@ function writeTaughtFact(
   write: LearnerMapWrite,
   newId: (prefix: string) => string,
 ) {
-  const at: FactSource = { kind: "untangle-step", untangleId: source.untangleId, stopKey: source.stopKey, factSlug: source.fact.slug };
+  const at: FactSource = {
+    kind: "untangle-step",
+    untangleId: source.untangleId,
+    stopKey: source.stopKey,
+    factSlug: source.fact.slug,
+    ...(source.detour ? { detour: true as const } : {}),
+  };
   keepFact(snapshot, byKey.get(source.stopKey), source.fact, at, (slug) => taughtFactKey(source.untangleId, slug), write, newId);
 }
 

@@ -16,6 +16,8 @@ const svc = vi.hoisted(() => ({
   sessionMayContinue: vi.fn(async () => true),
   recordAiCall: vi.fn(async () => {}),
   acceptUntangleOffer: vi.fn(async () => {}),
+  openRepairBeliefs: vi.fn(async () => [] as string[]),
+  priorFactModels: vi.fn(async () => new Map()),
 }));
 
 vi.mock("@/lib/learning/service", () => {
@@ -74,6 +76,20 @@ describe("POST /api/untangles/:id", () => {
     expect(svc.admitAiSession).not.toHaveBeenCalled();
   });
 
+  it("takes the learner's controls on a live check, and shows the tutor the Repairs open on the Route", async () => {
+    const { calls } = structuredTutor({ teaching: teachingAnswer });
+    svc.openRepairBeliefs.mockResolvedValueOnce(["softmax picks a winner"]);
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    const res = await send({ type: "control", control: "example" });
+    const body = (await res.json()) as { state: UntangleState };
+    expect(body.state.steps.map((s) => s.angle ?? null)).toEqual([null, "worked-example"]);
+    expect(svc.openRepairBeliefs).toHaveBeenCalledWith("learner-1", ["softmax"]);
+    expect(JSON.stringify(calls[0]!.prompt)).toContain("softmax picks a winner");
+    expect((await send({ type: "control", control: "skip-it" })).status).toBe(400);
+  });
+
   it("refuses events only the tutor makes", async () => {
     const res = await send({ type: "judged", judgement: { verdict: "it", held: [], missing: [], creditedMove: null, misconception: null, reply: "" } });
     expect(res.status).toBe(400);
@@ -84,19 +100,28 @@ describe("POST /api/untangles/:id", () => {
     structuredTutor({ teaching: teachingAnswer });
     lastActivityAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     await send({ type: "hunch", text: "" });
-    // Two Facts (a teaching and a check each) and the close.
-    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 5 });
+    // Two Facts (a teaching and a check each, and a re-teach each expected), one detour, up to three goal reads with a reopened Fact between, and the close.
+    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 20 });
   });
 
   it("schedules the background checkpoint when the Untangle closes, and not before", async () => {
-    structuredTutor({ moment: () => ({ lean: "You leaned on the biggest score.", start: "Queries & keys starts there." }) });
+    structuredTutor({
+      goal: () => ({ landed: true, missed: [], reply: "That holds." }),
+      moment: () => ({ lean: "You leaned on the biggest score.", start: "Queries & keys starts there." }),
+    });
     const lastCheck = (): UntangleState => {
       const s = lesson();
       const stop = { ...s.routes[0]!.stops[0]!, facts: [fact("a")] };
       return { ...s, routes: [{ version: 1, stops: [stop] }], steps: [{ ...s.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() }] };
     };
     svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 3, state: lastCheck(), lastActivityAt }));
-    const res = await send({ type: "answer", answer: "", thinking: "", gut: null, dontKnow: true });
+    // The last Fact moved past (Move on anyway): nothing left to teach, so the learner explains the goal.
+    const moved = ((await (await send({ type: "control", control: "move-on" })).json()) as { state: UntangleState }).state;
+    expect(moved.status).toBe("lesson");
+    expect(checkpoint.scheduleCheckpoint).not.toHaveBeenCalled();
+    // Once it's explained, it closes.
+    svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 4, state: moved, lastActivityAt }));
+    const res = await send({ type: "explain-goal", text: "It all fits." });
     expect(((await res.json()) as { state: UntangleState }).state.status).toBe("closed");
     expect(checkpoint.scheduleCheckpoint).toHaveBeenCalledWith("learner-1");
 

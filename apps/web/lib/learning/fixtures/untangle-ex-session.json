@@ -1,0 +1,401 @@
+{
+ "id": "unt_2i2av9xyxo",
+ "edge": {
+  "parts": [
+   {
+    "key": "exponential-rate-of-change",
+    "why": "Seeing that the slope of any exponential curve is tied directly to its height sets up the special role of base e.",
+    "role": "prerequisite",
+    "label": "Exponential Growth Rate",
+    "questions": [
+     {
+      "fact": "The derivative of any exponential function b^x is equal to b^x multiplied by a constant factor.",
+      "answer": 1,
+      "options": [
+       "It is constant across the whole curve",
+       "It is directly proportional to the y-value",
+       "It grows linearly with x",
+       "It equals 1 everywhere"
+      ],
+      "factSlug": "edge-exponential-slope-proportional-to-height",
+      "question": "If you look at the tangent slope to y = 2^x at any point, how does that slope compare to the y-value at that point?"
+     },
+     {
+      "fact": "The proportionality constant between the slope of b^x and its value is determined entirely by the base b.",
+      "answer": 0,
+      "options": [
+       "The specific choice of base b",
+       "The starting value of x",
+       "Whether x is an integer or fraction",
+       "The units used on the axes"
+      ],
+      "factSlug": "edge-base-determines-proportionality-constant",
+      "question": "What determines whether the slope of an exponential curve b^x is steeper or flatter than its height y?"
+     }
+    ],
+    "definition": "An exponential function grows at a rate directly proportional to its current value."
+   },
+   {
+    "key": "definition-of-the-derivative",
+    "why": "Applying the formal limit expression to b^x isolates the exact algebraic piece that makes e unique.",
+    "role": "prerequisite",
+    "label": "Derivative from First Principles",
+    "questions": [
+     {
+      "fact": "The derivative of f(x) is the limit as h approaches 0 of (f(x+h) - f(x)) / h.",
+      "answer": 0,
+      "options": [
+       "Limit as h -> 0 of (f(x+h) - f(x)) / h",
+       "Limit as h -> 0 of (f(x) - f(h)) / x",
+       "Limit as h -> 0 of f(x+h) / h",
+       "Limit as h -> 0 of (f(x) + h) / f(x)"
+      ],
+      "factSlug": "edge-difference-quotient-definition",
+      "question": "Which algebraic setup represents the slope of f(x) as the step size h shrinks to zero?"
+     },
+     {
+      "fact": "In the difference quotient for b^x, factoring out b^x leaves the limit of (b^h - 1) / h.",
+      "answer": 1,
+      "options": [
+       "It cannot be factored out because h is tied to x",
+       "It factors cleanly out of the numerator as b^x * ((b^h - 1) / h)",
+       "It cancels entirely with the denominator h",
+       "It becomes (b^x - 1) * (b^h / h)"
+      ],
+      "factSlug": "edge-factoring-base-power-from-quotient",
+      "question": "When you substitute f(x) = b^x into the difference quotient, how does b^x separate out?"
+     }
+    ],
+    "definition": "The derivative of a function is the limit of its average rate of change as the step size approaches zero."
+   },
+   {
+    "key": "natural-base-e",
+    "why": "This exact definition turns the proportionality constant into 1, leaving the derivative identical to the original function.",
+    "role": "core",
+    "label": "The Natural Base e",
+    "questions": [
+     {
+      "fact": "The constant factor in the derivative of e^x equals exactly 1.",
+      "answer": 1,
+      "options": [
+       "0",
+       "1",
+       "e",
+       "Undefined"
+      ],
+      "factSlug": "edge-e-definition-limit-value",
+      "question": "What is the value of the limit as h approaches 0 of (e^h - 1) / h?"
+     },
+     {
+      "fact": "Because the limit multiplier is 1, the derivative of e^x is 1 * e^x, or simply e^x.",
+      "answer": 0,
+      "options": [
+       "Because e was specifically chosen so its initial slope at x = 0 is 1",
+       "Because exponents always disappear when differentiated",
+       "Because the natural logarithm of any variable is 1",
+       "Because the function is symmetric around the origin"
+      ],
+      "factSlug": "edge-derivative-equals-itself",
+      "question": "Why does the derivative of e^x end up being exactly e^x rather than a multiple like 2 * e^x?"
+     }
+    ],
+    "definition": "The number e is the unique base for which the limit of (b^h - 1) / h equals 1 as h approaches 0."
+   }
+  ],
+  "answers": [
+   {
+    "choice": null,
+    "partKey": "exponential-rate-of-change",
+    "factSlug": "edge-exponential-slope-proportional-to-height",
+    "thinking": "I'm not really sure."
+   },
+   {
+    "choice": null,
+    "partKey": "definition-of-the-derivative",
+    "factSlug": "edge-difference-quotient-definition",
+    "thinking": ""
+   },
+   {
+    "choice": null,
+    "partKey": "natural-base-e",
+    "factSlug": "edge-e-definition-limit-value",
+    "thinking": ""
+   }
+  ],
+  "skipped": false
+ },
+ "held": {},
+ "known": [],
+ "steps": [
+  {
+   "check": {
+    "gut": "think-so",
+    "answer": "The top part is the two points and the distance between them",
+    "dontKnow": false,
+    "thinking": "The derivative of f(x) is limited limit f(x) okay as to toward zero. …(3s)… designing …(8s)… Okay, dividing the change. Put for a change in input the slope and letting horizontal gap approach zero. Pick two points start at x. …(4s)… with height f of x and step distance h to a second point f of x + h In the fraction What is the physical or geometric feature of the graph cos? Does the top part represent The top part is the …(8s)… two points and the distance between the"
+   },
+   "hunch": {
+    "answer": "The gap becomes close to zero.",
+    "prompt": "If you want to find the exact slope at one point on a curve, what happens to the gap between two points as you slide them closer together?"
+   },
+   "stopKey": "definition-of-the-derivative",
+   "contrast": {
+    "fix": "Along a flat horizontal line, the two points still sit some distance apart sideways, but their vertical rise is zero. That top part, f(x + h) - f(x), measures purely that vertical rise, not the total distance between the points.",
+    "answer": "It. does not change atall",
+    "outcome": "held",
+    "question": "If a curve goes straight horizontal between two points, how does the straight-line distance between them differ from the change in their outputs?"
+   },
+   "factSlug": "difference-quotient-limit",
+   "teaching": {
+    "fact": "The derivative of f(x) is the limit of [f(x + h) - f(x)] / h as h shrinks toward zero.",
+    "check": {
+     "vocab": [
+      "rise",
+      "vertical change",
+      "height",
+      "change in y",
+      "difference"
+     ],
+     "question": "In the fraction [f(x + h) - f(x)] / h, what physical or geometric feature of a graph does the top part represent?"
+    },
+    "steps": [
+     {
+      "body": "Start at x with height f(x), then step forward by a distance h to a second point at x + h with height f(x + h).",
+      "head": "Pick two points"
+     },
+     {
+      "body": "The vertical rise is f(x + h) - f(x), and the horizontal run is h, making the slope of the line between them [f(x + h) - f(x)] / h.",
+      "head": "Compute rise over run"
+     },
+     {
+      "body": "Let h slide toward zero so the line matches the curve's exact steepness at that single point.",
+      "head": "Shrink the step"
+     }
+    ],
+    "because": "Dividing the change in output by the change in input gives the slope, and letting the horizontal gap h approach zero narrows that calculation to a single instant.",
+    "resolution": "As you suspected, the gap shrinks toward zero as those two points slide together. Sliding that distance down to zero turns an average slope between two separate points into the exact slope at a single point."
+   },
+   "judgement": {
+    "held": [
+     "The numerator correctly involves comparing two points separated by the step."
+    ],
+    "quote": "two points and the distance between them",
+    "reply": "You zeroed right in on comparing the two points. The top part specifically tracks the vertical rise—the change in height—between them.",
+    "repair": null,
+    "missing": [
+     "It specifies the vertical change or difference in height specifically, rather than the straight-line distance between the points."
+    ],
+    "verdict": "partly",
+    "contrast": "If a curve goes straight horizontal between two points, how does the straight-line distance between them differ from the change in their outputs?",
+    "creditedMove": "Noticing during thinking that the points have heights f(x) and f(x + h).",
+    "misconception": "confusing vertical difference with total distance between two points"
+   }
+  },
+  {
+   "check": {
+    "gut": "think-so",
+    "answer": "It is mostly independant.",
+    "dontKnow": false,
+    "thinking": "Oh, got it. So, what you're saying is limit of this …(5s)… slope formula between two inputs a part is that then we split the exponent okay b^x * b^x Okay okay okay. Okay, pull out member. Okay. Separate the parts. Okay, okay, okay."
+   },
+   "hunch": {
+    "answer": "You've lost me here",
+    "prompt": "If you factor out b^x from the difference quotient for b^(x+h) - b^x, what expression stays tied to h?"
+   },
+   "stopKey": "exponential-rate-of-change",
+   "contrast": {
+    "fix": "Because the slope equals the height b^x multiplied by that fixed limit, multiplying the height by ten automatically multiplies the slope by ten. They are directly linked: taller means steeper by that exact same multiple.",
+    "answer": "Yeah, so I get it, but I don't quite understand the what will happen to the slope when the height V raised to X gets ten times taller. I don't understand. I mean I don't think I have intuition to understand this.",
+    "outcome": "held",
+    "question": "If b^x is factored right into the derivative formula as a multiplier, what happens to the slope when the height b^x gets ten times taller?"
+   },
+   "factSlug": "proportional-slope-factor",
+   "teaching": {
+    "fact": "The derivative of b^x equals b^x multiplied by the limit of (b^h - 1) / h as h approaches zero.",
+    "check": {
+     "vocab": [
+      "proportional",
+      "constant",
+      "multiple",
+      "scale",
+      "height",
+      "value"
+     ],
+     "question": "What does this formula tell you about how the slope of an exponential curve compares to the height of the curve at any point?"
+    },
+    "steps": [
+     {
+      "body": "The slope formula between two inputs h apart is [b^(x+h) - b^x] / h.",
+      "head": "Set up the slope"
+     },
+     {
+      "body": "Using exponent rules, b^(x+h) rewrites as b^x * b^h, giving [b^x * b^h - b^x] / h.",
+      "head": "Split the exponent"
+     },
+     {
+      "body": "Pull b^x out of the numerator to get b^x * [(b^h - 1) / h].",
+      "head": "Factor out b^x"
+     },
+     {
+      "body": "Because b^x has no h in it, it sits outside the limit, leaving b^x times the limit of (b^h - 1) / h.",
+      "head": "Separate the parts"
+     }
+    ],
+    "because": "Because b^(x+h) splits into b^x * b^h, you can pull b^x entirely out of the limit since it does not depend on h.",
+    "resolution": "Getting lost here makes total sense because exponent rules can feel messy when mixed into slope formulas."
+   },
+   "judgement": {
+    "held": [],
+    "quote": "mostly independant",
+    "reply": "The slope actually depends directly on the curve's height, scaled by that limit constant. Because b^x sits right out front as a multiplier, when the height doubles, the slope doubles too.",
+    "repair": null,
+    "missing": [
+     "The answer states that the slope is mostly independent of the height, rather than directly proportional to it."
+    ],
+    "verdict": "notquite",
+    "contrast": "If b^x is factored right into the derivative formula as a multiplier, what happens to the slope when the height b^x gets ten times taller?",
+    "creditedMove": "Recognizing that pulling b^x out separates the part depending on the curve's current value from the limit part.",
+    "misconception": "treating slope and curve value as unrelated"
+   }
+  },
+  {
+   "check": {
+    "gut": "think-so",
+    "answer": "it becomes 1",
+    "dontKnow": false,
+    "thinking": "What a cap prints to the rate-of-change? multiplier for an exponential curve When you pick the e instead of …(11s)… Maybe that exponential just becomes part of one."
+   },
+   "hunch": {
+    "answer": "There must be one which is equal to 1",
+    "prompt": "If base 2 gives a slope factor less than 1 and base 3 gives a factor greater than 1, what must happen at the special base between them?"
+   },
+   "stopKey": "natural-base-e",
+   "factSlug": "limit-definition-of-e",
+   "teaching": {
+    "fact": "The number e is defined specifically so that the limit of (e^h - 1) / h as h approaches zero equals 1.",
+    "check": {
+     "vocab": [
+      "one",
+      "multiplier",
+      "limit",
+      "factor",
+      "equals 1"
+     ],
+     "question": "What happens to the rate-of-change multiplier for an exponential curve when you pick the base e instead of 2 or 3?"
+    },
+    "steps": [
+     {
+      "body": "For base 2, the multiplier limit is about 0.693, while for base 3, it climbs above 1 to roughly 1.098.",
+      "head": "Compare the bases"
+     },
+     {
+      "body": "Between 2 and 3, there must be a base whose multiplier is neither too small nor too large.",
+      "head": "Pinpoint the balance"
+     },
+     {
+      "body": "Mathematicians chose to define the constant e as this exact base where the multiplier becomes 1.",
+      "head": "Name the constant"
+     }
+    ],
+    "because": "Because the slope factor increases continuously as the base grows, one specific number around 2.718 nails that factor to precisely 1.",
+    "resolution": "Looking right between base 2 and base 3, there is indeed one exact base where that slope factor lands right on 1."
+   },
+   "judgement": {
+    "held": [
+     "The answer states that the multiplier becomes 1 for base e."
+    ],
+    "quote": "it becomes 1",
+    "reply": "That lands it squarely. Choosing e fixes that exact multiplier to 1.",
+    "repair": null,
+    "missing": [],
+    "verdict": "it",
+    "contrast": null,
+    "creditedMove": "Connecting the hunch about landing on 1 to the multiplier when choosing base e.",
+    "misconception": null
+   }
+  },
+  {
+   "check": null,
+   "hunch": {
+    "answer": null,
+    "prompt": "What do you get when you multiply e^x by the slope factor of base e?"
+   },
+   "stopKey": "natural-base-e",
+   "factSlug": "derivative-of-e-to-the-x",
+   "teaching": null,
+   "judgement": null
+  }
+ ],
+ "moment": null,
+ "routes": [
+  {
+   "stops": [
+    {
+     "key": "definition-of-the-derivative",
+     "why": "We start here so you have the algebraic tool needed to inspect the slope of any curve.",
+     "role": "prerequisite",
+     "facts": [
+      {
+       "slug": "difference-quotient-limit",
+       "hunch": "If you want to find the exact slope at one point on a curve, what happens to the gap between two points as you slide them closer together?",
+       "premises": [],
+       "statement": "The derivative of f(x) is the limit of [f(x + h) - f(x)] / h as h shrinks toward zero."
+      }
+     ],
+     "label": "Definition of the Derivative",
+     "definition": "The derivative measures the instantaneous rate of change of a function as the step size approaches zero."
+    },
+    {
+     "key": "exponential-rate-of-change",
+     "why": "This reveals the unique property shared by all exponential curves before we zoom in on base e.",
+     "role": "core",
+     "facts": [
+      {
+       "slug": "proportional-slope-factor",
+       "hunch": "If you factor out b^x from the difference quotient for b^(x+h) - b^x, what expression stays tied to h?",
+       "premises": [
+        "difference-quotient-limit"
+       ],
+       "statement": "The derivative of b^x equals b^x multiplied by the limit of (b^h - 1) / h as h approaches zero."
+      }
+     ],
+     "label": "Rate of Exponential Growth",
+     "definition": "The derivative of any exponential function b^x is proportional to the function's current value."
+    },
+    {
+     "key": "natural-base-e",
+     "why": "This completes your goal by showing why e^x is its own derivative.",
+     "role": "core",
+     "facts": [
+      {
+       "slug": "limit-definition-of-e",
+       "hunch": "If base 2 gives a slope factor less than 1 and base 3 gives a factor greater than 1, what must happen at the special base between them?",
+       "premises": [
+        "proportional-slope-factor"
+       ],
+       "statement": "The number e is defined specifically so that the limit of (e^h - 1) / h as h approaches zero equals 1."
+      },
+      {
+       "slug": "derivative-of-e-to-the-x",
+       "hunch": "What do you get when you multiply e^x by the slope factor of base e?",
+       "premises": [
+        "limit-definition-of-e"
+       ],
+       "statement": "Because the scaling factor for base e is 1, the derivative of e^x is precisely 1 * e^x, which is e^x."
+      }
+     ],
+     "label": "The Natural Base e",
+     "definition": "The constant e is the unique base where the limiting slope factor equals exactly one."
+    }
+   ],
+   "version": 1
+  }
+ ],
+ "status": "lesson",
+ "dropped": [],
+ "confirmed": true,
+ "outcomeId": "out_38a8gcv7j3",
+ "stoppedFor": null,
+ "offerSettled": null,
+ "outcomeLabel": "Explain why the derivative of e^x is e^x"
+}

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { gut } from "@/lib/learning/schemas";
+import { gut, learnerControl } from "@/lib/learning/schemas";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
 import { admitAiSession, LearningError } from "@/lib/learning/service";
 import { acceptUntangleOffer, getUntangle } from "@/lib/learning/untangle-service";
@@ -25,7 +25,11 @@ const learnerEvent = z.discriminatedUnion("type", [
     dontKnow: z.boolean().optional(),
   }),
   z.object({ type: z.literal("contrast-answer"), text: z.string().max(4000) }),
+  /** Explain it differently, Show me an example, I'm lost, Move on anyway. */
+  z.object({ type: z.literal("control"), control: learnerControl }),
   z.object({ type: z.literal("dispute") }),
+  z.object({ type: z.literal("explain-goal"), text: z.string().max(8000) }),
+  z.object({ type: z.literal("goal-stop") }),
   z.object({ type: z.literal("settle-offer"), accepted: z.boolean() }),
   z.object({ type: z.literal("resume") }),
 ]);

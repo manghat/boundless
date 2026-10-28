@@ -179,23 +179,31 @@ export function currentItem(state: PracticeState): (PracticeItem & { phase: Item
 export type EligibleFact = Omit<PracticeFact, "recent"> & { metAt: string };
 
 /**
- * Broadly picks the Facts: those met after a gap first, then the ones with
- * the least evidence so far, the longest met first, spread across the chosen
- * concepts in turn.
+ * Broadly picks the Facts: those the learner model holds shaky first (left
+ * shaky in teaching, Move on anyway included, or missed since), then those
+ * met after a gap, then the ones with the least evidence so far, the longest
+ * met first, spread across the chosen concepts in turn within each tier.
  */
-export function pickFacts(eligible: EligibleFact[], evidence: { factId: string }[], now: Date, count = PROBLEM_COUNT): PracticeFact[] {
+export function pickFacts(eligible: EligibleFact[], evidence: { factId: string }[], now: Date, count = PROBLEM_COUNT, shaky: ReadonlySet<string> = new Set()): PracticeFact[] {
   const seen = new Map<string, number>();
   for (const e of evidence) seen.set(e.factId, (seen.get(e.factId) ?? 0) + 1);
   const recent = (f: EligibleFact) => now.getTime() - new Date(f.metAt).getTime() < RECENT_MS;
+  const steady = (f: EligibleFact) => Number(!shaky.has(f.id));
   const ranked = [...eligible].sort(
-    (a, b) => Number(recent(a)) - Number(recent(b)) || (seen.get(a.id) ?? 0) - (seen.get(b.id) ?? 0) || a.metAt.localeCompare(b.metAt) || a.id.localeCompare(b.id),
+    (a, b) =>
+      steady(a) - steady(b) ||
+      Number(recent(a)) - Number(recent(b)) ||
+      (seen.get(a.id) ?? 0) - (seen.get(b.id) ?? 0) ||
+      a.metAt.localeCompare(b.metAt) ||
+      a.id.localeCompare(b.id),
   );
   const picks: EligibleFact[] = [];
   const perConcept = new Map<string, number>();
   while (picks.length < count && ranked.length) {
-    // The best-ranked Fact from a concept with the fewest picks so far.
-    const fewest = Math.min(...ranked.map((f) => perConcept.get(f.conceptKey) ?? 0));
-    const i = ranked.findIndex((f) => (perConcept.get(f.conceptKey) ?? 0) === fewest);
+    // The best-ranked Fact from a concept with the fewest picks so far, within the best tier left.
+    const tier = ranked.filter((f) => steady(f) === steady(ranked[0]!));
+    const fewest = Math.min(...tier.map((f) => perConcept.get(f.conceptKey) ?? 0));
+    const i = ranked.findIndex((f) => steady(f) === steady(ranked[0]!) && (perConcept.get(f.conceptKey) ?? 0) === fewest);
     const [f] = ranked.splice(i, 1);
     picks.push(f!);
     perConcept.set(f!.conceptKey, fewest + 1);

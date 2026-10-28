@@ -2,15 +2,19 @@
  * Stores per-Fact due dates and Held Up, worked out by the learner map module
  * (`nextDue`, `firstDueDates`, `heldUpFrom` in ./learner-map-read). Practice
  * answers move due dates and may mark Held Up; a newly Demonstrated concept's
- * Facts get their first due date. Takes the database handle (or a
+ * Facts get their first due date; a Fact an Untangle leaves shaky comes back
+ * soon. Takes the database handle (or a
  * transaction) so it lands with the step that caused it.
  */
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { factDueDates, factEvidence, learnerFacts, progressStates } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { dueDatesAfter, firstDueDates, heldUpFrom, type DueAnswer, type FactDue } from "./learner-map-due";
+import { dueDatesAfter, firstDueDates, heldUpFrom, shakyDueDates, type DueAnswer, type FactDue } from "./learner-map-due";
 import { loadLearnerMapView, type MapDb } from "./learner-map-store";
-import type { MapRecordSource } from "./learner-map";
+import { isAnswer } from "./practice-store";
+import { taughtFactKey, type MapRecordSource } from "./learner-map";
+import { untangleFactModels } from "./learner-model";
+import type { UntangleState } from "./untangle";
 
 export async function loadDueDates(db: MapDb, learnerId: string, opts: { factIds?: string[]; dueBy?: Date } = {}): Promise<FactDue[]> {
   if (opts.factIds && !opts.factIds.length) return [];
@@ -56,7 +60,7 @@ export async function storeDueAfterPractice(db: MapDb, learnerId: string, sessio
     .select({ conceptId: learnerFacts.conceptId, cameToMindUnprompted: factEvidence.cameToMindUnprompted, at: factEvidence.createdAt })
     .from(factEvidence)
     .innerJoin(learnerFacts, eq(learnerFacts.id, factEvidence.factId))
-    .where(eq(factEvidence.learnerId, learnerId));
+    .where(and(eq(factEvidence.learnerId, learnerId), isAnswer));
   for (const p of demonstrated) {
     const held = heldUpFrom(
       p,
@@ -87,4 +91,18 @@ export async function storeFirstDueDates(db: MapDb, learnerId: string, conceptId
     .insert(factDueDates)
     .values(fresh.map((d) => ({ id: newId("due"), learnerId, factId: d.factId, round: d.round, dueAt: new Date(d.dueAt), source: { kind: "demonstrated" as const, evidenceId } })))
     .onConflictDoNothing({ target: [factDueDates.learnerId, factDueDates.factId] });
+}
+
+/**
+ * The Facts an Untangle's learner model holds shaky (a check that didn't
+ * land, or Move on anyway) come back a day on, unless already due sooner.
+ * Safe to run after every step: a Fact dated soon keeps its date.
+ */
+export async function storeUntangleShakyDue(db: MapDb, learnerId: string, state: UntangleState, at: Date) {
+  const shaky = [...untangleFactModels(state).values()].filter((m) => m.grasp === "shaky").map((m) => taughtFactKey(state.id, m.fact));
+  if (!shaky.length) return;
+  const facts = await db.select({ id: learnerFacts.id }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.key, shaky)));
+  const ids = facts.map((f) => f.id);
+  if (!ids.length) return;
+  await upsertDueDates(db, learnerId, shakyDueDates(ids, await loadDueDates(db, learnerId, { factIds: ids }), at), { kind: "untangle", untangleId: state.id });
 }

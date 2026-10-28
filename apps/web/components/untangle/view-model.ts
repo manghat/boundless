@@ -6,7 +6,7 @@ import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
 import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
-import { currentRoute, edgeQuestion, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import { anotherGo, currentRoute, edgeQuestion, goalInHand, isDetourStop, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 
 export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
@@ -53,17 +53,25 @@ export function untangleMap(state: UntangleState, region: RegionView): UntangleM
   return { nodes: [goal, ...rest, ...ghosts], edges: [...edges.values()], states, ghostIds: ghosts.map((g) => g.id), fadedIds: [...state.dropped] };
 }
 
-export type RailStop = { key: string; label: string; why: string; status: StopStatus; factsKept: string[] };
+/** `again`: the current stop is on another go at a Fact that hasn't landed yet. Never a count. `detour`: a foundation stop a detour put in. */
+export type RailStop = { key: string; label: string; why: string; status: StopStatus; factsKept: string[]; again: boolean; detour: boolean };
 
-/** The Route as a rail: where each stop stands and the Facts kept there. */
+/** The Route as a rail: where each stop stands and the Facts kept there, each once. */
 export function routeRail(state: UntangleState): RailStop[] {
-  return currentRoute(state).map((s) => ({
-    key: s.key,
-    label: s.label,
-    why: s.why,
-    status: stopStatus(state, s.key),
-    factsKept: state.steps.filter((st) => st.stopKey === s.key && st.judgement).flatMap((st) => s.facts.filter((f) => f.slug === st.factSlug).map((f) => f.statement)),
-  }));
+  const last = state.steps.length - 1;
+  return currentRoute(state).map((s) => {
+    const status = stopStatus(state, s.key);
+    const kept = new Set(state.steps.filter((st) => st.stopKey === s.key && st.judgement).map((st) => st.factSlug));
+    return {
+      key: s.key,
+      label: s.label,
+      why: s.why,
+      status,
+      factsKept: s.facts.filter((f) => kept.has(f.slug)).map((f) => f.statement),
+      again: status === "here" && anotherGo(state, last),
+      detour: isDetourStop(state, s.key),
+    };
+  });
 }
 
 const untangleHref = (state: Pick<UntangleState, "id" | "outcomeId">) => `/o/${state.outcomeId}/untangle/${state.id}`;
@@ -152,15 +160,24 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
       return "judging";
     case "dispute":
       return "reread";
+    case "explain-goal":
+      return "goal";
+    case "goal-stop":
+      return "moment";
+    case "control":
+      return event.control === "move-on" ? null : "reteach";
     case "resume": {
       if (state.status === "finding") return "edge";
       if (state.status === "planning") return "route";
       if (state.status === "closed") return "moment";
       if (state.steps.some((s) => s.dispute?.status === "asked")) return "reread";
+      const goal = goalInHand(state);
+      if (goal) return goal.answer === null ? null : "goal";
       const step = state.steps.at(-1);
       if (!step) return "teaching";
       const phase = phaseOf(step);
-      return phase === "teach" ? "teaching" : phase === "judging" || phase === "contrast-reading" ? "judging" : phase === "done" ? "moment" : null;
+      if (phase === "teach") return anotherGo(state, state.steps.length - 1) ? "reteach" : "teaching";
+      return phase === "judging" || phase === "contrast-reading" ? "judging" : phase === "done" ? "moment" : null;
     }
     default:
       return null;

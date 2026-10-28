@@ -5,8 +5,10 @@ import { newId } from "@/lib/id";
 import type { ProgressState } from "./schemas";
 import { loadLearnerMapView, storeAcceptance } from "./learner-map-store";
 import { acceptInRegion } from "./learner-map-read";
-import { offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
-import { readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { landedConceptKeys, loadUntangleFactModels } from "./learner-model-store";
+import { currentRoute, offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
+import { loadOpenRepairBeliefs, readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { storeUntangleShakyDue } from "./due-store";
 import { heldCold, type PracticeState } from "./practice";
 import { readPracticeRow } from "./practice-store";
 import { LearningError, recordEvent, getOutcome } from "./service";
@@ -76,9 +78,27 @@ export async function createUntangle(learnerId: string, outcomeId: string, opts:
 export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id" | "rev">, next: UntangleState, stores: UntangleStore[]) {
   await db.transaction(async (tx) => {
     await storeUntangleWrites(tx, learnerId, next, stores);
+    // Due dates move only when a step settles or is moved past: that is when evidence is written.
+    if (stores.some((s) => s.kind === "write-evidence")) await storeUntangleShakyDue(tx, learnerId, next, new Date());
     if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
     if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
   });
+}
+
+/** The beliefs of Repairs still open on these concepts, in any of the learner's outcomes: the Untangle's tutor sees them as open wrong ideas. */
+export async function openRepairBeliefs(learnerId: string, conceptKeys: string[]) {
+  return loadOpenRepairBeliefs(db, learnerId, conceptKeys);
+}
+
+/** The learner model from before this session for the Route's Facts, by slug: what the teaching policy starts from. */
+export async function priorFactModels(learnerId: string, state: UntangleState) {
+  const slugs = currentRoute(state).flatMap((s) => s.facts.map((f) => f.slug));
+  return loadUntangleFactModels(db, learnerId, state.id, slugs);
+}
+
+/** The concepts the learner model shows landed, in any outcome: a foundation detour onto one is skipped. */
+export async function landedConcepts(learnerId: string, conceptKeys: string[]) {
+  return landedConceptKeys(db, learnerId, conceptKeys);
 }
 
 /** Keep a typed draft for the step in hand, so a closed tab loses nothing. */
