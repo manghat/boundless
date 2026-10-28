@@ -407,3 +407,41 @@ describe("An Untangle after Straight to practice", () => {
     expect(currentStep(state)).toMatchObject({ stopKey: "queries-keys", phase: "hunch" });
   });
 });
+
+describe("Fact-checking the Route at planning", () => {
+  it("fixes a wrong Fact before the Route is shown, and teaches the checked statement", async () => {
+    const { calls } = structuredTutorWith({
+      factcheck: () => ({
+        corrections: [{ slug: "softmax-sums-to-one", problem: "They sum to one, not two.", statement: "Softmax weights add up to one, every time.", hunch: null }],
+      }),
+      judgement: () => judged("it"),
+    });
+    let { state } = await drive(fresh(), [{ type: "start" }]);
+    expect(calls.map((c) => c.name)).toEqual(["route", "factcheck"]);
+    const fact = state.routes.at(-1)!.stops[0]!.facts[1]!;
+    expect(fact).toMatchObject({ slug: "softmax-sums-to-one", statement: "Softmax weights add up to one, every time.", hunch: "How would you share them out?" });
+    ({ state } = await drive(state, [{ type: "confirm-route" }, { type: "hunch", text: "" }, answer(), { type: "hunch", text: "" }]));
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("Softmax weights add up to one, every time.");
+  });
+
+  it("drops a Fact it can't fix, with the stop if nothing is left and any premise on it", async () => {
+    structuredTutorWith({
+      factcheck: () => ({
+        corrections: [
+          { slug: "softmax-positive", problem: "Not as stated.", statement: null, hunch: null },
+          { slug: "query-key-score", problem: "Wrong.", statement: null, hunch: null },
+        ],
+      }),
+    });
+    const { state } = await drive(fresh(), [{ type: "start" }]);
+    expect(state.routes.at(-1)!.stops).toEqual([
+      { ...STOPS[0], facts: [{ ...STOPS[0]!.facts[1]!, premises: [] }] },
+    ]);
+  });
+
+  it("keeps the Route as planned when the check itself fails", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [{ type: "start" }]);
+    expect(state.routes.at(-1)?.stops).toEqual(STOPS);
+  });
+});

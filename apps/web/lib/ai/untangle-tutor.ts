@@ -2,15 +2,17 @@ import "server-only";
 import { generateText, Output } from "ai";
 import type { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
-import { untangleContrastPrompt, untangleEdgePrompt, untangleJudgePrompt, untangleMomentPrompt, untanglePlanPrompt, untangleRereadPrompt, untangleTeachPrompt } from "@/lib/ai/prompts";
+import { untangleContrastPrompt, untangleEdgePrompt, untangleFactCheckPrompt, untangleJudgePrompt, untangleMomentPrompt, untanglePlanPrompt, untangleRereadPrompt, untangleTeachPrompt } from "@/lib/ai/prompts";
 import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
-import { contrastRead, edgePlan, judgement, plannedRoute, teachableMoment, teaching } from "@/lib/learning/schemas";
+import { applyFactCheck } from "@/lib/learning/fact-check";
+import { contrastRead, edgePlan, factCheck, judgement, plannedRoute, teachableMoment, teaching } from "@/lib/learning/schemas";
 import type { UntangleTutor } from "@/lib/learning/untangle";
 
 /**
  * The model behind an Untangle: structured calls on the reason role. Each is
- * named (edge, route, teaching, judgement, contrast, reread, moment) and reported to `record`
- * so the route can meter it against the session.
+ * named (edge, route, factcheck, teaching, judgement, contrast, reread, moment) and reported to `record`
+ * so the route can meter it against the session. A planned Route is fact-checked in a
+ * second call before it is returned; if that check fails, the Route stands as planned.
  */
 export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}): UntangleTutor {
   async function call<T>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> {
@@ -25,7 +27,15 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
   }
   return {
     findEdge: async (ctx) => (await call("edge", edgePlan, untangleEdgePrompt(ctx))).parts,
-    planRoute: async (ctx) => (await call("route", plannedRoute, untanglePlanPrompt(ctx))).stops,
+    planRoute: async (ctx) => {
+      const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx));
+      try {
+        return applyFactCheck(stops, await call("factcheck", factCheck, untangleFactCheckPrompt(ctx.goal, stops)));
+      } catch (err) {
+        console.warn("Route fact-check failed; keeping the Route as planned", err);
+        return stops;
+      }
+    },
     teachStep: (ctx) => call("teaching", teaching, untangleTeachPrompt(ctx)),
     judge: (ctx) => call("judgement", judgement, untangleJudgePrompt(ctx)),
     readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
