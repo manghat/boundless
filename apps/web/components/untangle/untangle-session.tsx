@@ -353,14 +353,15 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
           const here = s.status === "here";
           const done = s.status === "taught" || s.status === "held" || s.status === "found";
           return (
-            <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.status === "off" && "opacity-45")}>
+            <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.detour && "pl-4", s.status === "off" && "opacity-45")}>
               {i < rail.length - 1 && <span aria-hidden className="absolute left-[9px] top-5 h-full w-px bg-rule" />}
+              {/* A step down sits indented off the rail, joined to it: dashed lines stay reserved for gaps. */}
+              {s.detour && <span aria-hidden className="absolute left-[9px] top-[11px] h-px w-[18px] bg-rule" />}
               <span
                 aria-hidden
                 className={cn(
                   "relative z-10 mt-0.5 grid size-[19px] shrink-0 place-items-center rounded-full border bg-paper",
                   here ? "border-living" : done ? "border-living/60" : "border-ink-faint/60",
-                  s.detour && "border-dashed",
                 )}
               >
                 <span className={cn("rounded-full", here ? "size-2.5 bg-living" : done ? "size-2 bg-living/60" : "size-1.5")} />
