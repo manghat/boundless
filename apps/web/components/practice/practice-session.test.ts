@@ -76,3 +76,33 @@ describe("The Practice Session stack", () => {
     expect(html).toContain("What this wrote");
   });
 });
+
+describe("The offer at a Practice Session's close", () => {
+  const closed = (patch: Partial<PracticeState>): PracticeState => ({
+    ...midway(),
+    status: "closed",
+    moment: { lean: "Softmax is a share-out.", start: "Next time, start from the shares." },
+    offer: {
+      demonstrated: [{ key: "softmax", label: "Softmax", path: "composition" }],
+      heldBack: [{ key: "queries-keys", label: "Queries & keys", beliefs: ["Keys are the answers"] }],
+      anotherPass: [{ key: "scaling", label: "Scaling", why: "confident" }],
+    },
+    ...patch,
+  });
+
+  it("offers Demonstrated, says what a wrong idea holds back without naming it, and asks about another pass", () => {
+    const html = render(closed({}));
+    expect(html).toContain("Call Softmax demonstrated?");
+    expect(html).toContain("Queries &amp; keys");
+    expect(html).toContain("wrong idea");
+    expect(html).not.toContain("Keys are the answers");
+    expect(html).toContain("Give Scaling another pass?");
+    expect(html).toContain("Not now");
+  });
+
+  it("says what moved once the learner has answered, and offers nothing more", () => {
+    const html = render(closed({ offerAnswer: { demonstrated: ["softmax"], anotherPass: [] } }));
+    expect(html).toContain("Softmax now shows as demonstrated");
+    expect(html).not.toContain("Not now");
+  });
+});

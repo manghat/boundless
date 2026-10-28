@@ -5,7 +5,7 @@ import { db, evidence } from "@/lib/db";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { progressState } from "@/lib/learning/schemas";
-import { followUpResult, repairableMisconceptions, reopenProposal } from "@/lib/learning/follow-ups";
+import { followUpResult } from "@/lib/learning/follow-ups";
 import { acceptProgress, getOpenFollowUp, getOutcome, LearningError, settleFollowUps, settleRepairs } from "@/lib/learning/service";
 import { applicableUpdates, normalizeAssessment } from "@/components/coach/assessment";
 
@@ -15,14 +15,14 @@ const body = z.object({
 
 /**
  * The learner accepts some (or none) of the proposed map updates. Only updates
- * the stored assessment actually proposed — and that move a node forward —
- * are applied, whatever the client sends. Accepting the read also settles
- * Repair Activities: its suspected misconceptions become repairs, and a
- * re-check that shows its node clears the repair it came from. Nodes it newly
- * demonstrates get a Follow-up Challenge. A follow-up's own read settles its
- * round: a node that held up records it and earns the next round; a move back
- * to engaged is the one backward step, and only when the read proposed it and
- * the learner chose it; anything else brings the same round back later.
+ * the stored assessment actually proposed, and that move a node forward, are
+ * applied, whatever the client sends. An Evidence Conversation is evidence,
+ * not a shortcut: it proposes engaged at most (see normalizeAssessment), and
+ * Demonstrated is offered only at a Practice Session's close. Accepting the
+ * read also settles Repair Activities: its suspected misconceptions become
+ * repairs, and a re-check that shows its node clears the repair it came from.
+ * A legacy Follow-up Challenge's read settles its round; Held Up and reopens
+ * now come from practice (Held Up automatically, another pass by choice).
  */
 export const POST = route(async (req: Request, ctx: { params: Promise<{ evidenceId: string }> }) => {
   const learner = await requireLearner();
@@ -40,22 +40,11 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ evidence
   const accepted = applicableUpdates(parsed.data.updates, assessment, outcome.progress);
 
   const open = source === "follow-up" ? await getOpenFollowUp(learner.id, outcome.id, row.challengeId) : null;
-  const reopen = open ? reopenProposal(open.nodeId, assessment) : null;
-  const reopenAccepted = Boolean(reopen && parsed.data.updates.some((u) => u.nodeId === reopen.nodeId && u.to === reopen.to));
-  const result = open ? followUpResult(open.nodeId, assessment, reopenAccepted) : null;
-  if (open && result === "reopened" && outcome.progress[open.nodeId]?.state === "demonstrated") {
-    accepted.push({ nodeId: open.nodeId, to: "engaged" });
-  }
+  const result = open ? followUpResult(open.nodeId, assessment, false) : null;
 
-  const progress = await acceptProgress(learner.id, evidenceId, accepted, open && result === "held-up" ? { nodeId: open.nodeId, round: open.round } : undefined);
+  const progress = await acceptProgress(learner.id, evidenceId, accepted);
   const repairs = assessment
-    ? await settleRepairs(learner.id, {
-        outcomeId: outcome.id,
-        evidenceId,
-        challengeId: row.challengeId,
-        source,
-        assessment: open && result ? { ...assessment, misconceptions: repairableMisconceptions(assessment.misconceptions, open.nodeId, result) } : assessment,
-      })
+    ? await settleRepairs(learner.id, { outcomeId: outcome.id, evidenceId, challengeId: row.challengeId, source, assessment })
     : null;
   const followUps = await settleFollowUps(learner.id, {
     outcomeId: outcome.id,

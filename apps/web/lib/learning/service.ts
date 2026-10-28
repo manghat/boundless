@@ -80,7 +80,8 @@ import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube
 import { offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
 import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { pickFacts, startPractice, type PracticeState, type PracticeStore } from "./practice";
-import { loadPracticeCandidates, savePracticeState, storePracticeWrites } from "./practice-store";
+import { loadBarEvidence, loadPracticeCandidates, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";
+import { closeOffer, conversationEvidence, type CloseConcept, type CloseOffer } from "./demonstrated";
 import { practiceEligible, practiceModes, worthRevisiting, type RevisitGroup } from "./learner-map-read";
 import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
 
@@ -743,10 +744,14 @@ export async function saveEvidence(
   learnerId: string,
   input: { id?: string; outcomeId: string; attachmentId: string | null; challengeId: string; challengeSource: ChallengeSource; messages: { role: "coach" | "learner"; text: string }[]; assessment: EvidenceAssessment },
 ) {
-  await getOutcome(learnerId, input.outcomeId);
+  const { region } = await getOutcome(learnerId, input.outcomeId);
   const { id: givenId, ...rest } = input;
   const id = givenId ?? newId("evd");
   await db.insert(evidence).values({ id, ...rest });
+  // The conversation is evidence: each met Fact of a concept it read gets an answer, like a practice answer.
+  const { met } = await regionMetFacts(db, learnerId, region);
+  const answers = conversationEvidence({ demonstrated: rest.assessment.demonstrated, misconceptions: rest.assessment.misconceptions }, met, new Date().toISOString());
+  await storeConversationEvidence(db, learnerId, { outcomeId: rest.outcomeId, evidenceId: id, answers });
   await recordEvent(learnerId, "EvidenceAssessed", { evidenceId: id, challengeId: rest.challengeId, challengeSource: rest.challengeSource, demonstrated: rest.assessment.demonstrated.length }, rest.outcomeId);
   return id;
 }
@@ -754,19 +759,13 @@ export async function saveEvidence(
 /**
  * The learner accepts some proposed map updates. Only their choice moves the
  * map: each sets that concept's current Progress State, learner-wide (so a
- * reopen lowers it). A Follow-up Challenge whose node held up also records
- * the round it held. Returns the region's progress once accepted.
+ * reopen lowers it). Returns the region's progress once accepted.
  */
-export async function acceptProgress(
-  learnerId: string,
-  evidenceId: string,
-  updates: { nodeId: string; to: ProgressState }[],
-  heldUp?: { nodeId: string; round: number },
-) {
+export async function acceptProgress(learnerId: string, evidenceId: string, updates: { nodeId: string; to: ProgressState }[]) {
   const ev = await db.query.evidence.findFirst({ where: eq(evidence.id, evidenceId) });
   if (!ev) throw new LearningError("Evidence not found", 404);
   const outcome = await getOutcome(learnerId, ev.outcomeId);
-  const write = acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId, at: new Date().toISOString(), updates, heldUp });
+  const write = acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId, at: new Date().toISOString(), updates });
   await db.transaction(async (tx) => {
     await storeAcceptance(tx, learnerId, outcome.id, write);
     await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
@@ -978,15 +977,98 @@ export async function createPractice(learnerId: string, outcomeId: string, conce
   return row!;
 }
 
-/** Store one step: the evidence it wrote and the next state. 409 if another tab moved it first. */
-export async function savePractice(learnerId: string, row: Pick<PracticeRow, "id" | "rev">, next: PracticeState, stores: PracticeStore[]) {
+/**
+ * Store one step: the evidence it wrote and the next state. 409 if another
+ * tab moved it first. The step that closes the session also works out the
+ * close's offer (the Demonstrated bar, "another pass?") from everything
+ * stored so far, and records it. Returns the state as stored.
+ */
+export async function savePractice(learnerId: string, row: Pick<PracticeRow, "id" | "rev">, next: PracticeState, stores: PracticeStore[]): Promise<PracticeState> {
+  const closing = next.status === "closed" && next.offer === undefined;
+  const outcome = closing ? await getOutcome(learnerId, next.outcomeId) : null;
+  let saved = next;
   await db.transaction(async (tx) => {
     await storePracticeWrites(tx, learnerId, next, stores);
     // Each answer moves its Fact's due date, and may mark its concept Held Up.
     const at = new Date().toISOString();
     await storeDueAfterPractice(tx, learnerId, next.id, stores.map(({ evidence: e }) => ({ factId: e.factId, cameToMindUnprompted: e.cameToMindUnprompted, recent: e.recent, at })));
-    if (!(await savePracticeState(tx, learnerId, row, next))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
+    if (outcome) saved = { ...next, offer: await practiceCloseOffer(tx, learnerId, outcome, next) };
+    if (!(await savePracticeState(tx, learnerId, row, saved))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
   });
+  if (saved.offer) await recordEvent(learnerId, "PracticeOfferMade", { practiceId: saved.id, ...saved.offer }, saved.outcomeId);
+  return saved;
+}
+
+/** Every Fact the learner has met on the region's concepts (a Fact with a due date counts as met). */
+async function regionMetFacts(dbx: MapDb, learnerId: string, region: OutcomeRegion) {
+  const candidates = await loadPracticeCandidates(dbx, learnerId);
+  const view = await loadLearnerMapView(dbx, learnerId);
+  const dated = await loadDueDates(dbx, learnerId);
+  const datedIds = new Set(dated.map((d) => d.factId));
+  const alsoMet = Object.fromEntries(candidates.facts.filter((f) => datedIds.has(f.id)).map((f) => [f.id, new Date(f.createdAt).toISOString()]));
+  return { met: practiceEligible(region, [], candidates.facts, candidates.marks, view.aliasOf, alsoMet), view };
+}
+
+/** What the Demonstrated bar reads of each concept a closing session touched, and the offer it makes. */
+async function practiceCloseOffer(tx: MapDb, learnerId: string, outcome: RegionalOutcome, state: PracticeState): Promise<CloseOffer | null> {
+  const { region } = outcome;
+  const { met, view } = await regionMetFacts(tx, learnerId, region);
+  const evidence = await loadBarEvidence(tx, learnerId);
+  const open = await tx.select({ nodeId: repairs.nodeId, belief: repairs.belief }).from(repairs).where(and(eq(repairs.outcomeId, outcome.id), eq(repairs.status, "open")));
+  const canonical = (id: string) => view.aliasOf?.[id] ?? id;
+  const label = new Map(region.nodes.map((n) => [n.id, n.label]));
+  const keys = [...new Set(state.facts.flatMap((f) => [f, ...(f.with ?? [])]).map((f) => f.conceptKey))];
+  const concepts = keys.flatMap((key): CloseConcept[] => {
+    const conceptId = region.conceptIds[key];
+    if (!conceptId) return [];
+    const progress = region.progress[key];
+    return [
+      {
+        key,
+        label: label.get(key) ?? key,
+        state: progress?.state ?? "not-yet",
+        stateSince: progress?.updatedAt ?? new Date(0).toISOString(),
+        metFactIds: met.filter((f) => f.conceptKey === key).map((f) => f.id),
+        evidence: evidence.filter((e) => canonical(e.conceptId) === canonical(conceptId)),
+        openWrongIdeas: open.filter((r) => r.nodeId === key).map((r) => r.belief),
+      },
+    ];
+  });
+  return closeOffer(state.id, concepts);
+}
+
+/**
+ * The learner answers the close's offer: Demonstrated on the concepts they
+ * take it for, and another pass (back to engaged) on the ones they choose to
+ * reopen. Only what the offer held, and only a real move, is applied. The
+ * path that earned each Demonstrated and every reopen are recorded.
+ */
+export async function answerPracticeOffer(learnerId: string, practiceId: string, choice: { demonstrated: string[]; anotherPass: string[] }): Promise<PracticeState> {
+  const row = await getPractice(learnerId, practiceId);
+  const state = row.state;
+  if (state.status !== "closed" || !state.offer) throw new LearningError("There's nothing to decide on this practice.", 400);
+  if (state.offerAnswer) throw new LearningError("You've already decided on this one.", 409);
+  const outcome = await getOutcome(learnerId, state.outcomeId);
+  const now = (k: string) => outcome.region.progress[k]?.state ?? "not-yet";
+  const demonstrated = state.offer.demonstrated.filter((o) => choice.demonstrated.includes(o.key) && now(o.key) !== "demonstrated");
+  const reopened = state.offer.anotherPass.filter((o) => choice.anotherPass.includes(o.key) && now(o.key) === "demonstrated");
+  const updates = [...demonstrated.map((o) => ({ nodeId: o.key, to: "demonstrated" as const })), ...reopened.map((o) => ({ nodeId: o.key, to: "engaged" as const }))];
+  const at = new Date();
+  const write = updates.length ? acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId: state.id, at: at.toISOString(), updates }) : null;
+  const answered: PracticeState = { ...state, offerAnswer: { demonstrated: demonstrated.map((o) => o.key), anotherPass: reopened.map((o) => o.key) } };
+  await db.transaction(async (tx) => {
+    if (write) {
+      await storeAcceptance(tx, learnerId, outcome.id, write);
+      await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
+    }
+    if (!(await savePracticeState(tx, learnerId, row, answered))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
+  });
+  const conceptIds = demonstrated.flatMap((o) => (outcome.region.conceptIds[o.key] ? [outcome.region.conceptIds[o.key]!] : []));
+  if (conceptIds.length) await storeFirstDueDates(db, learnerId, conceptIds, at, state.id);
+  for (const o of demonstrated) await recordEvent(learnerId, "DemonstratedAccepted", { practiceId, conceptKey: o.key, path: o.path }, outcome.id);
+  for (const o of reopened) await recordEvent(learnerId, "ConceptReopened", { practiceId, conceptKey: o.key, why: o.why }, outcome.id);
+  await recordEvent(learnerId, "PracticeOfferAnswered", { practiceId, offered: state.offer, chosen: answered.offerAnswer }, outcome.id);
+  return answered;
 }
 
 // ---------------------------------------------------------------------------
