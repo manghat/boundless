@@ -194,6 +194,7 @@ function MapTile({ map, className, highlight }: { map: ReturnType<typeof untangl
   return (
     <LivingMap
       fill
+      fit
       details={false}
       legend={false}
       nodes={map.nodes}
@@ -317,7 +318,7 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
           );
         })}
       </ol>
-      <div className="mt-6 h-44 overflow-hidden rounded-[var(--radius-card)] border border-rule-soft">
+      <div className="mt-6 h-56 overflow-hidden rounded-[var(--radius-card)] border border-rule-soft">
         <MapTile map={map} className="h-full w-full" highlight={current ? [current] : []} />
       </div>
       <p className="mt-1 text-caption text-ink-faint">Your map, keeping pace.</p>

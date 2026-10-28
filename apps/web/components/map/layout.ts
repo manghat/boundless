@@ -454,3 +454,37 @@ function cmp(a: string, b: string) {
 function dirSign(n: number) {
   return n >= 0 ? 1 : -1;
 }
+
+export type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * The box the drawing actually needs: every node and its caption, plus
+ * padding (and a little slack on caption widths, which are estimated).
+ */
+export function contentBounds(layout: Layout, pad = 14): Box {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const n of layout.nodes.values()) {
+    const hw = Math.max(n.r, (n.labelW * 1.12) / 2);
+    x0 = Math.min(x0, n.x - hw);
+    x1 = Math.max(x1, n.x + hw);
+    y0 = Math.min(y0, n.y - n.r);
+    y1 = Math.max(y1, n.y + n.r + (n.labelH ? 7 + n.labelH : 0));
+  }
+  if (!Number.isFinite(x0)) return { x: 0, y: 0, width: layout.width, height: layout.height };
+  return { x: x0 - pad, y: y0 - pad, width: x1 - x0 + pad * 2, height: y1 - y0 + pad * 2 };
+}
+
+/**
+ * A viewBox that shows all of `content` inside a `boxW`×`boxH` element,
+ * centred, in the box's own aspect ratio. It zooms out as far as it must and
+ * never zooms in, so a sparse map keeps its natural size.
+ */
+export function fitViewBox(content: Box, boxW: number, boxH: number): Box {
+  const scale = Math.min(boxW / content.width, boxH / content.height, 1);
+  const width = boxW / scale;
+  const height = boxH / scale;
+  return { x: content.x + content.width / 2 - width / 2, y: content.y + content.height / 2 - height / 2, width, height };
+}
