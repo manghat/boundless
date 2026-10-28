@@ -5,8 +5,8 @@
  * account's copy wins and the guest's references follow it; the guest's
  * duplicates go when the guest is deleted.
  */
-import { and, eq, notInArray, sql } from "drizzle-orm";
-import { conceptLedger, followUps, learningEvents, outcomes, resources, untangles } from "@/lib/db/schema";
+import { and, eq, notExists, notInArray, sql } from "drizzle-orm";
+import { conceptLedger, followUps, learningEvents, mapViewPreferences, outcomes, resources, untangles } from "@/lib/db/schema";
 import type { MapDb } from "./learner-map-store";
 
 export async function reparentGuest(db: MapDb, from: string, to: string) {
@@ -28,6 +28,11 @@ export async function reparentGuest(db: MapDb, from: string, to: string) {
         ),
       );
     await reparentLearnerMap(tx, from, to);
+    // The guest's whole-map view comes along unless the account already chose its own.
+    await tx
+      .update(mapViewPreferences)
+      .set({ learnerId: to })
+      .where(and(eq(mapViewPreferences.learnerId, from), notExists(tx.select({ id: mapViewPreferences.learnerId }).from(mapViewPreferences).where(eq(mapViewPreferences.learnerId, to)))));
   });
 }
 

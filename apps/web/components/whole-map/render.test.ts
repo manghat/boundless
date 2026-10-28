@@ -7,6 +7,9 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 
 const { WholeMapView } = await import("./whole-map-view");
 const { WholeMapGlimpse } = await import("./whole-map-glimpse");
+const { ConceptHoverCard } = await import("./hover-card");
+const { DEFAULT_MAP_VIEW } = await import("@/lib/learning/map-view");
+const { outcomeHues } = await import("./hues");
 
 function snapshot(): WholeMapSnapshot {
   const c = (key: string, label: string) => ({ id: `con_${key}`, key, label, definition: null, source: { kind: "migration" as const, outcomeId: "out_calc", nodeId: key } });
@@ -74,5 +77,75 @@ describe("WholeMapGlimpse: the Desk's miniature of the lens", () => {
 
   it("is absent before there is anything on the map", () => {
     expect(renderToString(createElement(WholeMapGlimpse, { whole: empty }))).toBe("");
+  });
+
+  it("shows the learner's lens in miniature", () => {
+    const html = renderToString(createElement(WholeMapGlimpse, { whole: wholeMapOf(snapshot()), lens: "threads" }));
+    expect(html).toContain("Through Threads");
+    expect(html).toContain('href="/map"');
+  });
+});
+
+const view = (lens: "pillars" | "petals" | "threads", settings: Partial<typeof DEFAULT_MAP_VIEW.settings> = {}) => ({ lens, settings: { ...DEFAULT_MAP_VIEW.settings, ...settings } });
+const count = (html: string, needle: string) => html.split(needle).length - 1;
+
+describe("WholeMapView: three lenses, switched inside the map", () => {
+  it("offers Pillars, Petals and Threads, opening on Pillars", () => {
+    const html = renderToString(createElement(WholeMapView, { whole: wholeMapOf(snapshot()) }));
+    for (const lens of ["Pillars", "Petals", "Threads"]) expect(html).toContain(`>${lens}<`);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Pillars</);
+  });
+
+  it("opens on the lens the learner chose last time", () => {
+    const html = renderToString(createElement(WholeMapView, { whole: wholeMapOf(snapshot()), initialView: view("petals") }));
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Petals</);
+    expect(html).toContain("the nearer the centre it sits");
+  });
+
+  it("draws a shared idea once in every lane it belongs to through Threads", () => {
+    const html = renderToString(createElement(WholeMapView, { whole: wholeMapOf(snapshot()), initialView: view("threads") }));
+    expect(count(html, 'aria-label="Chain rule.')).toBe(2);
+    expect(count(html, 'aria-label="Derivative.')).toBe(1);
+  });
+});
+
+describe("WholeMapView: the tuning drawer changes only the view", () => {
+  it("opens with every filter and display setting, and says it never touches the map", () => {
+    const html = renderToString(createElement(WholeMapView, { whole: wholeMapOf(snapshot()), initialDrawerOpen: true }));
+    for (const text of ["Filters", "How far you’ve got", "How sure Broadly is", "Idea labels", "Size ideas by how many Facts they hold", "Links across outcomes", "Forces", "Spacing", "Link pull", "Depth around an idea"])
+      expect(html).toContain(text);
+    expect(html).toContain("Only changes how the map is drawn");
+    expect(html).toMatch(/Showing <b[^>]*>3<\/b> of 3 ideas/);
+  });
+
+  it("hides what the drawer filters out, keeping ideas a visible outcome still holds", () => {
+    const html = renderToString(
+      createElement(WholeMapView, { whole: wholeMapOf(snapshot()), initialDrawerOpen: true, initialView: view("pillars", { hiddenOutcomes: ["out_calc"] }) }),
+    );
+    expect(html).toMatch(/Showing <b[^>]*>2<\/b> of 3 ideas/);
+    expect(html).not.toContain('aria-label="Derivative.');
+    expect(html).toContain('aria-label="Chain rule.');
+  });
+
+  it("only tunes forces on Pillars, the lens laid out by them", () => {
+    const html = renderToString(createElement(WholeMapView, { whole: wholeMapOf(snapshot()), initialDrawerOpen: true, initialView: view("threads") }));
+    expect(html).toContain("Only Pillars is laid out by forces");
+  });
+});
+
+describe("ConceptHoverCard: a peek at an idea without leaving the view", () => {
+  it("names the idea, how far the learner has got, how sure Broadly is, its outcomes and its Facts", () => {
+    const whole = wholeMapOf(snapshot());
+    const concept = whole.concepts.find((c) => c.id === "con_chain")!;
+    const html = renderToString(createElement(ConceptHoverCard, { concept, whole, hues: outcomeHues(whole.outcomes), at: { x: 100, y: 100 }, box: { w: 960, h: 620 } }));
+    expect(html).toContain('role="tooltip"');
+    expect(html).toContain("Chain rule");
+    expect(html).toContain("Not yet");
+    expect(html).toContain("foggy");
+    expect(html).toContain("Differentiate composite functions");
+    expect(html).toContain("Explain how neural networks learn");
+    expect(html).toContain("2 Facts");
+    expect(html).toContain("Stands on 1 step");
+    expect(html).not.toMatch(/score|streak|grade|percent/i);
   });
 });

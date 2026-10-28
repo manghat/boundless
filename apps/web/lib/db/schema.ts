@@ -21,6 +21,8 @@ import type {
   FollowUpStatus,
   LedgerState,
   MapEdge,
+  MapLens,
+  MapViewSettings,
   MapNode,
   MapProgress,
   OutcomeCandidate,
@@ -672,6 +674,21 @@ export const factEvidence = broadly.table(
   },
   (t) => [index("fact_evidence_learner_fact").on(t.learnerId, t.factId), index("fact_evidence_session").on(t.sessionId)],
 );
+
+/**
+ * How the learner likes to look at their whole map: the lens and the tuning
+ * drawer. A view preference, one row per learner; it never touches map data.
+ * Read through `readMapView`, so a stale shape falls back to defaults.
+ */
+export const mapViewPreferences = broadly.table("map_view_preferences", {
+  learnerId: text("learner_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lens: text("lens").$type<MapLens>().notNull().default("pillars"),
+  settings: jsonb("settings").$type<MapViewSettings>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 export type Resource = typeof resources.$inferSelect;
 export type Outcome = typeof outcomes.$inferSelect;
