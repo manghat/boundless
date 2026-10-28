@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { Wordmark } from "@/components/ui/brand";
 import { thumbnailFor } from "@/components/desk/format";
 import { AppHeader } from "./app-header";
+import { FocusSidebar } from "./focus-sidebar";
 import { MobileNav } from "./mobile-nav";
 import { loadNav } from "./nav-data";
 
@@ -14,16 +15,21 @@ export type ShellActive = { kind: "desk" } | { kind: "map" } | { kind: "outcome"
  * The app frame: a quiet sidebar holding your maps and recent reads, a slim
  * top bar for where you are, and the page beside them. Pages that want to
  * feel like a tool (Workspace, Reading Room) fill the remaining height.
+ * Focus pages (an Untangle, a Practice Session) fold the sidebar to a slim
+ * rail, with a toggle to bring it back.
  */
 export async function AppShell({
   learner,
   active,
   bar,
+  focus = false,
   children,
 }: {
   learner: Learner;
   active: ShellActive;
   bar?: React.ReactNode;
+  /** A page to learn on: the sidebar starts folded. */
+  focus?: boolean;
   children: React.ReactNode;
 }) {
   const { outcomes, resources } = await loadNav(learner.id);
@@ -111,19 +117,23 @@ export async function AppShell({
   );
 
   return (
-    <div className="lg:pl-56">
-      <aside
-        aria-label="Your library"
-        className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-rule-soft bg-paper-sunk/50 lg:flex"
-      >
-        <div className="flex h-12 shrink-0 items-center px-4">
-          <Wordmark />
-        </div>
+    <div className={focus ? "lg:pl-12" : "lg:pl-56"}>
+      {focus ? (
+        <FocusSidebar>{nav}</FocusSidebar>
+      ) : (
+        <aside
+          aria-label="Your library"
+          className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-rule-soft bg-paper-sunk/50 lg:flex"
+        >
+          <div className="flex h-12 shrink-0 items-center px-4">
+            <Wordmark />
+          </div>
 
-        {nav}
-      </aside>
+          {nav}
+        </aside>
+      )}
 
-      <AppHeader learner={learner} withSidebar menu={<MobileNav>{nav}</MobileNav>}>
+      <AppHeader learner={learner} withSidebar={!focus} menu={<MobileNav>{nav}</MobileNav>}>
         {bar}
       </AppHeader>
       {children}
