@@ -539,6 +539,8 @@ export function untangleJudgePrompt(ctx: UntangleContext) {
 
 Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
 
+Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
+
 ${untangleSession(ctx)}
 
 ${untangleCurrent(ctx)}`;

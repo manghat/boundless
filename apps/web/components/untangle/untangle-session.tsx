@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { LivingMap } from "@/components/map/living-map";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
 import { currentRoute, offerAtClose, phaseOf, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
 import { routeRail, untangleMap, type RegionView } from "./view-model";
+import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
+import { joinSpoken } from "@/lib/learning/speaking";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
@@ -315,61 +317,13 @@ function TeachingView({ step }: { step: UntangleStep }) {
 
 function CheckView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
   const phase = phaseOf(step);
-  const [answer, setAnswer] = useState("");
-  const [thinking, setThinking] = useState("");
-  const [gut, setGut] = useState<Gut | null>(null);
-  const submit = () => answer.trim().length > 1 && send({ type: "answer", answer, thinking, gut });
   const j = step.judgement;
   return (
     <div>
       <p className="eyebrow">Check · in your words</p>
       <p className="display mt-1 text-lead">{step.teaching!.check.question}</p>
       {phase === "check" && live ? (
-        <div className="mt-3 space-y-4">
-          <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(submit)} rows={3} placeholder="A sentence or two." className={field} />
-          <div>
-            <label className="eyebrow" htmlFor={`thinking-${step.factSlug}`}>
-              Thinking out loud <span className="normal-case tracking-normal text-ink-faint">· optional</span>
-            </label>
-            <textarea
-              id={`thinking-${step.factSlug}`}
-              value={thinking}
-              onChange={(e) => setThinking(e.target.value)}
-              onKeyDown={onEnter(submit)}
-              rows={2}
-              placeholder="How you got there, however rough."
-              className={cn(field, "mt-1")}
-            />
-          </div>
-          <fieldset>
-            <legend className="eyebrow">
-              Gut check <span className="normal-case tracking-normal text-ink-faint">· optional</span>
-            </legend>
-            <div className="mt-1 flex gap-2" role="radiogroup">
-              {GUTS.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={gut === g.id}
-                  onClick={() => setGut(gut === g.id ? null : g.id)}
-                  className={cn("rounded-full border px-3 py-1 text-small transition-colors", gut === g.id ? "border-ink bg-paper-sunk text-ink" : "border-rule text-ink-soft hover:border-ink-faint")}
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button size="lg" disabled={busy || answer.trim().length < 2} onClick={submit}>
-              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-              Submit
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => send({ type: "answer", answer: "", thinking, gut: null, dontKnow: true })}>
-              I don&apos;t know
-            </Button>
-          </div>
-        </div>
+        <CheckForm state={state} step={step} busy={busy} send={send} />
       ) : (
         step.check &&
         !step.check.dontKnow && (
@@ -399,6 +353,96 @@ function CheckView({ state, step, live, busy, send }: { state: UntangleState; st
           {step.check?.gut && <p className="font-mono text-caption text-ink-faint">gut check: {step.check.gut.replace("-", " ")}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The live check: the answer, the thinking box (spoken by default, always
+ * editable) and the gut check. Listening starts with this section and is filed
+ * when the learner moves on.
+ */
+function CheckForm({ state, step, busy, send }: { state: UntangleState; step: UntangleStep; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [answer, setAnswer] = useState("");
+  const [thinking, setThinkingState] = useState("");
+  const [gut, setGut] = useState<Gut | null>(null);
+  // The box as it stands, so moving on files what the last spoken words added.
+  const latest = useRef("");
+  const setThinking = (t: string) => {
+    latest.current = t;
+    setThinkingState(t);
+  };
+  const stop = currentRoute(state).find((s) => s.key === step.stopKey);
+  const terms = [step.teaching!.check.question, step.teaching!.fact, stop?.label ?? "", state.outcomeLabel];
+  const voice = useThinkingOutLoud({ terms, onPhrase: (text, pauseMs) => setThinking(joinSpoken(latest.current, text, pauseMs)) });
+  const submit = async () => {
+    if (answer.trim().length < 2) return;
+    await voice.stop();
+    send({ type: "answer", answer, thinking: latest.current, gut });
+  };
+  const dontKnow = async () => {
+    await voice.stop();
+    send({ type: "answer", answer: "", thinking: latest.current, gut: null, dontKnow: true });
+  };
+  const moving = busy || voice.status === "transcribing";
+  return (
+    <div className="mt-3 space-y-4">
+      <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(() => void submit())} rows={3} placeholder="A sentence or two." className={field} />
+      <ThinkingBox id={`thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => void submit()} />
+      <fieldset>
+        <legend className="eyebrow">
+          Gut check <span className="normal-case tracking-normal text-ink-faint">· optional</span>
+        </legend>
+        <div className="mt-1 flex gap-2" role="radiogroup">
+          {GUTS.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              role="radio"
+              aria-checked={gut === g.id}
+              onClick={() => setGut(gut === g.id ? null : g.id)}
+              className={cn("rounded-full border px-3 py-1 text-small transition-colors", gut === g.id ? "border-ink bg-paper-sunk text-ink" : "border-rule text-ink-soft hover:border-ink-faint")}
+            >
+              {g.label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="lg" disabled={moving || answer.trim().length < 2} onClick={() => void submit()}>
+          {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          Submit
+        </Button>
+        <Button variant="ghost" disabled={moving} onClick={() => void dontKnow()}>
+          I don&apos;t know
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The thinking box: spoken words land here as they're heard, and it stays editable throughout. */
+function ThinkingBox({ id, voice, value, onChange, onEnter: go }: { id: string; voice: ReturnType<typeof useThinkingOutLoud>; value: string; onChange: (t: string) => void; onEnter: () => void }) {
+  return (
+    <div>
+      <label className="eyebrow" htmlFor={id}>
+        Thinking out loud <span className="normal-case tracking-normal text-ink-faint">· optional</span>
+      </label>
+      <textarea
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onEnter(go)}
+        rows={3}
+        placeholder="Talk it through, however rough. Or type it."
+        className={cn(field, "mt-1")}
+      />
+      {voice.interim && (
+        <p className="mt-1 text-small italic text-ink-faint" aria-live="polite">
+          {voice.interim}
+        </p>
+      )}
+      <ListeningControl voice={voice} />
     </div>
   );
 }
