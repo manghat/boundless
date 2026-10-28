@@ -109,6 +109,25 @@ describe("stored session state, read back", () => {
     expect(readUntangleState(old)).toEqual(old);
   });
 
+  it("a state past the model's size limits still loads: stored state isn't held to what the model may write", () => {
+    const fact = (n: number) => ({ slug: `f${n}`, statement: "s", premises: [], hunch: "h" });
+    const wideStop = { ...stop, facts: [1, 2, 3, 4].map(fact) };
+    const fivePlusSteps = [1, 2, 3, 4, 5].map((n) => ({ head: `h${n}`, body: "b" }));
+    const wide: UntangleState = {
+      ...untangle,
+      edge: { ...untangle.edge!, parts: [{ ...untangle.edge!.parts![0]!, questions: [1, 2, 3].map((n) => ({ factSlug: `e${n}`, fact: "f", question: "q", options: ["a", "b", "c", "d", "e"], answer: 0 })) }] },
+      routes: [{ version: 1, stops: [wideStop] }],
+      steps: [{ ...untangle.steps[0]!, teaching: { ...untangle.steps[0]!.teaching!, steps: fivePlusSteps } }],
+    };
+    expect(readUntangleState(JSON.parse(JSON.stringify(wide)))).toEqual(wide);
+    const widePractice: PracticeState = {
+      ...practice,
+      plan: [wideStop],
+      items: [{ ...practice.items[0]!, problem: { question: "q", hints: ["a", "b", "c", "d"] } }, { ...practice.items[0]!, problem: { question: "q", hints: ["a"] } }],
+    };
+    expect(readPracticeState(JSON.parse(JSON.stringify(widePractice)))).toEqual(widePractice);
+  });
+
   it("refuses a state that isn't one", () => {
     expect(() => readPracticeState({ id: "prc_1" })).toThrow();
     expect(() => readUntangleState({ ...untangle, status: "somewhere" })).toThrow();
