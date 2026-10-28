@@ -26,6 +26,13 @@ export const models = {
   find: google(MODEL_IDS.find),
 };
 
+/**
+ * Embeds concepts for Same Idea checks (background, never on the learner's
+ * path). Changing it means re-embedding every concept: spaces don't mix.
+ */
+export const EMBEDDING_MODEL_ID = process.env.BROADLY_MODEL_EMBED ?? "gemini-embedding-2";
+export const embeddingModel = google.embedding(EMBEDDING_MODEL_ID);
+
 /** Gemini's Google Search grounding. The tool must be registered as `google_search`. */
 export const searchTools = { google_search: google.tools.googleSearch({}) };
 

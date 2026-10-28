@@ -1,6 +1,6 @@
 import "server-only";
-import type { LanguageModel, ToolSet } from "ai";
-import { MODEL_IDS, models, searchTools } from "@/lib/ai/models";
+import type { EmbeddingModel, LanguageModel, ToolSet } from "ai";
+import { EMBEDDING_MODEL_ID, MODEL_IDS, embeddingModel, models, searchTools } from "@/lib/ai/models";
 
 export type TutorRole = keyof typeof MODEL_IDS;
 
@@ -15,12 +15,18 @@ export type Tutor = {
   modelId(role: TutorRole): string;
   /** Web search grounding the finder can call. */
   searchTools: ToolSet;
+  /** Embeds ideas for Same Idea checks. */
+  embedding: EmbeddingModel;
+  /** The embedding model id, stored with each embedding so a model change re-embeds. */
+  embeddingId: string;
 };
 
 const gemini: Tutor = {
   model: (role) => models[role],
   modelId: (role) => MODEL_IDS[role],
   searchTools,
+  embedding: embeddingModel,
+  embeddingId: EMBEDDING_MODEL_ID,
 };
 
 let override: Tutor | null = null;

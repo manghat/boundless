@@ -1,4 +1,4 @@
-import { MockLanguageModelV4, convertArrayToReadableStream } from "ai/test";
+import { MockEmbeddingModelV4, MockLanguageModelV4, convertArrayToReadableStream } from "ai/test";
 import { setTutor, type Tutor } from "@/lib/ai/tutor";
 
 /**
@@ -14,15 +14,34 @@ const usage = {
 };
 const stop = { unified: "stop" as const, raw: "stop" };
 
-/** Install a tutor whose every role is the given mock model. Pass null to restore Gemini. */
-export function useTestTutor(model: MockLanguageModelV4 | null): Tutor | null {
+/**
+ * Install a tutor whose every role is the given mock model, and whose
+ * embedder is the given mock (or one that fails if called). Pass null to
+ * restore Gemini.
+ */
+export function useTestTutor(model: MockLanguageModelV4 | null, embedding: MockEmbeddingModelV4 = new MockEmbeddingModelV4()): Tutor | null {
   if (!model) {
     setTutor(null);
     return null;
   }
-  const t: Tutor = { model: () => model, modelId: () => model.modelId, searchTools: {} };
+  const t: Tutor = { model: () => model, modelId: () => model.modelId, searchTools: {}, embedding, embeddingId: embedding.modelId };
   setTutor(t);
   return t;
+}
+
+/**
+ * A mock embedder that embeds each text with `vectorFor` (e.g. from a table
+ * of hand-made vectors), counting tokens as words.
+ */
+export function mockEmbedder(vectorFor: (text: string) => number[]) {
+  return new MockEmbeddingModelV4({
+    modelId: "mock-embedding",
+    doEmbed: async ({ values }) => ({
+      embeddings: values.map(vectorFor),
+      usage: { tokens: values.reduce((n, v) => n + v.split(/\s+/).length, 0) },
+      warnings: [],
+    }),
+  });
 }
 
 /**

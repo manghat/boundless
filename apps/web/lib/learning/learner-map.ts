@@ -12,7 +12,38 @@
  * it arrived with, scoped to the learner: the same slug from a video and a plan
  * is the same concept, as the old per-outcome maps and the ledger assumed.
  */
-import type { MapNodeRole, MapNode, OutcomePlan, ResourceUnderstanding } from "./schemas";
+import { canonicalOf, type ConceptAlias } from "./learner-map-read";
+import type { MapNodeRole, MapNode, OutcomePlan, ProgressState, ResourceUnderstanding } from "./schemas";
+
+export type SameIdeaVerdict = "same" | "different" | "unsure";
+export type SameIdeaJudge = "model" | "learner";
+
+/** One logged Same Idea judgement between two concepts. `aId` is the newcomer when the model judged. */
+export type SameIdeaJudgement = { aId: string; bId: string; verdict: SameIdeaVerdict; by: SameIdeaJudge; at: string };
+
+/** What a Same Idea verdict needs to know: each concept's Progress State (absent = not yet), the aliases and the verdict log. */
+export type IdentityState = {
+  states: Readonly<Record<string, ProgressState>>;
+  aliases: readonly ConceptAlias[];
+  judgements: readonly SameIdeaJudgement[];
+};
+
+/**
+ * An incoming verdict. A model's `sameGrain: false` (one idea narrower or
+ * broader than the other) is never the Same Idea; a learner only says same or
+ * different.
+ */
+export type SameIdeaInput =
+  | { aId: string; bId: string; by: "model"; verdict: SameIdeaVerdict; sameGrain: boolean }
+  | { aId: string; bId: string; by: "learner"; verdict: "same" | "different" };
+
+/** What verdicts change: aliases to add and remove (by alias id), and the append-only verdict log. Never Progress State. */
+export type IdentityWrite = {
+  addAliases: ConceptAlias[];
+  removeAliases: string[];
+  judgements: SameIdeaJudgement[];
+  log: MapLogEntry[];
+};
 
 export type ConceptSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; conceptSlug: string }
@@ -91,7 +122,10 @@ export type MapLogEntry =
   | { type: "ConceptEdgeAdded"; edgeId: string; fromConceptId: string; toConceptId: string; edgeType: ConceptEdgeType }
   | { type: "ConceptLinked"; outcomeId: string; conceptId: string; role: LinkRole; attachmentId: string | null }
   | { type: "FactAdded"; factId: string; key: string; conceptId: string; source: FactSource }
-  | { type: "ChainAdded"; chainId: string; premiseFactIds: string[]; conclusionFactId: string };
+  | { type: "ChainAdded"; chainId: string; premiseFactIds: string[]; conclusionFactId: string }
+  | { type: "SameIdeaJudged"; aId: string; bId: string; verdict: SameIdeaVerdict; by: SameIdeaJudge }
+  | { type: "SameIdeaMerged"; aliasId: string; canonicalId: string; by: SameIdeaJudge }
+  | { type: "SameIdeaUndone"; aliasId: string; canonicalId: string };
 
 export type LearnerMapSnapshot = {
   concepts: MapConcept[];
@@ -204,6 +238,51 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
       links.set(concept.id, link);
       write.links.push(link);
       write.log.push({ type: "ConceptLinked", outcomeId: source.outcomeId, conceptId: concept.id, role: link.role, attachmentId });
+    }
+  }
+  return write;
+}
+
+const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
+
+/**
+ * The identity verdict source of the one writer. Every verdict is logged; a
+ * merge is an alias (newcomer → the concept it matched), so undoing it only
+ * removes the alias. Broadly leans towards keeping duplicates: the model's
+ * Same Idea merges only at the same grain and only when both concepts hold
+ * the same Progress State; anything else waits as a Stack for the learner.
+ * The learner's verdict always wins, and the model never overrides it.
+ */
+export function writeSameIdeaVerdicts(state: IdentityState, inputs: readonly SameIdeaInput[], at: string): IdentityWrite {
+  const write: IdentityWrite = { addAliases: [], removeAliases: [], judgements: [], log: [] };
+  const aliases = new Map(state.aliases.map((a) => [a.aliasId, a.canonicalId]));
+  const learnerJudged = new Set(state.judgements.filter((j) => j.by === "learner").map((j) => pairKey(j.aId, j.bId)));
+  const stateOf = (id: string) => state.states[id] ?? "not-yet";
+
+  for (const input of inputs) {
+    const { aId, bId, by } = input;
+    if (aId === bId) continue;
+    if (by === "model" && learnerJudged.has(pairKey(aId, bId))) continue;
+    if (by === "learner") learnerJudged.add(pairKey(aId, bId));
+    const verdict: SameIdeaVerdict = input.by === "model" && input.verdict === "same" && !input.sameGrain ? "different" : input.verdict;
+    write.judgements.push({ aId, bId, verdict, by, at });
+    write.log.push({ type: "SameIdeaJudged", aId, bId, verdict, by });
+
+    if (verdict === "same") {
+      const alias = by === "model" ? aId : canonicalOf(aliases, aId);
+      const canonical = canonicalOf(aliases, bId);
+      if (alias === canonical || canonicalOf(aliases, alias) === canonical) continue;
+      if (by === "model" && (aliases.has(alias) || stateOf(alias) !== stateOf(canonical))) continue;
+      aliases.set(alias, canonical);
+      write.addAliases.push({ aliasId: alias, canonicalId: canonical });
+      write.log.push({ type: "SameIdeaMerged", aliasId: alias, canonicalId: canonical, by });
+    } else if (by === "learner") {
+      for (const [alias, canonical] of [[aId, bId], [bId, aId]] as const) {
+        if (aliases.get(alias) !== canonical) continue;
+        aliases.delete(alias);
+        write.removeAliases.push(alias);
+        write.log.push({ type: "SameIdeaUndone", aliasId: alias, canonicalId: canonical });
+      }
     }
   }
   return write;

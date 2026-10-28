@@ -8,6 +8,7 @@ import {
   evidence,
   followUps,
   gapFinds,
+  learnerConcepts,
   learningEvents,
   outcomes,
   repairs,
@@ -70,6 +71,7 @@ import {
 import { addCoverage } from "./map";
 import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
+import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
@@ -769,6 +771,31 @@ export async function getWholeMap(learnerId: string): Promise<WholeMap> {
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
 export async function listHeldConcepts(learnerId: string): Promise<HeldConcept[]> {
   return heldConcepts(await loadLearnerMapView(db, learnerId));
+}
+
+/**
+ * What the planner is told the learner holds: the held concepts nearest the
+ * video's ideas, by embedding, instead of the 40 most recent (which stand in
+ * until the video's ideas are embedded at a checkpoint).
+ */
+export async function plannerHeldConcepts(learnerId: string, incomingKeys: string[], existingNodeIds: string[], embeddingModel: string) {
+  const [held, rows] = await Promise.all([
+    listHeldConcepts(learnerId),
+    db
+      .select({ id: learnerConcepts.id, key: learnerConcepts.key, label: learnerConcepts.label, definition: learnerConcepts.definition, embedding: learnerConcepts.embedding, embeddingModel: learnerConcepts.embeddingModel, createdAt: learnerConcepts.createdAt })
+      .from(learnerConcepts)
+      .where(eq(learnerConcepts.learnerId, learnerId)),
+  ]);
+  const concepts = rows.map((r) => ({
+    id: r.id,
+    key: r.key,
+    label: r.label,
+    definition: r.definition,
+    embedding: r.embedding?.length && r.embeddingModel === embeddingModel ? r.embedding : null,
+    checked: true,
+    createdAt: r.createdAt.toISOString(),
+  }));
+  return nearestHeldForPlanner(held, concepts, incomingKeys, existingNodeIds);
 }
 
 // ---------------------------------------------------------------------------
