@@ -1,16 +1,43 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { followUpLine } from "@/lib/learning/follow-ups";
-import type { DueFollowUp } from "@/lib/learning/service";
+import type { RevisitGroup } from "@/lib/learning/learner-map-read";
 import { SectionHead } from "@/components/ui/section-head";
 
+const listed = (labels: string[]) => (labels.length <= 1 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`);
+
 /**
- * "Worth revisiting": a quiet band of due Follow-up Challenges. The node, the
- * outcome it belongs to, and one warm line — no counts, nothing overdue.
- * With nothing due it isn't there at all.
+ * "Worth revisiting": a quiet band of due Facts, the way into practising
+ * them. The ideas, the outcome they belong to, and one warm line — no
+ * counts, nothing overdue. Choosing one starts a Practice Session on that
+ * outcome's due Facts. With nothing due it isn't there at all.
  */
-export function WorthRevisiting({ followUps }: { followUps: DueFollowUp[] }) {
-  if (!followUps.length) return null;
+export function WorthRevisiting({ groups }: { groups: RevisitGroup[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!groups.length) return null;
+
+  const start = async (outcomeId: string) => {
+    if (busy) return;
+    setBusy(outcomeId);
+    setError(null);
+    const res = await fetch(`/api/outcomes/${outcomeId}/practice`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ due: true }),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
+    if (!res?.ok || !body?.id) {
+      setBusy(null);
+      setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+      return;
+    }
+    router.push(`/o/${outcomeId}/practice/${body.id}`);
+  };
+
   return (
     <section aria-labelledby="revisit-heading">
       <SectionHead label="Worth revisiting" className="mb-1" />
@@ -18,22 +45,33 @@ export function WorthRevisiting({ followUps }: { followUps: DueFollowUp[] }) {
         Worth revisiting
       </h2>
       <ul className="grid gap-x-8 sm:grid-cols-2">
-        {followUps.map((f, i) => (
-          <li key={f.id} className="border-b border-rule-soft" style={{ animation: "var(--animate-rise)", animationDelay: `${80 + i * 80}ms` }}>
-            <Link href={`/o/${f.outcomeId}?followUp=${f.id}`} className="group/revisit flex items-start gap-3 py-3">
+        {groups.map((g, i) => (
+          <li key={g.outcomeId} className="border-b border-rule-soft" style={{ animation: "var(--animate-rise)", animationDelay: `${80 + i * 80}ms` }}>
+            <button type="button" disabled={Boolean(busy)} onClick={() => start(g.outcomeId)} className="group/revisit flex w-full items-start gap-3 py-3 text-left">
               <span className="min-w-0 flex-1">
-                <span className="block text-ui font-medium leading-snug text-ink">{f.nodeLabel}</span>
-                <span className="mt-0.5 block truncate text-caption text-ink-faint">{f.outcomeLabel}</span>
-                <span className="mt-1 block text-small leading-relaxed text-ink-soft">{followUpLine(f.round, f.nodeLabel)}</span>
+                <span className="block text-ui font-medium leading-snug text-ink">{listed(g.concepts)}</span>
+                <span className="mt-0.5 block truncate text-caption text-ink-faint">{g.outcomeLabel}</span>
+                <span className="mt-1 block text-small leading-relaxed text-ink-soft">
+                  {busy === g.outcomeId ? "Setting the first problem…" : followUpLine(g.round, listed(g.concepts))}
+                </span>
               </span>
-              <ArrowRight
-                className="mt-1 size-3.5 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-all duration-300 group-hover/revisit:translate-x-0 group-hover/revisit:opacity-100 group-focus-visible/revisit:translate-x-0 group-focus-visible/revisit:opacity-100"
-                aria-hidden
-              />
-            </Link>
+              {busy === g.outcomeId ? (
+                <Loader2 className="mt-1 size-3.5 shrink-0 animate-spin text-ink-faint" aria-hidden />
+              ) : (
+                <ArrowRight
+                  className="mt-1 size-3.5 shrink-0 -translate-x-1 text-ink-faint opacity-0 transition-all duration-300 group-hover/revisit:translate-x-0 group-hover/revisit:opacity-100 group-focus-visible/revisit:translate-x-0 group-focus-visible/revisit:opacity-100"
+                  aria-hidden
+                />
+              )}
+            </button>
           </li>
         ))}
       </ul>
+      {error && (
+        <p role="alert" className="mt-2 text-small text-ink-soft">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

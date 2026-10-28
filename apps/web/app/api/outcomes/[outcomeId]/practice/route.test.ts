@@ -60,11 +60,17 @@ describe("POST /api/outcomes/:id/practice", () => {
     expect(res.status).toBe(200);
     expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "practice");
     expect(svc.admitAiSession.mock.invocationCallOrder[0]).toBeLessThan(svc.createPractice.mock.invocationCallOrder[0]!);
-    expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", ["softmax"]);
+    expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", ["softmax"], { due: false });
     const [, , next] = svc.savePractice.mock.calls[0] as unknown as [string, unknown, { items: { problem: unknown }[] }];
     expect(next.items[0]?.problem).toEqual(problem());
     expect(svc.recordAiCall).toHaveBeenCalledWith("learner-1", "practice", expect.anything(), { sessionId: "prc_1" });
     expect(await res.json()).toEqual({ id: "prc_1" });
+  });
+
+  it("starts on the due Facts when it comes from Worth revisiting", async () => {
+    structuredTutor({ problem });
+    await call({ due: true });
+    expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", [], { due: true });
   });
 
   it("starts nothing when the allowance refuses", async () => {
