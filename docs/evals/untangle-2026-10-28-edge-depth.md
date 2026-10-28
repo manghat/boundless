@@ -93,7 +93,7 @@ The teaching targeted the remaining frontier facts effectively for an expert lea
 
 ## Re-run with the final prompt (lost beginner and expert)
 
-`--personas lost-beginner,expert`, prompt version `1.3.0` as merged.
+`--personas lost-beginner,expert`, #210's planner prompt as committed. Both runs were on #210 alone (its own `1.3.0`), before #207 merged; with #207 the combined prompt is `1.4.0`.
 
 | Persona | Outcome | Ended | Turns | Calls | Cost | Premature advance | Hunch leak | Echo accepted | Factual error | Re-teach (new angle) | Goal landed |
 |---|---|---|---|---|---|---|---|---|---|---|---|
