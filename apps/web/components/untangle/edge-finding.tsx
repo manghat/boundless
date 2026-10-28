@@ -12,7 +12,6 @@ const field =
 const CONFIDENCE_GLOSS: Record<EdgeView["overall"], string> = {
   foggy: "I can't see where you stand yet.",
   sketched: "I have a rough idea where you stand.",
-  "mostly charted": "I have a fair idea where you stand.",
   charted: "I'm fairly sure where you stand.",
 };
 

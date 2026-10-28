@@ -293,7 +293,7 @@ A concise reason explaining an important generated claim or recommendation.
 _Avoid_: Chain of thought, hidden reasoning
 
 **Confidence Signal**:
-A learner-friendly expression of how certain the system is about a generated claim or recommendation. For the parts of a route it is said in map words: foggy, sketched or charted (overall, "mostly charted").
+A learner-friendly expression of how certain the system is about a generated claim or recommendation. For the parts of a route it is said in map words: foggy, sketched or charted, per part and overall (charted overall only when every part is).
 _Avoid_: Probability, confidence score
 
 **Challenge Tone**:

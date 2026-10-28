@@ -117,7 +117,9 @@ describe("Edge Finding (Find your edge)", () => {
       ["edge", "charted"],
       [null, "foggy"],
     ]);
-    expect(overallConfidence(located)).toBe("mostly charted");
+    // Three words only: charted needs every part charted; short of that, sketched.
+    expect(overallConfidence(located)).toBe("sketched");
+    expect(overallConfidence(located.slice(0, 2))).toBe("charted");
     expect(overallConfidence(locateParts({ parts, answers: [], skipped: false }))).toBe("foggy");
   });
 

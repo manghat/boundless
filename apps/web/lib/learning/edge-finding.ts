@@ -32,8 +32,12 @@ export type PartLocation = {
   confidence: MapConfidence;
 };
 
-/** The overall word: "mostly charted" when at least half the parts are charted (GLOSSARY: Confidence Signal). */
-export type OverallConfidence = MapConfidence | "mostly charted";
+/**
+ * The overall word, one of the same three (GLOSSARY: Confidence Signal):
+ * charted when every part is charted, sketched when at least half the parts
+ * are located, else foggy.
+ */
+export type OverallConfidence = MapConfidence;
 
 export function startEdgeFinding(): EdgeFinding {
   return { parts: null, answers: [], skipped: false };
@@ -116,7 +120,6 @@ export function overallConfidence(parts: PartLocation[]): OverallConfidence {
   if (!parts.length) return "foggy";
   const charted = parts.filter((p) => p.confidence === "charted").length;
   if (charted === parts.length) return "charted";
-  if (charted * 2 >= parts.length) return "mostly charted";
   const located = parts.filter((p) => p.confidence !== "foggy").length;
   return located * 2 >= parts.length ? "sketched" : "foggy";
 }
