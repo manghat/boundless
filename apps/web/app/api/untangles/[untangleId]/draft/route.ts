@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { keepUntangleDraft, LearningError } from "@/lib/learning/service";
+import { LearningError } from "@/lib/learning/service";
+import { keepUntangleDraft } from "@/lib/learning/untangle-service";
 
 const draft = z.object({
   step: z.number().int().min(0),

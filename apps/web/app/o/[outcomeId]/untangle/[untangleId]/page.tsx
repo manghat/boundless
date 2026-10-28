@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLearner } from "@/lib/learner";
-import { getOutcome, getUntangle, LearningError } from "@/lib/learning/service";
+import { getOutcome, LearningError } from "@/lib/learning/service";
+import { getUntangle } from "@/lib/learning/untangle-service";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { UntangleSession } from "@/components/untangle/untangle-session";

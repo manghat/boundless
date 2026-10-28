@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { LearningError, settleSameIdea } from "@/lib/learning/service";
+import { LearningError } from "@/lib/learning/service";
+import { settleSameIdea } from "@/lib/learning/map-service";
 
 const Body = z.object({ aId: z.string().min(1), bId: z.string().min(1), verdict: z.enum(["same", "different", "unsure"]) });
 

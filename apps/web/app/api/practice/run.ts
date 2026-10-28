@@ -1,6 +1,7 @@
 import "server-only";
 import { practiceTutor } from "@/lib/ai/practice-tutor";
-import { recordAiCall, savePractice, sessionMayContinue } from "@/lib/learning/service";
+import { recordAiCall, sessionMayContinue } from "@/lib/learning/service";
+import { savePractice } from "@/lib/learning/practice-service";
 import { runPractice, type PracticeEvent, type PracticeState } from "@/lib/learning/practice";
 
 /**

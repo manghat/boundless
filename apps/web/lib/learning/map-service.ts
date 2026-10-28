@@ -1,0 +1,58 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import { db, learnerConcepts } from "@/lib/db";
+import { loadWholeMapSnapshot } from "./learner-map-store";
+import { wholeMapOf, type WholeMap } from "./learner-map-read";
+import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
+import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
+import { loadMapView, storeMapView } from "./map-view-store";
+import type { MapView } from "./schemas";
+import { LearningError, listHeldConcepts } from "./service";
+
+/** The learner's whole Learning Map, its view preference, and Same Idea, server side. Always scoped by learnerId. */
+
+/** Every region of the learner's one Learning Map at once, for the whole-map view and the Desk glimpse. */
+export async function getWholeMap(learnerId: string): Promise<WholeMap> {
+  return wholeMapOf(await loadWholeMapSnapshot(db, learnerId));
+}
+
+/** How the learner likes to look at their whole map: lens and tuning drawer. Defaults until they change it. */
+export async function getMapView(learnerId: string): Promise<MapView> {
+  return loadMapView(db, learnerId);
+}
+
+/** Remember the learner's lens and drawer. Only the view preference is written; the map itself is untouched. */
+export async function saveMapView(learnerId: string, view: MapView): Promise<MapView> {
+  return storeMapView(db, learnerId, view);
+}
+
+/** The learner's Same idea / Not the same on a Stack, or undoing a merge (unsure). Their word overrides the model's. */
+export async function settleSameIdea(learnerId: string, input: LearnerSameIdea): Promise<void> {
+  const write = await judgeSameIdea(db, learnerId, input);
+  if (!write) throw new LearningError("Those ideas aren't on your map any more.", 404);
+}
+
+/**
+ * What the planner is told the learner holds: the held concepts nearest the
+ * video's ideas, by embedding, instead of the 40 most recent (which stand in
+ * until the video's ideas are embedded at a checkpoint).
+ */
+export async function plannerHeldConcepts(learnerId: string, incomingKeys: string[], existingNodeIds: string[], embeddingModel: string) {
+  const [held, rows] = await Promise.all([
+    listHeldConcepts(learnerId),
+    db
+      .select({ id: learnerConcepts.id, key: learnerConcepts.key, label: learnerConcepts.label, definition: learnerConcepts.definition, embedding: learnerConcepts.embedding, embeddingModel: learnerConcepts.embeddingModel, createdAt: learnerConcepts.createdAt })
+      .from(learnerConcepts)
+      .where(eq(learnerConcepts.learnerId, learnerId)),
+  ]);
+  const concepts = rows.map((r) => ({
+    id: r.id,
+    key: r.key,
+    label: r.label,
+    definition: r.definition,
+    embedding: r.embedding?.length && r.embeddingModel === embeddingModel ? r.embedding : null,
+    checked: true,
+    createdAt: r.createdAt.toISOString(),
+  }));
+  return nearestHeldForPlanner(held, concepts, incomingKeys, existingNodeIds);
+}

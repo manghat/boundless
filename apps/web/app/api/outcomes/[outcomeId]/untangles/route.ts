@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { admitAiSession, createUntangle, getOutcomeUntangle, LearningError } from "@/lib/learning/service";
+import { admitAiSession, LearningError } from "@/lib/learning/service";
+import { createUntangle, getOutcomeUntangle } from "@/lib/learning/untangle-service";
 import { runAndSave } from "@/app/api/untangles/run";
 
 export const maxDuration = 60;

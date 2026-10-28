@@ -19,8 +19,9 @@ vi.mock("@/lib/learning/service", () => {
       super(message);
     }
   }
-  return { LearningError, saveMapView: saved };
+  return { LearningError };
 });
+vi.mock("@/lib/learning/map-service", () => ({ saveMapView: saved }));
 
 const { PUT } = await import("./route");
 

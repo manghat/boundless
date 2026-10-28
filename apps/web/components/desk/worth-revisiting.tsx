@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { followUpLine } from "@/lib/learning/follow-ups";
-import type { RevisitGroup } from "@/lib/learning/learner-map-read";
+import type { RevisitGroup } from "@/lib/learning/learner-map-due";
 import { SectionHead } from "@/components/ui/section-head";
 import { Button, buttonClass } from "@/components/ui/button";
 import { postForId } from "@/lib/post-for-id";
