@@ -11,7 +11,7 @@ import { newId } from "@/lib/id";
 import { practiceEligible } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
 import { pickFacts, startPractice } from "./practice";
-import { loadPracticeCandidates, savePracticeState, storePracticeWrites } from "./practice-store";
+import { loadBarEvidence, loadPracticeCandidates, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";
 import { startUntangle } from "./untangle";
 import { storeUntangleWrites } from "./untangle-store";
 
@@ -80,5 +80,46 @@ describe.skipIf(!safe)("storing a Practice Session", () => {
       first: true,
       stale: false,
     });
+  }, 60_000);
+
+  it("reads back practice and conversation answers alike, with their concept, for the Demonstrated bar", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const untangle = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        await storeUntangleWrites(tx as MapDb, learnerId, untangle, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "keep-fact", stopKey: "softmax", fact },
+        ]);
+        const [concept] = await tx.select({ id: schema.learnerConcepts.id }).from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId));
+        const [f] = await tx.select({ id: schema.learnerFacts.id }).from(schema.learnerFacts).where(eq(schema.learnerFacts.learnerId, learnerId));
+        const state = startPractice({ id: newId("prc"), outcomeId, outcomeLabel: "Explain attention", facts: [] });
+        await storePracticeWrites(tx as MapDb, learnerId, state, [
+          { kind: "write-evidence", evidence: { factId: f!.id, outcomeId, mode: "composition", verdict: "it", gut: "think-so", hintRung: 2, recent: false, cameToMindUnprompted: false, coldStart: false, misconception: null } },
+        ]);
+        await storeConversationEvidence(tx as MapDb, learnerId, {
+          outcomeId,
+          evidenceId: "evd_1",
+          answers: [{ factId: f!.id, mode: "recall", verdict: "notquite", gut: null, hintRung: 0, recent: false, misconception: "Weights can go negative" }],
+        });
+        const rows = await loadBarEvidence(tx as MapDb, learnerId);
+        seen = rows
+          .map(({ at, conceptId, factId, ...r }) => ({ ...r, ownConcept: conceptId === concept!.id, ownFact: factId === f!.id, dated: typeof at === "string" }))
+          .sort((a, b) => a.mode.localeCompare(b.mode));
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual([
+      { mode: "composition", verdict: "it", gut: "think-so", hintRung: 2, recent: false, misconception: null, sessionId: expect.stringMatching(/^prc_/), ownConcept: true, ownFact: true, dated: true },
+      { mode: "recall", verdict: "notquite", gut: null, hintRung: 0, recent: false, misconception: "Weights can go negative", sessionId: "evd_1", ownConcept: true, ownFact: true, dated: true },
+    ]);
   }, 60_000);
 });

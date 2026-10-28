@@ -17,6 +17,7 @@
  * resume carries on exactly as an unbroken session would.
  */
 import type { Gut, Judgement, PracticeProblem, RouteStop, TeachableMoment, Verdict } from "./schemas";
+import type { CloseOffer } from "./demonstrated";
 
 /** About six problems: practice fits a short sitting. */
 export const PROBLEM_COUNT = 6;
@@ -117,6 +118,10 @@ export type PracticeState = {
   plan?: RouteStop[];
   /** Set when the session closed itself after about two hours idle. */
   closedIdle?: boolean;
+  /** The close's offer (see ./demonstrated), set as the session closes; null when there was nothing to offer. */
+  offer?: CloseOffer | null;
+  /** The learner's answer to the offer: the concept keys they took up. Only this moves Progress State. */
+  offerAnswer?: { demonstrated: string[]; anotherPass: string[] } | null;
 };
 
 export type PracticeEvent =
@@ -487,6 +492,9 @@ export type PracticeView = {
   modes: PracticeMode[];
   /** The lighting map: one node per concept in the session, unnamed until a problem on it has its verdict. */
   map: { label: string | null; lit: "dark" | "met" | "held" }[];
+  /** The close's offer; a held-back concept is named, but the wrong idea Broadly suspects stays server-side. */
+  offer: { demonstrated: { key: string; label: string }[]; heldBack: { key: string; label: string }[]; anotherPass: { key: string; label: string }[] } | null;
+  offerAnswer: PracticeState["offerAnswer"] | null;
 };
 
 const listed = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -544,6 +552,14 @@ export function practiceView(state: PracticeState): PracticeView {
     stoppedFor: state.stoppedFor,
     modes: state.facts.map((f, i) => state.items[i]?.mode ?? f.mode ?? "recall"),
     map: lightingMap(state),
+    offer: state.offer
+      ? {
+          demonstrated: state.offer.demonstrated.map(({ key, label }) => ({ key, label })),
+          heldBack: state.offer.heldBack.map(({ key, label }) => ({ key, label })),
+          anotherPass: state.offer.anotherPass.map(({ key, label }) => ({ key, label })),
+        }
+      : null,
+    offerAnswer: state.offerAnswer ?? null,
     items: state.items.map((item) => {
       const facts = factsOf(state, item);
       const judged = !!item.judgement;

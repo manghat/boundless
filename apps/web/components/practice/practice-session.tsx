@@ -102,6 +102,7 @@ export function PracticeSession({ initial, outcomeHref, backLabel = "Back to the
             {state.from === "straight" && (
               <p className="mt-2 text-small text-ink-soft">When you start an Untangle here, it begins where your answers stopped landing.</p>
             )}
+            {state.offer && <CloseOfferView view={state} onAnswered={setState} />}
             <Link href={outcomeHref} className="mt-5 inline-flex text-small text-ink-soft underline underline-offset-2 hover:text-ink">
               {backLabel}
             </Link>
@@ -110,6 +111,91 @@ export function PracticeSession({ initial, outcomeHref, backLabel = "Back to the
       </div>
       {error && (
         <p role="alert" className="mt-4 text-small text-ink-soft">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const listed = (labels: string[]) => (labels.length <= 1 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`);
+
+/**
+ * The close's offer. Demonstrated is offered, never given: only what the
+ * learner ticks moves. A wrong idea holding a concept back is said, not
+ * named. "Another pass?" is unticked until they choose it.
+ */
+function CloseOfferView({ view, onAnswered }: { view: PracticeView; onAnswered: (v: PracticeView) => void }) {
+  const offer = view.offer!;
+  const [chosen, setChosen] = useState<Record<string, boolean>>(() => Object.fromEntries(offer.demonstrated.map((o) => [o.key, true])));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (view.offerAnswer) {
+    const label = (k: string) => [...offer.demonstrated, ...offer.anotherPass].find((o) => o.key === k)?.label ?? k;
+    const shown = view.offerAnswer.demonstrated.map(label);
+    const passes = view.offerAnswer.anotherPass.map(label);
+    return (
+      <div className="mt-6 space-y-1 text-ui text-ink-soft">
+        {shown.length > 0 && <p>{`${listed(shown)} now shows as demonstrated.`}</p>}
+        {passes.length > 0 && <p>{`${listed(passes)} is back to engaged, ready for another pass.`}</p>}
+        {!shown.length && !passes.length && <p>Left as it was. It&apos;ll come round again.</p>}
+      </div>
+    );
+  }
+
+  const answer = async (take: boolean) => {
+    setBusy(true);
+    setError(null);
+    const pick = (list: { key: string }[]) => (take ? list.filter((o) => chosen[o.key]).map((o) => o.key) : []);
+    const res = await fetch(`/api/practice/${view.id}/offer`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ demonstrated: pick(offer.demonstrated), anotherPass: pick(offer.anotherPass) }),
+    }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { state?: PracticeView; error?: string } | null;
+    setBusy(false);
+    if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+    onAnswered(body.state);
+  };
+  const toggle = (key: string) => setChosen((c) => ({ ...c, [key]: !c[key] }));
+  const choices = [
+    ...offer.demonstrated.map((o) => ({ key: o.key, text: `Call ${o.label} demonstrated?` })),
+    ...offer.anotherPass.map((o) => ({ key: o.key, text: `Give ${o.label} another pass?` })),
+  ];
+
+  return (
+    <div className="mt-6 space-y-3 rounded-[var(--radius-control)] border border-rule-soft bg-paper-raised p-4">
+      {choices.length > 0 && (
+        <ul className="space-y-2">
+          {choices.map((c) => (
+            <li key={c.key}>
+              <label className="flex items-start gap-2 text-ui">
+                <input type="checkbox" className="mt-1" checked={!!chosen[c.key]} onChange={() => toggle(c.key)} disabled={busy} />
+                <span>{c.text}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {offer.demonstrated.length > 0 && <p className="text-small text-ink-soft">Every idea you&apos;ve met there came back after a gap, and you put it to work. Your call.</p>}
+      {offer.heldBack.map((o) => (
+        <p key={o.key} className="text-small text-ink-soft">
+          {o.label} is nearly there, but a wrong idea is still in the way. Clear it up and the offer comes round.
+        </p>
+      ))}
+      {choices.length > 0 && (
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => answer(true)} disabled={busy}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null} That&apos;s right
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => answer(false)} disabled={busy}>
+            Not now
+          </Button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-small text-ink-soft">
           {error}
         </p>
       )}

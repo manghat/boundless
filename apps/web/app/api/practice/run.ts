@@ -18,6 +18,5 @@ export async function runAndSavePractice(
     tutor,
     mayContinue: () => sessionMayContinue(learner, "practice", row.id),
   });
-  if (state !== row.state) await savePractice(learner.id, row, state, stores);
-  return state;
+  return state !== row.state ? savePractice(learner.id, row, state, stores) : state;
 }

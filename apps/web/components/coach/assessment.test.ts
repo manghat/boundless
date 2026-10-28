@@ -35,9 +35,9 @@ describe("normalizeAssessment", () => {
     expect(out.misconceptions[0]?.nodeId).toBeNull();
   });
 
-  it("only proposes 'demonstrated' for solid or strong evidence, once per node, never backwards", () => {
+  it("never offers Demonstrated: a conversation is evidence, not a shortcut, so it proposes engaged at most, once per node, never backwards", () => {
     expect(out.proposedUpdates).toEqual([
-      { nodeId: "weights", to: "demonstrated", reason: "Clear, correct, yours." },
+      { nodeId: "weights", to: "engaged", reason: "Clear, correct, yours." },
       { nodeId: "bias", to: "engaged", reason: "Close." },
     ]);
   });
@@ -57,19 +57,19 @@ describe("applicableUpdates", () => {
   it("applies only what was proposed, exactly as proposed", () => {
     const applied = applicableUpdates(
       [
-        { nodeId: "weights", to: "demonstrated" },
+        { nodeId: "weights", to: "engaged" },
         { nodeId: "bias", to: "demonstrated" }, // was only proposed as 'engaged'
-        { nodeId: "goal", to: "demonstrated" }, // never proposed
+        { nodeId: "goal", to: "engaged" }, // never proposed
       ],
       assessment,
       progress,
     );
-    expect(applied).toEqual([{ nodeId: "weights", to: "demonstrated" }]);
+    expect(applied).toEqual([{ nodeId: "weights", to: "engaged" }]);
   });
 
   it("never moves a node backwards or repeats it", () => {
     const ahead: MapProgress = { weights: { state: "demonstrated", evidenceIds: ["e1"], updatedAt: "2026-01-01" } };
-    expect(applicableUpdates([{ nodeId: "weights", to: "demonstrated" }], assessment, ahead)).toEqual([]);
+    expect(applicableUpdates([{ nodeId: "weights", to: "engaged" }], assessment, ahead)).toEqual([]);
     expect(
       applicableUpdates([{ nodeId: "bias", to: "engaged" }, { nodeId: "bias", to: "engaged" }], assessment, progress),
     ).toEqual([{ nodeId: "bias", to: "engaged" }]);

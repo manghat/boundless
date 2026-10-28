@@ -11,6 +11,7 @@ import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import type { PracticeFactRecord, PracticeWatchedMark } from "./learner-map-read";
 import type { PracticeState, PracticeStore } from "./practice";
+import type { BarEvidence, ConversationAnswer } from "./demonstrated";
 
 export async function storePracticeWrites(db: MapDb, learnerId: string, state: PracticeState, stores: PracticeStore[]) {
   for (const { evidence: e } of stores) {
@@ -76,4 +77,33 @@ export async function loadPracticeCandidates(db: MapDb, learnerId: string) {
     chains,
     notSame: notSamePairs(identity.judgements),
   };
+}
+
+/** Every answer the learner has given, with its Fact's concept: what the Demonstrated bar reads. */
+export async function loadBarEvidence(db: MapDb, learnerId: string): Promise<(BarEvidence & { conceptId: string })[]> {
+  const rows = await db
+    .select({
+      factId: factEvidence.factId,
+      conceptId: learnerFacts.conceptId,
+      mode: factEvidence.mode,
+      verdict: factEvidence.verdict,
+      gut: factEvidence.gut,
+      hintRung: factEvidence.hintRung,
+      recent: factEvidence.recent,
+      misconception: factEvidence.misconception,
+      sessionId: factEvidence.sessionId,
+      at: factEvidence.createdAt,
+    })
+    .from(factEvidence)
+    .innerJoin(learnerFacts, eq(learnerFacts.id, factEvidence.factId))
+    .where(eq(factEvidence.learnerId, learnerId));
+  return rows.map((r) => ({ ...r, at: r.at.toISOString() }));
+}
+
+/** An Evidence Conversation's answers per Fact (see `conversationEvidence`), stored like any other evidence. */
+export async function storeConversationEvidence(db: MapDb, learnerId: string, input: { outcomeId: string; evidenceId: string; answers: ConversationAnswer[] }) {
+  if (!input.answers.length) return;
+  await db.insert(factEvidence).values(
+    input.answers.map((a) => ({ id: newId("fev"), learnerId, outcomeId: input.outcomeId, sessionId: input.evidenceId, ...a, cameToMindUnprompted: false })),
+  );
 }
