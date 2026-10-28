@@ -11,14 +11,14 @@
  * learner model, for Practice and Repairs to pick up.
  *
  * A Fact that rests on something missing steps down first: when the judge
- * names a missing foundation, reads the learner as lost, or the Fact keeps
- * not landing, a detour plans a foundation stop beneath it (automatically;
+ * names a missing foundation, the learner is lost (they pressed I'm lost, or
+ * the judge read an answer that way), or the Fact keeps not landing, a detour plans a foundation stop beneath it (automatically;
  * the learner is told in a line). Its Facts are taught first, then the Fact
  * it stepped down from is taken up again. A Fact steps down once, and
  * detours nest only so deep.
  */
 import { factModel, type FactModels } from "./learner-model";
-import { teachingAngle, type TeachingAngle } from "./schemas";
+import { teachingAngle, type LearnerAsk, type TeachingAngle } from "./schemas";
 
 // ---------------------------------------------------------------------------
 // The policy's constants, in one place.
@@ -48,12 +48,6 @@ export const MAX_DETOUR_DEPTH = 2;
  */
 export const GOAL_EXPLAINS = 3;
 
-/**
- * What the learner asked for instead of answering a check: Explain it
- * differently, Show me an example, or I'm lost.
- */
-export type LearnerAsk = "differently" | "example" | "lost";
-
 export type PolicyFact = { stopKey: string; factSlug: string };
 
 /** A detour this Untangle took: the Fact it stepped down from, and the foundation beneath. */
@@ -62,6 +56,12 @@ export type PolicyDetour = PolicyFact & {
   foundation: readonly string[] | null;
   /** The Fact it stepped down from has been taken up again. */
   resumed: boolean;
+  /**
+   * Facts with a step since the detour began. Given, a foundation Fact met
+   * before (the detour routed back to a stop already on the Route) is taught
+   * again unless it landed, once; absent, only Facts never taught are taught.
+   */
+  since?: ReadonlySet<string>;
 };
 
 export type PolicyInput = {
@@ -78,8 +78,6 @@ export type PolicyInput = {
         asked: LearnerAsk | null;
         /** The learner chose Move on anyway. */
         movedOn: boolean;
-        /** A contrast question for a wrong idea new to this Untangle, not yet asked. */
-        contrast: string | null;
         /** The judge named a missing piece underneath the Fact. */
         needsFoundation?: string | null;
         /** The judge read the check's answer as lost. */
@@ -110,8 +108,6 @@ export type PolicyInput = {
 export type Move =
   /** Teach a Fact: its first teaching (`again` false, the tutor's own angle) or a re-teach from `angle`. Every teaching ends with its own check. */
   | { kind: "teach"; stopKey: string; factSlug: string; angle: TeachingAngle | null; again: boolean }
-  /** Ask the contrast question before the check is settled. */
-  | { kind: "contrast"; question: string }
   /** Step down from a Fact that isn't landing: plan a foundation stop beneath it, for `need` (null: the plainest piece it rests on). */
   | { kind: "detour"; stopKey: string; factSlug: string; need: string | null }
   /** Before the close: the learner explains the goal in their own words. */
@@ -131,12 +127,14 @@ const openDetours = (input: PolicyInput) => (input.detours ?? []).filter((d) => 
 
 function detour(input: PolicyInput): Move | null {
   const last = input.last;
-  if (!last || last.movedOn || last.asked || !onRoute(input, last.factSlug)) return null;
+  // I'm lost, pressed by the learner, steps down like a judge-read lost; Explain it differently and Show me an example re-teach.
+  const pressedLost = last?.asked === "lost";
+  if (!last || last.movedOn || (last.asked && !pressedLost) || !onRoute(input, last.factSlug)) return null;
   const m = factModel(input.models, last.factSlug);
-  if (m.grasp === "landed" || !m.checks) return null;
+  if (m.grasp === "landed" || (!m.checks && !pressedLost)) return null;
   if ((input.detours ?? []).some((d) => d.factSlug === last.factSlug) || openDetours(input).length >= MAX_DETOUR_DEPTH) return null;
-  const need = last.needsFoundation?.trim() || null;
-  if (!need && !last.judgedLost && m.checks < DETOUR_AFTER_CHECKS) return null;
+  const need = (!pressedLost && last.needsFoundation?.trim()) || null;
+  if (!need && !last.judgedLost && !pressedLost && m.checks < DETOUR_AFTER_CHECKS) return null;
   return { kind: "detour", stopKey: last.stopKey, factSlug: last.factSlug, need };
 }
 
@@ -144,8 +142,15 @@ function detour(input: PolicyInput): Move | null {
 function detourNext(input: PolicyInput): Move | null {
   const open = openDetours(input).at(-1);
   if (!open?.foundation) return null;
-  const next = open.foundation.find((slug) => !input.taught.has(slug) && onRoute(input, slug));
-  if (next) return { kind: "teach", stopKey: input.route.find((f) => f.factSlug === next)!.stopKey, factSlug: next, angle: null, again: false };
+  const since = open.since;
+  const toTeach = (slug: string) => (since ? !since.has(slug) && factModel(input.models, slug).grasp !== "landed" : !input.taught.has(slug));
+  const next = open.foundation.find((slug) => toTeach(slug) && onRoute(input, slug));
+  if (next) {
+    const stopKey = input.route.find((f) => f.factSlug === next)!.stopKey;
+    if (!input.taught.has(next)) return { kind: "teach", stopKey, factSlug: next, angle: null, again: false };
+    const f = factModel(input.models, next);
+    return { kind: "teach", stopKey, factSlug: next, angle: nextAngle(f.anglesTried, f.lost), again: true };
+  }
   const m = factModel(input.models, open.factSlug);
   return { kind: "teach", stopKey: open.stopKey, factSlug: open.factSlug, angle: nextAngle(m.anglesTried, m.lost), again: true };
 }
@@ -164,7 +169,6 @@ function again(input: PolicyInput): Move | null {
 }
 
 export function nextMove(input: PolicyInput): Move {
-  if (input.last?.contrast) return { kind: "contrast", question: input.last.contrast };
   const down = detour(input);
   if (down) return down;
   const retry = again(input);

@@ -27,8 +27,8 @@
  */
 import { answerEdge, cleanEdgePlan, edgeDone, edgeEvidence, heldParts, locateParts, nextQuestion, startEdgeFinding, type EdgeFinding, type PartLocation } from "./edge-finding";
 import type { z } from "zod";
-import { untangleFactModels } from "./learner-model";
-import { nextMove, type LearnerAsk, type Move, type PolicyInput } from "./teaching-policy";
+import { untangleFactModels, type FactModels } from "./learner-model";
+import { GOAL_EXPLAINS, nextMove, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
 import type {
   checkAnswer,
@@ -38,6 +38,8 @@ import type {
   Gut,
   GoalRead,
   Judgement,
+  LearnerAsk,
+  LearnerControl,
   UntangleJudgement,
   ProgressState,
   RouteFact,
@@ -117,8 +119,7 @@ export type UntangleEvent =
   /** Take up whatever model work is pending (after a ceiling stop or a failed call). */
   | { type: "resume" };
 
-/** The learner controls on a live check. */
-export type LearnerControl = LearnerAsk | "move-on";
+export type { LearnerControl };
 
 /** Evidence for one Fact, in the shape practice shares. An Untangle check is always recent, so never unprompted. */
 export type FactEvidence = z.infer<typeof factEvidence>;
@@ -127,6 +128,8 @@ export type FactEvidence = z.infer<typeof factEvidence>;
 export type UntangleStore =
   /** `detour`: a foundation stop a detour put in, tagged so on the map. */
   | { kind: "join-region"; stops: RouteStop[]; detour?: true }
+  /** A detour's stop, cancelled before anything was taught under it, comes back off the map (only if the detour put it there). */
+  | { kind: "leave-region"; stopKey: string }
   | { kind: "keep-fact"; stopKey: string; fact: RouteFact; detour?: true }
   | { kind: "write-evidence"; evidence: FactEvidence }
   /** A wrong idea came back after its contrast: it earns a Repair Activity. */
@@ -135,10 +138,18 @@ export type UntangleStore =
 /**
  * What the Untangle reads from outside its own state, loaded fresh on every
  * run: the beliefs of Repairs still open on the Route's concepts, in any
- * outcome, and (asked only when a detour is planned) which concepts the
- * learner model shows landed, in any outcome.
+ * outcome, (asked only when a detour is planned) which concepts the learner
+ * model shows landed, in any outcome, and the learner model from before this
+ * session for the Route's Facts, by slug (`prior`), so an angle tried in an
+ * earlier session isn't tried again and a Fact landed elsewhere counts.
  */
-export type UntangleOutside = { openRepairs?: string[]; landed?: (conceptKeys: string[]) => Promise<string[]> };
+export type UntangleOutside = { openRepairs?: string[]; landed?: (conceptKeys: string[]) => Promise<string[]>; prior?: FactModels };
+
+/** What `runUntangle` is given from outside: the open Repairs are read only once a model call needs them, at most once per run. */
+export type UntangleRunOutside = Omit<UntangleOutside, "openRepairs"> & { openRepairs?: () => Promise<string[]> };
+
+/** No learner model from before this session. */
+const NO_PRIOR: FactModels = new Map();
 
 export type UntangleWork = "find-edge" | "plan-route" | "plan-detour" | "teach-step" | "judge" | "read-contrast" | "reread" | "read-goal" | "write-moment";
 
@@ -167,17 +178,11 @@ export type UntangleContext = {
     contrast: { wrongIdea: string; question: string; answer: string | null } | null;
     /** The angle this teaching takes, chosen by the teaching policy. Null on a Fact's first teaching. */
     angle: TeachingAngle | null;
-    /** Earlier goes at this Fact in this Untangle, oldest first: the check, the learner's own words, what was missing, and what they asked for instead. Empty on a first teaching. */
-    earlier: {
+    /** Earlier goes at this Fact in this Untangle, oldest first. Empty on a first teaching. */
+    earlier: (FactGo & {
       /** What that go taught: its angle (null for the Fact's first teaching) and its moves, so a re-teach doesn't redo them. */
       taught: { angle: TeachingAngle | null; steps: string[] } | null;
-      question: string | null;
-      answer: string | null;
-      thinking: string | null;
-      verdict: Verdict | null;
-      missing: string[];
-      asked: LearnerAsk | null;
-    }[];
+    })[];
     /** Wrong ideas still open on this Fact. */
     wrongIdeas: string[];
     /** The learner is lost on this Fact (they said so, or the judge read an answer that way), and it hasn't landed since. */
@@ -194,7 +199,7 @@ export type UntangleContext = {
     stop: string;
     fact: string;
     need: string | null;
-    goes: { question: string | null; answer: string | null; thinking: string | null; verdict: Verdict | null; missing: string[] }[];
+    goes: FactGo[];
   } | null;
   /** The learner's explanation of the goal, while it waits for its read: the Route's Facts it is read against, and earlier goes. */
   goalCheck: {
@@ -212,6 +217,20 @@ export type UntangleContext = {
 };
 
 export type PartKnowing = "held" | "edge" | "dont-know" | null;
+
+/** One go at a Fact as a model call sees it: the check, the learner's own words (or "I don't know"), the call and what was missing, or what they pressed instead of answering. */
+export type FactGo = { question: string | null; answer: string | null; thinking: string | null; verdict: Verdict | null; missing: string[]; asked: LearnerAsk | null };
+
+function factGo(s: UntangleStep): FactGo {
+  return {
+    question: s.teaching?.check.question ?? null,
+    answer: s.check?.dontKnow ? "I don't know" : (s.check?.answer ?? null),
+    thinking: s.check?.thinking || null,
+    verdict: s.judgement?.verdict ?? null,
+    missing: s.judgement?.missing ?? [],
+    asked: askedOn(s),
+  };
+}
 
 /** The model, as an Untangle needs it. */
 export type UntangleTutor = {
@@ -246,10 +265,10 @@ export function currentRoute(state: UntangleState): RouteStop[] {
 }
 
 export function phaseOf(step: UntangleStep): StepPhase {
+  // Set aside: the learner asked for another way in, said they're lost, or moved on (at the hunch, the check or a contrast question).
+  if (step.asked || step.lost || step.movedOn) return "done";
   if (step.hunch.answer === null) return "hunch";
   if (!step.teaching) return "teach";
-  // Set aside before its check: the learner asked for another way in, or moved on.
-  if (!step.check && (step.asked || step.lost || step.movedOn)) return "done";
   if (!step.check) return "check";
   if (!step.judgement) return "judging";
   if (step.contrast && step.contrast.answer === null) return "contrast";
@@ -283,7 +302,9 @@ function schedule(state: UntangleState): { stop: RouteStop; fact: RouteFact }[] 
   return teachable(state).filter(({ stop, fact }) => !done.has(`${stop.key}/${fact.slug}`));
 }
 
-const sameFact = (a: UntangleStep, b: UntangleStep) => a.factSlug === b.factSlug && a.stopKey === b.stopKey;
+/** The same Fact on the same stop: steps, detours and moves all name a Fact this way. */
+export const sameFact = (a: FactRef, b: FactRef) => a.factSlug === b.factSlug && a.stopKey === b.stopKey;
+type FactRef = { stopKey: string; factSlug: string };
 
 /** Step `i` is another go at a Fact an earlier step already taught. */
 export function anotherGo(state: UntangleState, i: number): boolean {
@@ -292,21 +313,21 @@ export function anotherGo(state: UntangleState, i: number): boolean {
 }
 
 /** What the learner asked for instead of answering, on a step they set aside. */
-const askedOn = (s: UntangleStep): LearnerAsk | null => s.asked ?? (s.lost && !s.check ? "lost" : null);
+const askedOn = (s: UntangleStep): LearnerAsk | null => s.asked ?? (s.lost ? "lost" : null);
 
 /** The detour has been left behind: the Fact it stepped down from has a step since it began. */
-const resumed = (state: UntangleState, d: UntangleDetour) => state.steps.slice(d.at).some((s) => s.stopKey === d.stopKey && s.factSlug === d.factSlug);
+const resumed = (state: UntangleState, d: UntangleDetour) => state.steps.slice(d.at).some((s) => sameFact(s, d));
 
 /** The detour waiting on the planner, if any. */
 const planningDetour = (state: UntangleState) => state.detours?.find((d) => d.status === "planning");
 
 /** What the teaching policy sees: the Route's Facts, the learner model, the latest step, and the detours taken. */
-function policyInput(state: UntangleState, contrast: string | null = null): PolicyInput {
+function policyInput(state: UntangleState, prior: FactModels): PolicyInput {
   const step = state.steps.at(-1);
   const route = currentRoute(state);
   return {
     route: teachable(state).map(({ stop, fact }) => ({ stopKey: stop.key, factSlug: fact.slug })),
-    models: untangleFactModels(state),
+    models: untangleFactModels(state, prior),
     taught: new Set(state.steps.map((s) => s.factSlug)),
     last: step
       ? {
@@ -314,7 +335,6 @@ function policyInput(state: UntangleState, contrast: string | null = null): Poli
           factSlug: step.factSlug,
           asked: askedOn(step),
           movedOn: !!step.movedOn,
-          contrast,
           needsFoundation: step.judgement?.needsFoundation ?? null,
           judgedLost: !!step.judgement?.lost,
         }
@@ -322,11 +342,19 @@ function policyInput(state: UntangleState, contrast: string | null = null): Poli
     detours: (state.detours ?? []).map((d) => ({
       stopKey: d.stopKey,
       factSlug: d.factSlug,
-      foundation: d.status === "planning" ? null : d.status === "inserted" ? (route.find((s) => s.key === d.stop)?.facts.map((f) => f.slug) ?? []) : [],
+      foundation: detourFoundation(route, d),
       resumed: resumed(state, d),
+      since: new Set(state.steps.slice(d.at).map((s) => s.factSlug)),
     })),
     goal: goalPolicy(state),
   };
+}
+
+/** A detour's foundation, as the policy reads it: null while it is being planned, its stop's Facts once inserted, empty once skipped or cancelled. */
+function detourFoundation(route: RouteStop[], d: UntangleDetour): readonly string[] | null {
+  if (d.status === "planning") return null;
+  if (d.status !== "inserted") return [];
+  return route.find((s) => s.key === d.stop)?.facts.map((f) => f.slug) ?? [];
 }
 
 /** The explanation of the goal in hand: asked, not yet read, and not stopped. */
@@ -374,13 +402,13 @@ export function detourAt(state: UntangleState, i: number): { kind: "into"; need:
 function detourBack(state: UntangleState, i: number): UntangleDetour | null {
   return (
     (state.detours ?? []).find(
-      (d) => d.status === "inserted" && i >= d.at && state.steps.findIndex((s, j) => j >= d.at && s.stopKey === d.stopKey && s.factSlug === d.factSlug) === i,
+      (d) => d.status === "inserted" && i >= d.at && state.steps.findIndex((s, j) => j >= d.at && sameFact(s, d)) === i,
     ) ?? null
   );
 }
 
-/** A foundation stop a detour put in. */
-const isDetourStop = (state: UntangleState, key: string) => !!state.detours?.some((d) => d.status === "inserted" && d.stop === key);
+/** A foundation stop a detour put in (or routed back to). The page marks it as a step down. */
+export const isDetourStop = (state: UntangleState, key: string) => !!state.detours?.some((d) => d.status === "inserted" && d.stop === key);
 
 /** The step's Fact kept on the map, tagged when it sits on a detour's stop. */
 function keepFact(state: UntangleState, step: UntangleStep): UntangleStore[] {
@@ -392,28 +420,38 @@ function keepFact(state: UntangleState, step: UntangleStep): UntangleStore[] {
 /**
  * The planner's foundation stop arrives. It goes in before the stop the
  * detour stepped down from, and joins the region as a detour, unless the
- * learner already holds it: on this Route already, Demonstrated, found by
- * Edge Finding, or landed on the learner model in any outcome. Then the
- * detour is skipped and the Fact is taught again instead.
+ * learner already holds it: Demonstrated, found by Edge Finding, or landed
+ * on the learner model (in any outcome, or every one of its Facts in this
+ * session). Then the detour is skipped and the Fact is taught again instead.
+ * A stop already on this Route that hasn't landed is routed back to: its
+ * Facts that didn't land are taught again, then the Fact is taken up.
  */
-function insertDetour(state: UntangleState, detour: UntangleDetour, planned: RouteStop, landed: string[]): { state: UntangleState; stores: UntangleStore[] } {
+function insertDetour(state: UntangleState, detour: UntangleDetour, planned: RouteStop, landed: string[], prior: FactModels): Reduced {
   const route = currentRoute(state);
   const slugs = new Set(route.flatMap((s) => s.facts.map((f) => f.slug)));
   const stop = { ...planned, role: "prerequisite" as const, facts: planned.facts.filter((f) => !slugs.has(f.slug)) };
   const at = route.findIndex((s) => s.key === detour.stopKey);
-  const held =
-    route.some((s) => s.key === stop.key) || state.held[stop.key] === "demonstrated" || foundKeys(state).includes(stop.key) || landed.includes(stop.key);
-  const stops = held || at < 0 || !stop.facts.length ? null : cleanRoute([...route.slice(0, at), stop, ...route.slice(at)]);
-  const added = stops?.find((s) => s.key === stop.key);
+  const existing = route.find((s) => s.key === stop.key);
+  const models = untangleFactModels(state, prior);
+  const landedHere = !!existing && existing.facts.every((f) => models.get(f.slug)?.grasp === "landed");
+  const held = state.held[stop.key] === "demonstrated" || foundKeys(state).includes(stop.key) || landed.includes(stop.key) || landedHere;
   const settle = (patch: Partial<UntangleDetour>) => (state.detours ?? []).map((d) => (d === detour ? { ...d, ...patch } : d));
-  if (!stops || !added) return unchanged(openNext({ ...state, detours: settle({ status: "skipped" }) }));
+  if (existing && !held && existing.key !== detour.stopKey) {
+    const back: UntangleState = { ...state, dropped: state.dropped.filter((k) => k !== existing.key), detours: settle({ status: "inserted", stop: existing.key, routedBack: true }) };
+    // A stop left off the Route is back on it, and joins the region if it hadn't.
+    const rejoined: UntangleStore[] = state.dropped.includes(existing.key) ? [{ kind: "join-region", stops: [existing], detour: true }] : [];
+    return withStores(openNext(back, prior), rejoined);
+  }
+  const stops = held || existing || at < 0 || !stop.facts.length ? null : cleanRoute([...route.slice(0, at), stop, ...route.slice(at)]);
+  const added = stops?.find((s) => s.key === stop.key);
+  if (!stops || !added) return openNext({ ...state, detours: settle({ status: "skipped" }) }, prior);
   const next: UntangleState = { ...state, routes: [...state.routes, { version: state.routes.length + 1, stops }], detours: settle({ status: "inserted", stop: stop.key }) };
-  return { state: openNext(next), stores: [{ kind: "join-region", stops: [added], detour: true }] };
+  return withStores(openNext(next, prior), [{ kind: "join-region", stops: [added], detour: true }]);
 }
 
 /** The policy's next move once the latest step is settled. */
-function moveAfter(state: UntangleState): Move {
-  return nextMove(policyInput(state));
+function moveAfter(state: UntangleState, prior: FactModels): Move {
+  return nextMove(policyInput(state, prior));
 }
 
 /** Keys and slugs unique, premises only on earlier Facts of the Route. */
@@ -434,26 +472,58 @@ function cleanRoute(stops: RouteStop[]): RouteStop[] {
   return out;
 }
 
+/** What the reducer returns: the next state and what to store, in order. */
+type Reduced = { state: UntangleState; stores: UntangleStore[] };
+
+/** Stores to go before a reduction's own. */
+const withStores = (r: Reduced, before: UntangleStore[]): Reduced => ({ state: r.state, stores: [...before, ...r.stores] });
+
+/** The step's Fact kept, and written down as moved on: never a check, so the map reads it shaky for Practice and Repairs. */
+function movedOnStores(state: UntangleState, step: UntangleStep): UntangleStore[] {
+  const written = evidenceFor(state, step, "edge", null);
+  return [...keepFact(state, step), ...(written.kind === "write-evidence" ? [{ ...written, evidence: { ...written.evidence, movedOn: true } }] : [])];
+}
+
+/**
+ * The policy leaves the latest step's Fact behind although it never landed,
+ * with no check on that go (the learner only pressed for other ways in, and
+ * the angles ran out): it is moved on, as if by Move on anyway, so it stays
+ * shaky rather than merely met.
+ */
+function leaveBehind(state: UntangleState, move: Move, prior: FactModels): Reduced {
+  const last = state.steps.at(-1);
+  if (!last || last.check || last.movedOn || !askedOn(last)) return unchanged(state);
+  if ((move.kind === "teach" || move.kind === "detour") && sameFact(move, last)) return unchanged(state);
+  // Stepped down from: it is taken up again after the foundation.
+  if (state.detours?.some((d) => d.status === "inserted" && sameFact(d, last) && !resumed(state, d))) return unchanged(state);
+  if (untangleFactModels(state, prior).get(last.factSlug)?.grasp === "landed") return unchanged(state);
+  const moved = withCurrent(state, { movedOn: true });
+  return { state: moved, stores: movedOnStores(moved, last) };
+}
+
 /**
  * Take the policy's next move: open a step for a teaching (a re-teach skips
  * the hunch and takes its angle), begin a detour (the planner is asked for
  * its stop next), ask the learner to explain the goal, or leave the close to
- * `pendingWork`.
+ * `pendingWork`. A Fact left behind unlanded with no check is moved on first.
  */
-function openNext(state: UntangleState): UntangleState {
-  if (planningDetour(state)) return state;
-  const move = moveAfter(state);
+function openNext(before: UntangleState, prior: FactModels): Reduced {
+  if (planningDetour(before)) return unchanged(before);
+  const move = moveAfter(before, prior);
+  const left = leaveBehind(before, move, prior);
+  const state = left.state;
+  const done = (next: UntangleState): Reduced => ({ state: next, stores: left.stores });
   if (move.kind === "detour") {
     const detour: UntangleDetour = { stopKey: move.stopKey, factSlug: move.factSlug, need: move.need, at: state.steps.length, status: "planning", stop: null };
-    return { ...state, detours: [...(state.detours ?? []), detour] };
+    return done({ ...state, detours: [...(state.detours ?? []), detour] });
   }
   if (move.kind === "explain-goal") {
-    if (goalInHand(state)) return state;
-    return { ...state, goal: [...(state.goal ?? []), { afterStep: state.steps.length, answer: null, read: null }] };
+    if (goalInHand(state)) return done(state);
+    return done({ ...state, goal: [...(state.goal ?? []), { afterStep: state.steps.length, answer: null, read: null }] });
   }
-  if (move.kind !== "teach") return state;
+  if (move.kind !== "teach") return done(state);
   const fact = currentRoute(state).find((s) => s.key === move.stopKey)?.facts.find((f) => f.slug === move.factSlug);
-  if (!fact) return state;
+  if (!fact) return done(state);
   const step: UntangleStep = {
     stopKey: move.stopKey,
     factSlug: move.factSlug,
@@ -463,7 +533,7 @@ function openNext(state: UntangleState): UntangleState {
     judgement: null,
     ...(move.angle ? { angle: move.angle } : {}),
   };
-  return { ...state, steps: [...state.steps, step] };
+  return done({ ...state, steps: [...state.steps, step] });
 }
 
 function withCurrent(state: UntangleState, patch: Partial<UntangleStep>): UntangleState {
@@ -510,18 +580,18 @@ function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict,
  * stop it leaves out stays on the Route, shown "off the route". Once the
  * Route is confirmed, only the stops new to it join the region.
  */
-function reroute(state: UntangleState, planned: RouteStop[]): { state: UntangleState; stores: UntangleStore[] } {
+function reroute(state: UntangleState, planned: RouteStop[], prior: FactModels): Reduced {
   const before = currentRoute(state);
   const plannedKeys = new Set(planned.map((s) => s.key));
   const left = before.filter((s) => !plannedKeys.has(s.key));
   const stops = cleanRoute([...planned, ...left]);
   const dropped = [...new Set([...state.dropped.filter((k) => !plannedKeys.has(k)), ...left.map((s) => s.key)])];
   const added = stops.filter((s) => !before.some((b) => b.key === s.key));
-  let next: UntangleState = { ...state, routes: [...state.routes, { version: state.routes.length + 1, stops }], dropped };
+  const next: UntangleState = { ...state, routes: [...state.routes, { version: state.routes.length + 1, stops }], dropped };
   if (!state.confirmed || !added.length) return { state: next, stores: [] };
+  const joined: UntangleStore[] = [{ kind: "join-region", stops: added }];
   // A lesson waiting on its next step (every Fact so far done) picks up on the new stops.
-  if (currentStep(next)?.phase === "done") next = openNext(next);
-  return { state: next, stores: [{ kind: "join-region", stops: added }] };
+  return currentStep(next)?.phase === "done" ? withStores(openNext(next, prior), joined) : { state: next, stores: joined };
 }
 
 /** Edge Finding's answers, as Facts kept and evidence on the stops that joined. Written once the Route is confirmed, so nothing lands uninvited. */
@@ -552,30 +622,31 @@ function edgeStores(state: UntangleState, joined: RouteStop[]): UntangleStore[] 
 }
 
 /** The current step is settled: keep its Fact, write its evidence (with the wrong idea, if still open), and take the policy's next move. */
-function finishStep(state: UntangleState, misconception: string | null, extra: UntangleStore[] = []): { state: UntangleState; stores: UntangleStore[] } {
+function finishStep(state: UntangleState, prior: FactModels, misconception: string | null, extra: UntangleStore[] = []): Reduced {
   const step = state.steps.at(-1)!;
   const stores: UntangleStore[] = [...keepFact(state, step), ...extra, evidenceFor(state, step, step.judgement!.verdict, misconception)];
-  return { state: openNext(state), stores };
+  const next = openNext(state, prior);
+  return { state: next.state, stores: [...stores, ...next.stores] };
 }
 
 /**
  * A verdict arrives. A wrong idea new to this Untangle may get one contrast
- * question before the step settles (the policy's call); a wrong idea seen
- * once before earns a Repair Activity instead.
+ * question before the step settles (decided here, before the policy is asked
+ * what comes next); a wrong idea seen once before earns a Repair Activity.
  */
-function judgedStep(state: UntangleState, raw: UntangleJudgement): { state: UntangleState; stores: UntangleStore[] } {
+function judgedStep(state: UntangleState, raw: UntangleJudgement, prior: FactModels): Reduced {
   const step = state.steps.at(-1)!;
   const judgement = settle(raw, step.check);
   const judged = withCurrent(state, { judgement });
   const idea = judgement.misconception;
-  if (!idea) return finishStep(judged, null);
+  if (!idea) return finishStep(judged, prior, null);
   const before = state.steps.slice(0, -1).filter((s) => sameWrongIdea(s.judgement?.misconception, idea));
+  // A wrong idea new to this Untangle gets its one contrast question before the step settles; the policy decides only once it has.
   const question = (!before.length && judgement.contrast?.trim()) || null;
-  const move = nextMove(policyInput(judged, question));
-  if (move.kind === "contrast") return unchanged(withCurrent(judged, { contrast: { question: move.question, answer: null, outcome: null, fix: null } }));
-  if (before.length !== 1) return finishStep(judged, idea);
+  if (question) return unchanged(withCurrent(judged, { contrast: { question, answer: null, outcome: null, fix: null } }));
+  if (before.length !== 1) return finishStep(judged, prior, idea);
   const activity = judgement.repair?.trim() || before[0]!.contrast?.fix || `Set "${idea}" against a few cases of your own and see where it gives way.`;
-  return finishStep(judged, idea, [{ kind: "open-repair", stopKey: step.stopKey, belief: idea, activity }]);
+  return finishStep(judged, prior, idea, [{ kind: "open-repair", stopKey: step.stopKey, belief: idea, activity }]);
 }
 
 /**
@@ -590,20 +661,20 @@ export function disputable(state: UntangleState): number | null {
   if (!step || phaseOf(step) !== "done" || step.dispute || step.check?.dontKnow) return null;
   if (step.judgement!.verdict !== "partly" && step.judgement!.verdict !== "notquite") return null;
   const later = state.steps.slice(i + 1);
-  if (later.length > 1 || later.some((s) => s.check || phaseOf(s) === "done" || (!sameFact(s, step) && s.hunch.answer !== null))) return null;
+  // A detour the check began counts as still on it: its first step may already be under way.
+  const detoured = !!state.detours?.some((d) => d.at === i + 1 && sameFact(d, step));
+  if (later.length > 1 || later.some((s) => s.check || phaseOf(s) === "done" || (!sameFact(s, step) && s.hunch.answer !== null && !detoured))) return null;
   return i;
 }
 
 /** The learner set the live check aside: another way in (a re-teach follows), or Move on anyway. */
-function controlled(state: UntangleState, control: LearnerControl): { state: UntangleState; stores: UntangleStore[] } {
+function controlled(state: UntangleState, control: LearnerControl, prior: FactModels): Reduced {
   const step = state.steps.at(-1)!;
-  if (control !== "move-on") return unchanged(openNext(withCurrent(state, control === "lost" ? { lost: true } : { asked: control })));
+  // During a contrast question the check is already judged: it is written, with its wrong idea still open, and the step set aside.
+  if (phaseOf(step) === "contrast") return finishStep(withCurrent(state, control === "move-on" ? { movedOn: true } : { lost: true }), prior, step.judgement!.misconception);
+  if (control !== "move-on") return openNext(withCurrent(state, control === "lost" ? { lost: true } : { asked: control }), prior);
   const moved = withCurrent(state, { movedOn: true });
-  const stores: UntangleStore[] = keepFact(state, step);
-  // Written as "edge" and marked moved on, so the map reads the Fact as shaky for Practice and Repairs.
-  const written = evidenceFor(moved, step, "edge", null);
-  if (written.kind === "write-evidence") stores.push({ ...written, evidence: { ...written.evidence, movedOn: true } });
-  return { state: openNext(moved), stores };
+  return withStores(openNext(moved, prior), movedOnStores(moved, step));
 }
 
 function patchStep(state: UntangleState, i: number, patch: Partial<UntangleStep>): UntangleState {
@@ -623,14 +694,18 @@ const asked = (state: UntangleState) => state.steps.findIndex((s) => s.dispute?.
 
 const unchanged = (state: UntangleState) => ({ state, stores: [] as UntangleStore[] });
 
-export function reduce(state: UntangleState, event: UntangleEvent): { state: UntangleState; stores: UntangleStore[] } {
+/**
+ * `prior`: the learner model from before this session (other sessions,
+ * practice, Same Idea merges), by Route slug. The session folds on top of it.
+ */
+export function reduce(state: UntangleState, event: UntangleEvent, prior: FactModels = NO_PRIOR): Reduced {
   const step = currentStep(state);
   switch (event.type) {
     case "start":
       return unchanged(state);
     case "resume":
       // A lesson whose latest step settled with nothing opened after it (a session stored before the policy) picks up there.
-      return unchanged(state.status === "lesson" && step?.phase === "done" ? openNext(state) : state);
+      return state.status === "lesson" && step?.phase === "done" ? openNext(state, prior) : unchanged(state);
     case "edge-planned": {
       if (state.status !== "finding" || !state.edge || state.edge.parts) return unchanged(state);
       const edge = { ...state.edge, parts: cleanEdgePlan(event.parts) };
@@ -653,11 +728,11 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       const stops = cleanRoute([...found, ...event.stops]);
       if (!stops.length) return unchanged(state);
       if (state.status === "planning") return unchanged({ ...state, status: "context", routes: [...state.routes, { version: 1, stops }] });
-      return reroute(state, stops);
+      return reroute(state, stops, prior);
     }
     case "detour-planned": {
       const detour = state.status === "lesson" ? planningDetour(state) : undefined;
-      return detour ? insertDetour(state, detour, event.stop, event.landed ?? []) : unchanged(state);
+      return detour ? insertDetour(state, detour, event.stop, event.landed ?? [], prior) : unchanged(state);
     }
     case "confirm-route": {
       if (state.status !== "context") return unchanged(state);
@@ -665,8 +740,8 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       const dropped = [...new Set([...state.dropped, ...(event.dropped ?? [])])].filter((k) => route.some((s) => s.key === k));
       const joined = route.filter((s) => !dropped.includes(s.key));
       if (!joined.length) return unchanged(state);
-      const next = openNext({ ...state, status: "lesson", confirmed: true, dropped });
-      return { state: next, stores: [{ kind: "join-region", stops: joined }, ...edgeStores(next, joined)] };
+      const next = openNext({ ...state, status: "lesson", confirmed: true, dropped }, prior);
+      return { state: next.state, stores: [{ kind: "join-region", stops: joined }, ...edgeStores(next.state, joined), ...next.stores] };
     }
     case "hunch":
       if (state.status !== "lesson" || step?.phase !== "hunch") return unchanged(state);
@@ -679,21 +754,25 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       const check: CheckAnswer = { answer: event.answer.trim(), thinking: event.thinking.trim(), gut: event.gut, dontKnow: !!event.dontKnow };
       const answered = withCurrent(state, { check });
       if (!check.dontKnow) return unchanged(answered);
-      return finishStep(withCurrent(answered, { judgement: { verdict: "edge", held: [], missing: [], creditedMove: null, misconception: null, reply: "", quote: null } }), null);
+      return finishStep(withCurrent(answered, { judgement: { verdict: "edge", held: [], missing: [], creditedMove: null, misconception: null, reply: "", quote: null } }), prior, null);
     }
     case "judged":
       if (step?.phase !== "judging") return unchanged(state);
-      return judgedStep(state, event.judgement);
-    case "control":
-      if (state.status !== "lesson" || step?.phase !== "check") return unchanged(state);
-      return controlled(state, event.control);
+      return judgedStep(state, event.judgement, prior);
+    case "control": {
+      if (state.status !== "lesson" || !step) return unchanged(state);
+      // Another way in only on a live check; Move on anyway and I'm lost wherever the step waits on the learner (or on a stalled teaching).
+      const anywhere = event.control === "move-on" || event.control === "lost";
+      const open = step.phase === "check" || (anywhere && (step.phase === "hunch" || step.phase === "teach" || step.phase === "contrast"));
+      return open ? controlled(state, event.control, prior) : unchanged(state);
+    }
     case "contrast-answer":
       if (step?.phase !== "contrast" || !event.text.trim()) return unchanged(state);
       return unchanged(withCurrent(state, { contrast: { ...step.contrast!, answer: event.text.trim() } }));
     case "contrast-read": {
       if (step?.phase !== "contrast-reading") return unchanged(state);
       const settled = withCurrent(state, { contrast: { ...step.contrast!, outcome: event.read.broke ? "broke" : "held", fix: event.read.fix } });
-      return finishStep(settled, event.read.broke ? null : step.judgement!.misconception);
+      return finishStep(settled, prior, event.read.broke ? null : step.judgement!.misconception);
     }
     case "dispute": {
       const i = disputable(state);
@@ -708,14 +787,19 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       let next = patchStep(state, i, { judgement: { ...again, contrast: null, repair: null }, dispute: { status: "revised", reply: again.reply } });
       // Landed after all: a re-teach waiting on its check, or a detour it began, gives way to the policy's next move.
       const begun = again.verdict === "it" ? (next.detours ?? []).filter((d) => d.at > i && (d.status === "planning" || d.status === "inserted")) : [];
+      // A stop the detour put in comes off the Route; off the map too, unless a Fact under it was kept. A stop routed back to stays.
+      const putIn = begun.flatMap((d) => (d.stop && !d.routedBack ? [d.stop] : []));
+      const kept = (key: string) => next.steps.some((s) => s.stopKey === key && (s.judgement || s.movedOn));
+      const left: UntangleStore[] = putIn.filter((key) => !kept(key)).map((stopKey) => ({ kind: "leave-region", stopKey }));
       if (begun.length)
         next = {
           ...next,
           detours: next.detours!.map((d) => (begun.includes(d) ? { ...d, status: "cancelled" as const } : d)),
-          dropped: [...new Set([...next.dropped, ...begun.flatMap((d) => (d.stop ? [d.stop] : []))])],
+          dropped: [...new Set([...next.dropped, ...putIn])],
         };
-      if (again.verdict === "it" && (i < next.steps.length - 1 || begun.length)) next = openNext({ ...next, steps: next.steps.slice(0, i + 1) });
-      return { state: next, stores: [evidenceFor(next, was, again.verdict, again.misconception)] };
+      const written = evidenceFor(next, was, again.verdict, again.misconception);
+      if (again.verdict === "it" && (i < next.steps.length - 1 || begun.length)) return withStores(openNext({ ...next, steps: next.steps.slice(0, i + 1) }, prior), [written, ...left]);
+      return { state: next, stores: [written, ...left] };
     }
     case "explain-goal": {
       const g = state.status === "lesson" ? goalInHand(state) : null;
@@ -728,15 +812,15 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       return unchanged(patchGoal(state, { stopped: true }));
     }
     case "goal-read": {
-      if (state.status !== "lesson" || pendingWork(state) !== "read-goal") return unchanged(state);
+      if (state.status !== "lesson" || pendingWork(state, prior) !== "read-goal") return unchanged(state);
       // Only Facts on the Route can be reopened; a read that names none of them carries the goal.
       const route = new Set(teachable(state).map(({ fact }) => fact.slug));
       const missed = event.read.missed.filter((slug, i, all) => route.has(slug) && all.indexOf(slug) === i);
       const read: GoalRead = { landed: event.read.landed || !missed.length, missed: event.read.landed ? [] : missed, reply: event.read.reply };
-      return unchanged(openNext(patchGoal(state, { read })));
+      return openNext(patchGoal(state, { read }), prior);
     }
     case "moment-written":
-      if (state.status !== "lesson" || pendingWork(state) !== "write-moment") return unchanged(state);
+      if (state.status !== "lesson" || pendingWork(state, prior) !== "write-moment") return unchanged(state);
       return unchanged({ ...state, status: "closed", moment: event.moment });
     case "settle-offer":
       if (state.offerSettled || !offerAtClose(state)) return unchanged(state);
@@ -745,7 +829,7 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
 }
 
 /** The model work the state is waiting on, if any. */
-export function pendingWork(state: UntangleState): UntangleWork | null {
+export function pendingWork(state: UntangleState, prior: FactModels = NO_PRIOR): UntangleWork | null {
   if (state.status === "finding") return state.edge && !state.edge.parts ? "find-edge" : null;
   if (state.status === "planning") return "plan-route";
   if (asked(state) >= 0) return "reread";
@@ -758,7 +842,7 @@ export function pendingWork(state: UntangleState): UntangleWork | null {
   const g = goalInHand(state);
   if (g) return g.answer !== null ? "read-goal" : null;
   // Every Fact settled, or nothing on the Route left to teach (Edge Finding found it all held): the close.
-  if ((!step || step.phase === "done") && !state.moment && moveAfter(state).kind === "close") return "write-moment";
+  if ((!step || step.phase === "done") && !state.moment && moveAfter(state, prior).kind === "close") return "write-moment";
   return null;
 }
 
@@ -783,7 +867,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
   const factOf = (s: UntangleStep) => stopOf(s.stopKey)?.facts.find((f) => f.slug === s.factSlug);
   const currentStop = step && stopOf(step.stopKey);
   const currentFact = step && factOf(step);
-  const models = untangleFactModels(state);
+  const models = untangleFactModels(state, outside.prior);
   const model = step && models.get(step.factSlug);
   const earlier = step ? state.steps.slice(0, -1).filter((s) => sameFact(s, step)) : [];
   return {
@@ -812,13 +896,8 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
                 : null,
             angle: step.angle ?? null,
             earlier: earlier.map((s) => ({
+              ...factGo(s),
               taught: s.teaching ? { angle: s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
-              question: s.teaching?.check.question ?? null,
-              answer: s.check?.dontKnow ? "I don't know" : (s.check?.answer ?? null),
-              thinking: s.check?.thinking || null,
-              verdict: s.judgement?.verdict ?? null,
-              missing: s.judgement?.missing ?? [],
-              asked: askedOn(s),
             })),
             wrongIdeas: model?.openWrongIdeas ?? [],
             lost: model?.lost ?? false,
@@ -879,22 +958,15 @@ function beneathOf(state: UntangleState, step: UntangleStep, factOf: (s: Untangl
 
 function foundationContext(state: UntangleState, factOf: (s: UntangleStep) => RouteFact | undefined): UntangleContext["foundation"] {
   const d = planningDetour(state);
-  const from = d && state.steps.filter((s) => s.stopKey === d.stopKey && s.factSlug === d.factSlug);
+  const from = d && state.steps.filter((s) => sameFact(s, d));
   const fact = from?.[0] && factOf(from[0]);
   if (!d || !from || !fact) return null;
   return {
     stop: currentRoute(state).find((s) => s.key === d.stopKey)?.label ?? d.stopKey,
     fact: fact.statement,
     need: d.need,
-    goes: from
-      .filter((s) => s.check)
-      .map((s) => ({
-        question: s.teaching?.check.question ?? null,
-        answer: s.check!.dontKnow ? "I don't know" : s.check!.answer,
-        thinking: s.check!.thinking || null,
-        verdict: s.judgement?.verdict ?? null,
-        missing: s.judgement?.missing ?? [],
-      })),
+    // Every go answered or set aside: I'm lost, pressed before any check, steps down too.
+    goes: from.filter((s) => s.check || askedOn(s)).map(factGo),
   };
 }
 
@@ -960,15 +1032,20 @@ async function perform(work: UntangleWork, tutor: UntangleTutor, ctx: UntangleCo
 export async function runUntangle(
   state: UntangleState,
   event: UntangleEvent,
-  deps: { tutor: UntangleTutor; mayContinue?: () => Promise<boolean>; outside?: UntangleOutside },
+  deps: { tutor: UntangleTutor; mayContinue?: () => Promise<boolean>; outside?: UntangleRunOutside },
 ): Promise<{ state: UntangleState; stores: UntangleStore[] }> {
-  const first = reduce(state, event);
+  const prior = deps.outside?.prior ?? NO_PRIOR;
+  let outside: UntangleOutside | null = null;
+  const loaded = async (): Promise<UntangleOutside> =>
+    (outside ??= { ...deps.outside, openRepairs: (await deps.outside?.openRepairs?.()) ?? [] });
+  const first = reduce(state, event, prior);
   let next = first.state === state ? state : { ...first.state, stoppedFor: null };
   if (event.type === "resume" || event.type === "start") next = { ...next, stoppedFor: null };
   const stores = [...first.stores];
-  for (let work = pendingWork(next); work; work = pendingWork(next)) {
+  for (let work = pendingWork(next, prior); work; work = pendingWork(next, prior)) {
     if (deps.mayContinue && !(await deps.mayContinue())) return { state: { ...next, stoppedFor: "ceiling" }, stores };
-    const r = reduce(next, await perform(work, deps.tutor, untangleContext(next, deps.outside), deps.outside));
+    const known = await loaded();
+    const r = reduce(next, await perform(work, deps.tutor, untangleContext(next, known), known), prior);
     if (r.state === next) break;
     next = r.state;
     stores.push(...r.stores);
@@ -976,19 +1053,32 @@ export async function runUntangle(
   return { state: next, stores };
 }
 
+/** Re-teaches expected per Fact still to settle, for estimating what a resume needs (each a teaching and a check). */
+const EXPECTED_RETEACHES = 1;
+/** One detour's model steps: planning its stop, fact-checking it, then a teaching and a check. */
+const DETOUR_STEPS = 4;
+
 /**
- * The model steps still ahead (a teaching and a check per Fact, then the
- * close), for admitting a later-day resume. Undefined before the Route is
- * planned: the whole session is still ahead.
+ * The model steps still ahead, for admitting a later-day resume: a teaching
+ * and a check per Fact, the re-teaches expected for the Facts not yet
+ * settled, one detour unless one was taken, the reads of the explained goal
+ * still allowed (with a reopened Fact taught between them), and the close.
+ * An upper estimate, so a resume is admitted for enough. Undefined before the
+ * Route is planned: the whole session is still ahead.
  */
 export function stepsLeft(state: UntangleState): number | undefined {
   if (state.status === "finding" || state.status === "planning") return undefined;
   if (state.status === "closed") return 0;
   const step = currentStep(state);
   const here = !step ? 0 : step.phase === "hunch" || step.phase === "teach" ? 2 : step.phase === "done" ? 0 : 1;
-  // Reading the explanation of the goal, once, until it has landed or been stopped.
-  const goal = state.goal?.some((g) => g.stopped || g.read?.landed) ? 0 : 1;
-  return schedule(state).length * 2 + here + goal + (state.moment ? 0 : 1);
+  const ahead = schedule(state).length;
+  const unsettled = ahead + (step && step.phase !== "done" ? 1 : 0);
+  const reteach = 2 * EXPECTED_RETEACHES * unsettled;
+  const detour = state.detours?.length ? 0 : DETOUR_STEPS;
+  const done = state.goal?.some((g) => g.stopped || g.read?.landed);
+  const reads = done ? 0 : Math.max(1, GOAL_EXPLAINS - (state.goal?.filter((g) => g.read).length ?? 0));
+  const goal = reads + 2 * Math.max(0, reads - 1);
+  return ahead * 2 + here + reteach + detour + goal + (state.moment ? 0 : 1);
 }
 
 /** A resume on a later (UTC) day than the session's last activity is admitted again, for its remaining steps. */

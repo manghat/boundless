@@ -75,9 +75,9 @@ function apply(m: FactModel, e: FactEvent): FactModel {
   }
 }
 
-/** Every Fact the events name, folded oldest first. */
-export function factModels(events: readonly FactEvent[]): FactModels {
-  const out = new Map<string, FactModel>();
+/** Every Fact the events name, folded oldest first, on top of `start` (what was known before them). */
+export function factModels(events: readonly FactEvent[], start: FactModels = new Map()): FactModels {
+  const out = new Map<string, FactModel>(start);
   for (const e of events) out.set(e.fact, apply(out.get(e.fact) ?? unseen(e.fact), e));
   return out;
 }
@@ -111,11 +111,12 @@ export function untangleFactEvents(state: UntangleState): FactEvent[] {
 
 /**
  * The learner model over an Untangle's Route Facts, keyed by slug. `prior` is
- * what happened before this session (say, stored evidence for these Facts,
- * renamed to their slugs), folded first so the session has the last word.
+ * the model from before this session (stored evidence for these Facts from
+ * other sessions, practice and Same Idea merges, by slug: see
+ * `loadUntangleFactModels`); the session folds on top, so it has the last word.
  */
-export function untangleFactModels(state: UntangleState, prior: readonly FactEvent[] = []): FactModels {
-  return factModels([...prior, ...untangleFactEvents(state)]);
+export function untangleFactModels(state: UntangleState, prior: FactModels = new Map()): FactModels {
+  return factModels(untangleFactEvents(state), prior);
 }
 
 /** One Fact's model; unseen when nothing has happened to it. */

@@ -19,7 +19,7 @@ const { dirname, join } = await import("node:path");
 const { parseArgs } = await import("node:util");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { tutor } = await import("@/lib/ai/tutor");
-const { UNTANGLE_PROMPT_VERSION } = await import("@/lib/ai/prompts");
+const { HARNESS_PROMPT_VERSION, UNTANGLE_PROMPT_VERSION } = await import("@/lib/ai/prompts");
 const { estimatedCostUsd } = await import("@/lib/learning/cost");
 const { DEFAULT_RUNS, OUTCOMES, PERSONAS } = await import("@/lib/harness/cases");
 const { gradeSession, personaLearner } = await import("@/lib/harness/models");
@@ -107,6 +107,7 @@ const report = renderReport(results, {
   date: now.toISOString().slice(0, 10),
   model: tutor().modelId("reason"),
   promptVersion: UNTANGLE_PROMPT_VERSION,
+  harnessVersion: HARNESS_PROMPT_VERSION,
 });
 const out = args.out ?? join(import.meta.dirname, "../../../docs/evals", `untangle-${now.toISOString().slice(0, 10)}.md`);
 mkdirSync(dirname(out), { recursive: true });

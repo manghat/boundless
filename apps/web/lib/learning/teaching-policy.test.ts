@@ -20,7 +20,7 @@ function input(events: FactEvent[], last: Partial<NonNullable<PolicyInput["last"
     route: ROUTE,
     models: factModels(events),
     taught: new Set(taughtSlugs ?? events.filter((e) => e.kind === "taught").map((e) => e.fact)),
-    last: last && { stopKey: "derivative", factSlug: "difference-quotient", asked: null, movedOn: false, contrast: null, ...last },
+    last: last && { stopKey: "derivative", factSlug: "difference-quotient", asked: null, movedOn: false, ...last },
   };
 }
 
@@ -42,9 +42,7 @@ describe("the teaching policy's next move", () => {
     ],
     ["Move on anyway moves on although it hasn't landed", [taught("difference-quotient"), checked("difference-quotient", "partly")], { movedOn: true }, { kind: "teach", factSlug: "proportional-slope", again: false }],
     ["Explain it differently, before checking, re-teaches from a new angle", [taught("difference-quotient")], { asked: "differently" }, { kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true }],
-    ["I'm lost re-teaches from a new angle", [taught("difference-quotient", "worked-example"), { kind: "lost", fact: "difference-quotient" }], { asked: "lost" }, { kind: "teach", factSlug: "difference-quotient", angle: "picture", again: true }],
     ["Show me an example asks for a worked example, even after one", [taught("difference-quotient", "worked-example")], { asked: "example" }, { kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true }],
-    ["a new wrong idea gets its contrast question first", [taught("difference-quotient"), checked("difference-quotient", "partly")], { contrast: "What if the curve is flat?" }, { kind: "contrast", question: "What if the curve is flat?" }],
   ])("%s", (_, events, last, move) => {
     expect(nextMove(input(events, last))).toMatchObject(move as object);
   });
@@ -128,6 +126,16 @@ describe("foundation detours", () => {
     expect(nextMove(input(missed(checks), last))).toEqual({ kind: "detour", stopKey: "derivative", factSlug: "difference-quotient", need: last.needsFoundation ?? null });
   });
 
+  it("steps down when the learner presses I'm lost, even before any check", () => {
+    const pressed = [taught("difference-quotient"), { kind: "lost" as const, fact: "difference-quotient" }];
+    expect(nextMove(input(pressed, { asked: "lost" }))).toEqual({ kind: "detour", stopKey: "derivative", factSlug: "difference-quotient", need: null });
+    // Once it has stepped down, I'm lost re-teaches it instead.
+    const lostAgain = [taught("difference-quotient", "worked-example"), { kind: "lost" as const, fact: "difference-quotient" }];
+    expect(nextMove({ ...input(lostAgain, { asked: "lost" }), detours: [steppedDown] })).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle: "picture", again: true });
+    // Explain it differently and Show me an example stay re-teaches.
+    expect(nextMove(input([taught("difference-quotient")], { asked: "example" }))).toMatchObject({ kind: "teach", again: true });
+  });
+
   it("keeps re-teaching a Fact that hasn't landed yet but hasn't kept missing either", () => {
     expect(nextMove(input(missed(DETOUR_AFTER_CHECKS - 1), {}))).toMatchObject({ kind: "teach", again: true });
   });
@@ -155,6 +163,15 @@ describe("foundation detours", () => {
       slugs,
     );
     expect(nextMove(done)).toEqual({ kind: "teach", stopKey: "derivative", factSlug: "difference-quotient", angle: "worked-example", again: true });
+  });
+
+  it("on a foundation already met, teaches again only its Facts that haven't landed, once, then resumes", () => {
+    const slugs = ["rise-over-run", "secant-line"];
+    const events = [taught("rise-over-run"), checked("rise-over-run", "it"), taught("secant-line"), { kind: "moved-on" as const, fact: "secant-line" }, ...missed(1)];
+    const back = withFoundation({ ...input(events, { needsFoundation: "x" }), detours: [detour({ foundation: slugs, since: new Set() })] }, slugs);
+    expect(nextMove(back)).toEqual({ kind: "teach", stopKey: "slope", factSlug: "secant-line", angle: "worked-example", again: true });
+    const retaught = withFoundation({ ...back, last: { ...back.last!, stopKey: "slope", factSlug: "secant-line", movedOn: true }, detours: [detour({ foundation: slugs, since: new Set(["secant-line"]) })] }, slugs);
+    expect(nextMove(retaught)).toMatchObject({ kind: "teach", factSlug: "difference-quotient", again: true });
   });
 
   it("re-teaches the Fact when its detour was skipped because the learner already holds the foundation", () => {

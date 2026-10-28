@@ -14,6 +14,14 @@ import type { PracticeState, PracticeStore } from "./practice";
 import type { BarEvidence, ConversationAnswer } from "./demonstrated";
 import { practiceState } from "./schemas";
 
+/**
+ * Evidence that is an answer: every row but Move on anyway's (and a Fact the
+ * Untangle left behind with no check), which only marks a Fact shaky. Every
+ * reader that counts answers filters with this; only the learner model reads
+ * moved-on rows, as shaky.
+ */
+export const isAnswer = eq(factEvidence.movedOn, false);
+
 export async function storePracticeWrites(db: MapDb, learnerId: string, state: PracticeState, stores: PracticeStore[]) {
   for (const { evidence: e } of stores) {
     await db.insert(factEvidence).values({
@@ -73,7 +81,7 @@ export async function loadPracticeCandidates(db: MapDb, learnerId: string) {
       .select({ factId: factEvidence.factId, mode: factEvidence.mode, verdict: factEvidence.verdict, cameToMindUnprompted: factEvidence.cameToMindUnprompted })
       .from(factEvidence)
       // Edge Finding answers locate the edge; they don't move a Fact through the practice modes.
-      .where(and(eq(factEvidence.learnerId, learnerId), eq(factEvidence.diagnostic, false)))
+      .where(and(eq(factEvidence.learnerId, learnerId), eq(factEvidence.diagnostic, false), isAnswer))
       .orderBy(asc(factEvidence.createdAt), asc(factEvidence.id)),
     db
       .select({ premiseFactIds: factChains.premiseFactIds, conclusionFactId: factChains.conclusionFactId })
@@ -109,7 +117,7 @@ export async function loadBarEvidence(db: MapDb, learnerId: string): Promise<(Ba
     })
     .from(factEvidence)
     .innerJoin(learnerFacts, eq(learnerFacts.id, factEvidence.factId))
-    .where(eq(factEvidence.learnerId, learnerId));
+    .where(and(eq(factEvidence.learnerId, learnerId), isAnswer));
   return rows.map((r) => ({ ...r, at: r.at.toISOString() }));
 }
 

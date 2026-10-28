@@ -122,4 +122,33 @@ describe.skipIf(!safe)("storing a Practice Session", () => {
       { mode: "recall", verdict: "notquite", gut: null, hintRung: 0, recent: false, misconception: "Weights can go negative", sessionId: "evd_1", ownConcept: true, ownFact: true, dated: true, diagnostic: false },
     ]);
   }, 60_000);
+
+  it("never reads Move on anyway as an answer: not for practice's candidates, nor for the Demonstrated bar", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const untangle = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        const evidence = { factSlug: "positive", stopKey: "softmax", outcomeId, mode: "recall" as const, gut: null, hintRung: 0 as const, recent: true, cameToMindUnprompted: false, misconception: null };
+        await storeUntangleWrites(tx as MapDb, learnerId, untangle, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "keep-fact", stopKey: "softmax", fact },
+          { kind: "write-evidence", evidence: { ...evidence, verdict: "partly" } },
+          { kind: "write-evidence", evidence: { ...evidence, verdict: "edge", movedOn: true } },
+        ]);
+        const candidates = await loadPracticeCandidates(tx as MapDb, learnerId);
+        const bar = await loadBarEvidence(tx as MapDb, learnerId);
+        seen = { candidates: candidates.evidence.map((e) => e.verdict), bar: bar.map((e) => e.verdict) };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual({ candidates: ["partly"], bar: ["partly"] });
+  }, 60_000);
 });

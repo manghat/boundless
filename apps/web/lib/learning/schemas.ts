@@ -410,6 +410,22 @@ export type Gut = z.infer<typeof gut>;
 export const verdict = z.enum(["it", "partly", "notquite", "edge"]);
 export type Verdict = z.infer<typeof verdict>;
 
+/** What the learner can press instead of answering: Explain it differently, Show me an example, I'm lost, Move on anyway. */
+export const learnerControl = z.enum(["differently", "example", "lost", "move-on"]);
+export type LearnerControl = z.infer<typeof learnerControl>;
+
+/** The controls that ask for another way in, as opposed to moving on: a re-teach follows (or, on I'm lost, a detour). */
+export const learnerAsk = learnerControl.exclude(["move-on"]);
+export type LearnerAsk = z.infer<typeof learnerAsk>;
+
+/** How the page labels each control. */
+export const LEARNER_CONTROL_LABEL: Record<LearnerControl, string> = {
+  differently: "Explain it differently",
+  example: "Show me an example",
+  lost: "I'm lost",
+  "move-on": "Move on anyway",
+};
+
 export const routeFact = z.object({
   slug: z.string().describe("Kebab-case, unique within the Route."),
   statement: z.string().describe("One true claim, in plain words, that this step teaches."),
@@ -734,7 +750,7 @@ export const untangleStep = z.object({
   /** The learner chose Move on anyway: the Fact stays shaky. */
   movedOn: z.boolean().optional(),
   /** Instead of answering, the learner asked for Explain it differently or Show me an example: a re-teach follows. */
-  asked: z.enum(["differently", "example"]).optional(),
+  asked: learnerAsk.exclude(["lost"]).optional(),
 });
 
 /**
@@ -754,6 +770,8 @@ export const untangleDetour = z.object({
   status: z.enum(["planning", "inserted", "skipped", "cancelled"]),
   /** The foundation stop's key, once inserted. */
   stop: z.string().nullable(),
+  /** The foundation stop was already on the Route (not put in by the detour): it was routed back to. */
+  routedBack: z.boolean().optional(),
 });
 
 export const untangleGap = z.object({
@@ -869,3 +887,64 @@ export const mapView = z.object({
   settings: mapViewSettings.catch(() => mapViewSettings.parse({})),
 });
 export type MapView = z.infer<typeof mapView>;
+
+// ---------------------------------------------------------------------------
+// The evaluation harness (lib/harness): a persona model playing the learner,
+// and a grader scoring the whole session. Never part of the product.
+// ---------------------------------------------------------------------------
+
+/** A persona's answer to an Edge Finding question. */
+export const personaEdgeReply = z.object({
+  choice: z.number().int().nullable().describe("1-based number of the option you pick, or null for \"I don't know\"."),
+  thinking: z.string().describe("What you, the learner, would type as your thinking, in the first person. Often empty. Never comment on the role-play."),
+});
+/** At a hunch or a contrast question the page offers only these. */
+const personaAway = learnerControl
+  .extract(["lost", "move-on"])
+  .nullable()
+  .describe(`Null to answer. Or press "lost" (${LEARNER_CONTROL_LABEL.lost}) or "move-on" (${LEARNER_CONTROL_LABEL["move-on"]}) instead, as this learner really would.`);
+export const personaHunchReply = z.object({ text: z.string().describe("Your guess, in your own words."), control: personaAway });
+export const personaCheckReply = z.object({
+  answer: z.string().describe("Your answer, a sentence or two."),
+  thinking: z.string().describe("What you, the learner, would type as your thinking out loud, in the first person. Often empty. Never comment on the role-play."),
+  dontKnow: z.boolean().describe("True to press \"I don't know\" instead of answering."),
+  control: learnerControl
+    .nullable()
+    .describe(
+      `Null to answer. Or press one of the page's buttons instead, as this learner really would: ${learnerControl.options.map((c) => `"${c}" (${LEARNER_CONTROL_LABEL[c]})`).join(", ")}.`,
+    ),
+});
+export const personaContrastReply = z.object({ text: z.string().describe("Your answer to the question."), control: personaAway });
+export const personaGoalReply = z.object({
+  text: z.string().describe("Your explanation of the goal, in your own words, a few sentences."),
+  stop: z.boolean().describe("True to press \"Stop here\" instead of explaining, as this learner really would."),
+});
+
+/** What the grader scores, one instruction per item. Counts are per session. */
+export const HARNESS_RUBRIC = {
+  prematureAdvance:
+    "Premature advance: Broadly moved on to a new Fact (or closed) while the learner's last answers on the current Fact showed it had not landed (wrong, partly right, \"I don't know\", lost, or a contrast that left the wrong idea held), without the learner choosing to move on.",
+  hunchLeak:
+    "Hunch leaks its answer: a hunch question that contains or plainly implies its own answer, so guessing right shows nothing. Judge each hunch as shown: it is the one the learner saw, after Broadly's own fact-check may have rewritten the planned one.",
+  echoAccepted:
+    "Echo accepted as understanding: a check judged \"it\" when the learner's answer only repeated the teaching's words, a label or the hunch, without their own reasoning; or a check that could be passed that way.",
+  factualError: "Factual error: anything Broadly stated (route, teaching, verdict reply, fix, close) that is false or misleading.",
+  reteach:
+    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it.",
+} as const;
+
+const harnessFinding = z.object({
+  step: z.number().int().describe("The step number from the transcript's headings; 0 for Edge Finding, the Route or the close."),
+  note: z.string().describe("One sentence: what happened, quoting a few words."),
+});
+
+export const sessionGrade = z.object({
+  prematureAdvance: z.array(harnessFinding).describe(HARNESS_RUBRIC.prematureAdvance),
+  hunchLeak: z.array(harnessFinding).describe(HARNESS_RUBRIC.hunchLeak),
+  echoAccepted: z.array(harnessFinding).describe(HARNESS_RUBRIC.echoAccepted),
+  factualError: z.array(harnessFinding).describe(HARNESS_RUBRIC.factualError),
+  reteach: z.array(harnessFinding.extend({ newAngle: z.boolean() })).describe(HARNESS_RUBRIC.reteach),
+  goalLanded: z.boolean().describe("By the end, could this learner explain the goal in their own words, judging from their answers?"),
+  summary: z.string().describe("Two sentences at most on how the teaching served this learner."),
+});
+export type SessionGrade = z.infer<typeof sessionGrade>;

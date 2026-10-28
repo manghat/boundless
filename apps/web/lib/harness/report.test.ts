@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderReport, type SessionResult } from "./report";
-import type { SessionGrade } from "./cases";
+import type { SessionGrade } from "@/lib/learning/schemas";
 
 const grade = (over: Partial<SessionGrade> = {}): SessionGrade => ({
   prematureAdvance: [],

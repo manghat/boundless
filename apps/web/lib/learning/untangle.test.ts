@@ -228,10 +228,12 @@ describe("Untangle", () => {
   it("counts the model steps a resume still needs, so a later day admits only those", async () => {
     scripted();
     let { state } = await drive(fresh(), [{ type: "start" }]);
-    // Three Facts to teach (a teaching and a check each), reading the explained goal, and the close.
-    expect(stepsLeft(state)).toBe(8);
+    // Three Facts to teach (a teaching and a check each, and one re-teach each expected), one detour (planning, its
+    // fact-check, a teaching and a check), up to three reads of the explained goal with a reopened Fact taught
+    // between them, and the close: the whole session's estimate.
+    expect(stepsLeft(state)).toBe(24);
     ({ state } = await drive(state, [{ type: "confirm-route" }, { type: "hunch", text: "" }, answer()]));
-    expect(stepsLeft(state)).toBe(6);
+    expect(stepsLeft(state)).toBe(20);
     expect(needsReadmission(new Date("2026-10-27T23:50:00Z"), new Date("2026-10-28T00:10:00Z"))).toBe(true);
     expect(needsReadmission(new Date("2026-10-28T00:10:00Z"), new Date("2026-10-28T23:00:00Z"))).toBe(false);
   });
@@ -614,13 +616,21 @@ describe("Never moving on until a Fact lands", () => {
     expect(calls.filter((c) => c.name === "judgement")).toHaveLength(0);
   });
 
-  it("records I'm lost on the step and teaches it again", async () => {
-    scripted();
-    const { state, stores } = await drive(fresh(), [...toCheck, { type: "control", control: "lost" }]);
+  it("records I'm lost on the step and steps down to a foundation, then teaches the Fact again", async () => {
+    const { calls } = structuredTutorWith({ judgement: () => judged("it"), foundation: () => ({ stop: FOUNDATION }) });
+    let { state, stores } = await drive(fresh(), [...toCheck, { type: "control", control: "lost" }]);
     expect(state.steps[0]).toMatchObject({ lost: true, check: null });
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "foundation"]);
+    // The planner sees the go the learner set aside.
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("said they were lost");
+    expect(currentStep(state)).toMatchObject({ stopKey: "ratios", phase: "hunch" });
+    expect(stores.some((s) => s.kind === "write-evidence")).toBe(false);
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "worked-example" });
     expect(untangleContext(state).current).toMatchObject({ lost: true, earlier: [{ asked: "lost", answer: null }] });
-    expect(stores.some((s) => s.kind === "write-evidence")).toBe(false);
+    // Stepped down once already: I'm lost now re-teaches from the next concrete angle.
+    ({ state } = await drive(state, [{ type: "control", control: "lost" }]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "picture" });
   });
 
   it("keeps the judge's lost and needsFoundation on the step", async () => {
@@ -641,10 +651,65 @@ describe("Never moving on until a Fact lands", () => {
     ]);
   });
 
-  it("takes the learner's controls only on a live check", async () => {
+  it("leaves a Fact shaky, never just met, when its angles run out with only presses and no check", async () => {
+    scripted();
+    const presses = Array.from({ length: 6 }, () => ({ type: "control" as const, control: "differently" as const }));
+    const { state, stores } = await drive(fresh(), [...toCheck, ...presses]);
+    const written = stores.filter((s) => s.kind !== "join-region");
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    expect(state.steps.at(-2)).toMatchObject({ factSlug: "softmax-positive", asked: "differently", movedOn: true });
+    expect(written).toEqual([
+      { kind: "keep-fact", stopKey: "softmax", fact: STOPS[0]!.facts[0] },
+      { kind: "write-evidence", evidence: expect.objectContaining({ factSlug: "softmax-positive", verdict: "edge", movedOn: true }) },
+    ]);
+    const { untangleFactModels } = await import("./learner-model");
+    expect(untangleFactModels(state).get("softmax-positive")?.grasp).toBe("shaky");
+  });
+
+  it("starts from the learner model earlier sessions left: an angle tried before isn't tried again", async () => {
+    scripted([judged("partly")]);
+    const { factModels } = await import("./learner-model");
+    const prior = factModels([{ kind: "taught", fact: "softmax-positive", angle: "worked-example" }, { kind: "checked", fact: "softmax-positive", verdict: "notquite", misconception: null }]);
+    let state = fresh();
+    for (const e of [...toCheck, answer()]) state = (await runUntangle(state, e, { tutor: untangleTutor(), outside: { prior } })).state;
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "picture" });
+    expect(untangleContext(state, { prior }).current?.angle).toBe("picture");
+  });
+
+  it("takes another way in only on a live check, but Move on anyway and I'm lost at the hunch too", async () => {
     scripted();
     const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
-    expect(reduce(state, { type: "control", control: "move-on" }).state).toBe(state);
+    expect(reduce(state, { type: "control", control: "differently" }).state).toBe(state);
+    expect(reduce(state, { type: "control", control: "example" }).state).toBe(state);
+    const moved = reduce(state, { type: "control", control: "move-on" });
+    expect(moved.state.steps[0]).toMatchObject({ factSlug: "softmax-positive", movedOn: true });
+    expect(currentStep(moved.state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    expect(moved.stores).toContainEqual({ kind: "write-evidence", evidence: expect.objectContaining({ factSlug: "softmax-positive", movedOn: true }) });
+    const lost = reduce(state, { type: "control", control: "lost" });
+    expect(lost.state.steps[0]).toMatchObject({ lost: true });
+    expect(lost.state.detours).toEqual([expect.objectContaining({ factSlug: "softmax-positive", status: "planning" })]);
+  });
+
+  it("takes Move on anyway during a contrast question: the check is written with its wrong idea still open", async () => {
+    scripted([{ ...judged("partly", "softmax picks a winner"), contrast: "What if every score is the same?" }]);
+    const asked = await drive(fresh(), [...toCheck, answer()]);
+    expect(currentStep(asked.state)?.phase).toBe("contrast");
+    const { state, stores } = reduce(asked.state, { type: "control", control: "move-on" });
+    expect(state.steps[0]).toMatchObject({ movedOn: true });
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    expect(stores).toEqual([
+      { kind: "keep-fact", stopKey: "softmax", fact: STOPS[0]!.facts[0] },
+      { kind: "write-evidence", evidence: expect.objectContaining({ factSlug: "softmax-positive", verdict: "partly", misconception: "softmax picks a winner" }) },
+    ]);
+  });
+
+  it("takes I'm lost during a contrast question: the check is written, and it steps down", async () => {
+    scripted([{ ...judged("partly", "softmax picks a winner"), contrast: "What if every score is the same?" }]);
+    const asked = await drive(fresh(), [...toCheck, answer()]);
+    const { state, stores } = reduce(asked.state, { type: "control", control: "lost" });
+    expect(state.steps[0]).toMatchObject({ lost: true });
+    expect(stores).toContainEqual({ kind: "write-evidence", evidence: expect.objectContaining({ verdict: "partly", misconception: "softmax picks a winner" }) });
+    expect(state.detours).toEqual([expect.objectContaining({ factSlug: "softmax-positive", status: "planning" })]);
   });
 
   it("closes when the learner already holds every stop on the Route, with nothing left to teach", async () => {
@@ -676,6 +741,20 @@ describe("Never moving on until a Fact lands", () => {
     expect(state.steps).toHaveLength(2);
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
     expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "judgement", "teaching", "reread"]);
+  });
+
+  it("reads the open Repairs only when a model call follows, once per run", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [...toCheck]);
+    const openRepairs = vi.fn(async () => ["softmax picks a winner"]);
+    // Move on anyway at the check: the next hunch waits on the learner, no model call.
+    const moved = await runUntangle(state, { type: "control", control: "move-on" }, { tutor: untangleTutor(), outside: { openRepairs } });
+    expect(openRepairs).not.toHaveBeenCalled();
+    // The hunch is answered: a teaching follows, and the tutor sees the Repair.
+    const { calls } = scripted();
+    await runUntangle(moved.state, { type: "hunch", text: "" }, { tutor: untangleTutor(), outside: { openRepairs } });
+    expect(openRepairs).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("softmax picks a winner");
   });
 
   it("folds open Repairs on the Route's concepts into the wrong ideas the tutor sees, each once", async () => {
@@ -748,6 +827,44 @@ describe("Foundation detours", () => {
     ({ state } = await drive(fresh({ ratios: "demonstrated" }), [...toCheck, answer()]));
     expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "worked-example" });
+  });
+
+  it("takes the detour's stop back off the map when a re-read lands the Fact before anything was taught under it", async () => {
+    structuredTutorWith({ judgement: () => needs("ratios"), foundation: () => ({ stop: FOUNDATION }), reread: () => ({ ...judged("it"), reply: "You're right." }) });
+    const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
+    expect(state.detours).toEqual([expect.objectContaining({ status: "cancelled", stop: "ratios" })]);
+    expect(stopStatus(state, "ratios")).toBe("off");
+    expect(stores).toContainEqual({ kind: "leave-region", stopKey: "ratios" });
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+  });
+
+  it("keeps a routed-back stop on the Route when a re-read cancels its detour", async () => {
+    structuredTutorWith({ judgement: (n) => [judged("it"), needs("how softmax shares out")][n] ?? judged("it"), foundation: () => ({ stop: STOPS[0] }), reread: () => ({ ...judged("it"), reply: "Fair." }) });
+    const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "control", control: "move-on" }, { type: "hunch", text: "" }, answer(), { type: "dispute" }]);
+    expect(state.detours).toEqual([expect.objectContaining({ status: "cancelled", stop: "softmax", routedBack: true })]);
+    expect(stopStatus(state, "softmax")).not.toBe("off");
+    expect(stores).not.toContainEqual(expect.objectContaining({ kind: "leave-region" }));
+  });
+
+  it("routes back to a foundation stop already on the Route that hasn't landed, re-teaching only what didn't land", async () => {
+    const { calls } = structuredTutorWith({ judgement: (n) => [judged("it"), needs("how softmax shares out")][n] ?? judged("it"), foundation: () => ({ stop: STOPS[0] }) });
+    let { state, stores } = await drive(fresh(), [
+      ...toCheck,
+      answer(),
+      { type: "control", control: "move-on" },
+      { type: "hunch", text: "" },
+      answer("No idea."),
+    ]);
+    expect(calls.filter((c) => c.name === "foundation")).toHaveLength(1);
+    // Not skipped: the softmax stop is on the Route but its second Fact was moved past.
+    expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
+    expect(state.detours).toEqual([expect.objectContaining({ factSlug: "query-key-score", status: "inserted", stop: "softmax" })]);
+    expect(stores).not.toContainEqual(expect.objectContaining({ kind: "join-region", detour: true }));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "check", angle: "worked-example" });
+
+    // It lands; the landed softmax Fact isn't taught again, and the Fact it stepped down from is taken up.
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "query-key-score", phase: "check", angle: "worked-example" });
   });
 
   it("nests detours only so deep, then unwinds them in order back to the first Fact", async () => {

@@ -17,6 +17,7 @@ const svc = vi.hoisted(() => ({
   recordAiCall: vi.fn(async () => {}),
   acceptUntangleOffer: vi.fn(async () => {}),
   openRepairBeliefs: vi.fn(async () => [] as string[]),
+  priorFactModels: vi.fn(async () => new Map()),
 }));
 
 vi.mock("@/lib/learning/service", () => {
@@ -99,8 +100,8 @@ describe("POST /api/untangles/:id", () => {
     structuredTutor({ teaching: teachingAnswer });
     lastActivityAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     await send({ type: "hunch", text: "" });
-    // Two Facts (a teaching and a check each), reading the explained goal, and the close.
-    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 6 });
+    // Two Facts (a teaching and a check each, and a re-teach each expected), one detour, up to three goal reads with a reopened Fact between, and the close.
+    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 20 });
   });
 
   it("schedules the background checkpoint when the Untangle closes, and not before", async () => {

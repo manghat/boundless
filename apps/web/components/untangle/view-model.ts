@@ -6,7 +6,7 @@ import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
 import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
-import { anotherGo, currentRoute, edgeQuestion, goalInHand, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import { anotherGo, currentRoute, edgeQuestion, goalInHand, isDetourStop, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 
 export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
@@ -69,7 +69,7 @@ export function routeRail(state: UntangleState): RailStop[] {
       status,
       factsKept: s.facts.filter((f) => kept.has(f.slug)).map((f) => f.statement),
       again: status === "here" && anotherGo(state, last),
-      detour: !!state.detours?.some((d) => d.status === "inserted" && d.stop === s.key),
+      detour: isDetourStop(state, s.key),
     };
   });
 }

@@ -133,7 +133,9 @@ describe("playSession", () => {
     const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("it")]) });
 
     expect(run.endedBy).toBe("closed");
-    expect(asked.flatMap((a) => (a.kind === "check" ? [a.attempt] : []))).toEqual([1, 2, 1]);
+    // I'm lost steps down to the foundation (moved past there), then the tilt Fact is taken up again.
+    expect(run.detours).toBe(1);
+    expect(asked.flatMap((a) => (a.kind === "check" ? [a.attempt] : []))).toEqual([1, 1, 2, 1]);
     expect(run.transcript).toContain("Learner pressed: I'm lost");
     expect(run.transcript).toContain("Learner pressed: Move on anyway");
     expect(run.transcript).toContain("angle: worked-example");
@@ -164,6 +166,16 @@ describe("playSession", () => {
     expect(learner.asked.flatMap((a) => (a.kind === "check" ? [a.attempt] : []))).toEqual([1, 1, 2, 1]);
     expect(run.transcript).toContain("Detour: stepping down from Axial tilt to Earth's orbit (missing: that Earth goes round the Sun)");
     expect(run.transcript).toContain("1. Earth's orbit (detour)");
+  });
+
+  it("steps down when the judge reads the learner as lost and names the missing foundation", async () => {
+    const learner = scriptedLearner();
+    const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([{ ...said("notquite"), lost: true, needsFoundation: "that Earth goes round the Sun" }]) });
+
+    expect(run.endedBy).toBe("closed");
+    expect(run.tutorCalls.planFoundation).toBe(1);
+    expect(run.detours).toBe(1);
+    expect(run.transcript).toContain("Detour: stepping down from Axial tilt to Earth's orbit (missing: that Earth goes round the Sun)");
   });
 
   it("tells the learner which go at a Fact each check is", async () => {

@@ -13,21 +13,14 @@ import {
   goalInHand,
   pendingWork,
   runUntangle,
+  sameFact,
   startUntangle,
   type LearnerControl,
   type UntangleEvent,
   type UntangleState,
   type UntangleTutor,
 } from "@/lib/learning/untangle";
-import type { Teaching } from "@/lib/learning/schemas";
-
-/** The learner controls on a live check, as the page labels them. */
-export const CONTROL_LABEL: Record<LearnerControl, string> = {
-  differently: "Explain it differently",
-  example: "Show me an example",
-  lost: "I'm lost",
-  "move-on": "Move on anyway",
-};
+import { LEARNER_CONTROL_LABEL, type Teaching } from "@/lib/learning/schemas";
 
 /** What the page asks the learner for. `soFar` is the session as the learner has seen it. */
 export type LearnerAsk = { soFar: string } & (
@@ -40,13 +33,17 @@ export type LearnerAsk = { soFar: string } & (
   | { kind: "goal"; goal: string; reply: string | null }
 );
 
+/** What a hunch or a contrast question lets the learner press instead of answering. */
+export type AwayControl = Extract<LearnerControl, "lost" | "move-on">;
+
 export type LearnerReply =
   /** `choice` null is "I don't know". */
   | { kind: "edge"; choice: number | null; thinking: string }
-  | { kind: "hunch"; text: string }
+  /** `control`: I'm lost or Move on anyway instead (the text is then ignored). */
+  | { kind: "hunch"; text: string; control?: AwayControl | null }
   /** `control`: press one of the page's controls instead of answering (the answer is then ignored). */
   | { kind: "check"; answer: string; thinking: string; dontKnow: boolean; control?: LearnerControl | null }
-  | { kind: "contrast"; text: string }
+  | { kind: "contrast"; text: string; control?: AwayControl | null }
   /** `stop`: choose Stop here instead of explaining (the text is then ignored). */
   | { kind: "goal"; text: string; stop?: boolean };
 
@@ -149,7 +146,7 @@ function askOf(state: UntangleState): LearnerAsk | null {
   const step = state.status === "lesson" ? currentStep(state) : null;
   if (step?.phase === "hunch") return { soFar, kind: "hunch", prompt: step.hunch.prompt };
   if (step?.phase === "check") {
-    const attempt = state.steps.filter((s) => s.stopKey === step.stopKey && s.factSlug === step.factSlug).length;
+    const attempt = state.steps.filter((s) => sameFact(s, step)).length;
     return { soFar, kind: "check", question: step.teaching!.check.question, teaching: step.teaching!, attempt };
   }
   if (step?.phase === "contrast") return { soFar, kind: "contrast", question: step.contrast!.question, reply: step.judgement!.reply };
@@ -161,12 +158,12 @@ function eventFor(reply: LearnerReply): UntangleEvent {
     case "edge":
       return { type: "edge-answer", choice: reply.choice, thinking: reply.thinking };
     case "hunch":
-      return { type: "hunch", text: reply.text };
+      return reply.control ? { type: "control", control: reply.control } : { type: "hunch", text: reply.text };
     case "check":
       if (reply.control) return { type: "control", control: reply.control };
       return { type: "answer", answer: reply.answer, thinking: reply.thinking, gut: null, dontKnow: reply.dontKnow };
     case "contrast":
-      return { type: "contrast-answer", text: reply.text };
+      return reply.control ? { type: "control", control: reply.control } : { type: "contrast-answer", text: reply.text };
     case "goal":
       return reply.stop ? { type: "goal-stop" } : { type: "explain-goal", text: reply.text };
   }
@@ -231,7 +228,7 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
     if (s.check) lines.push(`Learner: ${s.check.dontKnow ? "I don't know" : s.check.answer}${s.check.thinking ? ` (thinking: ${s.check.thinking})` : ""}`);
     else {
       const pressed: LearnerControl | null = s.movedOn ? "move-on" : s.lost ? "lost" : (s.asked ?? null);
-      if (pressed) lines.push(`Learner pressed: ${CONTROL_LABEL[pressed]}`);
+      if (pressed) lines.push(`Learner pressed: ${LEARNER_CONTROL_LABEL[pressed]}`);
     }
     const j = s.judgement;
     if (j) {

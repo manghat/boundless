@@ -172,3 +172,35 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
     ]);
   }, 60_000);
 });
+
+describe.skipIf(!safe)("a detour cancelled by a re-read", () => {
+  it("takes the stop it put on the map back off, but never a stop that was there already", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        const ratios = { key: "ratios", label: "Ratios", definition: "d", why: "w", role: "prerequisite" as const, facts: [] };
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "join-region", stops: [ratios], detour: true },
+        ]);
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          { kind: "leave-region", stopKey: "ratios" },
+          { kind: "leave-region", stopKey: "softmax" },
+        ]);
+        const concepts = await tx.select({ key: schema.learnerConcepts.key }).from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId));
+        const links = await tx.select({ conceptId: schema.outcomeConcepts.conceptId }).from(schema.outcomeConcepts).where(eq(schema.outcomeConcepts.outcomeId, outcomeId));
+        seen = { concepts: concepts.map((c) => c.key), links: links.length };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+    expect(seen).toEqual({ concepts: ["softmax"], links: 1 });
+  }, 60_000);
+});

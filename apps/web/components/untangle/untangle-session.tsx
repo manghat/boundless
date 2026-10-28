@@ -6,7 +6,7 @@ import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
+import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
 import {
   anotherGo,
   currentRoute,
@@ -17,7 +17,6 @@ import {
   phaseOf,
   stopStatus,
   type DraftField,
-  type LearnerControl,
   type UntangleDrafts,
   type UntangleEvent,
   type UntangleState,
@@ -43,12 +42,29 @@ const ANGLE_LINE: Record<TeachingAngle, string> = {
 };
 
 /** The learner's controls on a live check: they own the pace. */
-const CONTROLS: { id: LearnerControl; label: string }[] = [
-  { id: "differently", label: "Explain it differently" },
-  { id: "example", label: "Show me an example" },
-  { id: "lost", label: "I'm lost" },
-  { id: "move-on", label: "Move on anyway" },
-];
+const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
+
+/** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. */
+const AWAY = CONTROLS.filter((c) => c.id === "lost" || c.id === "move-on");
+
+/** A row of the learner's controls, offered instead of answering. */
+function ControlRow({ controls, disabled, onPress }: { controls: typeof CONTROLS; disabled: boolean; onPress: (c: LearnerControl) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule-soft pt-3" role="group" aria-label="Instead of answering">
+      {controls.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          disabled={disabled}
+          onClick={() => onPress(c.id)}
+          className="text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** A check the learner set aside, as it reads afterwards. */
 const SET_ASIDE = (s: UntangleStep) =>
@@ -337,14 +353,15 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
           const here = s.status === "here";
           const done = s.status === "taught" || s.status === "held" || s.status === "found";
           return (
-            <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.status === "off" && "opacity-45")}>
+            <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.detour && "pl-4", s.status === "off" && "opacity-45")}>
               {i < rail.length - 1 && <span aria-hidden className="absolute left-[9px] top-5 h-full w-px bg-rule" />}
+              {/* A step down sits indented off the rail, joined to it: dashed lines stay reserved for gaps. */}
+              {s.detour && <span aria-hidden className="absolute left-[9px] top-[11px] h-px w-[18px] bg-rule" />}
               <span
                 aria-hidden
                 className={cn(
                   "relative z-10 mt-0.5 grid size-[19px] shrink-0 place-items-center rounded-full border bg-paper",
                   here ? "border-living" : done ? "border-living/60" : "border-ink-faint/60",
-                  s.detour && "border-dashed",
                 )}
               >
                 <span className={cn("rounded-full", here ? "size-2.5 bg-living" : done ? "size-2 bg-living/60" : "size-1.5")} />
@@ -429,7 +446,12 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
               </Button>
               <span className="text-caption text-ink-faint">Hunches aren&apos;t judged and leave no mark.</span>
             </div>
+            <div className="mt-3">
+              <ControlRow controls={AWAY} disabled={busy} onPress={(c) => send({ type: "control", control: c })} />
+            </div>
           </>
+        ) : step.hunch.answer === null ? (
+          phase === "done" && <p className="mt-2 text-small text-ink-faint">{SET_ASIDE(step)}</p>
         ) : (
           step.hunch.answer && <p className="mt-2 text-small text-ink-faint">You guessed: “{step.hunch.answer}”</p>
         )}
@@ -591,19 +613,7 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
           I don&apos;t know
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule-soft pt-3" role="group" aria-label="Instead of answering">
-        {CONTROLS.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            disabled={moving}
-            onClick={() => void control(c.id)}
-            className="text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
+      <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} />
     </div>
   );
 }
@@ -643,14 +653,17 @@ function ContrastView({ state, step, live, busy, send }: { state: UntangleState;
     <div className="mt-3 border-l-2 border-rule pl-3">
       <p className="eyebrow">Try this one</p>
       <p className="text-ui">{c.question}</p>
-      {c.answer === null && live ? (
+      {c.answer === null && live && phaseOf(step) === "contrast" ? (
         <div className="mt-2 space-y-2">
           <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={field} />
           <Button disabled={busy || !text.trim()} onClick={submit}>
             {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
             Answer
           </Button>
+          <ControlRow controls={AWAY} disabled={busy} onPress={(control) => send({ type: "control", control })} />
         </div>
+      ) : c.answer === null && (step.movedOn || step.lost) ? (
+        <p className="mt-1 text-small text-ink-faint">{SET_ASIDE(step)}</p>
       ) : (
         c.answer && (
           <p className="mt-1 text-ui text-ink-soft">

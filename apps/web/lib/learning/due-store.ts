@@ -11,6 +11,7 @@ import { factDueDates, factEvidence, learnerFacts, progressStates } from "@/lib/
 import { newId } from "@/lib/id";
 import { dueDatesAfter, firstDueDates, heldUpFrom, shakyDueDates, type DueAnswer, type FactDue } from "./learner-map-due";
 import { loadLearnerMapView, type MapDb } from "./learner-map-store";
+import { isAnswer } from "./practice-store";
 import { taughtFactKey, type MapRecordSource } from "./learner-map";
 import { untangleFactModels } from "./learner-model";
 import type { UntangleState } from "./untangle";
@@ -59,7 +60,7 @@ export async function storeDueAfterPractice(db: MapDb, learnerId: string, sessio
     .select({ conceptId: learnerFacts.conceptId, cameToMindUnprompted: factEvidence.cameToMindUnprompted, at: factEvidence.createdAt })
     .from(factEvidence)
     .innerJoin(learnerFacts, eq(learnerFacts.id, factEvidence.factId))
-    .where(eq(factEvidence.learnerId, learnerId));
+    .where(and(eq(factEvidence.learnerId, learnerId), isAnswer));
   for (const p of demonstrated) {
     const held = heldUpFrom(
       p,

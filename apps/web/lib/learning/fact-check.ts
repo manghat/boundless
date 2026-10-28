@@ -1,4 +1,4 @@
-import type { FactCheck, RouteStop } from "@/lib/learning/schemas";
+import type { FactCheck, RouteStop } from "./schemas";
 
 /**
  * A Route with its fact-check applied: corrected statements and hunches

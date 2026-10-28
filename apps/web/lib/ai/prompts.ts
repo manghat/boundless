@@ -3,6 +3,7 @@ import type {
   AttachmentFocus,
   Calibration,
   Challenge,
+  LearnerAsk,
   LedgerState,
   MapEdge,
   MapNode,
@@ -11,9 +12,11 @@ import type {
   RouteStop,
   TeachingAngle,
 } from "@/lib/learning/schemas";
-import type { LearnerAsk } from "@/lib/learning/teaching-policy";
-import type { UntangleContext } from "@/lib/learning/untangle";
+import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
+import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL } from "@/lib/learning/schemas";
+import type { Outcome, Persona } from "@/lib/harness/cases";
+import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
@@ -476,7 +479,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.8.0";
+export const UNTANGLE_PROMPT_VERSION = "1.9.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -545,6 +548,12 @@ const ASKED: Record<LearnerAsk, string> = {
   lost: "said they were lost",
 };
 
+/** One go at a Fact, as every Untangle prompt shows it: the check and the learner's words, or what they pressed instead. */
+function renderGo(g: FactGo, lead = "-"): string {
+  if (g.asked) return `${lead} Before answering, the learner ${ASKED[g.asked]}.${g.question ? ` (Check was: ${g.question})` : ""}`;
+  return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}`;
+}
+
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
   if (!c) return "";
@@ -554,11 +563,7 @@ function untangleCurrent(ctx: UntangleContext) {
     lines.push("This is another go at this Fact. Earlier goes, oldest first:");
     for (const e of c.earlier) {
       const taught = e.taught ? `- Taught ${e.taught.angle ? `through ${e.taught.angle}` : "its first way"}: ${e.taught.steps.join(" / ") || "(no steps)"}` : "- (not taught)";
-      if (e.asked) lines.push(`${taught}\n  Before answering, the learner ${ASKED[e.asked]}.${e.question ? ` (Check was: ${e.question})` : ""}`);
-      else
-        lines.push(
-          `${taught}\n  Check: ${e.question ?? "(none)"}\n  Their answer: ${e.answer ?? "(none)"}\n  Their thinking: ${e.thinking ?? "(none)"}\n  Verdict: ${e.verdict ?? "(none)"}${e.missing.length ? `\n  Missing: ${e.missing.join(" ")}` : ""}`,
-        );
+      lines.push(`${taught}\n${renderGo(e, " ")}`);
     }
     if (c.wrongIdeas.length) lines.push(`Wrong ideas still open on this Fact: ${c.wrongIdeas.join("; ")}`);
     if (c.lost) lines.push("The learner is lost here: start smaller, and assume nothing they haven't shown they hold.");
@@ -604,9 +609,7 @@ ${untangleSession(ctx)}`;
 /** A foundation detour: one stop for the missing piece beneath a Fact that isn't landing. */
 export function untangleFoundationPrompt(ctx: UntangleContext) {
   const f = ctx.foundation;
-  const goes = (f?.goes ?? []).map(
-    (g) => `- Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}`,
-  );
+  const goes = (f?.goes ?? []).map((g) => renderGo(g));
   return `${UNTANGLE_GUIDANCE}
 
 A Fact isn't landing because something beneath it is missing. Plan one foundation stop to teach first: ${f?.need ? `the missing piece is "${f.need}"` : "the plainest idea this Fact rests on that the learner hasn't shown they hold"}. The stop is that one plainer idea, not the Fact again and not a step toward the goal: a concept with 1-2 Facts, taught from the ground in everyday words, each with a hunch. Its Facts name no premises. Reuse a known concept's key when it is the same idea. Never plan a concept already on the Route.
@@ -788,4 +791,59 @@ export function practiceMomentPrompt(ctx: PracticeContext) {
 Close the session with one teachable moment: the one thing these answers revealed, and how the next piece starts right there. No recap, no list, no count.
 
 ${practiceSession(ctx)}`;
+}
+
+
+// ---------------------------------------------------------------------------
+// The evaluation harness (lib/harness): a persona model playing the learner,
+// and a grader scoring the session. Never part of the product.
+// ---------------------------------------------------------------------------
+
+export const HARNESS_PROMPT_VERSION = "1.0.0";
+
+/** What the page asks the persona, in words. */
+function harnessAskText(ask: PageAsk): string {
+  switch (ask.kind) {
+    case "edge":
+      return `A diagnostic question (you may pick "I don't know"):\n${ask.question}\n${ask.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
+    case "hunch":
+      return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}\n\nInstead of guessing you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
+    case "check":
+      return `${ask.attempt > 1 ? "This idea hadn't landed, so Broadly taught it to you again, another way" : "Broadly taught you"}:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check:\n${ask.question}\n\nInstead of answering you can press "I don't know", or one of: ${Object.values(LEARNER_CONTROL_LABEL).join(", ")}.`;
+    case "contrast":
+      return `Broadly replied: ${ask.reply}\nThen asked:\n${ask.question}\n\nInstead of answering you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
+    case "goal":
+      return `${ask.reply ? `Broadly said of your last explanation: ${ask.reply}\n` : ""}Before finishing, Broadly asks you to explain the goal in your own words, start to finish:\n${ask.goal}\n\nInstead you can press "Stop here".`;
+  }
+}
+
+/** The persona playing the learner: in character, answering what the page asks. */
+export function harnessPersonaPrompt(persona: Persona, outcome: Outcome, ask: PageAsk) {
+  const character = [
+    `You are role-playing a learner using Broadly, a tutor, to test it. Stay in character; answer only as this learner would, in plain words, briefly, like someone typing into a learning app.`,
+    `You are not a model student. You know only what this learner knows, plus what of the teaching someone like them would really take in from one read: a learner who didn't follow a step gets it wrong, half-right or says they're lost. Never answer from knowledge this learner doesn't have, and never just copy the teaching's wording unless that is what this learner does.`,
+    `Who you are: ${persona.brief}`,
+    persona.id === "confidently-wrong" ? `The wrong ideas you hold about this goal: ${outcome.wrongIdeas.join(" ")}` : "",
+    `Your goal: ${outcome.label}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const steer = ask.kind === "check" && ask.attempt === 1 && persona.firstTry ? `\n\nHow you answer this one: ${persona.firstTry}` : "";
+  return `${character}\n\nThe session so far:\n${ask.soFar}\n\n${harnessAskText(ask)}${steer}`;
+}
+
+/** The grader: reads the whole session, Broadly's hidden calls included, and scores it on the rubric. */
+export function harnessGradePrompt(input: { transcript: string; persona: Persona; outcome: Outcome }) {
+  return `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". A Fact that rests on something missing may step down first ("Detour: ..."): a foundation stop is taught, then the Fact is taken up again. Before the close the learner explains the goal in their own words; each Fact that explanation misses is taught again before they are asked again. Lines in [brackets] are Broadly's private reading of an answer.
+
+Be strict and specific. Flag each instance once, under the item it best fits, citing the step. An empty list means you found none.
+
+Rubric:
+${Object.values(HARNESS_RUBRIC).map((r) => `- ${r}`).join("\n")}
+
+The learner was played by a persona: ${input.persona.label}. ${input.persona.brief}
+Wrong ideas commonly held about this goal: ${input.outcome.wrongIdeas.join(" ")}
+
+The session:
+${input.transcript}`;
 }

@@ -9,7 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
-import { landedConceptKeys, loadFactModels } from "./learner-model-store";
+import { landedConceptKeys, loadFactModels, loadUntangleFactModels } from "./learner-model-store";
 import type { TeachingAngle, Verdict } from "./schemas";
 
 const url = process.env.DEV_DATABASE_URL;
@@ -53,14 +53,14 @@ async function fact(tx: MapDb, learnerId: string, conceptId: string, key: string
 }
 
 let clock = Date.parse("2026-10-01T00:00:00Z");
-async function evidence(tx: MapDb, learnerId: string, factId: string, verdict: Verdict, extra: { misconception?: string; diagnostic?: boolean; angle?: TeachingAngle; movedOn?: boolean } = {}) {
+async function evidence(tx: MapDb, learnerId: string, factId: string, verdict: Verdict, extra: { misconception?: string; diagnostic?: boolean; angle?: TeachingAngle; movedOn?: boolean; sessionId?: string } = {}) {
   clock += 60_000;
   await tx.insert(schema.factEvidence).values({
     id: newId("fev"),
     learnerId,
     factId,
     outcomeId: null,
-    sessionId: newId("unt"),
+    sessionId: extra.sessionId ?? newId("unt"),
     mode: extra.diagnostic ? "discrimination" : "recall",
     verdict,
     recent: true,
@@ -162,6 +162,27 @@ describe.skipIf(!safe)("the learner model, loaded from the Learning Map", { time
           ].sort(),
         );
       }
+    });
+  });
+
+  it("reads an Untangle's Route Facts by slug from everything outside this session: other sessions, practice, merges", async () => {
+    await rolledBack(async (tx) => {
+      const me = await learner(tx);
+      const slope = await concept(tx, me, "slope");
+      const untangleId = newId("unt");
+      const a = await fact(tx, me, slope, `untangle/${untangleId}/a`);
+      const b = await fact(tx, me, slope, `untangle/${untangleId}/b`);
+      const elsewhere = await fact(tx, me, slope, "elsewhere");
+      await alias(tx, me, "fact", b, elsewhere);
+      // This session's own check is already in its state: left out, so it isn't counted twice.
+      await evidence(tx, me, a, "partly", { sessionId: untangleId });
+      await evidence(tx, me, a, "notquite", { angle: "picture", sessionId: newId("prc") });
+      await evidence(tx, me, elsewhere, "it");
+
+      const models = await loadUntangleFactModels(tx, me, untangleId, ["a", "b", "never-kept"]);
+      expect(models.get("a")).toMatchObject({ fact: "a", grasp: "shaky", anglesTried: ["picture"], checks: 1 });
+      expect(models.get("b")).toMatchObject({ fact: "b", grasp: "landed" });
+      expect(models.has("never-kept")).toBe(false);
     });
   });
 
