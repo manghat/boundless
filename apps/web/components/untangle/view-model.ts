@@ -65,6 +65,24 @@ export function routeRail(state: UntangleState): RailStop[] {
   }));
 }
 
+const untangleHref = (state: Pick<UntangleState, "id" | "outcomeId">) => `/o/${state.outcomeId}/untangle/${state.id}`;
+
+export type UntangleContinue = { href: string; label: string; stopKey: string | null; why: string };
+
+/**
+ * One Continue for an Untangle still open: the Desk tile, the outcome's queue
+ * and the concept's card all say it. The stop is worked out from the latest step.
+ */
+export function untangleContinue(state: UntangleState): UntangleContinue | null {
+  if (state.status === "closed") return null;
+  const href = untangleHref(state);
+  if (state.status === "finding") return { href, label: "Continue · finding your edge", stopKey: null, why: "You're finding where your edge is." };
+  const stop = state.status === "lesson" ? currentRoute(state).find((s) => s.key === state.steps.at(-1)?.stopKey) : undefined;
+  if (stop) return { href, label: `Continue · ${stop.label}`, stopKey: stop.key, why: `Your Untangle picks up at ${stop.label}.` };
+  const why = state.status === "context" ? "Your route is waiting for a yes." : "Your route is on its way.";
+  return { href, label: "Continue your Untangle", stopKey: null, why };
+}
+
 /** Start from the ground and Find your edge are built so far; the other moves are shown, a tap away once they arrive. */
 const READY: Record<FirstMove, boolean> = {
   "from-the-ground": true,
@@ -84,13 +102,9 @@ export function firstMoveCard(
   untangle: UntangleState | null,
 ): FirstMoveCard | null {
   if (untangle) {
-    const href = `/o/${outcome.outcomeId}/untangle/${untangle.id}`;
-    if (untangle.status === "closed") return { kind: "continue", href, label: "Back to your Untangle" };
-    if (untangle.status === "finding") return { kind: "continue", href, label: "Continue · finding your edge" };
-    const route = currentRoute(untangle);
-    const here = untangle.steps.at(-1)?.stopKey;
-    const stop = route.find((s) => s.key === here) ?? route[0];
-    return { kind: "continue", href, label: stop ? `Continue · ${stop.label}` : "Continue your Untangle" };
+    const open = untangleContinue(untangle);
+    if (!open) return { kind: "continue", href: untangleHref(untangle), label: "Back to your Untangle" };
+    return { kind: "continue", href: open.href, label: open.label };
   }
   if (!outcome.goalFirst) return null;
   const option = (move: FirstMove): FirstMoveOption => ({ move, ...FIRST_MOVE_COPY[move], ready: READY[move] });

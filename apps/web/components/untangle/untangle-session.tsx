@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
-import { currentRoute, disputable, offerAtClose, phaseOf, stopStatus, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import { currentRoute, disputable, offerAtClose, phaseOf, stopStatus, type DraftField, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
 import { edgeView, routeRail, untangleMap, type RegionView } from "./view-model";
 
@@ -29,7 +29,50 @@ const onEnter = (go: () => void) => (e: React.KeyboardEvent) => {
   }
 };
 
-export function UntangleSession({ initial, region, outcomeHref }: { initial: UntangleState; region: RegionView; outcomeHref: string }) {
+/**
+ * A typed draft for the live step, kept server-side as the learner types
+ * (and once more as the tab closes), so a closed tab loses nothing.
+ */
+function useDraft(untangleId: string, step: number, field: DraftField, initial: string) {
+  const [text, setText] = useState(initial);
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    const flush = (keepalive = false) => {
+      if (pending.current === null) return;
+      const body = JSON.stringify({ step, field, text: pending.current });
+      pending.current = null;
+      void fetch(`/api/untangles/${untangleId}/draft`, { method: "PUT", headers: { "content-type": "application/json" }, body, keepalive }).catch(() => null);
+    };
+    const t = setTimeout(flush, 700);
+    const onHide = () => flush(true);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, [text, untangleId, step, field]);
+  const change = (next: string) => {
+    pending.current = next;
+    setText(next);
+  };
+  return [text, change] as const;
+}
+
+export function UntangleSession({
+  initial,
+  region,
+  outcomeHref,
+  drafts = null,
+  welcomeBack = null,
+}: {
+  initial: UntangleState;
+  region: RegionView;
+  outcomeHref: string;
+  /** Typed drafts for the step in hand, as stored. */
+  drafts?: UntangleDrafts | null;
+  /** The "where were we" line, when picked up on a later day. */
+  welcomeBack?: string | null;
+}) {
   const [state, setState] = useState(initial);
   const [regionNow, setRegionNow] = useState(region);
   const [busy, setBusy] = useState(false);
@@ -59,6 +102,7 @@ export function UntangleSession({ initial, region, outcomeHref }: { initial: Unt
       </Link>
       <p className="eyebrow mt-4">Untangle</p>
       <h1 className="display mt-1 max-w-3xl text-display-lg">{state.outcomeLabel}</h1>
+      {welcomeBack && state.status === "lesson" && <p className="mt-2 max-w-3xl text-ui text-ink-soft">{welcomeBack}</p>}
 
       {state.status === "finding" &&
         (() => {
@@ -78,7 +122,16 @@ export function UntangleSession({ initial, region, outcomeHref }: { initial: Unt
           <Rail state={state} map={map} current={current} />
           <main className="space-y-8">
             {state.steps.map((s, i) => (
-              <StepView key={`${s.stopKey}/${s.factSlug}`} state={state} step={s} live={i === state.steps.length - 1 && state.status === "lesson"} busy={busy} send={send} />
+              <StepView
+                key={`${s.stopKey}/${s.factSlug}`}
+                state={state}
+                step={s}
+                index={i}
+                drafts={drafts?.step === i ? drafts.fields : {}}
+                live={i === state.steps.length - 1 && state.status === "lesson"}
+                busy={busy}
+                send={send}
+              />
             ))}
             {state.status === "lesson" && here && phaseOf(here) === "done" && (
               <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Thinking about what this showed…" />
@@ -267,10 +320,20 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
   );
 }
 
-function StepView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+type StepProps = {
+  state: UntangleState;
+  step: UntangleStep;
+  index: number;
+  drafts: UntangleDrafts["fields"];
+  live: boolean;
+  busy: boolean;
+  send: (e: UntangleEvent) => void;
+};
+
+function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
   const stop = currentRoute(state).find((s) => s.key === step.stopKey);
   const phase = phaseOf(step);
-  const [hunch, setHunch] = useState("");
+  const [hunch, setHunch] = useDraft(state.id, index, "hunch", drafts.hunch ?? "");
   return (
     <section aria-label={`${stop?.label ?? step.stopKey}: step`} className={cn("space-y-6 border-t border-rule-soft pt-5", !live && "opacity-80")}>
       <div>
@@ -301,7 +364,7 @@ function StepView({ state, step, live, busy, send }: { state: UntangleState; ste
       </div>
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Working out how to teach this…" />}
       {step.teaching && <TeachingView step={step} />}
-      {step.teaching && <CheckView state={state} step={step} live={live} busy={busy} send={send} />}
+      {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
   );
 }
@@ -330,10 +393,10 @@ function TeachingView({ step }: { step: UntangleStep }) {
   );
 }
 
-function CheckView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) {
   const phase = phaseOf(step);
-  const [answer, setAnswer] = useState("");
-  const [thinking, setThinking] = useState("");
+  const [answer, setAnswer] = useDraft(state.id, index, "answer", drafts.answer ?? "");
+  const [thinking, setThinking] = useDraft(state.id, index, "thinking", drafts.thinking ?? "");
   const [gut, setGut] = useState<Gut | null>(null);
   const submit = () => answer.trim().length > 1 && send({ type: "answer", answer, thinking, gut });
   const j = step.judgement;
