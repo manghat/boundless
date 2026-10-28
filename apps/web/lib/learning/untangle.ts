@@ -127,6 +127,8 @@ export type FactEvidence = z.infer<typeof factEvidence>;
 export type UntangleStore =
   /** `detour`: a foundation stop a detour put in, tagged so on the map. */
   | { kind: "join-region"; stops: RouteStop[]; detour?: true }
+  /** A detour's stop, cancelled before anything was taught under it, comes back off the map (only if the detour put it there). */
+  | { kind: "leave-region"; stopKey: string }
   | { kind: "keep-fact"; stopKey: string; fact: RouteFact; detour?: true }
   | { kind: "write-evidence"; evidence: FactEvidence }
   /** A wrong idea came back after its contrast: it earns a Repair Activity. */
@@ -410,7 +412,7 @@ function insertDetour(state: UntangleState, detour: UntangleDetour, planned: Rou
   const held = state.held[stop.key] === "demonstrated" || foundKeys(state).includes(stop.key) || landed.includes(stop.key) || landedHere;
   const settle = (patch: Partial<UntangleDetour>) => (state.detours ?? []).map((d) => (d === detour ? { ...d, ...patch } : d));
   if (existing && !held && existing.key !== detour.stopKey) {
-    const back: UntangleState = { ...state, dropped: state.dropped.filter((k) => k !== existing.key), detours: settle({ status: "inserted", stop: existing.key }) };
+    const back: UntangleState = { ...state, dropped: state.dropped.filter((k) => k !== existing.key), detours: settle({ status: "inserted", stop: existing.key, routedBack: true }) };
     // A stop left off the Route is back on it, and joins the region if it hadn't.
     const rejoined: UntangleStore[] = state.dropped.includes(existing.key) ? [{ kind: "join-region", stops: [existing], detour: true }] : [];
     return withStores(openNext(back), rejoined);
@@ -634,7 +636,9 @@ export function disputable(state: UntangleState): number | null {
   if (!step || phaseOf(step) !== "done" || step.dispute || step.check?.dontKnow) return null;
   if (step.judgement!.verdict !== "partly" && step.judgement!.verdict !== "notquite") return null;
   const later = state.steps.slice(i + 1);
-  if (later.length > 1 || later.some((s) => s.check || phaseOf(s) === "done" || (!sameFact(s, step) && s.hunch.answer !== null))) return null;
+  // A detour the check began counts as still on it: its first step may already be under way.
+  const detoured = !!state.detours?.some((d) => d.at === i + 1 && d.stopKey === step.stopKey && d.factSlug === step.factSlug);
+  if (later.length > 1 || later.some((s) => s.check || phaseOf(s) === "done" || (!sameFact(s, step) && s.hunch.answer !== null && !detoured))) return null;
   return i;
 }
 
@@ -754,15 +758,19 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       let next = patchStep(state, i, { judgement: { ...again, contrast: null, repair: null }, dispute: { status: "revised", reply: again.reply } });
       // Landed after all: a re-teach waiting on its check, or a detour it began, gives way to the policy's next move.
       const begun = again.verdict === "it" ? (next.detours ?? []).filter((d) => d.at > i && (d.status === "planning" || d.status === "inserted")) : [];
+      // A stop the detour put in comes off the Route; off the map too, unless a Fact under it was kept. A stop routed back to stays.
+      const putIn = begun.flatMap((d) => (d.stop && !d.routedBack ? [d.stop] : []));
+      const kept = (key: string) => next.steps.some((s) => s.stopKey === key && (s.judgement || s.movedOn));
+      const left: UntangleStore[] = putIn.filter((key) => !kept(key)).map((stopKey) => ({ kind: "leave-region", stopKey }));
       if (begun.length)
         next = {
           ...next,
           detours: next.detours!.map((d) => (begun.includes(d) ? { ...d, status: "cancelled" as const } : d)),
-          dropped: [...new Set([...next.dropped, ...begun.flatMap((d) => (d.stop ? [d.stop] : []))])],
+          dropped: [...new Set([...next.dropped, ...putIn])],
         };
       const written = evidenceFor(next, was, again.verdict, again.misconception);
-      if (again.verdict === "it" && (i < next.steps.length - 1 || begun.length)) return withStores(openNext({ ...next, steps: next.steps.slice(0, i + 1) }), [written]);
-      return { state: next, stores: [written] };
+      if (again.verdict === "it" && (i < next.steps.length - 1 || begun.length)) return withStores(openNext({ ...next, steps: next.steps.slice(0, i + 1) }), [written, ...left]);
+      return { state: next, stores: [written, ...left] };
     }
     case "explain-goal": {
       const g = state.status === "lesson" ? goalInHand(state) : null;

@@ -801,6 +801,23 @@ describe("Foundation detours", () => {
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "worked-example" });
   });
 
+  it("takes the detour's stop back off the map when a re-read lands the Fact before anything was taught under it", async () => {
+    structuredTutorWith({ judgement: () => needs("ratios"), foundation: () => ({ stop: FOUNDATION }), reread: () => ({ ...judged("it"), reply: "You're right." }) });
+    const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
+    expect(state.detours).toEqual([expect.objectContaining({ status: "cancelled", stop: "ratios" })]);
+    expect(stopStatus(state, "ratios")).toBe("off");
+    expect(stores).toContainEqual({ kind: "leave-region", stopKey: "ratios" });
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+  });
+
+  it("keeps a routed-back stop on the Route when a re-read cancels its detour", async () => {
+    structuredTutorWith({ judgement: (n) => [judged("it"), needs("how softmax shares out")][n] ?? judged("it"), foundation: () => ({ stop: STOPS[0] }), reread: () => ({ ...judged("it"), reply: "Fair." }) });
+    const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "control", control: "move-on" }, { type: "hunch", text: "" }, answer(), { type: "dispute" }]);
+    expect(state.detours).toEqual([expect.objectContaining({ status: "cancelled", stop: "softmax", routedBack: true })]);
+    expect(stopStatus(state, "softmax")).not.toBe("off");
+    expect(stores).not.toContainEqual(expect.objectContaining({ kind: "leave-region" }));
+  });
+
   it("routes back to a foundation stop already on the Route that hasn't landed, re-teaching only what didn't land", async () => {
     const { calls } = structuredTutorWith({ judgement: (n) => [judged("it"), needs("how softmax shares out")][n] ?? judged("it"), foundation: () => ({ stop: STOPS[0] }) });
     let { state, stores } = await drive(fresh(), [

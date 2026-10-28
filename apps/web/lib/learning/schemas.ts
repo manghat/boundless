@@ -754,6 +754,8 @@ export const untangleDetour = z.object({
   status: z.enum(["planning", "inserted", "skipped", "cancelled"]),
   /** The foundation stop's key, once inserted. */
   stop: z.string().nullable(),
+  /** The foundation stop was already on the Route (not put in by the detour): it was routed back to. */
+  routedBack: z.boolean().optional(),
 });
 
 export const untangleGap = z.object({

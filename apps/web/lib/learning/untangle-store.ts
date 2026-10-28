@@ -5,7 +5,7 @@
  * handle (or a transaction) so the route stores one step atomically.
  */
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { factEvidence, learnerFacts, outcomes, repairs, untangles } from "@/lib/db/schema";
+import { factEvidence, learnerConcepts, learnerFacts, learningEvents, outcomes, repairs, untangles } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { taughtFactKey } from "./learner-map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
@@ -18,6 +18,8 @@ export async function storeUntangleWrites(db: MapDb, learnerId: string, state: U
       await writeToLearnerMap(db, learnerId, { kind: "untangle-route", outcomeId: state.outcomeId, untangleId: state.id, stops: s.stops, ...(s.detour ? { detour: true } : {}) });
     } else if (s.kind === "keep-fact") {
       await writeToLearnerMap(db, learnerId, { kind: "untangle-step", untangleId: state.id, stopKey: s.stopKey, fact: s.fact, ...(s.detour ? { detour: true } : {}) });
+    } else if (s.kind === "leave-region") {
+      await leaveRegion(db, learnerId, state, s.stopKey);
     } else if (s.kind === "open-repair") {
       // One open repair per concept is enough.
       const [open] = await db
@@ -51,6 +53,31 @@ export async function storeUntangleWrites(db: MapDb, learnerId: string, state: U
       });
     }
   }
+}
+
+/**
+ * A cancelled detour's stop comes back off the map: only a concept this
+ * Untangle's detour added, and only while no Fact sits under it. Its link to
+ * the outcome goes with it (cascade). Anything else stays as it is.
+ */
+async function leaveRegion(db: MapDb, learnerId: string, state: UntangleState, stopKey: string) {
+  const [concept] = await db
+    .select({ id: learnerConcepts.id })
+    .from(learnerConcepts)
+    .where(
+      and(
+        eq(learnerConcepts.learnerId, learnerId),
+        eq(learnerConcepts.key, stopKey),
+        sql`${learnerConcepts.source}->>'kind' = 'untangle-route'`,
+        sql`${learnerConcepts.source}->>'untangleId' = ${state.id}`,
+        sql`(${learnerConcepts.source}->>'detour')::boolean is true`,
+      ),
+    );
+  if (!concept) return;
+  const [fact] = await db.select({ id: learnerFacts.id }).from(learnerFacts).where(eq(learnerFacts.conceptId, concept.id)).limit(1);
+  if (fact) return;
+  await db.delete(learnerConcepts).where(eq(learnerConcepts.id, concept.id));
+  await db.insert(learningEvents).values({ id: newId("evt"), learnerId, outcomeId: state.outcomeId, type: "ConceptRemoved", payload: { conceptId: concept.id, key: stopKey, untangleId: state.id, why: "detour-cancelled" } });
 }
 
 /** The beliefs of Repairs still open on these concepts, in any of the learner's outcomes, oldest first. */
