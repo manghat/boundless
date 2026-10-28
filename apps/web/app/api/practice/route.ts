@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { admitAiSession, createDeskPractice, getOpenPractice } from "@/lib/learning/service";
-import { runAndSavePractice } from "./run";
+import { admitAiSession } from "@/lib/learning/service";
+import { createDeskPractice, getOpenPractice } from "@/lib/learning/practice-service";
+import { runAndSavePractice } from "@/lib/learning/practice-run";
 
 export const maxDuration = 60;
 

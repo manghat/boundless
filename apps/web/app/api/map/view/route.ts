@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { readMapView } from "@/lib/learning/map-view";
-import { saveMapView } from "@/lib/learning/service";
+import { saveMapView } from "@/lib/learning/map-service";
 
 /** Remember how the learner looks at their whole map: the lens and the tuning drawer. A view preference, never map data. */
 export const PUT = route(async (req: Request) => {

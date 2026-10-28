@@ -6,7 +6,8 @@ import { tutor } from "@/lib/ai/tutor";
 import { planPrompt } from "@/lib/ai/prompts";
 import { outcomePlan } from "@/lib/learning/schemas";
 import { callRecordFromEnd } from "@/lib/learning/cost";
-import { getAttachment, LearningError, plannerHeldConcepts, recordAiCall, savePlan } from "@/lib/learning/service";
+import { getAttachment, LearningError, recordAiCall, savePlan } from "@/lib/learning/service";
+import { plannerHeldConcepts } from "@/lib/learning/map-service";
 
 export const maxDuration = 120;
 

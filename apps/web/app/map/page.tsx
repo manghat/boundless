@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLearner } from "@/lib/learner";
-import { getMapView, getWholeMap } from "@/lib/learning/service";
+import { getMapView, getWholeMap } from "@/lib/learning/map-service";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { WholeMapView } from "@/components/whole-map/whole-map-view";

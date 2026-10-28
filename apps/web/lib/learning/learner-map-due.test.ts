@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dueDatesAfter, firstDueDates, heldUpFrom, nextDue, worthRevisiting, type ConceptProgress, type LearnerMapView } from "./learner-map-read";
+import { type ConceptProgress, type LearnerMapView } from "./learner-map-read";
+import { dueDatesAfter, firstDueDates, heldUpFrom, nextDue, worthRevisiting } from "./learner-map-due";
 
 const DAY = 24 * 60 * 60 * 1000;
 const t0 = new Date("2026-10-01T09:00:00.000Z");

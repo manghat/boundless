@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { answerPracticeOffer, LearningError } from "@/lib/learning/service";
+import { LearningError } from "@/lib/learning/service";
+import { answerPracticeOffer } from "@/lib/learning/practice-service";
 import { practiceView } from "@/lib/learning/practice";
 
 const keys = z.array(z.string().min(1).max(128)).max(32);

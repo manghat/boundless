@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
-import { getFollowUp, getOpenPractice, getOutcomeUntangle, getOutcomeWorkspace, LearningError, listGapFinds, listPracticeChoices, listRepairFinds } from "@/lib/learning/service";
+import { getFollowUp, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
+import { getOpenPractice, listPracticeChoices } from "@/lib/learning/practice-service";
+import { getOutcomeUntangle } from "@/lib/learning/untangle-service";
 import { PracticeCard, type PracticeChoice } from "@/components/practice/practice-card";
 import { FirstMoveCard } from "@/components/untangle/first-move";
 import { firstMoveCard, untangleContinue } from "@/components/untangle/view-model";
@@ -102,7 +104,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
         </nav>
       }
     >
-      {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
+      {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} isGuest={learner.isGuest} />}
       {practice && <PracticeCard outcomeId={data.outcome.id} choices={practice.choices} openHref={practice.openHref} />}
       <Workspace data={data} followUp={followUp} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} />
     </AppShell>

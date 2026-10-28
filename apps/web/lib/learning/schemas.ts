@@ -540,6 +540,18 @@ export type PracticeMode = z.infer<typeof practiceMode>;
 export const rung = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 export type Rung = z.infer<typeof rung>;
 
+/*
+ * Stored state keeps what the model once wrote, but never inherits the size
+ * limits the model is held to (1-3 Facts a stop, at most 4 teaching moves,
+ * 2-4 options, 3 hints): a row past them must still load. Shapes and types
+ * stay strict.
+ */
+const storedRouteStop = routeStop.extend({ facts: z.array(routeFact) });
+const storedEdgeQuestion = edgeQuestion.extend({ options: z.array(z.string()) });
+const storedEdgePart = edgePart.extend({ questions: z.array(storedEdgeQuestion) });
+const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })) });
+const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
+
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
 export const storedJudgement = judgement.extend({ verdict });
 
@@ -579,7 +591,7 @@ export const practiceItem = z.object({
   /** The target Facts. One per recall problem; later modes may target several. */
   factIds: z.array(z.string()),
   mode: practiceMode,
-  problem: practiceProblem.nullable(),
+  problem: storedPracticeProblem.nullable(),
   rung,
   answer: checkAnswer.nullable(),
   judgement: storedJudgement.nullable(),
@@ -616,7 +628,7 @@ export const practiceState = z.object({
   /** Straight to practice: the Facts were planned, never shown, so none is recent and each answer is a cold start. */
   coldStart: z.boolean().optional(),
   /** Straight to practice: the Route planned before the first problem, kept for the Untangle that follows. */
-  plan: z.array(routeStop).optional(),
+  plan: z.array(storedRouteStop).optional(),
   /** Set when the session closed itself after about two hours idle. */
   closedIdle: z.boolean().optional(),
   /** The close's offer, set as the session closes; null when there was nothing to offer. */
@@ -630,18 +642,18 @@ export const edgeAnswer = z.object({ partKey: z.string(), factSlug: z.string(), 
 
 export const edgeFinding = z.object({
   /** Null until the parts are planned. */
-  parts: z.array(edgePart).nullable(),
+  parts: z.array(storedEdgePart).nullable(),
   answers: z.array(edgeAnswer),
   skipped: z.boolean(),
 });
 
-export const routeVersion = z.object({ version: z.number(), stops: z.array(routeStop) });
+export const routeVersion = z.object({ version: z.number(), stops: z.array(storedRouteStop) });
 
 export const untangleStep = z.object({
   stopKey: z.string(),
   factSlug: z.string(),
   hunch: z.object({ prompt: z.string(), answer: z.string().nullable() }),
-  teaching: teaching.nullable(),
+  teaching: storedTeaching.nullable(),
   check: checkAnswer.nullable(),
   judgement: storedJudgement.nullable(),
   contrast: z

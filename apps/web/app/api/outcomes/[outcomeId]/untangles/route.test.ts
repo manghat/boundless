@@ -29,6 +29,7 @@ vi.mock("@/lib/learning/service", () => {
   }
   return { LearningError, ...svc };
 });
+vi.mock("@/lib/learning/untangle-service", () => svc);
 
 const { POST } = await import("./route");
 const { LearningError } = (await import("@/lib/learning/service")) as unknown as { LearningError: new (m: string, s: number) => Error };

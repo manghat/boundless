@@ -3,8 +3,9 @@ import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { outcomePracticeWayIn } from "@/lib/learning/schemas";
-import { admitAiSession, createPractice, createStraightPractice, getOpenPractice, LearningError } from "@/lib/learning/service";
-import { runAndSavePractice } from "@/app/api/practice/run";
+import { admitAiSession, LearningError } from "@/lib/learning/service";
+import { createPractice, createStraightPractice, getOpenPractice } from "@/lib/learning/practice-service";
+import { runAndSavePractice } from "@/lib/learning/practice-run";
 
 export const maxDuration = 60;
 

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { LogOut } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { authClient, keepMyMaps } from "@/lib/auth-client";
 import type { Learner } from "@/lib/learner";
 import { Button } from "@/components/ui/button";
 
@@ -15,7 +15,7 @@ export function LearnerMenu({ learner }: { learner: Learner }) {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          await authClient.signIn.social({ provider: "google", callbackURL: window.location.pathname });
+          await keepMyMaps();
         }}
         title="Sign in with Google to keep your maps on any device"
       >

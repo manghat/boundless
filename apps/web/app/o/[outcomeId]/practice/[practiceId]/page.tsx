@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLearner } from "@/lib/learner";
-import { getPractice, LearningError } from "@/lib/learning/service";
+import { LearningError } from "@/lib/learning/service";
+import { getPractice } from "@/lib/learning/practice-service";
 import { practiceView } from "@/lib/learning/practice";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";

@@ -8,7 +8,7 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { factDueDates, factEvidence, learnerFacts, progressStates } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { dueDatesAfter, firstDueDates, heldUpFrom, type DueAnswer, type FactDue } from "./learner-map-read";
+import { dueDatesAfter, firstDueDates, heldUpFrom, type DueAnswer, type FactDue } from "./learner-map-due";
 import { loadLearnerMapView, type MapDb } from "./learner-map-store";
 import type { MapRecordSource } from "./learner-map";
 

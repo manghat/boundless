@@ -9,7 +9,7 @@ import { notSamePairs } from "./same-idea";
 import { loadIdentityState } from "./same-idea-store";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
-import type { PracticeFactRecord, PracticeWatchedMark } from "./learner-map-read";
+import type { PracticeFactRecord, PracticeWatchedMark } from "./learner-map-practice";
 import type { PracticeState, PracticeStore } from "./practice";
 import type { BarEvidence, ConversationAnswer } from "./demonstrated";
 import { practiceState } from "./schemas";

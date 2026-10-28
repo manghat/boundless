@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { practiceEligible, type PracticeFactRecord } from "./learner-map-read";
+import { practiceEligible, type PracticeFactRecord } from "./learner-map-practice";
 
 const region = {
   nodes: [

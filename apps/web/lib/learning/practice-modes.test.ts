@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapConceptEdge } from "./learner-map";
-import { practiceModes, type PracticeModeMap } from "./learner-map-read";
+import { practiceModes, type PracticeModeMap } from "./learner-map-practice";
 
 const concepts = [
   { id: "c_softmax", label: "Softmax", definition: "Turns scores into shares that add up to one." },

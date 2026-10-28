@@ -29,6 +29,7 @@ vi.mock("@/lib/learning/service", () => {
   }
   return { LearningError, ...svc };
 });
+vi.mock("@/lib/learning/untangle-service", () => svc);
 
 const checkpoint = vi.hoisted(() => ({ scheduleCheckpoint: vi.fn() }));
 vi.mock("@/lib/learning/checkpoint-schedule", () => checkpoint);

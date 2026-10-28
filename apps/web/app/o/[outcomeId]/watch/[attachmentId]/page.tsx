@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getLearner } from "@/lib/learner";
-import { getAttachment, getEngagedOffer, getOutcomeUntangle, LearningError } from "@/lib/learning/service";
+import { getAttachment, getEngagedOffer, LearningError } from "@/lib/learning/service";
+import { getOutcomeUntangle } from "@/lib/learning/untangle-service";
 import { gapKey } from "@/lib/learning/focus";
 import { gapUntangles, untangleGap } from "@/lib/learning/gap-untangle";
 import { resolveStart } from "@/components/study/model";

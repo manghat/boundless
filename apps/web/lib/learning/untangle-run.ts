@@ -1,6 +1,7 @@
 import "server-only";
 import { untangleTutor } from "@/lib/ai/untangle-tutor";
-import { recordAiCall, saveUntangle, sessionMayContinue } from "@/lib/learning/service";
+import { recordAiCall, sessionMayContinue } from "@/lib/learning/service";
+import { saveUntangle } from "@/lib/learning/untangle-service";
 import { edgeForLearner } from "@/lib/learning/edge-finding";
 import { runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 

@@ -8,7 +8,7 @@ import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { practiceEligible } from "./learner-map-read";
+import { practiceEligible } from "./learner-map-practice";
 import type { MapDb } from "./learner-map-store";
 import { pickFacts, startPractice } from "./practice";
 import { loadBarEvidence, loadPracticeCandidates, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";

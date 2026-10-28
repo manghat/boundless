@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
   ownerAlerts,
@@ -8,15 +8,11 @@ import {
   evidence,
   followUps,
   gapFinds,
-  learnerConcepts,
-  learnerFacts,
   learningEvents,
   outcomes,
   repairs,
   resourceCandidates,
   resources,
-  untangles,
-  practiceSessions,
   user,
   type Attachment,
   type FollowUp,
@@ -64,36 +60,26 @@ import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
 import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups";
 import { addCoverage } from "./map";
-import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
-import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
-import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
-import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
+import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
+import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerMapView, type OutcomeRegion } from "./learner-map-read";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
-import { loadMapView, storeMapView } from "./map-view-store";
-import type { MapView, OutcomePracticeWayIn } from "./schemas";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
-import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
-import { offerAtClose, startUntangle, untangleContext, type DraftField, type UntangleContext, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
-import { readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
-import { closeIfIdle, heldCold, pickFacts, startPractice, type PracticeEntry, type PracticeFact, type PracticeState, type PracticeStore } from "./practice";
-import type { RouteStop } from "./schemas";
-import { loadBarEvidence, loadPracticeCandidates, readPracticeRow, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";
-import { closeOffer, conversationEvidence, type CloseConcept, type CloseOffer } from "./demonstrated";
-import { practiceEligible, practiceModes, worthRevisiting, type PracticeFactRecord, type RevisitGroup } from "./learner-map-read";
-import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
-
-export type UntangleRow = typeof untangles.$inferSelect;
-export type PracticeRow = typeof practiceSessions.$inferSelect;
+import { loadPracticeCandidates, storeConversationEvidence } from "./practice-store";
+import { conversationEvidence } from "./demonstrated";
+import { practiceEligible } from "./learner-map-practice";
+import { loadDueDates, storeFirstDueDates } from "./due-store";
 import { engagedOffer, type EngagedOfferItem } from "./watching";
 import { ENGAGED_OFFER_ACCEPTED, ENGAGED_OFFER_DECLINED, leaveWatchedMarks, loadEngagedOfferDeclines, loadMetFactIds, loadWatchedMarks } from "./watching-store";
 
 /**
- * All learner data access goes through here, always scoped by learnerId.
+ * Learner data access, always scoped by learnerId. Untangle, practice and the
+ * whole map have their own siblings: untangle-service.ts, practice-service.ts,
+ * map-service.ts.
  */
 
 export class LearningError extends Error {
@@ -777,448 +763,19 @@ export async function acceptProgress(learnerId: string, evidenceId: string, upda
   return write.progress;
 }
 
-/** Every region of the learner's one Learning Map at once, for the whole-map view and the Desk glimpse. */
-export async function getWholeMap(learnerId: string): Promise<WholeMap> {
-  return wholeMapOf(await loadWholeMapSnapshot(db, learnerId));
-}
-
-/** How the learner likes to look at their whole map: lens and tuning drawer. Defaults until they change it. */
-export async function getMapView(learnerId: string): Promise<MapView> {
-  return loadMapView(db, learnerId);
-}
-
-/** Remember the learner's lens and drawer. Only the view preference is written; the map itself is untouched. */
-export async function saveMapView(learnerId: string, view: MapView): Promise<MapView> {
-  return storeMapView(db, learnerId, view);
-}
-
-/** The learner's Same idea / Not the same on a Stack, or undoing a merge (unsure). Their word overrides the model's. */
-export async function settleSameIdea(learnerId: string, input: LearnerSameIdea): Promise<void> {
-  const write = await judgeSameIdea(db, learnerId, input);
-  if (!write) throw new LearningError("Those ideas aren't on your map any more.", 404);
-}
-
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
 export async function listHeldConcepts(learnerId: string): Promise<HeldConcept[]> {
   return heldConcepts(await loadLearnerMapView(db, learnerId));
 }
 
-/**
- * What the planner is told the learner holds: the held concepts nearest the
- * video's ideas, by embedding, instead of the 40 most recent (which stand in
- * until the video's ideas are embedded at a checkpoint).
- */
-export async function plannerHeldConcepts(learnerId: string, incomingKeys: string[], existingNodeIds: string[], embeddingModel: string) {
-  const [held, rows] = await Promise.all([
-    listHeldConcepts(learnerId),
-    db
-      .select({ id: learnerConcepts.id, key: learnerConcepts.key, label: learnerConcepts.label, definition: learnerConcepts.definition, embedding: learnerConcepts.embedding, embeddingModel: learnerConcepts.embeddingModel, createdAt: learnerConcepts.createdAt })
-      .from(learnerConcepts)
-      .where(eq(learnerConcepts.learnerId, learnerId)),
-  ]);
-  const concepts = rows.map((r) => ({
-    id: r.id,
-    key: r.key,
-    label: r.label,
-    definition: r.definition,
-    embedding: r.embedding?.length && r.embeddingModel === embeddingModel ? r.embedding : null,
-    checked: true,
-    createdAt: r.createdAt.toISOString(),
-  }));
-  return nearestHeldForPlanner(held, concepts, incomingKeys, existingNodeIds);
-}
-
-// ---------------------------------------------------------------------------
-// Untangle (engine: ./untangle.ts; stores: ./untangle-store.ts)
-// ---------------------------------------------------------------------------
-
-/** Concepts the planner may reuse, latest first. */
-const KNOWN_CONCEPTS = 40;
-
-export async function getUntangle(learnerId: string, untangleId: string): Promise<UntangleRow> {
-  const row = await db.query.untangles.findFirst({ where: and(eq(untangles.id, untangleId), eq(untangles.learnerId, learnerId)) });
-  if (!row) throw new LearningError("That Untangle isn't here anymore.", 404);
-  return readUntangleRow(row);
-}
-
-/** The outcome's Untangle, if it has one (one per outcome). */
-export async function getOutcomeUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow | null> {
-  const row = await db.query.untangles.findFirst({
-    where: and(eq(untangles.outcomeId, outcomeId), eq(untangles.learnerId, learnerId)),
-    orderBy: desc(untangles.createdAt),
-  });
-  return row ? readUntangleRow(row) : null;
-}
-
-/** What an Untangle (or Straight to practice's planning) starts from: the outcome, what the learner holds, and concepts the Route may reuse. */
-async function untangleStart(learnerId: string, outcomeId: string) {
-  const outcome = await getOutcome(learnerId, outcomeId);
-  const view = await loadLearnerMapView(db, learnerId);
-  const keyOf = new Map(view.concepts.map((c) => [c.id, c.key]));
-  const held: Record<string, ProgressState> = {};
-  for (const p of view.progress) {
-    const key = keyOf.get(p.conceptId);
-    if (key) held[key] = p.state;
-  }
-  const known = [...view.concepts].reverse().slice(0, KNOWN_CONCEPTS).map((c) => ({ key: c.key, label: c.label }));
-  return { outcome, held, known };
-}
-
-/** The outcome's latest Straight to practice session, whose planned Route and cold answers set where an Untangle begins. */
-async function latestStraightPractice(learnerId: string, outcomeId: string): Promise<PracticeState | null> {
-  const row = await db.query.practiceSessions.findFirst({
-    where: and(eq(practiceSessions.outcomeId, outcomeId), eq(practiceSessions.learnerId, learnerId), sql`${practiceSessions.state}->'entry'->>'kind' = 'straight'`),
-    orderBy: desc(practiceSessions.createdAt),
-  });
-  const state = row ? readPracticeRow(row).state : null;
-  return state?.plan?.length ? state : null;
-}
-
-/**
- * A fresh Untangle for the outcome, knowing what the learner already holds.
- * After Straight to practice, it begins from the Route practice planned, past
- * what held cold. Admission is the caller's.
- */
-export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean; gaps?: UntangleGap[] } = {}): Promise<UntangleRow> {
-  const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
-  const straight = !opts.findEdge && !opts.gaps?.length ? await latestStraightPractice(learnerId, outcomeId) : null;
-  const planned = straight?.plan ? { stops: straight.plan, heldCold: heldCold(straight) } : undefined;
-  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known }, { ...opts, planned });
-  const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
-  await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);
-  return row!;
-}
-
-/** Store one step: what it wrote to the map and evidence, and the next state. 409 if another tab moved it first. */
-export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id" | "rev">, next: UntangleState, stores: UntangleStore[]) {
-  await db.transaction(async (tx) => {
-    await storeUntangleWrites(tx, learnerId, next, stores);
-    if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
-    if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
-  });
-}
-
-/** Keep a typed draft for the step in hand, so a closed tab loses nothing. */
-export async function keepUntangleDraft(learnerId: string, untangleId: string, draft: { step: number; field: DraftField; text: string }) {
-  return saveUntangleDraft(db, learnerId, untangleId, draft);
-}
-
-/** Open Untangles by outcome, for the Desk's Continue tiles. */
-export async function listOpenUntangles(learnerId: string): Promise<UntangleState[]> {
-  const rows = await db.query.untangles.findMany({ where: and(eq(untangles.learnerId, learnerId), ne(untangles.status, "closed")), columns: { state: true } });
-  return rows.map((r) => readUntangleRow(r).state);
-}
-
-/**
- * The learner accepted the close's offer: engaged, at most, for each stop
- * taught, never lowering a state they've reached since the Untangle began.
- */
-export async function acceptUntangleOffer(learnerId: string, state: UntangleState) {
-  const offer = offerAtClose(state);
-  if (!offer || state.offerSettled !== "accepted") return;
-  const outcome = await getOutcome(learnerId, state.outcomeId);
-  const below = (k: string) => (outcome.region.progress[k]?.state ?? "not-yet") === "not-yet" || outcome.region.progress[k]?.state === "in-view";
-  const updates = offer.stopKeys.filter(below).map((nodeId) => ({ nodeId, to: offer.to }));
-  if (!updates.length) return;
-  const write = acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId: state.id, at: new Date().toISOString(), updates });
-  await db.transaction(async (tx) => {
-    await storeAcceptance(tx, learnerId, outcome.id, write);
-    await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
-  });
-  await recordEvent(learnerId, "ProgressUpdateAccepted", { untangleId: state.id, updates }, outcome.id);
-}
-
-// ---------------------------------------------------------------------------
-// Practice Sessions (engine: ./practice.ts; stores: ./practice-store.ts)
-// ---------------------------------------------------------------------------
-
-export const NOTHING_TO_PRACTISE = "There's nothing here you've met yet. Watch a segment or untangle a stop first, then practise it.";
-
-/** The region's concepts that have Facts the learner has met, for choosing what to practise. */
-export async function listPracticeChoices(learnerId: string, outcomeId: string): Promise<{ key: string; label: string; facts: number }[]> {
-  const [outcome, candidates, view] = await Promise.all([getOutcome(learnerId, outcomeId), loadPracticeCandidates(db, learnerId), loadLearnerMapView(db, learnerId)]);
-  const met = practiceEligible(outcome.region, [], candidates.facts, candidates.marks, view.aliasOf);
-  const counts = new Map<string, { key: string; label: string; facts: number }>();
-  for (const f of met) {
-    const c = counts.get(f.conceptKey) ?? { key: f.conceptKey, label: f.conceptLabel, facts: 0 };
-    counts.set(f.conceptKey, { ...c, facts: c.facts + 1 });
-  }
-  return [...counts.values()];
-}
-
-/** An open session idle about two hours is closed quietly on its next read; every answer already wrote its evidence. */
-async function closedIfIdle(learnerId: string, stored: PracticeRow): Promise<PracticeRow> {
-  const row = readPracticeRow(stored);
-  const next = closeIfIdle(row.state, row.lastActivityAt, new Date());
-  if (next === row.state) return row;
-  const [saved] = await db
-    .update(practiceSessions)
-    .set({ state: next, status: next.status, rev: sql`${practiceSessions.rev} + 1`, updatedAt: new Date() })
-    .where(and(eq(practiceSessions.id, row.id), eq(practiceSessions.learnerId, learnerId), eq(practiceSessions.rev, row.rev)))
-    .returning();
-  if (!saved) {
-    const moved = await db.query.practiceSessions.findFirst({ where: eq(practiceSessions.id, row.id) });
-    return moved ? readPracticeRow(moved) : row;
-  }
-  await recordEvent(learnerId, "PracticeClosedIdle", { practiceId: row.id }, row.outcomeId ?? undefined);
-  return saved;
-}
-
-export async function getPractice(learnerId: string, sessionId: string): Promise<PracticeRow> {
-  const row = await db.query.practiceSessions.findFirst({ where: and(eq(practiceSessions.id, sessionId), eq(practiceSessions.learnerId, learnerId)) });
-  if (!row) throw new LearningError("That practice session isn't here anymore.", 404);
-  return closedIfIdle(learnerId, row);
-}
-
-/** The outcome's open Practice Session (the Desk's, with no outcome), if one is under way and not idle past closing. */
-export async function getOpenPractice(learnerId: string, outcomeId: string | null): Promise<PracticeRow | null> {
-  const row = await db.query.practiceSessions.findFirst({
-    where: and(
-      outcomeId ? eq(practiceSessions.outcomeId, outcomeId) : isNull(practiceSessions.outcomeId),
-      eq(practiceSessions.learnerId, learnerId),
-      eq(practiceSessions.status, "open"),
-    ),
-    orderBy: desc(practiceSessions.createdAt),
-  });
-  if (!row) return null;
-  const now = await closedIfIdle(learnerId, row);
-  return now.status === "open" ? now : null;
-}
-
-/** Where a session's Facts may come from: an outcome's region, or (from the Desk) the learner's whole map. */
-type PracticeScope = Pick<OutcomeRegion, "nodes" | "conceptIds">;
-
-/** The learner's whole map as one region, keyed by concept id, for a Desk session. */
-function wholeMapScope(view: LearnerMapView): PracticeScope {
-  return {
-    nodes: view.concepts.map((c) => ({ id: c.id, label: c.label })) as PracticeScope["nodes"],
-    conceptIds: Object.fromEntries(view.concepts.map((c) => [c.id, c.id])),
-  };
-}
-
-/**
- * Broadly picks about six met Facts in scope (on the chosen concepts, when
- * any), keeping to those `only` allows, and the learner map picks each one's
- * mode. 400 when nothing there has been met.
- */
-async function pickPracticeFacts(
-  learnerId: string,
-  scope: PracticeScope,
-  conceptKeys: string[],
-  only: (f: PracticeFactRecord) => boolean = () => true,
-): Promise<PracticeFact[]> {
-  const now = new Date();
-  const [candidates, view, dated] = await Promise.all([loadPracticeCandidates(db, learnerId), loadLearnerMapView(db, learnerId), loadDueDates(db, learnerId)]);
-  const datedIds = new Set(dated.map((d) => d.factId));
-  const alsoMet = Object.fromEntries(candidates.facts.filter((f) => datedIds.has(f.id)).map((f) => [f.id, new Date(f.createdAt).toISOString()]));
-  const eligible = practiceEligible(scope, conceptKeys, candidates.facts.filter(only), candidates.marks, view.aliasOf, alsoMet);
-  const picked = pickFacts(eligible, candidates.evidence, now);
-  if (!picked.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
-  // The learner map chooses each Fact's mode: recall → tell apart → chain.
-  const met = new Map(practiceEligible(scope, [], candidates.facts, candidates.marks, view.aliasOf, alsoMet).map((f) => [f.id, f]));
-  const canonical = (id: string) => view.aliasOf?.[id] ?? id;
-  const pairs = (ps: { aId: string; bId: string }[]) => ps.map((p) => ({ aId: canonical(p.aId), bId: canonical(p.bId) }));
-  const plans = practiceModes(
-    picked.map((f) => ({ id: f.id, conceptId: scope.conceptIds[f.conceptKey] ?? f.conceptKey })),
-    { concepts: view.concepts, edges: view.edges, stacks: pairs(view.stacks ?? []), notSame: pairs(candidates.notSame), chains: candidates.chains, metFactIds: [...met.keys()], evidence: candidates.evidence },
-  );
-  return picked.map((f) => {
-    const plan = plans[f.id]!;
-    const contrast = plan.contrast && { label: plan.contrast.label, definition: plan.contrast.definition };
-    const withFacts = pickFacts(plan.withFactIds.flatMap((id) => met.get(id) ?? []), [], now, plan.withFactIds.length);
-    return { ...f, mode: plan.mode, contrast, with: withFacts };
-  });
-}
-
-async function insertPractice(learnerId: string, state: PracticeState, payload: Record<string, unknown>): Promise<PracticeRow> {
-  const [row] = await db.insert(practiceSessions).values({ id: state.id, learnerId, outcomeId: state.outcomeId, state, status: state.status }).returning();
-  await recordEvent(learnerId, "PracticeStarted", { practiceId: state.id, entry: state.entry?.kind ?? "workspace", ...payload, factIds: state.facts.map((f) => f.id) }, state.outcomeId ?? undefined);
-  return row!;
-}
-
-/** The ways into practice on one outcome. A Desk session and Straight to practice have their own. */
-export type OutcomePracticeFrom =
-  /** `map`: concepts tapped on the map; `taught`: the Facts an Untangle taught; `due`: the outcome's due Facts. */
-  | { kind: Exclude<OutcomePracticeWayIn, "video" | "straight"> }
-  /** Right after watching: the Facts met in this video. */
-  | { kind: "video"; resourceId: string };
-
-/**
- * A fresh Practice Session on the concepts the learner chose (all the
- * region's when none): Broadly picks about six met Facts. Where the learner
- * came from narrows what it may set: a video's own Facts, the Facts an
- * Untangle taught, or the Facts that are due (a Fact with a due date counts as
- * met). 400 when nothing there has been met. Admission is the caller's.
- */
-export async function createPractice(learnerId: string, outcomeId: string, conceptKeys: string[], from: OutcomePracticeFrom = { kind: "workspace" }): Promise<PracticeRow> {
-  const outcome = await getOutcome(learnerId, outcomeId);
-  let only: (f: PracticeFactRecord) => boolean = () => true;
-  let entry: PracticeEntry | undefined;
-  if (from.kind === "due") {
-    const dueNow = new Set((await loadDueDates(db, learnerId, { dueBy: new Date() })).map((d) => d.factId));
-    only = (f) => dueNow.has(f.id);
-  } else if (from.kind === "video") {
-    const [found] = await db
-      .select({ title: resources.title })
-      .from(attachments)
-      .innerJoin(resources, eq(resources.id, attachments.resourceId))
-      .where(and(eq(attachments.outcomeId, outcomeId), eq(attachments.resourceId, from.resourceId)))
-      .limit(1);
-    if (!found) throw new LearningError("That video isn't on this outcome.", 404);
-    only = (f) => f.source.kind === "video-understanding" && f.source.resourceId === from.resourceId;
-    entry = { kind: "video", title: found.title };
-  } else if (from.kind === "taught") {
-    only = (f) => f.source.kind === "untangle-step";
-    entry = { kind: "taught" };
-  } else if (from.kind === "map" && conceptKeys.length) {
-    const label = new Map(outcome.region.nodes.map((n) => [n.id, n.label]));
-    entry = { kind: "map", concepts: conceptKeys.map((k) => label.get(k) ?? k) };
-  }
-  const facts = await pickPracticeFacts(learnerId, outcome.region, conceptKeys, only);
-  const state = startPractice({ id: newId("prc"), outcomeId, outcomeLabel: outcome.label, facts, entry });
-  return insertPractice(learnerId, state, { conceptKeys, due: from.kind === "due" });
-}
-
-export const NOTHING_DUE = "Nothing's due just now. It'll be here when something is worth another look.";
-
-/**
- * The Desk's way in: one session on what's due, mixed across outcomes. Each
- * Fact is practised under the first outcome its concept sits on, so its
- * evidence names it. Admission is the caller's.
- */
-export async function createDeskPractice(learnerId: string): Promise<PracticeRow> {
-  const now = new Date();
-  const due = await loadDueDates(db, learnerId, { dueBy: now });
-  if (!due.length) throw new LearningError(NOTHING_DUE, 400);
-  const [view, facts] = await Promise.all([
-    loadLearnerMapView(db, learnerId),
-    db.select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.id, due.map((d) => d.factId)))),
-  ]);
-  const outcomeOf = new Map(worthRevisiting(view, facts, due, now, Number.POSITIVE_INFINITY).flatMap((g) => g.factIds.map((id) => [id, g.outcomeId] as const)));
-  const picked = await pickPracticeFacts(learnerId, wholeMapScope(view), [], (f) => outcomeOf.has(f.id));
-  const state = startPractice({
-    id: newId("prc"),
-    outcomeId: null,
-    outcomeLabel: "What's due across your outcomes",
-    facts: picked.map((f) => ({ ...f, outcomeId: outcomeOf.get(f.id)! })),
-    entry: { kind: "desk" },
-  });
-  return insertPractice(learnerId, state, { due: true });
-}
-
-/**
- * Straight to practice: plan the outcome first (the Untangle's Route
- * planner, through `plan`), keep the planned stops and Facts on the map as met
- * by being planned, then start a cold-start session on them. Its answers set
- * where an Untangle would begin. Admission is the caller's. The session's id
- * is chosen first so the planning call is metered against it.
- */
-export async function createStraightPractice(learnerId: string, outcomeId: string): Promise<PracticeRow> {
-  const id = newId("prc");
-  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: id }));
-  const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
-  const stops = await planner.planRoute(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, held, known })));
-  if (!stops.length) throw new LearningError("Broadly couldn't plan this one just now. Try again in a moment.", 502);
-  await writeToLearnerMap(db, learnerId, { kind: "straight-to-practice", outcomeId, practiceId: id, stops });
-  const planned = await getOutcome(learnerId, outcomeId);
-  const facts = await pickPracticeFacts(learnerId, planned.region, [], (f) => f.source.kind === "straight-to-practice" && f.source.practiceId === id);
-  const state = startPractice({ id, outcomeId, outcomeLabel: outcome.label, facts, entry: { kind: "straight" }, coldStart: true, plan: stops });
-  return insertPractice(learnerId, state, { stops: stops.map((s) => s.key) });
-}
-
-/**
- * Store one step: the evidence it wrote and the next state. 409 if another
- * tab moved it first. The step that closes the session also works out the
- * close's offer (the Demonstrated bar, "another pass?") from everything
- * stored so far, and records it. Returns the state as stored.
- */
-export async function savePractice(learnerId: string, row: Pick<PracticeRow, "id" | "rev">, next: PracticeState, stores: PracticeStore[]): Promise<PracticeState> {
-  const closing = next.status === "closed" && next.offer === undefined;
-  // A Desk session crosses outcomes, so its close makes no per-outcome offer.
-  const outcome = closing && next.outcomeId ? await getOutcome(learnerId, next.outcomeId) : null;
-  let saved = next;
-  await db.transaction(async (tx) => {
-    await storePracticeWrites(tx, learnerId, next, stores);
-    // Each answer moves its Fact's due date, and may mark its concept Held Up.
-    const at = new Date().toISOString();
-    await storeDueAfterPractice(tx, learnerId, next.id, stores.map(({ evidence: e }) => ({ factId: e.factId, cameToMindUnprompted: e.cameToMindUnprompted, recent: e.recent, at })));
-    if (outcome) saved = { ...next, offer: await practiceCloseOffer(tx, learnerId, outcome, next) };
-    if (!(await savePracticeState(tx, learnerId, row, saved))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
-  });
-  if (saved.offer) await recordEvent(learnerId, "PracticeOfferMade", { practiceId: saved.id, ...saved.offer }, saved.outcomeId ?? undefined);
-  return saved;
-}
-
 /** Every Fact the learner has met on the region's concepts (a Fact with a due date counts as met). */
-async function regionMetFacts(dbx: MapDb, learnerId: string, region: OutcomeRegion) {
+export async function regionMetFacts(dbx: MapDb, learnerId: string, region: OutcomeRegion) {
   const candidates = await loadPracticeCandidates(dbx, learnerId);
   const view = await loadLearnerMapView(dbx, learnerId);
   const dated = await loadDueDates(dbx, learnerId);
   const datedIds = new Set(dated.map((d) => d.factId));
   const alsoMet = Object.fromEntries(candidates.facts.filter((f) => datedIds.has(f.id)).map((f) => [f.id, new Date(f.createdAt).toISOString()]));
   return { met: practiceEligible(region, [], candidates.facts, candidates.marks, view.aliasOf, alsoMet), view };
-}
-
-/** What the Demonstrated bar reads of each concept a closing session touched, and the offer it makes. */
-async function practiceCloseOffer(tx: MapDb, learnerId: string, outcome: RegionalOutcome, state: PracticeState): Promise<CloseOffer | null> {
-  const { region } = outcome;
-  const { met, view } = await regionMetFacts(tx, learnerId, region);
-  const evidence = await loadBarEvidence(tx, learnerId);
-  const open = await tx.select({ nodeId: repairs.nodeId, belief: repairs.belief }).from(repairs).where(and(eq(repairs.outcomeId, outcome.id), eq(repairs.status, "open")));
-  const canonical = (id: string) => view.aliasOf?.[id] ?? id;
-  const label = new Map(region.nodes.map((n) => [n.id, n.label]));
-  const keys = [...new Set(state.facts.flatMap((f) => [f, ...(f.with ?? [])]).map((f) => f.conceptKey))];
-  const concepts = keys.flatMap((key): CloseConcept[] => {
-    const conceptId = region.conceptIds[key];
-    if (!conceptId) return [];
-    const progress = region.progress[key];
-    return [
-      {
-        key,
-        label: label.get(key) ?? key,
-        state: progress?.state ?? "not-yet",
-        stateSince: progress?.updatedAt ?? new Date(0).toISOString(),
-        metFactIds: met.filter((f) => f.conceptKey === key).map((f) => f.id),
-        evidence: evidence.filter((e) => canonical(e.conceptId) === canonical(conceptId)),
-        openWrongIdeas: open.filter((r) => r.nodeId === key).map((r) => r.belief),
-      },
-    ];
-  });
-  return closeOffer(state.id, concepts);
-}
-
-/**
- * The learner answers the close's offer: Demonstrated on the concepts they
- * take it for, and another pass (back to engaged) on the ones they choose to
- * reopen. Only what the offer held, and only a real move, is applied. The
- * path that earned each Demonstrated and every reopen are recorded.
- */
-export async function answerPracticeOffer(learnerId: string, practiceId: string, choice: { demonstrated: string[]; anotherPass: string[] }): Promise<PracticeState> {
-  const row = await getPractice(learnerId, practiceId);
-  const state = row.state;
-  if (state.status !== "closed" || !state.offer || !state.outcomeId) throw new LearningError("There's nothing to decide on this practice.", 400);
-  if (state.offerAnswer) throw new LearningError("You've already decided on this one.", 409);
-  const outcome = await getOutcome(learnerId, state.outcomeId);
-  const now = (k: string) => outcome.region.progress[k]?.state ?? "not-yet";
-  const demonstrated = state.offer.demonstrated.filter((o) => choice.demonstrated.includes(o.key) && now(o.key) !== "demonstrated");
-  const reopened = state.offer.anotherPass.filter((o) => choice.anotherPass.includes(o.key) && now(o.key) === "demonstrated");
-  const updates = [...demonstrated.map((o) => ({ nodeId: o.key, to: "demonstrated" as const })), ...reopened.map((o) => ({ nodeId: o.key, to: "engaged" as const }))];
-  const at = new Date();
-  const write = updates.length ? acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId: state.id, at: at.toISOString(), updates }) : null;
-  const answered: PracticeState = { ...state, offerAnswer: { demonstrated: demonstrated.map((o) => o.key), anotherPass: reopened.map((o) => o.key) } };
-  await db.transaction(async (tx) => {
-    if (write) {
-      await storeAcceptance(tx, learnerId, outcome.id, write);
-      await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
-    }
-    if (!(await savePracticeState(tx, learnerId, row, answered))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
-  });
-  const conceptIds = demonstrated.flatMap((o) => (outcome.region.conceptIds[o.key] ? [outcome.region.conceptIds[o.key]!] : []));
-  if (conceptIds.length) await storeFirstDueDates(db, learnerId, conceptIds, at, state.id);
-  for (const o of demonstrated) await recordEvent(learnerId, "DemonstratedAccepted", { practiceId, conceptKey: o.key, path: o.path }, outcome.id);
-  for (const o of reopened) await recordEvent(learnerId, "ConceptReopened", { practiceId, conceptKey: o.key, why: o.why }, outcome.id);
-  await recordEvent(learnerId, "PracticeOfferAnswered", { practiceId, offered: state.offer, chosen: answered.offerAnswer }, outcome.id);
-  return answered;
 }
 
 // ---------------------------------------------------------------------------
@@ -1376,21 +933,6 @@ export async function followUpBackground(followUp: FollowUp, outcome: RegionalOu
     quotes: shown.flatMap((e) => (e.assessment?.demonstrated ?? []).filter((d) => d.nodeId === followUp.nodeId).map((d) => d.quote)).slice(0, 3),
     earlierPrompts: earlier.flatMap((f) => (f.id !== followUp.id && f.challenge ? [f.challenge.prompt] : [])),
   };
-}
-
-/**
- * "Worth revisiting" on the Desk: the learner's due Facts, grouped by an
- * outcome they sit on (a gentle few). Converted Follow-ups arrive here as the
- * due dates the cutover wrote.
- */
-export async function listWorthRevisiting(learnerId: string, now = new Date()): Promise<RevisitGroup[]> {
-  const due = await loadDueDates(db, learnerId, { dueBy: now });
-  if (!due.length) return [];
-  const [view, facts] = await Promise.all([
-    loadLearnerMapView(db, learnerId),
-    db.select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.id, due.map((d) => d.factId)))),
-  ]);
-  return worthRevisiting(view, facts, due, now);
 }
 
 type LearnerSpend = { spentUsd: number; searchQueries: number; oldest: Date | null };

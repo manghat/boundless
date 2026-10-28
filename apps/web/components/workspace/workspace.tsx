@@ -25,6 +25,7 @@ import { OutcomeHero } from "./outcome-hero";
 import { PipelineStrip, type StripRun } from "./pipeline-strip";
 import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
+import { FIND_TO_WATCH_EVENT } from "./find-to-watch";
 import { FitPanel } from "./fit-panel";
 import { FollowUpOpener, type OpeningFollowUp } from "./follow-up-opener";
 import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView, type QueueView } from "./derive";
@@ -439,6 +440,21 @@ export function Workspace({
   // With nothing attached, adding a resource is the only useful move, so start there.
   const [tab, setTab] = useState<PanelTab>(() => (data.attachments.length ? "plan" : "sources"));
   const [focusedGap, setFocusedGap] = useState<string | null>(null);
+  // Find something to watch, from the First Move card: Sources, with the link box ready.
+  const [findingToWatch, setFindingToWatch] = useState(false);
+  useEffect(() => {
+    const open = () => {
+      setTab("sources");
+      setFindingToWatch(true);
+      setTimeout(() => {
+        const input = document.querySelector<HTMLInputElement>("#resources input");
+        input?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        input?.focus({ preventScroll: true });
+      }, 60);
+    };
+    window.addEventListener(FIND_TO_WATCH_EVENT, open);
+    return () => window.removeEventListener(FIND_TO_WATCH_EVENT, open);
+  }, [reduce]);
   const focusGap = useCallback(
     (gapId: string) => {
       setTab("gaps");
@@ -641,6 +657,7 @@ export function Workspace({
               <ResourcesSection
                 entries={entries}
                 outcomeId={outcome.id}
+                searchFor={findingToWatch ? outcome.label : null}
                 onAttached={() => router.refresh()}
                 onDetached={(id) => {
                   setDetached((d) => [...d, id]);

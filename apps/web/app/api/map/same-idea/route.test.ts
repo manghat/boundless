@@ -18,8 +18,9 @@ vi.mock("@/lib/learning/service", () => {
       super(message);
     }
   }
-  return { LearningError, settleSameIdea: settled };
+  return { LearningError };
 });
+vi.mock("@/lib/learning/map-service", () => ({ settleSameIdea: settled }));
 
 const { POST } = await import("./route");
 

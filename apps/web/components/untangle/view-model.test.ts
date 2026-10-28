@@ -95,7 +95,7 @@ describe("the First Move card", () => {
       others: [
         { move: "find-your-edge", ready: true },
         { move: "straight-to-practice", ready: true },
-        { move: "find-something-to-watch", ready: false },
+        { move: "find-something-to-watch", ready: true },
       ],
     });
   });

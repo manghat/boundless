@@ -29,6 +29,7 @@ vi.mock("@/lib/learning/service", () => {
   }
   return { LearningError, ...svc };
 });
+vi.mock("@/lib/learning/practice-service", () => svc);
 
 const { POST } = await import("./route");
 
