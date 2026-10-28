@@ -635,7 +635,11 @@ const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.strin
 const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
 
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
-export const storedJudgement = untangleJudgement.extend({ verdict });
+export const storedJudgement = untangleJudgement.extend({
+  verdict,
+  /** The check was right but for its wrong idea: shown Partly, and it lands if the contrast breaks the idea. */
+  landsIfBroken: z.boolean().optional(),
+});
 
 /** A learner's answer to a check or a practice problem. */
 export const checkAnswer = z.object({ answer: z.string(), thinking: z.string(), gut: gut.nullable(), dontKnow: z.boolean() });

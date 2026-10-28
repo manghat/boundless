@@ -389,6 +389,33 @@ describe("Untangle", () => {
       expect(calls.filter((c) => c.name === "contrast")).toHaveLength(1);
     });
 
+    it("doesn't move on from a That's it that shows a wrong idea when its contrast leaves the idea held (#204 gate: seasons)", async () => {
+      structuredTutorWith({
+        judgement: (n) => (n === 0 ? { ...judged("it", "softmax picks a winner"), contrast: "With scores 1 and 1, which one wins?" } : judged("it")),
+        contrast: () => ({ broke: false, fix: "Both get a share; nobody wins outright." }),
+      });
+      let { state } = await drive(fresh(), [...toCheck, answer()]);
+      // Shown as Partly, not That's it, while the wrong idea is in play.
+      expect(state.steps[0]!.judgement).toMatchObject({ verdict: "partly" });
+      expect(state.steps[0]!.judgement!.missing.length).toBeGreaterThan(0);
+      let stores;
+      ({ state, stores } = await drive(state, [{ type: "contrast-answer", text: "The first one." }]));
+      expect(stores.find((s) => s.kind === "write-evidence")).toMatchObject({ evidence: { verdict: "partly", misconception: "softmax picks a winner" } });
+      // Taught again, from a new angle: not moved on.
+      expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "worked-example" });
+    });
+
+    it("lands a That's it that shows a wrong idea once its contrast breaks the idea", async () => {
+      structuredTutorWith({
+        judgement: () => ({ ...judged("it", "softmax picks a winner"), contrast: "With scores 1 and 1, which one wins?" }),
+        contrast: () => ({ broke: true, fix: "Neither: they share it." }),
+      });
+      const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "contrast-answer", text: "Neither." }]);
+      expect(state.steps[0]!.judgement).toMatchObject({ verdict: "it", missing: [] });
+      expect(stores.find((s) => s.kind === "write-evidence")).toMatchObject({ evidence: { verdict: "it", misconception: null } });
+      expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    });
+
     it("records a wrong idea that held after the contrast as open on the evidence", async () => {
       structuredTutorWith({
         judgement: () => ({ ...judged("notquite", "softmax picks a winner"), contrast: "With scores 1 and 1, which one wins?" }),

@@ -545,15 +545,24 @@ function withCurrent(state: UntangleState, patch: Partial<UntangleStep>): Untang
 /**
  * A verdict as the learner sees it. Partly always splits what held from what
  * didn't, so a Partly with nothing held is Not quite and one with nothing
- * missing is That's it. A quote of their thinking stays only if it is theirs.
+ * missing is That's it. A That's it that still shows a wrong idea is Partly,
+ * with the idea missing, until a contrast breaks it (`landsIfBroken`). A
+ * quote of their thinking stays only if it is theirs.
  */
 function settle(raw: UntangleJudgement, check: CheckAnswer | null): StepJudgement {
   let verdict: Verdict = raw.verdict;
+  let missing = raw.missing;
+  const misconception = raw.misconception?.trim() || null;
   if (verdict === "partly" && !raw.held.length) verdict = "notquite";
   else if (verdict === "partly" && !raw.missing.length) verdict = "it";
+  const landsIfBroken = verdict === "it" && !!misconception;
+  if (landsIfBroken) {
+    verdict = "partly";
+    if (!missing.length) missing = [`The idea that ${misconception.replace(/[.\s]+$/, "")} still needs to give way.`];
+  }
   const said = looseText(`${check?.answer ?? ""} \n ${check?.thinking ?? ""}`);
   const quote = raw.quote?.trim() && said.includes(looseText(raw.quote)) ? raw.quote.trim() : null;
-  return { ...raw, verdict, quote, misconception: raw.misconception?.trim() || null };
+  return { ...raw, verdict, missing, quote, misconception, ...(landsIfBroken ? { landsIfBroken: true } : {}) };
 }
 
 function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict, misconception: string | null): UntangleStore {
@@ -771,7 +780,10 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       return unchanged(withCurrent(state, { contrast: { ...step.contrast!, answer: event.text.trim() } }));
     case "contrast-read": {
       if (step?.phase !== "contrast-reading") return unchanged(state);
-      const settled = withCurrent(state, { contrast: { ...step.contrast!, outcome: event.read.broke ? "broke" : "held", fix: event.read.fix } });
+      const j = step.judgement!;
+      // A check right but for this wrong idea lands once the contrast breaks it.
+      const landed = event.read.broke && j.landsIfBroken ? { judgement: { ...j, verdict: "it" as const, missing: [] } } : {};
+      const settled = withCurrent(state, { ...landed, contrast: { ...step.contrast!, outcome: event.read.broke ? "broke" : "held", fix: event.read.fix } });
       return finishStep(settled, prior, event.read.broke ? null : step.judgement!.misconception);
     }
     case "dispute": {
