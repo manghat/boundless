@@ -183,6 +183,13 @@
       "when": 1793184541771,
       "tag": "0025_edge_finding_diagnostic",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793189334453,
+      "tag": "0026_fact_evidence_angle_moved_on",
+      "breakpoints": true
     }
   ]
 }

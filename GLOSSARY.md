@@ -193,8 +193,16 @@ A separate sitting, offered on any outcome, where facts the learner has already 
 _Avoid_: Quiz, drill, review, spaced repetition
 
 **Untangle**:
-Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on after each answer. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves. On a video outcome the same Untangle fills its Prerequisite and Coverage Gaps ("Untangle it"): one per outcome, its route pre-filled from the gaps. A gap it has taught stays on the outcome, drawn **untangled**, with the way back to the moment in the video it unlocks.
+Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on only once a fact has **landed**: a check that doesn't land it is met with another go from a new **teaching angle**, until it lands or the learner chooses *Move on anyway* (the fact stays **shaky**). The learner can also ask to have it explained differently, to be shown an example, or say they're lost. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves. On a video outcome the same Untangle fills its Prerequisite and Coverage Gaps ("Untangle it"): one per outcome, its route pre-filled from the gaps. A gap it has taught stays on the outcome, drawn **untangled**, with the way back to the moment in the video it unlocks.
 _Avoid_: Lesson, tutorial, course, Scribble
+
+**Grasp**:
+How well one fact has landed for a learner, read from every check on it across all their outcomes: **unseen** (never met), **met** (taught, or put in front of them by Edge Finding, not yet checked), **shaky** (the latest check didn't land it, or they chose *Move on anyway*), or **landed** (the latest check was "that's it"). It is Broadly's working read for what to teach and practise next, never shown as a score and never a **Progress State**.
+_Avoid_: Mastery, score, strength, level
+
+**Teaching angle**:
+One of a closed set of ways to teach a fact: a worked example with numbers, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for the next angle not yet tried, so a re-teach never repeats one.
+_Avoid_: Style, mode, approach (unqualified)
 
 **Thinking out loud**:
 The learner speaking their reasoning instead of typing it, while they work through a check or a practice question. Broadly transcribes it word for word into the thinking box and keeps no audio. Speaking has its own daily minutes, apart from the teaching allowance.

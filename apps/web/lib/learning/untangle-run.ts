@@ -1,9 +1,9 @@
 import "server-only";
 import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { recordAiCall, sessionMayContinue } from "@/lib/learning/service";
-import { saveUntangle } from "@/lib/learning/untangle-service";
+import { openRepairBeliefs, saveUntangle } from "@/lib/learning/untangle-service";
 import { edgeForLearner } from "@/lib/learning/edge-finding";
-import { runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import { currentRoute, runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 
 /**
  * The glue every Untangle route shares: run the engine on one event, metering
@@ -16,9 +16,11 @@ export async function runAndSave(
   event: UntangleEvent,
 ): Promise<UntangleState> {
   const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }));
+  const openRepairs = await openRepairBeliefs(learner.id, currentRoute(row.state).map((s) => s.key));
   const { state, stores } = await runUntangle(row.state, event, {
     tutor,
     mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
+    outside: { openRepairs },
   });
   if (state !== row.state) await saveUntangle(learner.id, row, state, stores);
   return state;

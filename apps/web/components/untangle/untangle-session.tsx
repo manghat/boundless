@@ -6,8 +6,8 @@ import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import type { Gut, Verdict } from "@/lib/learning/schemas";
-import { currentRoute, disputable, offerAtClose, phaseOf, stopStatus, type DraftField, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
+import { anotherGo, currentRoute, disputable, offerAtClose, phaseOf, stopStatus, type DraftField, type LearnerControl, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
 import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { Waiting } from "@/components/ui/waiting";
@@ -18,6 +18,27 @@ import { PractiseOffer } from "@/components/practice/practise-offer";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
+/** What a re-teach says it's doing, per angle. No counts. */
+const ANGLE_LINE: Record<TeachingAngle, string> = {
+  "worked-example": "This time with an example, numbers and all.",
+  picture: "This time as a picture you can see.",
+  analogy: "This time through something you already know.",
+  derivation: "This time step by step, nothing skipped.",
+  "contrasting-case": "This time side by side with a case where it breaks.",
+};
+
+/** The learner's controls on a live check: they own the pace. */
+const CONTROLS: { id: LearnerControl; label: string }[] = [
+  { id: "differently", label: "Explain it differently" },
+  { id: "example", label: "Show me an example" },
+  { id: "lost", label: "I'm lost" },
+  { id: "move-on", label: "Move on anyway" },
+];
+
+/** A check the learner set aside, as it reads afterwards. */
+const SET_ASIDE = (s: UntangleStep) =>
+  s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
+
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
   { id: "think-so", label: "Think so" },
@@ -132,7 +153,7 @@ export function UntangleSession({
           <main className="space-y-8">
             {state.steps.map((s, i) => (
               <StepView
-                key={`${s.stopKey}/${s.factSlug}`}
+                key={i}
                 state={state}
                 step={s}
                 index={i}
@@ -312,6 +333,7 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
                   {s.status === "off" && <span className="ml-2 text-caption text-ink-faint">off the route</span>}
                   {s.status === "held" && <span className="ml-2 text-caption text-living">you hold this</span>}
                   {s.status === "found" && <span className="ml-2 text-caption text-living">you showed this</span>}
+                  {s.again && <span className="ml-2 text-caption text-ink-faint">another go</span>}
                 </p>
                 {s.factsKept.map((f) => (
                   <p key={f} className="mt-1 text-small text-ink-soft">
@@ -346,8 +368,15 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
   const stop = currentRoute(state).find((s) => s.key === step.stopKey);
   const phase = phaseOf(step);
   const [hunch, setHunch] = useDraft(state.id, index, "hunch", drafts.hunch ?? "");
+  const again = anotherGo(state, index);
   return (
     <section aria-label={`${stop?.label ?? step.stopKey}: step`} className={cn("space-y-6 border-t border-rule-soft pt-5", !live && "opacity-80")}>
+      {again ? (
+        <div>
+          <p className="eyebrow">Another go · {stop?.label}</p>
+          <p className="mt-1 text-ui text-ink-soft">{step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way."}</p>
+        </div>
+      ) : (
       <div>
         <p className="eyebrow">Hunch · {stop?.label}</p>
         <p className="display mt-1 text-lead">{step.hunch.prompt}</p>
@@ -374,6 +403,7 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
           step.hunch.answer && <p className="mt-2 text-small text-ink-faint">You guessed: “{step.hunch.answer}”</p>
         )}
       </div>
+      )}
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {step.teaching && <TeachingView step={step} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
@@ -422,6 +452,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
           </blockquote>
         )
       )}
+      {!step.check && phase === "done" && <p className="mt-2 text-small text-ink-faint">{SET_ASIDE(step)}</p>}
       {phase === "judging" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {j && (
         <div className="mt-4 space-y-2" role="status">
@@ -492,6 +523,10 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
     await voice.stop();
     send({ type: "answer", answer: "", thinking: latest.current, gut: null, dontKnow: true });
   };
+  const control = async (c: LearnerControl) => {
+    await voice.stop();
+    send({ type: "control", control: c });
+  };
   const moving = busy || voice.status === "transcribing";
   return (
     <div className="mt-3 space-y-4">
@@ -524,6 +559,19 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
         <Button variant="ghost" disabled={moving} onClick={() => void dontKnow()}>
           I don&apos;t know
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule-soft pt-3" role="group" aria-label="Instead of answering">
+        {CONTROLS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            disabled={moving}
+            onClick={() => void control(c.id)}
+            className="text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
+          >
+            {c.label}
+          </button>
+        ))}
       </div>
     </div>
   );

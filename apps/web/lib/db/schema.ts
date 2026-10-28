@@ -36,7 +36,7 @@ import type {
 import type { AiCallKind } from "@/lib/learning/budget";
 import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
 import type { PracticeState } from "@/lib/learning/practice";
-import type { Gut, Verdict } from "@/lib/learning/schemas";
+import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
 
@@ -750,6 +750,10 @@ export const factEvidence = broadly.table(
     /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar or practice modes. */
     diagnostic: boolean("diagnostic").notNull().default(false),
     misconception: text("misconception"),
+    /** The angle an Untangle taught the Fact from before this check (null on a first teaching and outside Untangles), so a re-teach never repeats one, across sessions. */
+    angle: text("angle").$type<TeachingAngle>(),
+    /** The learner chose Move on anyway before the Fact landed. Written with verdict "edge"; the learner model reads it as shaky, never as a check. */
+    movedOn: boolean("moved_on").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("fact_evidence_learner_fact").on(t.learnerId, t.factId), index("fact_evidence_session").on(t.sessionId)],

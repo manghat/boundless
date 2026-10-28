@@ -4,8 +4,8 @@
  * engine's next state. Takes the database
  * handle (or a transaction) so the route stores one step atomically.
  */
-import { and, eq, sql } from "drizzle-orm";
-import { factEvidence, learnerFacts, repairs, untangles } from "@/lib/db/schema";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { factEvidence, learnerFacts, outcomes, repairs, untangles } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { taughtFactKey } from "./learner-map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
@@ -46,9 +46,23 @@ export async function storeUntangleWrites(db: MapDb, learnerId: string, state: U
         cameToMindUnprompted: e.cameToMindUnprompted,
         diagnostic: !!e.diagnostic,
         misconception: e.misconception,
+        angle: e.angle ?? null,
+        movedOn: !!e.movedOn,
       });
     }
   }
+}
+
+/** The beliefs of Repairs still open on these concepts, in any of the learner's outcomes, oldest first. */
+export async function loadOpenRepairBeliefs(db: MapDb, learnerId: string, conceptKeys: string[]): Promise<string[]> {
+  if (!conceptKeys.length) return [];
+  const rows = await db
+    .select({ belief: repairs.belief })
+    .from(repairs)
+    .innerJoin(outcomes, eq(outcomes.id, repairs.outcomeId))
+    .where(and(eq(outcomes.learnerId, learnerId), eq(repairs.status, "open"), inArray(repairs.nodeId, conceptKeys)))
+    .orderBy(asc(repairs.createdAt));
+  return rows.map((r) => r.belief);
 }
 
 /**
