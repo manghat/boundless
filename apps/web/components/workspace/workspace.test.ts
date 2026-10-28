@@ -73,9 +73,18 @@ describe("Workspace (server render)", () => {
     expect(html).toContain("Explain how a neural network reads a digit");
     expect(html).toContain(esc(samplePlan.fit.headline));
     expect(html).toContain(esc(samplePlan.queue[0]!.title));
-    for (const tab of ["Plan", "Gaps", "Evidence", "Sources"]) expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}<`));
-    expect(html).toMatch(/aria-selected="true"[^>]*>Plan</);
+    for (const tab of ["Next up", "Gaps", "Evidence", "Sources"]) expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}<`));
+    expect(html).toMatch(/aria-selected="true"[^>]*>Next up</);
     expect(html).not.toContain("This plan was made for your earlier wording");
+  });
+
+  it("holds one Continue item for an open Untangle, ahead of the plan", () => {
+    const stopKey = samplePlan.map.nodes.find((n) => n.role !== "goal")!.id;
+    const untangle = { href: "/o/out_1/untangle/unt_1", label: "Continue · Softmax", stopKey, why: "Your Untangle picks up at Softmax." };
+    const html = renderToString(createElement(Workspace, { data: data(), untangle }));
+    expect(html.match(/Continue · Softmax/g)).toHaveLength(1);
+    expect(html.indexOf("Continue · Softmax")).toBeLessThan(html.indexOf(esc(samplePlan.queue[0]!.title)));
+    expect(html).toContain('href="/o/out_1/untangle/unt_1"');
   });
 
   it("leads the queue with an open repair: the best teaching segment, then a re-check the learner can settle", () => {

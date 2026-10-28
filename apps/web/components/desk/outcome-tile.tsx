@@ -4,6 +4,7 @@ import type { Attachment, Outcome, Resource } from "@/lib/db";
 import { deriveNodeStates } from "@/lib/learning/map";
 import type { ProgressState } from "@/lib/learning/schemas";
 import { LivingMap } from "@/components/map/living-map";
+import type { UntangleContinue } from "@/components/untangle/view-model";
 import { thumbnailFor, timeAgo } from "./format";
 
 export type OutcomeWithResources = Outcome & { resources: Resource[]; attachments: Attachment[] };
@@ -25,7 +26,8 @@ function describeProgress(states: Record<string, ProgressState>, nodeCount: numb
   return parts.length ? `${head} · ${parts.join(", ")}` : `${head} · all still ahead of you`;
 }
 
-export function OutcomeTile({ outcome, index }: { outcome: OutcomeWithResources; index: number }) {
+/** With an Untangle still open, the tile leads straight back to it: "Continue · stop". */
+export function OutcomeTile({ outcome, index, untangle = null }: { outcome: OutcomeWithResources; index: number; untangle?: UntangleContinue | null }) {
   const states = deriveNodeStates({ nodes: outcome.mapNodes, progress: outcome.progress });
   const gapNodeIds = outcome.mapNodes.filter((n) => n.role !== "goal" && n.coverage === "not-covered").map((n) => n.id);
   const hasMap = outcome.mapNodes.length > 0;
@@ -34,7 +36,7 @@ export function OutcomeTile({ outcome, index }: { outcome: OutcomeWithResources;
   return (
     <li style={{ animation: "var(--animate-rise)", animationDelay: `${120 + index * 80}ms` }}>
       <Link
-        href={`/o/${outcome.id}`}
+        href={untangle?.href ?? `/o/${outcome.id}`}
         className="group/tile flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-rule-soft bg-paper-raised transition-[border-color,box-shadow] duration-300 hover:border-rule hover:shadow-[var(--shadow-lift)] focus-visible:shadow-[var(--shadow-lift)]"
       >
         <div className="relative h-28 overflow-hidden border-b border-rule-soft bg-paper-sunk/60">
@@ -52,6 +54,7 @@ export function OutcomeTile({ outcome, index }: { outcome: OutcomeWithResources;
         <div className="flex flex-1 flex-col gap-1.5 p-3.5">
           <h3 className="display line-clamp-2 text-lead leading-snug font-medium text-balance">{outcome.label}</h3>
           <p className="text-small text-ink-soft">{describeProgress(states, outcome.mapNodes.length)}</p>
+          {untangle && <p className="text-small font-medium text-living">{untangle.label}</p>}
           <div className="mt-auto flex items-center gap-2 pt-2">
             <span className="flex -space-x-1.5" aria-hidden>
               {shown.map((r) => (

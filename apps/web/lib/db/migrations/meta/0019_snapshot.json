@@ -1,5 +1,5 @@
 {
-  "id": "ce83dbff-04d7-47e2-b6e1-8823078e125a",
+  "id": "44956c58-c76a-4e78-ad49-e479d020c1db",
   "prevId": "0b41c5b8-1561-441a-a318-bbf4dd096a01",
   "version": "7",
   "dialect": "postgresql",
@@ -3079,111 +3079,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "broadly.shared_fixes": {
-      "name": "shared_fixes",
-      "schema": "broadly",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "a_slug": {
-          "name": "a_slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "b_slug": {
-          "name": "b_slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "same": {
-          "name": "same",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "different": {
-          "name": "different",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "fix": {
-          "name": "fix",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fixed_at": {
-          "name": "fixed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "shared_fixes_pair": {
-          "name": "shared_fixes_pair",
-          "columns": [
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "a_slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "b_slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "broadly.untangles": {
       "name": "untangles",
       "schema": "broadly",
@@ -3224,6 +3119,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "drafts": {
+          "name": "drafts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "last_activity_at": {
           "name": "last_activity_at",

@@ -53,6 +53,8 @@ export type LivingMapProps = {
   gapNodeIds?: string[];
   /** Demonstrated node ids that held up in a Follow-up Challenge (a small seal, named in the legend). */
   heldUpIds?: string[];
+  /** Concepts an open Untangle is teaching right now: the node and its card say "Untangle in progress". */
+  inProgressIds?: string[];
   /** Full variant only: held ideas from other outcomes, drawn as soft glows just past the region's edge. */
   neighbours?: RegionNeighbour[];
   selectedId?: string | null;
@@ -104,6 +106,7 @@ function FullMap({
   celebrate,
   gapNodeIds,
   heldUpIds,
+  inProgressIds,
   neighbours,
   selectedId,
   onSelect,
@@ -130,6 +133,7 @@ function FullMap({
   const lit = useMemo(() => new Set(highlight ?? []), [highlight]);
   const burst = useMemo(() => new Set(celebrate ?? []), [celebrate]);
   const gaps = useMemo(() => new Set(gapNodeIds ?? []), [gapNodeIds]);
+  const untangling = useMemo(() => new Set(inProgressIds ?? []), [inProgressIds]);
   const held = useMemo(() => new Set((heldUpIds ?? []).filter((id) => states[id] === "demonstrated")), [heldUpIds, states]);
   const isGap = useCallback((n: MapNode) => gaps.has(n.id) || n.coverage === "not-covered", [gaps]);
 
@@ -348,6 +352,7 @@ function FullMap({
       state={states[detailNode.id] ?? "not-yet"}
       isGap={isGap(detailNode)}
       heldUp={held.has(detailNode.id)}
+      inProgress={untangling.has(detailNode.id)}
       connections={connectionsFor(detailNode.id, map.edges, map.byId)}
       pinned={pinned}
       states={states}
@@ -527,7 +532,7 @@ function FullMap({
                   data-node={n.id}
                   role="button"
                   tabIndex={0}
-                  aria-label={nodeAriaLabel(n, state, gap, held.has(n.id))}
+                  aria-label={`${nodeAriaLabel(n, state, gap, held.has(n.id))}${untangling.has(n.id) ? ", Untangle in progress" : ""}`}
                   aria-pressed={selected === n.id}
                   aria-describedby={isActive && detailNode ? cardId : undefined}
                   className="cursor-pointer outline-none transition-opacity duration-300"
@@ -596,6 +601,11 @@ function FullMap({
                           {line}
                         </tspan>
                       ))}
+                      {untangling.has(n.id) && (
+                        <tspan x={0} dy={p.lineHeight} className="fill-living" style={{ fontSize: p.fontSize * 0.8 }}>
+                          Untangle in progress
+                        </tspan>
+                      )}
                     </text>
                   </motion.g>
                 </g>

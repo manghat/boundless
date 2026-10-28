@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
   ownerAlerts,
@@ -83,8 +83,8 @@ import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
-import { offerAtClose, startUntangle, type UntangleState, type UntangleStore } from "./untangle";
-import { saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { offerAtClose, startUntangle, type DraftField, type UntangleState, type UntangleStore } from "./untangle";
+import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 
 export type UntangleRow = typeof untangles.$inferSelect;
 import { engagedOffer, type EngagedOfferItem } from "./watching";
@@ -851,7 +851,7 @@ export async function getOutcomeUntangle(learnerId: string, outcomeId: string): 
 }
 
 /** A fresh Untangle for the outcome, knowing what the learner already holds. Admission is the caller's. */
-export async function createUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow> {
+export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean } = {}): Promise<UntangleRow> {
   const outcome = await getOutcome(learnerId, outcomeId);
   const view = await loadLearnerMapView(db, learnerId);
   const keyOf = new Map(view.concepts.map((c) => [c.id, c.key]));
@@ -861,7 +861,7 @@ export async function createUntangle(learnerId: string, outcomeId: string): Prom
     if (key) held[key] = p.state;
   }
   const known = [...view.concepts].reverse().slice(0, KNOWN_CONCEPTS).map((c) => ({ key: c.key, label: c.label }));
-  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known });
+  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known }, opts);
   const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
   await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);
   return row!;
@@ -874,6 +874,17 @@ export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id
     if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
     if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
   });
+}
+
+/** Keep a typed draft for the step in hand, so a closed tab loses nothing. */
+export async function keepUntangleDraft(learnerId: string, untangleId: string, draft: { step: number; field: DraftField; text: string }) {
+  return saveUntangleDraft(db, learnerId, untangleId, draft);
+}
+
+/** Open Untangles by outcome, for the Desk's Continue tiles. */
+export async function listOpenUntangles(learnerId: string): Promise<UntangleState[]> {
+  const rows = await db.query.untangles.findMany({ where: and(eq(untangles.learnerId, learnerId), ne(untangles.status, "closed")), columns: { state: true } });
+  return rows.map((r) => r.state);
 }
 
 /**

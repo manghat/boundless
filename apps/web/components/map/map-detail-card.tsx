@@ -45,6 +45,8 @@ export const MapDetailCard = forwardRef<
     isGap: boolean;
     /** Demonstrated and held up in a Follow-up Challenge. */
     heldUp?: boolean;
+    /** An open Untangle is teaching this concept now. */
+    inProgress?: boolean;
     connections: Connection[];
     pinned: boolean;
     onClose: () => void;
@@ -57,7 +59,7 @@ export const MapDetailCard = forwardRef<
     onPointerLeave?: () => void;
   }
 >(function MapDetailCard(
-  { id, node, state, isGap, heldUp = false, connections, pinned, onClose, onPick, states, extra, className, style, onPointerEnter, onPointerLeave },
+  { id, node, state, isGap, heldUp = false, inProgress = false, connections, pinned, onClose, onPick, states, extra, className, style, onPointerEnter, onPointerLeave },
   ref,
 ) {
   const cov = coverageCopy(node.coverage, isGap);
@@ -100,6 +102,7 @@ export const MapDetailCard = forwardRef<
               <StateGlyph state={state} gap={isGap} partial={node.coverage === "partial"} heldUp={heldUp} size={16} />
               {STATE_COPY[state].label}
               {heldUp && state === "demonstrated" && <span className="font-normal text-ink-soft">· held up</span>}
+              {inProgress && <span className="font-normal text-living">· Untangle in progress</span>}
             </span>
             <span className="mt-0.5 block text-ui text-ink-faint">
               {heldUp && state === "demonstrated" ? "You've shown it, and it held up in a situation you hadn't seen." : STATE_COPY[state].gloss}

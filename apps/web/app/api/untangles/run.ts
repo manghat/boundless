@@ -1,6 +1,7 @@
 import "server-only";
 import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { recordAiCall, saveUntangle, sessionMayContinue } from "@/lib/learning/service";
+import { edgeForLearner } from "@/lib/learning/edge-finding";
 import { runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 
 /**
@@ -22,7 +23,11 @@ export async function runAndSave(
   return state;
 }
 
-/** What the learner's page sees. A wrong idea Broadly suspects stays server-side, as with Repair Activities. */
+/** What the learner's page sees. A wrong idea Broadly suspects (and the repair it would set) stays server-side, as with Repair Activities, and so do the right answers to Edge Finding questions still ahead. */
 export function untangleView(state: UntangleState): UntangleState {
-  return { ...state, steps: state.steps.map((s) => (s.judgement ? { ...s, judgement: { ...s.judgement, misconception: null } } : s)) };
+  return {
+    ...state,
+    ...(state.edge ? { edge: edgeForLearner(state.edge) } : {}),
+    steps: state.steps.map((s) => (s.judgement ? { ...s, judgement: { ...s.judgement, misconception: null, repair: null, contrast: null } } : s)),
+  };
 }
