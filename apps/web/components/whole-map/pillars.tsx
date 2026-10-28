@@ -6,7 +6,7 @@
 import { useId } from "react";
 import type { PillarsLayout } from "./pillars-layout";
 
-export function Pillars({ L, hues, focus, labels = true }: { L: PillarsLayout; hues: Map<string, string>; focus?: string | null; labels?: boolean }) {
+export function Pillars({ L, hues, focus, labels = true, hidden }: { L: PillarsLayout; hues: Map<string, string>; focus?: string | null; labels?: boolean; hidden?: Set<string> }) {
   const gid = useId().replace(/:/g, "");
   const colW = L.pillars[0]?.w ?? 40;
   return (
@@ -28,7 +28,7 @@ export function Pillars({ L, hues, focus, labels = true }: { L: PillarsLayout; h
           ))}
         </g>
       )}
-      {L.pillars.map((pl) => (
+      {L.pillars.filter((pl) => !hidden?.has(pl.outcomeId)).map((pl) => (
         <rect
           key={pl.outcomeId}
           x={pl.x - pl.w / 2}

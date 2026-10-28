@@ -397,3 +397,45 @@ export type LedgerState = z.infer<typeof ledgerState>;
 /** Watched time ranges in seconds, merged and sorted. */
 export const coverageRanges = z.array(z.tuple([z.number(), z.number()]));
 export type CoverageRanges = z.infer<typeof coverageRanges>;
+
+// ---------------------------------------------------------------------------
+// 6. The whole-map view — a per-learner view preference, never map data
+// ---------------------------------------------------------------------------
+
+/** How sure Broadly is of its read of the learner on a concept, in map words (GLOSSARY: Confidence Signal). */
+export const mapConfidence = z.enum(["foggy", "sketched", "charted"]);
+export type MapConfidence = z.infer<typeof mapConfidence>;
+
+/** The three ways of looking at the whole map. Pillars is the default. */
+export const mapLens = z.enum(["pillars", "petals", "threads"]);
+export type MapLens = z.infer<typeof mapLens>;
+
+/** When reasoning across outcomes is drawn. */
+export const mapLinkMode = z.enum(["always", "tap", "never"]);
+export type MapLinkMode = z.infer<typeof mapLinkMode>;
+
+/**
+ * The tuning drawer. Every field falls back to its default on anything it
+ * doesn't recognise, so a stale or hand-edited preference never breaks the map.
+ */
+export const mapViewSettings = z.object({
+  hiddenOutcomes: z.array(z.string()).max(500).catch([]),
+  hiddenStates: z.array(progressState).catch([]),
+  hiddenConfidence: z.array(mapConfidence).catch([]),
+  labels: z.boolean().catch(true),
+  sizeByFacts: z.boolean().catch(false),
+  /** null = the lens's own default: Threads is quiet until tapped, the others always draw them. */
+  links: mapLinkMode.nullable().catch(null),
+  /** Pillars only: how far apart ideas sit, and how hard reasoning pulls them together. */
+  spacing: z.number().min(0.6).max(1.6).catch(1),
+  pull: z.number().min(0).max(1).catch(0),
+  /** The neighbourhood around a tapped idea, in steps of reasoning; 0 = the whole map. */
+  depth: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).catch(0),
+});
+export type MapViewSettings = z.infer<typeof mapViewSettings>;
+
+export const mapView = z.object({
+  lens: mapLens.catch("pillars"),
+  settings: mapViewSettings.catch(() => mapViewSettings.parse({})),
+});
+export type MapView = z.infer<typeof mapView>;
