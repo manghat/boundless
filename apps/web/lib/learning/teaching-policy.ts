@@ -78,8 +78,6 @@ export type PolicyInput = {
         asked: LearnerAsk | null;
         /** The learner chose Move on anyway. */
         movedOn: boolean;
-        /** A contrast question for a wrong idea new to this Untangle, not yet asked. */
-        contrast: string | null;
         /** The judge named a missing piece underneath the Fact. */
         needsFoundation?: string | null;
         /** The judge read the check's answer as lost. */
@@ -110,8 +108,6 @@ export type PolicyInput = {
 export type Move =
   /** Teach a Fact: its first teaching (`again` false, the tutor's own angle) or a re-teach from `angle`. Every teaching ends with its own check. */
   | { kind: "teach"; stopKey: string; factSlug: string; angle: TeachingAngle | null; again: boolean }
-  /** Ask the contrast question before the check is settled. */
-  | { kind: "contrast"; question: string }
   /** Step down from a Fact that isn't landing: plan a foundation stop beneath it, for `need` (null: the plainest piece it rests on). */
   | { kind: "detour"; stopKey: string; factSlug: string; need: string | null }
   /** Before the close: the learner explains the goal in their own words. */
@@ -173,7 +169,6 @@ function again(input: PolicyInput): Move | null {
 }
 
 export function nextMove(input: PolicyInput): Move {
-  if (input.last?.contrast) return { kind: "contrast", question: input.last.contrast };
   const down = detour(input);
   if (down) return down;
   const retry = again(input);

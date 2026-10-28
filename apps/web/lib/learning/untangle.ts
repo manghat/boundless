@@ -312,7 +312,7 @@ const resumed = (state: UntangleState, d: UntangleDetour) => state.steps.slice(d
 const planningDetour = (state: UntangleState) => state.detours?.find((d) => d.status === "planning");
 
 /** What the teaching policy sees: the Route's Facts, the learner model, the latest step, and the detours taken. */
-function policyInput(state: UntangleState, prior: FactModels, contrast: string | null = null): PolicyInput {
+function policyInput(state: UntangleState, prior: FactModels): PolicyInput {
   const step = state.steps.at(-1);
   const route = currentRoute(state);
   return {
@@ -325,7 +325,6 @@ function policyInput(state: UntangleState, prior: FactModels, contrast: string |
           factSlug: step.factSlug,
           asked: askedOn(step),
           movedOn: !!step.movedOn,
-          contrast,
           needsFoundation: step.judgement?.needsFoundation ?? null,
           judgedLost: !!step.judgement?.lost,
         }
@@ -615,8 +614,8 @@ function finishStep(state: UntangleState, prior: FactModels, misconception: stri
 
 /**
  * A verdict arrives. A wrong idea new to this Untangle may get one contrast
- * question before the step settles (the policy's call); a wrong idea seen
- * once before earns a Repair Activity instead.
+ * question before the step settles (decided here, before the policy is asked
+ * what comes next); a wrong idea seen once before earns a Repair Activity.
  */
 function judgedStep(state: UntangleState, raw: UntangleJudgement, prior: FactModels): Reduced {
   const step = state.steps.at(-1)!;
@@ -625,9 +624,9 @@ function judgedStep(state: UntangleState, raw: UntangleJudgement, prior: FactMod
   const idea = judgement.misconception;
   if (!idea) return finishStep(judged, prior, null);
   const before = state.steps.slice(0, -1).filter((s) => sameWrongIdea(s.judgement?.misconception, idea));
+  // A wrong idea new to this Untangle gets its one contrast question before the step settles; the policy decides only once it has.
   const question = (!before.length && judgement.contrast?.trim()) || null;
-  const move = nextMove(policyInput(judged, prior, question));
-  if (move.kind === "contrast") return unchanged(withCurrent(judged, { contrast: { question: move.question, answer: null, outcome: null, fix: null } }));
+  if (question) return unchanged(withCurrent(judged, { contrast: { question, answer: null, outcome: null, fix: null } }));
   if (before.length !== 1) return finishStep(judged, prior, idea);
   const activity = judgement.repair?.trim() || before[0]!.contrast?.fix || `Set "${idea}" against a few cases of your own and see where it gives way.`;
   return finishStep(judged, prior, idea, [{ kind: "open-repair", stopKey: step.stopKey, belief: idea, activity }]);

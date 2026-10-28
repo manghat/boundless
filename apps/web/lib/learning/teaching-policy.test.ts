@@ -20,7 +20,7 @@ function input(events: FactEvent[], last: Partial<NonNullable<PolicyInput["last"
     route: ROUTE,
     models: factModels(events),
     taught: new Set(taughtSlugs ?? events.filter((e) => e.kind === "taught").map((e) => e.fact)),
-    last: last && { stopKey: "derivative", factSlug: "difference-quotient", asked: null, movedOn: false, contrast: null, ...last },
+    last: last && { stopKey: "derivative", factSlug: "difference-quotient", asked: null, movedOn: false, ...last },
   };
 }
 
@@ -43,7 +43,6 @@ describe("the teaching policy's next move", () => {
     ["Move on anyway moves on although it hasn't landed", [taught("difference-quotient"), checked("difference-quotient", "partly")], { movedOn: true }, { kind: "teach", factSlug: "proportional-slope", again: false }],
     ["Explain it differently, before checking, re-teaches from a new angle", [taught("difference-quotient")], { asked: "differently" }, { kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true }],
     ["Show me an example asks for a worked example, even after one", [taught("difference-quotient", "worked-example")], { asked: "example" }, { kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true }],
-    ["a new wrong idea gets its contrast question first", [taught("difference-quotient"), checked("difference-quotient", "partly")], { contrast: "What if the curve is flat?" }, { kind: "contrast", question: "What if the curve is flat?" }],
   ])("%s", (_, events, last, move) => {
     expect(nextMove(input(events, last))).toMatchObject(move as object);
   });
