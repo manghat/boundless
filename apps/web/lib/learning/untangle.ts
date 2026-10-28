@@ -132,8 +132,12 @@ export type UntangleContext = {
   gaps: { title: string; kind: UntangleGap["kind"]; description: string; closureTarget: string; conceptKey: string | null }[];
   known: { key: string; label: string; held: ProgressState }[];
   route: { key: string; label: string; why: string; status: StopStatus; facts: string[] }[];
-  /** What Edge Finding located, per part, with the learner's answers. Empty on the other First Moves. */
-  edge: (PartLocation & { answers: { question: string; chose: string; right: boolean | null; thinking: string }[] })[];
+  /**
+   * What Edge Finding located, per part, with the learner's answers. Empty on the other First Moves.
+   * `knows` is the part as the planner reads it: held, their edge, don't know (every answer was
+   * "I don't know", so the Route starts beneath it), or null when nothing was asked.
+   */
+  edge: (PartLocation & { knows: PartKnowing; answers: { question: string; chose: string; right: boolean | null; thinking: string }[] })[];
   current: {
     stop: { key: string; label: string; definition: string };
     fact: RouteFact;
@@ -159,6 +163,8 @@ export type UntangleContext = {
   /** The last few steps, word for word. */
   recent: { fact: string; hunch: string; hunchAnswer: string | null; question: string | null; answer: string | null; thinking: string | null; verdict: Verdict | null }[];
 };
+
+export type PartKnowing = "held" | "edge" | "dont-know" | null;
 
 /** The model, as an Untangle needs it. */
 export type UntangleTutor = {
@@ -647,7 +653,9 @@ function edgeContext(edge: EdgeFinding | null | undefined): UntangleContext["edg
       if (!q) return [];
       return [{ question: q.question, chose: a.choice === null ? "I don't know" : (q.options[a.choice] ?? ""), right: a.choice === null ? null : a.choice === q.answer, thinking: a.thinking }];
     });
-    return { ...loc, answers };
+    const knows: PartKnowing =
+      loc.located === "holds" ? "held" : !answers.length ? null : answers.every((a) => a.right === null) ? "dont-know" : "edge";
+    return { ...loc, knows, answers };
   });
 }
 
