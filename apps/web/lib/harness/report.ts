@@ -1,5 +1,5 @@
 /** The evaluation harness's Markdown report. Pure. */
-import type { SessionGrade } from "./cases";
+import type { SessionGrade } from "@/lib/learning/schemas";
 import type { PlayedSession } from "./play";
 
 export type SessionResult = {
@@ -31,7 +31,7 @@ const FINDINGS: { key: keyof Omit<SessionGrade, "goalLanded" | "summary" | "rete
   { key: "factualError", name: "Factual error" },
 ];
 
-export function renderReport(results: SessionResult[], meta: { title: string; date: string; model: string; promptVersion: string; note?: string }): string {
+export function renderReport(results: SessionResult[], meta: { title: string; date: string; model: string; promptVersion: string; harnessVersion?: string; note?: string }): string {
   const sum = (f: (r: SessionResult) => number) => results.reduce((n, r) => n + f(r), 0);
   const count = (r: SessionResult, key: (typeof FINDINGS)[number]["key"]) => r.grade?.[key].length ?? 0;
   const reteach = (r: SessionResult) => `${r.grade?.reteach.filter((t) => t.newAngle).length ?? 0}/${r.grade?.reteach.length ?? 0}`;
@@ -39,7 +39,7 @@ export function renderReport(results: SessionResult[], meta: { title: string; da
   const lines = [
     `# ${meta.title}`,
     "",
-    `Run ${meta.date} · tutor model \`${meta.model}\` · Untangle prompt version \`${meta.promptVersion}\` · ${results.length} sessions.`,
+    `Run ${meta.date} · tutor model \`${meta.model}\` · Untangle prompt version \`${meta.promptVersion}\`${meta.harnessVersion ? ` · harness prompt version \`${meta.harnessVersion}\`` : ""} · ${results.length} sessions.`,
     ...(meta.note ? ["", meta.note] : []),
     "",
     "Rubric counts are per session, from a model grader reading the whole transcript (lower is better, except re-teaches: new angle / all re-teaches). Turns are the learner's; calls and cost are the tutor's alone.",

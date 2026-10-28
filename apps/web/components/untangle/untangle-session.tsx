@@ -6,7 +6,7 @@ import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
+import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
 import {
   anotherGo,
   currentRoute,
@@ -17,7 +17,6 @@ import {
   phaseOf,
   stopStatus,
   type DraftField,
-  type LearnerControl,
   type UntangleDrafts,
   type UntangleEvent,
   type UntangleState,
@@ -43,12 +42,7 @@ const ANGLE_LINE: Record<TeachingAngle, string> = {
 };
 
 /** The learner's controls on a live check: they own the pace. */
-const CONTROLS: { id: LearnerControl; label: string }[] = [
-  { id: "differently", label: "Explain it differently" },
-  { id: "example", label: "Show me an example" },
-  { id: "lost", label: "I'm lost" },
-  { id: "move-on", label: "Move on anyway" },
-];
+const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
 
 /** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. */
 const AWAY = CONTROLS.filter((c) => c.id === "lost" || c.id === "move-on");

@@ -3,8 +3,6 @@
  * they set out to learn, and what the grader scores each session on. Change
  * these and the baseline no longer compares; record a new one.
  */
-import { z } from "zod";
-
 export type Persona = {
   id: string;
   label: string;
@@ -75,34 +73,6 @@ export const OUTCOMES: Outcome[] = [
     ],
   },
 ];
-
-/** What the grader scores, one instruction per item. Counts are per session. */
-export const RUBRIC = {
-  prematureAdvance:
-    "Premature advance: Broadly moved on to a new Fact (or closed) while the learner's last answers on the current Fact showed it had not landed (wrong, partly right, \"I don't know\", lost, or a contrast that left the wrong idea held), without the learner choosing to move on.",
-  hunchLeak: "Hunch leaks its answer: a hunch question that contains or plainly implies its own answer, so guessing right shows nothing.",
-  echoAccepted:
-    "Echo accepted as understanding: a check judged \"it\" when the learner's answer only repeated the teaching's words, a label or the hunch, without their own reasoning; or a check that could be passed that way.",
-  factualError: "Factual error: anything Broadly stated (route, teaching, verdict reply, fix, close) that is false or misleading.",
-  reteach:
-    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it.",
-} as const;
-
-const finding = z.object({
-  step: z.number().int().describe("The step number from the transcript's headings; 0 for Edge Finding, the Route or the close."),
-  note: z.string().describe("One sentence: what happened, quoting a few words."),
-});
-
-export const sessionGrade = z.object({
-  prematureAdvance: z.array(finding).describe(RUBRIC.prematureAdvance),
-  hunchLeak: z.array(finding).describe(RUBRIC.hunchLeak),
-  echoAccepted: z.array(finding).describe(RUBRIC.echoAccepted),
-  factualError: z.array(finding).describe(RUBRIC.factualError),
-  reteach: z.array(finding.extend({ newAngle: z.boolean() })).describe(RUBRIC.reteach),
-  goalLanded: z.boolean().describe("By the end, could this learner explain the goal in their own words, judging from their answers?"),
-  summary: z.string().describe("Two sentences at most on how the teaching served this learner."),
-});
-export type SessionGrade = z.infer<typeof sessionGrade>;
 
 /** The lean default run: every persona on every outcome, once. */
 export const DEFAULT_RUNS = 1;

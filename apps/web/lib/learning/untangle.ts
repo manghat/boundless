@@ -28,7 +28,7 @@
 import { answerEdge, cleanEdgePlan, edgeDone, edgeEvidence, heldParts, locateParts, nextQuestion, startEdgeFinding, type EdgeFinding, type PartLocation } from "./edge-finding";
 import type { z } from "zod";
 import { untangleFactModels, type FactModels } from "./learner-model";
-import { GOAL_EXPLAINS, nextMove, type LearnerAsk, type Move, type PolicyInput } from "./teaching-policy";
+import { GOAL_EXPLAINS, nextMove, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
 import type {
   checkAnswer,
@@ -38,6 +38,8 @@ import type {
   Gut,
   GoalRead,
   Judgement,
+  LearnerAsk,
+  LearnerControl,
   UntangleJudgement,
   ProgressState,
   RouteFact,
@@ -117,8 +119,7 @@ export type UntangleEvent =
   /** Take up whatever model work is pending (after a ceiling stop or a failed call). */
   | { type: "resume" };
 
-/** The learner controls on a live check. */
-export type LearnerControl = LearnerAsk | "move-on";
+export type { LearnerControl };
 
 /** Evidence for one Fact, in the shape practice shares. An Untangle check is always recent, so never unprompted. */
 export type FactEvidence = z.infer<typeof factEvidence>;

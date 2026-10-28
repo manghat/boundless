@@ -18,7 +18,7 @@
  * detours nest only so deep.
  */
 import { factModel, type FactModels } from "./learner-model";
-import { teachingAngle, type TeachingAngle } from "./schemas";
+import { teachingAngle, type LearnerAsk, type TeachingAngle } from "./schemas";
 
 // ---------------------------------------------------------------------------
 // The policy's constants, in one place.
@@ -47,12 +47,6 @@ export const MAX_DETOUR_DEPTH = 2;
  * Each read that misses a piece reopens it first; past this, the Untangle closes.
  */
 export const GOAL_EXPLAINS = 3;
-
-/**
- * What the learner asked for instead of answering a check: Explain it
- * differently, Show me an example, or I'm lost.
- */
-export type LearnerAsk = "differently" | "example" | "lost";
 
 export type PolicyFact = { stopKey: string; factSlug: string };
 
