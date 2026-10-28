@@ -16,7 +16,7 @@
  * Everything the model is shown is assembled from the state alone, so a cold
  * resume carries on exactly as an unbroken session would.
  */
-import type { Gut, Judgement, PracticeProblem, RouteStop, TeachableMoment, Verdict } from "./schemas";
+import type { Gut, Judgement, PracticeProblem, PracticeWayIn, RouteStop, TeachableMoment, Verdict } from "./schemas";
 import type { CloseOffer } from "./demonstrated";
 
 /** About six problems: practice fits a short sitting. */
@@ -45,14 +45,15 @@ export const IDLE_CLOSE_MS = 2 * 60 * 60 * 1000;
  * Where the learner came in: the Desk's "Worth revisiting" band, a video right
  * after watching, a goal-first outcome right after teaching, concepts tapped
  * on the map, or Straight to practice. Absent on a session from the
- * workspace's practice card.
+ * workspace's practice card. Each kind is one of `practiceWayIn`.
  */
 export type PracticeEntry =
-  | { kind: "desk" }
-  | { kind: "video"; title: string }
-  | { kind: "taught" }
-  | { kind: "map"; concepts: string[] }
-  | { kind: "straight" };
+  | { kind: WayIn<"desk"> }
+  | { kind: WayIn<"video">; title: string }
+  | { kind: WayIn<"taught"> }
+  | { kind: WayIn<"map">; concepts: string[] }
+  | { kind: WayIn<"straight"> };
+type WayIn<K extends PracticeWayIn> = K;
 
 /**
  * A met Fact picked for this session, with the mode the learner map chose for
@@ -480,7 +481,7 @@ export type PracticeView = {
   /** The strip above the stack: where the learner came from. */
   origin: { eyebrow: string; line: string };
   /** The way in, for what the close offers next. */
-  from: PracticeEntry["kind"] | "workspace";
+  from: PracticeWayIn;
   /** Closed by itself after about two hours idle. */
   closedIdle: boolean;
   status: PracticeState["status"];

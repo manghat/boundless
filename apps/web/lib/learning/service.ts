@@ -70,9 +70,10 @@ import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
 import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { loadMapView, storeMapView } from "./map-view-store";
-import type { MapView } from "./schemas";
+import type { MapView, OutcomePracticeWayIn } from "./schemas";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
+import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
@@ -1032,15 +1033,10 @@ async function insertPractice(learnerId: string, state: PracticeState, payload: 
 
 /** The ways into practice on one outcome. A Desk session and Straight to practice have their own. */
 export type OutcomePracticeFrom =
-  | { kind: "workspace" }
-  /** Concepts tapped on the map. */
-  | { kind: "map" }
+  /** `map`: concepts tapped on the map; `taught`: the Facts an Untangle taught; `due`: the outcome's due Facts. */
+  | { kind: Exclude<OutcomePracticeWayIn, "video" | "straight"> }
   /** Right after watching: the Facts met in this video. */
-  | { kind: "video"; resourceId: string }
-  /** Right after teaching on a goal-first outcome: the Facts the Untangle taught. */
-  | { kind: "taught" }
-  /** "Worth revisiting" on one outcome: its due Facts. */
-  | { kind: "due" };
+  | { kind: "video"; resourceId: string };
 
 /**
  * A fresh Practice Session on the concepts the learner chose (all the
@@ -1109,12 +1105,14 @@ export async function createDeskPractice(learnerId: string): Promise<PracticeRow
  * Straight to practice: plan the outcome first (the Untangle's Route
  * planner, through `plan`), keep the planned stops and Facts on the map as met
  * by being planned, then start a cold-start session on them. Its answers set
- * where an Untangle would begin. Admission is the caller's; `id` is the
- * session's, chosen first so the planning call is metered against it.
+ * where an Untangle would begin. Admission is the caller's. The session's id
+ * is chosen first so the planning call is metered against it.
  */
-export async function createStraightPractice(learnerId: string, outcomeId: string, id: string, plan: (ctx: UntangleContext) => Promise<RouteStop[]>): Promise<PracticeRow> {
+export async function createStraightPractice(learnerId: string, outcomeId: string): Promise<PracticeRow> {
+  const id = newId("prc");
+  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: id }));
   const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
-  const stops = await plan(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, held, known })));
+  const stops = await planner.planRoute(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, held, known })));
   if (!stops.length) throw new LearningError("Broadly couldn't plan this one just now. Try again in a moment.", 502);
   await writeToLearnerMap(db, learnerId, { kind: "straight-to-practice", outcomeId, practiceId: id, stops });
   const planned = await getOutcome(learnerId, outcomeId);

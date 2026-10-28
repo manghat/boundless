@@ -515,6 +515,18 @@ export const practiceProblem = z.object({
 });
 export type PracticeProblem = z.infer<typeof practiceProblem>;
 
+/**
+ * Every way into a Practice Session: `workspace` the practice card; `desk` the
+ * Desk's "Worth revisiting", across outcomes; `due` the same on one outcome;
+ * `map` concepts tapped on the map; `video` right after watching; `taught`
+ * right after an Untangle's teaching; `straight` the Straight to practice First Move.
+ */
+export const practiceWayIn = z.enum(["workspace", "desk", "due", "map", "video", "taught", "straight"]);
+export type PracticeWayIn = z.infer<typeof practiceWayIn>;
+/** The ways in on one outcome: every one but the Desk's. */
+export const outcomePracticeWayIn = practiceWayIn.exclude(["desk"]);
+export type OutcomePracticeWayIn = z.infer<typeof outcomePracticeWayIn>;
+
 // ---------------------------------------------------------------------------
 // 6. The whole-map view — a per-learner view preference, never map data
 // ---------------------------------------------------------------------------
