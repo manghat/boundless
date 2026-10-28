@@ -553,11 +553,41 @@ ${untangleCurrent(ctx)}`;
 export function untangleJudgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
+Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (always split what held from what didn't, at least one sentence each); "notquite" when it doesn't. Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
+Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
 
 ${untangleSession(ctx)}
 
 ${untangleCurrent(ctx)}`;
+}
+
+export function untangleContrastPrompt(ctx: UntangleContext) {
+  const c = ctx.current?.contrast;
+  return `${UNTANGLE_GUIDANCE}
+
+The learner's answer showed a wrong idea, so you asked one contrast question. Read their answer to it: did the wrong idea give way? Then give the fix on the spot, building on what they just said.
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}
+The wrong idea: ${c?.wrongIdea ?? "(none)"}
+Contrast question: ${c?.question ?? "(none)"}
+Their answer to it: ${c?.answer ?? "(none)"}`;
+}
+
+export function untangleRereadPrompt(ctx: UntangleContext) {
+  const d = ctx.disputed;
+  return `${UNTANGLE_GUIDANCE}
+
+The learner thinks their answer was right. Re-read it fresh and call it again. Keep your call if it stands, and say plainly why; change it only if you misread what they wrote. Their saying so is never a reason by itself.
+
+${untangleSession(ctx)}
+
+Fact: ${d?.fact ?? ""}
+Check: ${d?.question ?? ""}
+Their answer: ${d?.answer ?? ""}
+Their thinking out loud: ${d?.thinking ?? "(none)"}
+Your first call: ${d?.verdict ?? ""}. Held: ${d?.held.join(" ") || "(nothing)"} Missing: ${d?.missing.join(" ") || "(nothing)"} You said: ${d?.reply ?? ""}`;
 }
 
 export function untangleMomentPrompt(ctx: UntangleContext) {

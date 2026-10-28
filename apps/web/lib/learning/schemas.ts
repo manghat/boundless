@@ -476,10 +476,27 @@ export const judgement = z.object({
   held: z.array(z.string()).describe("What held in the answer, one sentence per part."),
   missing: z.array(z.string()).describe("What didn't hold, one sentence per part. Empty for 'it'."),
   creditedMove: z.string().nullable().describe("One specific move from the learner's thinking worth crediting, or null."),
-  misconception: z.string().nullable().describe("A wrong idea the answer shows, in a few words, or null."),
+  misconception: z
+    .string()
+    .nullable()
+    .describe("A wrong idea the answer shows, in a few words, or null. When it is one already listed as shown, use exactly those words."),
   reply: z.string().describe("Two sentences at most, warm and plain, about the answer, never the learner."),
+  quote: z.string().nullable().optional().describe("A few of the learner's own words from their answer or thinking, copied exactly, when quoting them back helps. Else null."),
+  contrast: z.string().nullable().optional().describe("With a new wrong idea: one question setting it against a case where it breaks. Never names the answer. Else null."),
+  repair: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("When the wrong idea is one already listed as shown: a positive, concrete activity that would revise it. Else null."),
 });
 export type Judgement = z.infer<typeof judgement>;
+
+/** What the learner's answer to a contrast question showed, and the fix given on the spot. */
+export const contrastRead = z.object({
+  broke: z.boolean().describe("True when their answer shows the wrong idea giving way against the contrast case."),
+  fix: z.string().describe("The fix on the spot, in two sentences at most, building on their answer and never judging them."),
+});
+export type ContrastRead = z.infer<typeof contrastRead>;
 
 export const teachableMoment = z.object({
   lean: z.string().describe("The one thing the answers revealed, in one sentence. No recap, list or count."),

@@ -58,6 +58,22 @@ function scripted(verdicts: Judgement[] = [judged("it"), judged("it"), judged("i
   });
 }
 
+/** The scripted tutor with some of its answers swapped. */
+function structuredTutorWith(answers: Record<string, (n: number) => unknown>) {
+  return structuredTutor({
+    route: () => ({ stops: STOPS }),
+    teaching: (n) => ({
+      resolution: "Close.",
+      fact: `Fact ${n + 1}`,
+      because: "Because.",
+      steps: [],
+      check: { question: `Question ${n + 1}?`, vocab: [] },
+    }),
+    moment: () => ({ lean: "l", start: "s" }),
+    ...answers,
+  });
+}
+
 const fresh = (held: UntangleState["held"] = {}) =>
   startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held, known: [] });
 
@@ -226,5 +242,115 @@ describe("Untangle", () => {
     state = JSON.parse(stored);
     await drive(state, [{ type: "hunch", text: "divide by the total" }]);
     expect(cold.calls.at(-1)!.prompt).toEqual(warmPrompt);
+  });
+
+  describe("how a check responds to the thinking", () => {
+    const toCheck = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "" }];
+
+    it("always splits a Partly into what held and what didn't, calling it plainly when one side is empty", async () => {
+      scripted([
+        { ...judged("partly"), held: [], missing: ["They add up to one."] },
+        { ...judged("partly"), held: ["The weights are positive."], missing: [] },
+        judged("partly"),
+      ]);
+      const { state } = await drive(fresh(), [...toCheck, answer(), { type: "hunch", text: "" }, answer(), { type: "hunch", text: "" }, answer()]);
+      expect(state.steps.map((s) => s.judgement?.verdict)).toEqual(["notquite", "it", "partly"]);
+      expect(state.steps[2]!.judgement).toMatchObject({ held: ["The weights are positive."], missing: ["They add up to one."] });
+    });
+
+    it("credits one move from the thinking even on a miss", async () => {
+      const { calls } = scripted([{ ...judged("notquite"), creditedMove: "checking it on 2, 1, 0" }]);
+      const { state } = await drive(fresh(), [...toCheck, answer()]);
+      expect(state.steps[0]!.judgement).toMatchObject({ verdict: "notquite", creditedMove: "checking it on 2, 1, 0" });
+      expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("even on a miss");
+    });
+
+    it("quotes the learner's thinking back only in their own words", async () => {
+      scripted([
+        { ...judged("it"), quote: "I TRIED another case" },
+        { ...judged("it"), quote: "something they never said" },
+      ]);
+      const { state } = await drive(fresh(), [...toCheck, answer(), { type: "hunch", text: "" }, answer()]);
+      expect(state.steps[0]!.judgement?.quote).toBe("I TRIED another case");
+      expect(state.steps[1]!.judgement?.quote).toBeNull();
+    });
+
+    it("re-reads the answer when the learner thinks they were right, and keeps the call unless the re-read changes it", async () => {
+      const { calls } = structuredTutorWith({
+        judgement: () => judged("notquite"),
+        reread: (n) => (n === 0 ? { ...judged("notquite"), reply: "Read again: it still misses the sum." } : { ...judged("it"), reply: "You're right, I misread it." }),
+      });
+      let { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
+      expect(calls.filter((c) => c.name === "reread")).toHaveLength(1);
+      expect(state.steps[0]!.judgement?.verdict).toBe("notquite");
+      expect(state.steps[0]!.dispute).toEqual({ status: "kept", reply: "Read again: it still misses the sum." });
+      expect(stores.filter((s) => s.kind === "write-evidence")).toHaveLength(1);
+      // Once per check: a second dispute does nothing.
+      const again = await drive(state, [{ type: "dispute" }]);
+      expect(again.state).toEqual(state);
+
+      ({ state, stores } = await drive(state, [{ type: "hunch", text: "" }, answer(), { type: "dispute" }]));
+      expect(state.steps[1]!.judgement?.verdict).toBe("it");
+      expect(state.steps[1]!.dispute).toEqual({ status: "revised", reply: "You're right, I misread it." });
+      expect(stores.filter((s) => s.kind === "write-evidence").map((s) => s.kind === "write-evidence" && s.evidence.verdict)).toEqual(["notquite", "it"]);
+    });
+
+    it("never takes a dispute on a check that already landed, or once the learner has moved on", async () => {
+      const { calls } = scripted([judged("it"), judged("notquite")]);
+      let { state } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
+      expect(state.steps[0]!.dispute).toBeUndefined();
+      ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer(), { type: "hunch", text: "a guess" }, { type: "dispute" }]));
+      expect(state.steps[1]!.dispute).toBeUndefined();
+      expect(calls.some((c) => c.name === "reread")).toBe(false);
+    });
+
+    it("meets a wrong idea with one contrast question and a fix on the spot, clearing it from the evidence when it gives way", async () => {
+      const { calls } = structuredTutorWith({
+        judgement: (n) =>
+          n === 0
+            ? { ...judged("notquite", "softmax picks a winner"), contrast: "With scores 1 and 1, which one wins?" }
+            : { ...judged("notquite", "weights can be negative"), contrast: "Can a share of a cake be below zero?" },
+        contrast: (n) => (n === 0 ? { broke: true, fix: "Neither: they share it half and half." } : { broke: false, fix: "Both get a share; nobody wins outright." }),
+      });
+      let { state, stores } = await drive(fresh(), [...toCheck, answer()]);
+      expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "contrast", contrast: { question: "With scores 1 and 1, which one wins?", answer: null } });
+      expect(stores.slice(1)).toEqual([]);
+      ({ state, stores } = await drive(state, [{ type: "contrast-answer", text: "Oh, neither." }]));
+      expect(state.steps[0]!.contrast).toEqual({ question: "With scores 1 and 1, which one wins?", answer: "Oh, neither.", outcome: "broke", fix: "Neither: they share it half and half." });
+      expect(stores.at(-1)).toMatchObject({ kind: "write-evidence", evidence: { factSlug: "softmax-positive", misconception: null } });
+      expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+
+      // A different wrong idea gets its own contrast; if it holds, it stays open on the evidence.
+      ({ state, stores } = await drive(state, [{ type: "hunch", text: "" }, { ...answer(), answer: "the biggest takes it" }]));
+      expect(currentStep(state)).toMatchObject({ phase: "contrast", contrast: { question: "Can a share of a cake be below zero?" } });
+      expect(calls.filter((c) => c.name === "contrast")).toHaveLength(1);
+    });
+
+    it("records a wrong idea that held after the contrast as open on the evidence", async () => {
+      structuredTutorWith({
+        judgement: () => ({ ...judged("notquite", "softmax picks a winner"), contrast: "With scores 1 and 1, which one wins?" }),
+        contrast: () => ({ broke: false, fix: "Both get a share; nobody wins outright." }),
+      });
+      const { stores } = await drive(fresh(), [...toCheck, answer(), { type: "contrast-answer", text: "The first one." }]);
+      expect(stores.at(-1)).toMatchObject({ kind: "write-evidence", evidence: { misconception: "softmax picks a winner" } });
+    });
+
+    it("gives a repeated wrong idea a Repair Activity instead of a second contrast", async () => {
+      const { calls } = structuredTutorWith({
+        judgement: (n) =>
+          n === 0
+            ? { ...judged("notquite", "Softmax picks a winner"), contrast: "With scores 1 and 1, which one wins?" }
+            : { ...judged("notquite", "softmax picks a winner."), contrast: "Again?", repair: "Work three score sets by hand and watch every weight stay above zero." },
+        contrast: () => ({ broke: true, fix: "Neither: they share it." }),
+      });
+      const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "contrast-answer", text: "neither" }, { type: "hunch", text: "" }, answer()]);
+      expect(calls.filter((c) => c.name === "contrast")).toHaveLength(1);
+      expect(state.steps[1]!.contrast ?? null).toBeNull();
+      expect(stores.filter((s) => s.kind === "open-repair")).toEqual([
+        { kind: "open-repair", stopKey: "softmax", belief: "softmax picks a winner.", activity: "Work three score sets by hand and watch every weight stay above zero." },
+      ]);
+      expect(stores.at(-1)).toMatchObject({ kind: "write-evidence", evidence: { factSlug: "softmax-sums-to-one", misconception: "softmax picks a winner." } });
+      expect(currentStep(state)).toMatchObject({ stopKey: "queries-keys", phase: "hunch" });
+    });
   });
 });
