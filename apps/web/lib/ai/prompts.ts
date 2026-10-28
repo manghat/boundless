@@ -476,7 +476,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.6.0";
+export const UNTANGLE_PROMPT_VERSION = "1.8.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -563,6 +563,7 @@ function untangleCurrent(ctx: UntangleContext) {
     if (c.wrongIdeas.length) lines.push(`Wrong ideas still open on this Fact: ${c.wrongIdeas.join("; ")}`);
     if (c.lost) lines.push("The learner is lost here: start smaller, and assume nothing they haven't shown they hold.");
     if (c.cameBack) lines.push(`Since then, Broadly stepped down to teach a foundation beneath this Fact: ${c.cameBack.join(" | ")}. Build on it: name it where the teaching leans on it.`);
+    if (c.reopened) lines.push(`Reopened: asked to explain the goal in their own words, the learner said "${c.reopened}", and that missed this Fact or got it wrong. Start from what they said there.`);
   }
   if (c.beneath) lines.push(`This stop is a foundation, taught because the learner was missing it beneath: ${c.beneath}. Teach only this plainer idea, from the ground; the Fact above comes after.`);
   if (c.angle) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
@@ -681,6 +682,23 @@ Check: ${d?.question ?? ""}
 Their answer: ${d?.answer ?? ""}
 Their thinking out loud: ${d?.thinking ?? "(none)"}
 Your first call: ${d?.verdict ?? ""}. Held: ${d?.held.join(" ") || "(nothing)"} Missing: ${d?.missing.join(" ") || "(nothing)"} You said: ${d?.reply ?? ""}`;
+}
+
+export function untangleGoalPrompt(ctx: UntangleContext) {
+  const g = ctx.goalCheck;
+  const earlier = g?.earlier.length
+    ? `\nTheir earlier explanations, oldest first, and what each missed (taught again since):\n${g.earlier.map((e) => `- "${e.answer}" Missed: ${e.missed.join(" ") || "(nothing)"}`).join("\n")}`
+    : "";
+  return `${UNTANGLE_GUIDANCE}
+
+Before the session closes, the learner explained the goal in their own words. Read their explanation against the chain of Facts below, the Route the goal rests on. A Fact counts as there when its idea is in their words, however plainly put; it is missed when the explanation leaves it out where the goal needs it, or gets it wrong. Never require the Facts' wording, and never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there and nothing in it is wrong. List each missed Fact by its slug.
+
+${untangleSession(ctx)}
+
+The chain of Facts:
+${g?.facts.map((f) => `- [${f.slug}] (${f.stop}) ${f.statement}`).join("\n") ?? "(none)"}${earlier}
+
+Their explanation of the goal: ${g?.answer ?? "(none)"}`;
 }
 
 export function untangleMomentPrompt(ctx: UntangleContext) {

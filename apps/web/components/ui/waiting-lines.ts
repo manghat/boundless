@@ -3,7 +3,7 @@
  * the voice stays one voice. Each set rotates; the long line is for a wait
  * past LONG_WAIT_MS.
  */
-export type WaitContext = "start" | "edge" | "route" | "teaching" | "reteach" | "judging" | "reread" | "moment" | "problem" | "straight";
+export type WaitContext = "start" | "edge" | "route" | "teaching" | "reteach" | "judging" | "reread" | "goal" | "moment" | "problem" | "straight";
 
 export const WAITING_LINES: Record<WaitContext, readonly string[]> = {
   start: ["Clearing a space to untangle this…", "Pulling the loose threads together…", "Finding the end of the string…"],
@@ -13,6 +13,7 @@ export const WAITING_LINES: Record<WaitContext, readonly string[]> = {
   reteach: ["Finding another way in…", "Trying it from a different side…", "Starting from what you said…"],
   judging: ["Reading your answer…", "Following your reasoning…", "Looking for what you've got hold of…"],
   reread: ["Reading it again, fresh…", "Taking a second, slower look…", "Weighing it up properly…"],
+  goal: ["Following your explanation link by link…", "Checking every piece made it in…", "Seeing how it all hangs together…"],
   moment: ["Gathering what this showed…", "Finding where to lean in next…", "Noting what held up…"],
   problem: ["Setting a problem that fits…", "Dressing the idea up in a new scene…", "Checking the problem has a fair answer…"],
   straight: ["Picking problems to start you on…", "Lining up a few ideas to try…", "Setting the first problem…"],

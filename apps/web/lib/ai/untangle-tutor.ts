@@ -2,15 +2,26 @@ import "server-only";
 import { generateText, Output } from "ai";
 import type { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
-import { untangleContrastPrompt, untangleEdgePrompt, untangleFactCheckPrompt, untangleFoundationPrompt, untangleJudgePrompt, untangleMomentPrompt, untanglePlanPrompt, untangleRereadPrompt, untangleTeachPrompt } from "@/lib/ai/prompts";
+import {
+  untangleContrastPrompt,
+  untangleEdgePrompt,
+  untangleFactCheckPrompt,
+  untangleFoundationPrompt,
+  untangleGoalPrompt,
+  untangleJudgePrompt,
+  untangleMomentPrompt,
+  untanglePlanPrompt,
+  untangleRereadPrompt,
+  untangleTeachPrompt,
+} from "@/lib/ai/prompts";
 import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
 import { applyFactCheck } from "@/lib/learning/fact-check";
-import { contrastRead, edgePlan, factCheck, judgement, plannedFoundation, plannedRoute, teachableMoment, teaching, untangleJudgement } from "@/lib/learning/schemas";
+import { contrastRead, edgePlan, factCheck, goalRead, judgement, plannedFoundation, plannedRoute, teachableMoment, teaching, untangleJudgement } from "@/lib/learning/schemas";
 import type { UntangleTutor } from "@/lib/learning/untangle";
 
 /**
  * The model behind an Untangle: structured calls on the reason role. Each is
- * named (edge, route, foundation, factcheck, teaching, judgement, contrast, reread, moment) and reported to `record`
+ * named (edge, route, foundation, factcheck, teaching, judgement, contrast, reread, goal, moment) and reported to `record`
  * so the route can meter it against the session. A planned Route is fact-checked in a
  * second call before it is returned; if that check fails, the Route stands as planned.
  */
@@ -49,6 +60,7 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),
     readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
     reread: (ctx) => call("reread", judgement, untangleRereadPrompt(ctx)),
+    readGoal: (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx)),
     teachableMoment: (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx)),
   };
 }

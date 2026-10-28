@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playSession, type Learner, type LearnerAsk } from "./play";
 import type { UntangleTutor } from "@/lib/learning/untangle";
-import type { RouteStop, UntangleJudgement as Judgement } from "@/lib/learning/schemas";
+import type { GoalRead, RouteStop, UntangleJudgement as Judgement } from "@/lib/learning/schemas";
 
 const STOP: RouteStop = {
   key: "seasons-tilt",
@@ -34,9 +34,12 @@ const said = (verdict: Judgement["verdict"], misconception: string | null = null
   contrast: misconception ? "What about the southern hemisphere?" : null,
 });
 
-/** A fake tutor: one Edge Finding part, one stop of two Facts, the given verdicts in order. */
-function fakeTutor(verdicts: Judgement[]): UntangleTutor {
+const LANDED: GoalRead = { landed: true, missed: [], reply: "That holds together." };
+
+/** A fake tutor: one Edge Finding part, one stop of two Facts, the given verdicts in order, then the given reads of the explained goal. */
+function fakeTutor(verdicts: Judgement[], reads: GoalRead[] = []): UntangleTutor {
   let n = 0;
+  let r = 0;
   return {
     findEdge: async () => [
       {
@@ -60,6 +63,7 @@ function fakeTutor(verdicts: Judgement[]): UntangleTutor {
     judge: async () => verdicts[n++] ?? said("it"),
     readContrast: async () => ({ broke: true, fix: "See how it flips." }),
     reread: async () => said("it"),
+    readGoal: async () => reads[r++] ?? LANDED,
     teachableMoment: async () => ({ lean: "You leaned on distance.", start: "Next starts there." }),
   };
 }
@@ -74,6 +78,7 @@ function scriptedLearner(): Learner & { asked: LearnerAsk[] } {
       if (ask.kind === "edge") return { kind: "edge", choice: null, thinking: "No idea." };
       if (ask.kind === "hunch") return { kind: "hunch", text: "Maybe it leans?" };
       if (ask.kind === "check") return { kind: "check", answer: "Because sunlight spreads out.", thinking: "", dontKnow: false };
+      if (ask.kind === "goal") return { kind: "goal", text: "The tilt spreads sunlight thinner in winter." };
       return { kind: "contrast", text: "Then it would be winter there." };
     },
   };
@@ -88,10 +93,11 @@ describe("playSession", () => {
 
     expect(run.endedBy).toBe("closed");
     expect(run.state.status).toBe("closed");
-    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "hunch", "check"]);
-    expect(run.learnerTurns).toBe(5);
-    // edge plan, route, two teachings, two judgements, the close
-    expect(run.tutorCalls).toEqual({ findEdge: 1, planRoute: 1, teachStep: 2, judge: 2, teachableMoment: 1 });
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "hunch", "check", "goal"]);
+    expect(run.learnerTurns).toBe(6);
+    // edge plan, route, two teachings, two judgements, reading the explained goal, the close
+    expect(run.tutorCalls).toEqual({ findEdge: 1, planRoute: 1, teachStep: 2, judge: 2, readGoal: 1, teachableMoment: 1 });
+    expect(run.transcript).toContain("## Explain the goal");
     expect(run.transcript).toContain("Because sunlight spreads out.");
     expect(run.transcript).toContain("Earth's axis is tilted about 23 degrees.");
   });
@@ -101,7 +107,7 @@ describe("playSession", () => {
     const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("notquite", "closer to the sun is summer"), said("it")]) });
 
     // The Fact that didn't land is taught again (a second check on it) before the next Fact's hunch.
-    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "contrast", "check", "hunch", "check"]);
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "contrast", "check", "hunch", "check", "goal"]);
     expect(run.transcript).toContain("closer to the sun is summer");
     expect(run.transcript).toContain("Then it would be winter there.");
     expect(run.transcript).toContain("another go at the same Fact");
@@ -120,6 +126,7 @@ describe("playSession", () => {
           const control = presses[asked.filter((a) => a.kind === "check").length - 1] ?? null;
           return { kind: "check", answer: "Because sunlight spreads out.", thinking: "", dontKnow: false, control };
         }
+        if (ask.kind === "goal") return { kind: "goal", text: "", stop: true };
         return { kind: "contrast", text: "?" };
       },
     };
@@ -130,6 +137,19 @@ describe("playSession", () => {
     expect(run.transcript).toContain("Learner pressed: I'm lost");
     expect(run.transcript).toContain("Learner pressed: Move on anyway");
     expect(run.transcript).toContain("angle: worked-example");
+    expect(run.transcript).toContain("Learner pressed: Stop here");
+  });
+
+  it("explains the goal, answers the reopened Fact's check, and explains it again before the close", async () => {
+    const learner = scriptedLearner();
+    const missed: GoalRead = { landed: false, missed: ["tilt-sunlight"], reply: "Let's go back over the sunlight part." };
+    const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("it"), said("it"), said("it")], [missed, LANDED]) });
+
+    expect(run.endedBy).toBe("closed");
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "hunch", "check", "goal", "check", "goal"]);
+    expect(learner.asked.at(-1)).toMatchObject({ kind: "goal", goal: OUTCOME.label, reply: missed.reply });
+    expect(run.tutorCalls).toMatchObject({ readGoal: 2, teachStep: 3 });
+    expect(run.transcript).toContain("[missed, reopened: tilt-sunlight]");
   });
 
   it("plays a detour: the foundation stop is taught first, the Fact is taken up again, and the report counts it", async () => {
@@ -139,8 +159,8 @@ describe("playSession", () => {
     expect(run.endedBy).toBe("closed");
     expect(run.tutorCalls.planFoundation).toBe(1);
     expect(run.detours).toBe(1);
-    // The tilt Fact's check, the foundation's hunch and check, then the tilt Fact again (its second go), then the next Fact.
-    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "hunch", "check", "check", "hunch", "check"]);
+    // The tilt Fact's check, the foundation's hunch and check, the tilt Fact again (its second go), the next Fact, then the goal.
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "hunch", "check", "check", "hunch", "check", "goal"]);
     expect(learner.asked.flatMap((a) => (a.kind === "check" ? [a.attempt] : []))).toEqual([1, 1, 2, 1]);
     expect(run.transcript).toContain("Detour: stepping down from Axial tilt to Earth's orbit (missing: that Earth goes round the Sun)");
     expect(run.transcript).toContain("1. Earth's orbit (detour)");

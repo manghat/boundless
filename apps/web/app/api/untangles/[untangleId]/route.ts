@@ -28,6 +28,8 @@ const learnerEvent = z.discriminatedUnion("type", [
   /** Explain it differently, Show me an example, I'm lost, Move on anyway. */
   z.object({ type: z.literal("control"), control: z.enum(["differently", "example", "lost", "move-on"]) }),
   z.object({ type: z.literal("dispute") }),
+  z.object({ type: z.literal("explain-goal"), text: z.string().max(8000) }),
+  z.object({ type: z.literal("goal-stop") }),
   z.object({ type: z.literal("settle-offer"), accepted: z.boolean() }),
   z.object({ type: z.literal("resume") }),
 ]);

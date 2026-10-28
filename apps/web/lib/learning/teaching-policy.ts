@@ -43,6 +43,12 @@ export const DETOUR_AFTER_CHECKS = 3;
 export const MAX_DETOUR_DEPTH = 2;
 
 /**
+ * How many times the learner is asked to explain the goal before the close.
+ * Each read that misses a piece reopens it first; past this, the Untangle closes.
+ */
+export const GOAL_EXPLAINS = 3;
+
+/**
  * What the learner asked for instead of answering a check: Explain it
  * differently, Show me an example, or I'm lost.
  */
@@ -82,12 +88,25 @@ export type PolicyInput = {
     | null;
   /** The detours taken so far, oldest first. */
   detours?: readonly PolicyDetour[];
+  /**
+   * Explaining the goal before the close. Absent: the Untangle closes once
+   * every Fact is settled, as before.
+   */
+  goal?: {
+    /** Times the learner has been asked to explain it, the one in hand included. */
+    asked: number;
+    /** The one in hand waits on the learner or its read. */
+    waiting: boolean;
+    /** The latest read carried the goal. */
+    landed: boolean;
+    /** The learner chose to stop instead of explaining. */
+    stopped: boolean;
+    /** Facts the latest read found missed or wrong and not taught again since, in Route order. */
+    reopen: readonly PolicyFact[];
+  };
 };
 
-/**
- * The next move. Explaining the goal before the close (#211) joins this
- * vocabulary as its own kind.
- */
+/** The next move. */
 export type Move =
   /** Teach a Fact: its first teaching (`again` false, the tutor's own angle) or a re-teach from `angle`. Every teaching ends with its own check. */
   | { kind: "teach"; stopKey: string; factSlug: string; angle: TeachingAngle | null; again: boolean }
@@ -95,6 +114,8 @@ export type Move =
   | { kind: "contrast"; question: string }
   /** Step down from a Fact that isn't landing: plan a foundation stop beneath it, for `need` (null: the plainest piece it rests on). */
   | { kind: "detour"; stopKey: string; factSlug: string; need: string | null }
+  /** Before the close: the learner explains the goal in their own words. */
+  | { kind: "explain-goal" }
   /** Every Fact on the Route has been taught and settled: the teachable moment. */
   | { kind: "close" };
 
@@ -152,5 +173,23 @@ export function nextMove(input: PolicyInput): Move {
   if (back) return back;
   const next = input.route.find((f) => !input.taught.has(f.factSlug));
   if (next) return { kind: "teach", stopKey: next.stopKey, factSlug: next.factSlug, angle: null, again: false };
-  return { kind: "close" };
+  return explainGoal(input) ?? { kind: "close" };
+}
+
+/**
+ * Before the close, once something was taught: the learner explains the goal.
+ * A Fact the read found missed or wrong is reopened (taught again from an
+ * angle not yet tried, or its own way when they're all used) and then the goal
+ * is asked again, until it lands, the learner stops, or GOAL_EXPLAINS is reached.
+ */
+function explainGoal(input: PolicyInput): Move | null {
+  const goal = input.goal;
+  if (!goal || !input.taught.size || goal.landed || goal.stopped) return null;
+  if (goal.waiting) return { kind: "explain-goal" };
+  const reopen = goal.reopen[0];
+  if (reopen) {
+    const m = factModel(input.models, reopen.factSlug);
+    return { kind: "teach", stopKey: reopen.stopKey, factSlug: reopen.factSlug, angle: nextAngle(m.anglesTried, m.lost), again: true };
+  }
+  return goal.asked < GOAL_EXPLAINS ? { kind: "explain-goal" } : null;
 }

@@ -7,7 +7,22 @@ import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
-import { anotherGo, currentRoute, detourAt, disputable, offerAtClose, phaseOf, stopStatus, type DraftField, type LearnerControl, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import {
+  anotherGo,
+  currentRoute,
+  detourAt,
+  disputable,
+  goalInHand,
+  offerAtClose,
+  phaseOf,
+  stopStatus,
+  type DraftField,
+  type LearnerControl,
+  type UntangleDrafts,
+  type UntangleEvent,
+  type UntangleState,
+  type UntangleStep,
+} from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
 import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { Waiting } from "@/components/ui/waiting";
@@ -152,20 +167,23 @@ export function UntangleSession({
           <Rail state={state} map={map} current={current} />
           <main className="space-y-8">
             {state.steps.map((s, i) => (
-              <StepView
-                key={i}
-                state={state}
-                step={s}
-                index={i}
-                drafts={drafts?.step === i ? drafts.fields : {}}
-                live={i === state.steps.length - 1 && state.status === "lesson"}
-                busy={busy}
-                send={send}
-              />
+              <div key={i} className="space-y-8">
+                <GoalGoes state={state} at={i} busy={busy} send={send} />
+                <StepView
+                  state={state}
+                  step={s}
+                  index={i}
+                  drafts={drafts?.step === i ? drafts.fields : {}}
+                  live={i === state.steps.length - 1 && state.status === "lesson"}
+                  busy={busy}
+                  send={send}
+                />
+              </div>
             ))}
+            <GoalGoes state={state} at={state.steps.length} busy={busy} send={send} />
             {waitingOn && <Waiting context={waitingOn} />}
             <BackToVideo state={state} />
-            {state.status === "lesson" && here && phaseOf(here) === "done" && (
+            {state.status === "lesson" && here && phaseOf(here) === "done" && goalInHand(state)?.answer !== null && (
               <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
             )}
             {state.status === "closed" && <Close state={state} busy={busy} send={send} outcomeHref={outcomeHref} />}
@@ -645,6 +663,48 @@ function ContrastView({ state, step, live, busy, send }: { state: UntangleState;
       )}
       {c.fix && <p className="mt-2 text-ui leading-relaxed">{c.fix}</p>}
     </div>
+  );
+}
+
+/** The goes at explaining the goal asked after `at` steps: the learner's words, then what Broadly made of them. */
+function GoalGoes({ state, at, busy, send }: { state: UntangleState; at: number; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const goes = (state.goal ?? []).filter((g) => g.afterStep === at);
+  if (!goes.length) return null;
+  const inHand = goalInHand(state);
+  return goes.map((g, i) => <GoalGo key={i} state={state} go={g} live={g === inHand && state.status === "lesson"} busy={busy} send={send} />);
+}
+
+function GoalGo({ state, go, live, busy, send }: { state: UntangleState; go: NonNullable<UntangleState["goal"]>[number]; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [text, setText] = useState("");
+  const submit = () => text.trim() && send({ type: "explain-goal", text });
+  return (
+    <section className="border-t border-rule-soft pt-6">
+      <p className="eyebrow">In your own words</p>
+      <p className="mt-1 text-ui">Explain it as if to a friend: {state.outcomeLabel}</p>
+      {go.answer === null && live ? (
+        <div className="mt-3 space-y-2">
+          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={4} placeholder="How it all fits together, start to finish." className={field} />
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || !text.trim()} onClick={submit}>
+              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              Explain
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => send({ type: "goal-stop" })}>
+              Stop here
+            </Button>
+          </div>
+        </div>
+      ) : go.stopped ? (
+        <p className="mt-2 text-small text-ink-faint">You stopped here.</p>
+      ) : (
+        go.answer && (
+          <p className="mt-2 text-ui text-ink-soft">
+            <span className="text-ink-faint">You said: </span>“{go.answer}”
+          </p>
+        )
+      )}
+      {go.read && <p className="mt-2 text-ui leading-relaxed">{go.read.reply}</p>}
+    </section>
   );
 }
 

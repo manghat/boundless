@@ -13,6 +13,13 @@ describe("what an Untangle waits on", () => {
     expect(untangleWait({ type: "control", control: "differently" }, lesson())).toBe("reteach");
     expect(untangleWait({ type: "control", control: "example" }, lesson())).toBe("reteach");
     expect(untangleWait({ type: "control", control: "lost" }, lesson())).toBe("reteach");
+    expect(untangleWait({ type: "explain-goal", text: "It fits." }, lesson())).toBe("goal");
+    expect(untangleWait({ type: "goal-stop" }, lesson())).toBe("moment");
+  });
+
+  it("on Carry on with the goal explained, says it's reading the explanation; with it unexplained, waits on no one", () => {
+    expect(untangleWait({ type: "resume" }, { ...lesson(), goal: [{ afterStep: 2, answer: "It fits.", read: null }] })).toBe("goal");
+    expect(untangleWait({ type: "resume" }, { ...lesson(), goal: [{ afterStep: 2, answer: null, read: null }] })).toBeNull();
   });
 
   it("on Carry on with a re-teach waiting, says it's finding another way in", () => {
