@@ -75,6 +75,28 @@ describe("stackPairs: possible matches the learner may settle", () => {
       { aId: "c3", bId: "c4", verdict: "unsure" },
     ]);
   });
+
+  it("opens a pair again when the learner undoes their verdict, and keeps the learner's word over a later model verdict", () => {
+    const judgements: SameIdeaJudgement[] = [
+      { aId: "c1", bId: "c2", verdict: "unsure", by: "model", at },
+      { aId: "c1", bId: "c2", verdict: "different", by: "learner", at },
+      { aId: "c2", bId: "c1", verdict: "unsure", by: "learner", at },
+      { aId: "c3", bId: "c4", verdict: "unsure", by: "model", at },
+      { aId: "c3", bId: "c4", verdict: "different", by: "learner", at },
+      { aId: "c3", bId: "c4", verdict: "same", by: "model", at },
+    ];
+    expect(stackPairs({ judgements, aliases: [] })).toEqual([{ aId: "c1", bId: "c2", verdict: "unsure" }]);
+  });
+
+  it("counts the learner's word on the concepts as they read now, after an earlier merge", () => {
+    // c1 was merged into c9; the model's pair was c1/c2, the learner kept c9 and c2 apart.
+    const judgements: SameIdeaJudgement[] = [
+      { aId: "c1", bId: "c2", verdict: "unsure", by: "model", at },
+      { aId: "c9", bId: "c2", verdict: "different", by: "learner", at },
+      { aId: "c5", bId: "c6", verdict: "unsure", by: "learner", at },
+    ];
+    expect(stackPairs({ judgements, aliases: [{ aliasId: "c1", canonicalId: "c9" }] })).toEqual([{ aId: "c5", bId: "c6", verdict: "unsure" }]);
+  });
 });
 
 describe("nearestHeld: what the planner is told the learner holds", () => {

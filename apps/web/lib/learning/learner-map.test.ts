@@ -201,7 +201,7 @@ describe("writeSameIdeaVerdicts: the identity verdict source", () => {
   const at = "2026-10-28T10:00:00.000Z";
   const none = (): IdentityState => ({ states: {}, aliases: [], judgements: [] });
   const model = (aId: string, bId: string, verdict: "same" | "different" | "unsure", sameGrain = true) => ({ aId, bId, verdict, by: "model" as const, sameGrain });
-  const learner = (aId: string, bId: string, verdict: "same" | "different") => ({ aId, bId, verdict, by: "learner" as const });
+  const learner = (aId: string, bId: string, verdict: "same" | "different" | "unsure") => ({ aId, bId, verdict, by: "learner" as const });
 
   it("merges a model's Same Idea as an alias from the newcomer to the concept it matched, logged with the verdict", () => {
     const write = writeSameIdeaVerdicts(none(), [model("con_new", "con_old", "same")], at);
@@ -252,6 +252,24 @@ describe("writeSameIdeaVerdicts: the identity verdict source", () => {
     const state: IdentityState = { ...none(), aliases: [{ aliasId: "con_old", canonicalId: "con_new" }] };
     const write = writeSameIdeaVerdicts(state, [model("con_x", "con_y", "same"), model("con_x", "con_z", "same"), model("con_new", "con_old", "same")], at);
     expect(write.addAliases).toEqual([{ aliasId: "con_x", canonicalId: "con_y" }]);
+  });
+
+  it("keeps the further Progress State when the learner merges two concepts at different points", () => {
+    const write = writeSameIdeaVerdicts({ ...none(), states: { con_b: "demonstrated", con_a: "in-view" } }, [learner("con_b", "con_a", "same")], at);
+    expect(write.addAliases).toEqual([{ aliasId: "con_a", canonicalId: "con_b" }]);
+  });
+
+  it("takes a learner's merge back to a Stack when they undo it: the alias goes and the pair is open again", () => {
+    const state: IdentityState = { ...none(), aliases: [{ aliasId: "con_b", canonicalId: "con_a" }], judgements: [{ aId: "con_b", bId: "con_a", verdict: "same", by: "learner", at }] };
+    const write = writeSameIdeaVerdicts(state, [learner("con_b", "con_a", "unsure")], at);
+    expect(write.removeAliases).toEqual(["con_b"]);
+    expect(write.judgements).toEqual([{ aId: "con_b", bId: "con_a", verdict: "unsure", by: "learner", at }]);
+    expect(write.log.map((e) => e.type)).toEqual(["SameIdeaJudged", "SameIdeaUndone"]);
+  });
+
+  it("lets a later model verdict change nothing on a pair the learner sent back to a Stack", () => {
+    const state: IdentityState = { ...none(), judgements: [{ aId: "con_b", bId: "con_a", verdict: "unsure", by: "learner", at }] };
+    expect(writeSameIdeaVerdicts(state, [model("con_b", "con_a", "same")], at).addAliases).toEqual([]);
   });
 
   it("never writes Progress State", () => {

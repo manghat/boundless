@@ -30,12 +30,12 @@ export type IdentityState = {
 
 /**
  * An incoming verdict. A model's `sameGrain: false` (one idea narrower or
- * broader than the other) is never the Same Idea; a learner only says same or
- * different.
+ * broader than the other) is never the Same Idea. A learner says same or
+ * different, or unsure when they undo either: the pair goes back to a Stack.
  */
 export type SameIdeaInput =
   | { aId: string; bId: string; by: "model"; verdict: SameIdeaVerdict; sameGrain: boolean }
-  | { aId: string; bId: string; by: "learner"; verdict: "same" | "different" };
+  | { aId: string; bId: string; by: "learner"; verdict: SameIdeaVerdict };
 
 /** What verdicts change: aliases to add and remove (by alias id), and the append-only verdict log. Never Progress State. */
 export type IdentityWrite = {
@@ -244,6 +244,7 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
 }
 
 const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
+const STATE_RANK: Record<ProgressState, number> = { "not-yet": 0, "in-view": 1, engaged: 2, demonstrated: 3 };
 
 /**
  * The identity verdict source of the one writer. Every verdict is logged; a
@@ -251,7 +252,10 @@ const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
  * removes the alias. Broadly leans towards keeping duplicates: the model's
  * Same Idea merges only at the same grain and only when both concepts hold
  * the same Progress State; anything else waits as a Stack for the learner.
- * The learner's verdict always wins, and the model never overrides it.
+ * The learner's verdict always wins, and the model never overrides it. When
+ * the learner merges two concepts at different points, the one further along
+ * is kept, so a merge never lowers what they hold. A learner's different or
+ * unsure removes any alias between the pair: unsure is the undo, back to a Stack.
  */
 export function writeSameIdeaVerdicts(state: IdentityState, inputs: readonly SameIdeaInput[], at: string): IdentityWrite {
   const write: IdentityWrite = { addAliases: [], removeAliases: [], judgements: [], log: [] };
@@ -269,8 +273,9 @@ export function writeSameIdeaVerdicts(state: IdentityState, inputs: readonly Sam
     write.log.push({ type: "SameIdeaJudged", aId, bId, verdict, by });
 
     if (verdict === "same") {
-      const alias = by === "model" ? aId : canonicalOf(aliases, aId);
-      const canonical = canonicalOf(aliases, bId);
+      let alias = by === "model" ? aId : canonicalOf(aliases, aId);
+      let canonical = canonicalOf(aliases, bId);
+      if (by === "learner" && STATE_RANK[stateOf(alias)] > STATE_RANK[stateOf(canonical)]) [alias, canonical] = [canonical, alias];
       if (alias === canonical || canonicalOf(aliases, alias) === canonical) continue;
       if (by === "model" && (aliases.has(alias) || stateOf(alias) !== stateOf(canonical))) continue;
       aliases.set(alias, canonical);

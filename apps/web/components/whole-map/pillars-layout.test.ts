@@ -12,7 +12,7 @@ function map(): WholeMap {
     concept("shared", ["a", "b"], 1),
     concept("root_b", ["b"], 0),
   ];
-  return { outcomes: [{ id: "a", label: "Outcome A" }, { id: "b", label: "Outcome B" }], concepts, facts: [], chains: [], levels: 3 };
+  return { outcomes: [{ id: "a", label: "Outcome A" }, { id: "b", label: "Outcome B" }], concepts, facts: [], chains: [], levels: 3, sameIdea: {} };
 }
 
 describe("layoutPillars: each outcome a pillar, each idea as high as the reasoning beneath it", () => {

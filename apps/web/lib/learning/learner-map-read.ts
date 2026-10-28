@@ -12,7 +12,7 @@
  * The goal is the outcome itself, not a concept: its node comes from the
  * outcome's plans, and its progress is the outcome's own history.
  */
-import type { ConceptEdgeType, MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
+import type { ConceptEdgeType, MapConcept, MapConceptEdge, OutcomeConceptLink, SameIdeaJudge } from "./learner-map";
 import type { LedgerState, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
 
 /** One concept's current accepted state. A reopen lowers it. */
@@ -42,10 +42,17 @@ export type LearnerMapView = {
   aliasKeys?: Record<string, string>;
   /** After `withAliases`: a merged-away concept's id → the concept it reads as (e.g. for its Facts). */
   aliasOf?: Record<string, string>;
+  /** After `withAliases`: each merge in force, so the learner can see and undo it. */
+  merged?: ConceptMerge[];
+  /** Possible matches waiting as Stacks (see `stackPairs`), by stored concept id. */
+  stacks?: { aId: string; bId: string }[];
 };
 
-/** A Same Idea merge: `aliasId` reads as `canonicalId`. Deleting it undoes the merge. */
-export type ConceptAlias = { aliasId: string; canonicalId: string };
+/** A Same Idea merge: `aliasId` reads as `canonicalId`. Deleting it undoes the merge. `by` is who said Same Idea. */
+export type ConceptAlias = { aliasId: string; canonicalId: string; by?: SameIdeaJudge };
+
+/** A merge in force: the merged-away concept, the concept its alias names, and the one it finally reads as. */
+export type ConceptMerge = { aliasId: string; intoId: string; canonicalId: string; label: string; by: SameIdeaJudge };
 
 /** Follows an alias chain to its end; a loop resolves to the concept itself. */
 export function canonicalOf(aliases: ReadonlyMap<string, string>, id: string): string {
@@ -72,6 +79,7 @@ export function withAliases(view: LearnerMapView, aliases: readonly ConceptAlias
   const to = (id: string) => canonicalOf(map, id);
   const merged = view.concepts.filter((c) => to(c.id) !== c.id);
   if (!merged.length) return view;
+  const labels = new Map(view.concepts.map((c) => [c.id, c.label]));
 
   const own = <T,>(rows: T[], idOf: (r: T) => string) => [...rows.filter((r) => to(idOf(r)) === idOf(r)), ...rows.filter((r) => to(idOf(r)) !== idOf(r))];
   const links = new Map<string, OutcomeConceptLink>();
@@ -99,7 +107,56 @@ export function withAliases(view: LearnerMapView, aliases: readonly ConceptAlias
     progress: [...progress.values()].sort((a, b) => (progressOrder.get(a.conceptId) ?? 0) - (progressOrder.get(b.conceptId) ?? 0)),
     aliasKeys: { ...view.aliasKeys, ...Object.fromEntries(merged.map((c) => [c.key, to(c.id)])) },
     aliasOf: { ...view.aliasOf, ...Object.fromEntries(merged.map((c) => [c.id, to(c.id)])) },
+    merged: [
+      ...(view.merged ?? []),
+      ...aliases
+        .filter((a) => map.get(a.aliasId) === a.canonicalId && to(a.aliasId) !== a.aliasId)
+        .map((a) => ({ aliasId: a.aliasId, intoId: a.canonicalId, canonicalId: to(a.aliasId), label: labels.get(a.aliasId)!, by: a.by ?? ("model" as const) })),
+    ],
   };
+}
+
+/** The other concept in a Stack, as the learner would weigh it. */
+export type StackSide = { conceptId: string; label: string; state: ProgressState; outcomes: AlsoIn[] };
+
+/**
+ * What a concept offers the learner about Same Idea. A Stack: it might be the
+ * same idea as another; `pair` is (this, other), to say Same idea or Not the
+ * same. A merge: another concept now reads as this one; `pair` is the alias
+ * and the concept it names, to undo it.
+ */
+export type SameIdeaOffer =
+  | { kind: "stack"; pair: [string, string]; with: StackSide }
+  | { kind: "merged"; pair: [string, string]; by: SameIdeaJudge; with: { conceptId: string; label: string } };
+
+/** Every concept's Stacks and merges, by concept id as it reads now (after `withAliases`). */
+export function sameIdeaOf(view: LearnerMapView): Record<string, SameIdeaOffer[]> {
+  const concepts = new Map(view.concepts.map((c) => [c.id, c]));
+  const to = (id: string) => view.aliasOf?.[id] ?? id;
+  const state = new Map(view.progress.map((p) => [p.conceptId, p.state]));
+  const labels = new Map(view.outcomes.map((o) => [o.id, o.label]));
+  const side = (id: string): StackSide => ({
+    conceptId: id,
+    label: concepts.get(id)!.label,
+    state: state.get(id) ?? "not-yet",
+    outcomes: [...new Set(view.links.filter((l) => l.conceptId === id).map((l) => l.outcomeId))].flatMap((o) => (labels.has(o) ? [{ outcomeId: o, label: labels.get(o)! }] : [])),
+  });
+  const out: Record<string, SameIdeaOffer[]> = {};
+  const seen = new Set<string>();
+  for (const s of view.stacks ?? []) {
+    const a = to(s.aId);
+    const b = to(s.bId);
+    const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+    if (a === b || !concepts.has(a) || !concepts.has(b) || seen.has(key)) continue;
+    seen.add(key);
+    (out[a] ??= []).push({ kind: "stack", pair: [a, b], with: side(b) });
+    (out[b] ??= []).push({ kind: "stack", pair: [b, a], with: side(a) });
+  }
+  for (const m of view.merged ?? []) {
+    if (!concepts.has(m.canonicalId)) continue;
+    (out[m.canonicalId] ??= []).push({ kind: "merged", pair: [m.aliasId, m.intoId], by: m.by, with: { conceptId: m.aliasId, label: m.label } });
+  }
+  return out;
 }
 
 export type RegionOutcome = {
@@ -123,6 +180,8 @@ export type OutcomeRegion = {
   conceptIds: Record<string, string>;
   /** Held ideas from other outcomes just past the region's edge (see neighboursOf). */
   neighbours: RegionNeighbour[];
+  /** Stacks and merges on the region's concepts, by node id (see sameIdeaOf). */
+  sameIdea: Record<string, SameIdeaOffer[]>;
 };
 
 /** The goal when no plan named one: the outcome itself. */
@@ -146,7 +205,7 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
   const concepts = new Map(view.concepts.map((c) => [c.id, c]));
   const mine = view.links.filter((l) => l.outcomeId === outcome.id && concepts.has(l.conceptId));
   const planGoal = outcome.plans.flatMap((p) => p.map.nodes.filter((n) => n.role === "goal"))[0];
-  if (!mine.length && !planGoal) return { nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [] };
+  if (!mine.length && !planGoal) return { nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [], sameIdea: {} };
 
   const goal: MapNode = planGoal ?? { id: FALLBACK_GOAL_ID, label: outcome.label, description: outcome.label, role: "goal", bloom: "apply", coverage: "covered" };
   const conceptIds: Record<string, string> = {};
@@ -204,7 +263,10 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
     (alsoIn[key] ??= []).push({ outcomeId: l.outcomeId, label });
   }
 
-  return { nodes, edges: [...edges.values()], progress, alsoIn, conceptIds, neighbours: neighboursOf(view, outcome.id) };
+  const sameIdea: Record<string, SameIdeaOffer[]> = {};
+  for (const [id, offers] of Object.entries(sameIdeaOf(view))) if (keyOf.has(id)) sameIdea[keyOf.get(id)!] = offers;
+
+  return { nodes, edges: [...edges.values()], progress, alsoIn, conceptIds, neighbours: neighboursOf(view, outcome.id), sameIdea };
 }
 
 /** About this many neighbours at most, so a region's edge stays quiet. */
@@ -463,6 +525,8 @@ export type WholeMap = {
   chains: WholeMapChainView[];
   /** How many height levels the Pillars need: the deepest concept + 1, or 0 for an empty map. */
   levels: number;
+  /** Stacks and merges on the map's concepts, by concept id (see sameIdeaOf). */
+  sameIdea: Record<string, SameIdeaOffer[]>;
 };
 
 /** Every region at once: each concept linked to an outcome, once, with its height and the reasoning between them. */
@@ -496,7 +560,8 @@ export function wholeMapOf(snapshot: WholeMapSnapshot): WholeMap {
     factIds: facts.filter((f) => f.conceptId === c.id).map((f) => f.id),
   }));
   const levels = concepts.length ? Math.max(...concepts.map((c) => c.depth)) + 1 : 0;
-  return { outcomes: snapshot.outcomes, concepts, facts, chains, levels };
+  const sameIdea = Object.fromEntries(Object.entries(sameIdeaOf(snapshot)).filter(([id]) => ids.has(id)));
+  return { outcomes: snapshot.outcomes, concepts, facts, chains, levels, sameIdea };
 }
 
 /** A chain in words: its premises and conclusion as Facts. */
