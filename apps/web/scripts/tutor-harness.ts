@@ -80,6 +80,7 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
       harnessCostUsd: cost(harnessCalls),
       factsTaught: played.facts.taught,
       factsStruggled: played.facts.struggled,
+      detours: played.detours,
       grade,
     };
   } catch (e) {

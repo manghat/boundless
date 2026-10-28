@@ -5,6 +5,7 @@ import { newId } from "@/lib/id";
 import type { ProgressState } from "./schemas";
 import { loadLearnerMapView, storeAcceptance } from "./learner-map-store";
 import { acceptInRegion } from "./learner-map-read";
+import { landedConceptKeys } from "./learner-model-store";
 import { offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
 import { loadOpenRepairBeliefs, readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { storeUntangleShakyDue } from "./due-store";
@@ -86,6 +87,11 @@ export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id
 /** The beliefs of Repairs still open on these concepts, in any of the learner's outcomes: the Untangle's tutor sees them as open wrong ideas. */
 export async function openRepairBeliefs(learnerId: string, conceptKeys: string[]) {
   return loadOpenRepairBeliefs(db, learnerId, conceptKeys);
+}
+
+/** The concepts the learner model shows landed, in any outcome: a foundation detour onto one is skipped. */
+export async function landedConcepts(learnerId: string, conceptKeys: string[]) {
+  return landedConceptKeys(db, learnerId, conceptKeys);
 }
 
 /** Keep a typed draft for the step in hand, so a closed tab loses nothing. */

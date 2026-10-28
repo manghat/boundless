@@ -15,9 +15,9 @@ import { untangleState } from "./schemas";
 export async function storeUntangleWrites(db: MapDb, learnerId: string, state: UntangleState, stores: UntangleStore[]) {
   for (const s of stores) {
     if (s.kind === "join-region") {
-      await writeToLearnerMap(db, learnerId, { kind: "untangle-route", outcomeId: state.outcomeId, untangleId: state.id, stops: s.stops });
+      await writeToLearnerMap(db, learnerId, { kind: "untangle-route", outcomeId: state.outcomeId, untangleId: state.id, stops: s.stops, ...(s.detour ? { detour: true } : {}) });
     } else if (s.kind === "keep-fact") {
-      await writeToLearnerMap(db, learnerId, { kind: "untangle-step", untangleId: state.id, stopKey: s.stopKey, fact: s.fact });
+      await writeToLearnerMap(db, learnerId, { kind: "untangle-step", untangleId: state.id, stopKey: s.stopKey, fact: s.fact, ...(s.detour ? { detour: true } : {}) });
     } else if (s.kind === "open-repair") {
       // One open repair per concept is enough.
       const [open] = await db

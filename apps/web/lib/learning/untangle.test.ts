@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 
 const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
-const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe } = await import("./untangle");
+const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt } = await import("./untangle");
 type Judgement = import("./schemas").UntangleJudgement;
 type RouteStop = import("./schemas").RouteStop;
 type UntangleState = import("./untangle").UntangleState;
@@ -32,6 +32,24 @@ const STOPS: RouteStop[] = [
     facts: [{ slug: "query-key-score", statement: "A score is a query dotted with a key.", premises: [], hunch: "How might a word ask a question?" }],
   },
 ];
+
+/** A foundation stop the planner puts beneath Softmax, and one beneath that. */
+const FOUNDATION: RouteStop = {
+  key: "ratios",
+  label: "Ratios",
+  definition: "A ratio compares two amounts by dividing one by the other.",
+  why: "Softmax's shares are ratios.",
+  role: "prerequisite",
+  facts: [{ slug: "ratio-compares", statement: "A ratio compares two amounts by division.", premises: [], hunch: "How would you compare 6 with 3?" }],
+};
+const DIVISION: RouteStop = {
+  key: "division",
+  label: "Division",
+  definition: "Division splits an amount into equal parts.",
+  why: "A ratio is a division.",
+  role: "prerequisite",
+  facts: [{ slug: "division-shares", statement: "Dividing 6 by 3 asks how many 3s make 6.", premises: [], hunch: "How many 3s fit in 6?" }],
+};
 
 const judged = (verdict: Judgement["verdict"], misconception: string | null = null): Judgement => ({
   verdict,
@@ -543,11 +561,10 @@ describe("Never moving on until a Fact lands", () => {
     expect(stores.some((s) => s.kind === "write-evidence")).toBe(false);
   });
 
-  it("keeps the judge's lost and needsFoundation on the step, and re-teaches a lost learner as if they'd said so", async () => {
-    scripted([{ ...judged("notquite"), lost: true, needsFoundation: "What a ratio of two amounts means" }]);
+  it("keeps the judge's lost and needsFoundation on the step", async () => {
+    structuredTutorWith({ judgement: () => ({ ...judged("notquite"), lost: true, needsFoundation: "What a ratio of two amounts means" }), foundation: () => ({ stop: FOUNDATION }) });
     const { state } = await drive(fresh(), [...toCheck, answer("No idea, honestly.")]);
     expect(state.steps[0]!.judgement).toMatchObject({ lost: true, needsFoundation: "What a ratio of two amounts means" });
-    expect(untangleContext(state).current).toMatchObject({ lost: true, angle: "worked-example" });
   });
 
   it("moves on when the learner chooses Move on anyway, keeping the Fact and writing it down as shaky", async () => {
@@ -608,6 +625,85 @@ describe("Never moving on until a Fact lands", () => {
     scripted([judged("partly"), judged("it")]);
     const { state } = await drive(fresh(), [...toCheck, answer(), answer()]);
     expect(untangleContext(state).factsKept).toEqual([{ stopKey: "softmax", statement: "Softmax makes every weight positive." }]);
+  });
+});
+
+describe("Foundation detours", () => {
+  const toCheck = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "" }];
+  const needs = (need: string): Judgement => ({ ...judged("notquite"), needsFoundation: need });
+
+  it("steps down to the foundation the judge names, before the Fact, then takes the Fact up again", async () => {
+    const { calls } = structuredTutorWith({ judgement: (n) => [needs("What a ratio of two amounts means")][n] ?? judged("it"), foundation: () => ({ stop: FOUNDATION }) });
+    let { state, stores } = await drive(fresh(), [...toCheck, answer("No idea.")]);
+
+    // The planner is asked for that premise, and its stop goes in before the current one, joining the region as a detour.
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "judgement", "foundation"]);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("What a ratio of two amounts means");
+    expect(currentRoute(state).map((s) => s.key)).toEqual(["ratios", "softmax", "queries-keys"]);
+    expect(stores).toContainEqual({ kind: "join-region", stops: [expect.objectContaining({ key: "ratios" })], detour: true });
+    expect(currentStep(state)).toMatchObject({ stopKey: "ratios", factSlug: "ratio-compares", phase: "hunch" });
+    expect(detourAt(state, state.steps.length - 1)).toEqual({ kind: "into", need: "What a ratio of two amounts means", from: "Softmax" });
+
+    // The foundation lands; the Fact it stepped down from is taught again, building on it.
+    ({ state, stores } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
+    expect(stores).toContainEqual({ kind: "keep-fact", stopKey: "ratios", fact: FOUNDATION.facts[0], detour: true });
+    expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-positive", phase: "check", angle: "worked-example" });
+    expect(detourAt(state, state.steps.length - 1)).toEqual({ kind: "back", foundation: "Ratios" });
+    expect(untangleContext(state).current?.cameBack).toEqual(["A ratio compares two amounts by division."]);
+
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+  });
+
+  it("steps down after the judge reads the learner as lost, or once the Fact keeps not landing", async () => {
+    structuredTutorWith({ judgement: () => ({ ...judged("notquite"), lost: true }), foundation: () => ({ stop: FOUNDATION }) });
+    const lost = await drive(fresh(), [...toCheck, answer("Lost.")]);
+    expect(currentStep(lost.state)).toMatchObject({ stopKey: "ratios" });
+
+    structuredTutorWith({ judgement: () => judged("notquite"), foundation: () => ({ stop: FOUNDATION }) });
+    let { state } = await drive(fresh(), [...toCheck, answer(), answer()]);
+    expect(currentStep(state)).toMatchObject({ stopKey: "softmax", phase: "check" });
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ stopKey: "ratios", phase: "hunch" });
+  });
+
+  it("skips the detour when the learner already landed the foundation, in any outcome, and teaches the Fact again", async () => {
+    structuredTutorWith({ judgement: () => needs("ratios"), foundation: () => ({ stop: FOUNDATION }) });
+    let state = fresh();
+    let stores: unknown[] = [];
+    for (const e of [...toCheck, answer()]) {
+      const out = await runUntangle(state, e, { tutor: untangleTutor(), outside: { landed: async (keys) => keys.filter((k) => k === "ratios") } });
+      state = out.state;
+      stores.push(...out.stores);
+    }
+    expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
+    expect(stores).not.toContainEqual(expect.objectContaining({ kind: "join-region", detour: true }));
+    expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-positive", angle: "worked-example" });
+
+    // Demonstrated on the map counts as held too.
+    ({ state } = await drive(fresh({ ratios: "demonstrated" }), [...toCheck, answer()]));
+    expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "worked-example" });
+  });
+
+  it("nests detours only so deep, then unwinds them in order back to the first Fact", async () => {
+    const { calls } = structuredTutorWith({
+      judgement: (n) => [needs("ratios"), needs("division"), needs("counting")][n] ?? judged("it"),
+      foundation: (n) => ({ stop: [FOUNDATION, DIVISION][n] }),
+    });
+    let { state } = await drive(fresh(), [...toCheck, answer(), { type: "hunch", text: "" }, answer()]);
+    expect(currentRoute(state).map((s) => s.key)).toEqual(["division", "ratios", "softmax", "queries-keys"]);
+    expect(currentStep(state)).toMatchObject({ stopKey: "division", phase: "hunch" });
+
+    // At the depth limit, the division Fact is taught again rather than stepping further down.
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
+    expect(calls.filter((c) => c.name === "foundation")).toHaveLength(2);
+    expect(currentStep(state)).toMatchObject({ factSlug: "division-shares", phase: "check", angle: "worked-example" });
+
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "ratio-compares", phase: "check", angle: "worked-example" });
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "worked-example" });
   });
 });
 

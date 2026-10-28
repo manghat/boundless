@@ -83,9 +83,9 @@ describe("the context screen's map", () => {
 describe("the Route rail", () => {
   it("works out the current stop from the latest step, keeps Facts kept under their stop, and marks stops off the route", () => {
     expect(routeRail(lesson())).toEqual([
-      { key: "dot-product", label: "dot-product", why: "why dot-product", status: "taught", factsKept: ["dot-product-1 statement."], again: false },
-      { key: "softmax", label: "softmax", why: "why softmax", status: "here", factsKept: [], again: false },
-      { key: "queries-keys", label: "queries-keys", why: "why queries-keys", status: "off", factsKept: [], again: false },
+      { key: "dot-product", label: "dot-product", why: "why dot-product", status: "taught", factsKept: ["dot-product-1 statement."], again: false, detour: false },
+      { key: "softmax", label: "softmax", why: "why softmax", status: "here", factsKept: [], again: false, detour: false },
+      { key: "queries-keys", label: "queries-keys", why: "why queries-keys", status: "off", factsKept: [], again: false, detour: false },
     ]);
   });
 
@@ -107,6 +107,14 @@ describe("the Route rail", () => {
 
   it("says a stop is already held when the learner demonstrated it", () => {
     expect(routeRail(context({ softmax: "demonstrated" })).map((s) => s.status)).toEqual(["ahead", "held", "ahead"]);
+  });
+
+  it("marks a foundation stop a detour put in, and only while it was put in", () => {
+    const state = lesson();
+    state.detours = [{ stopKey: "softmax", factSlug: "softmax-1", need: null, at: 1, status: "inserted", stop: "dot-product" }];
+    expect(routeRail(state).map((s) => s.detour)).toEqual([true, false, false]);
+    state.detours = [{ ...state.detours[0]!, status: "skipped" }];
+    expect(routeRail(state).map((s) => s.detour)).toEqual([false, false, false]);
   });
 });
 

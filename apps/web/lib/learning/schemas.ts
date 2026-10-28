@@ -433,6 +433,11 @@ export const plannedRoute = z.object({
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;
 
+/** A foundation stop planned beneath a Fact that isn't landing. */
+export const plannedFoundation = z.object({
+  stop: routeStop.describe("One prerequisite stop: the missing piece beneath the Fact, as plain as the learner needs, with 1-2 Facts."),
+});
+
 /** One fact-check pass over a planned Route: only the Facts with a problem are listed. */
 export const factCheck = z.object({
   corrections: z
@@ -721,6 +726,25 @@ export const untangleStep = z.object({
   asked: z.enum(["differently", "example"]).optional(),
 });
 
+/**
+ * A foundation detour: a Fact that wasn't landing stepped down to a stop
+ * planned beneath it. The steps from `at` on are the detour's, until the Fact
+ * is taken up again.
+ */
+export const untangleDetour = z.object({
+  /** The Fact it stepped down from. */
+  stopKey: z.string(),
+  factSlug: z.string(),
+  /** The missing piece as the judge named it; null when the Fact just kept not landing or the learner was lost. */
+  need: z.string().nullable(),
+  /** How many steps there were when it began. */
+  at: z.number(),
+  /** Planning: waiting on the planner. Inserted: its stop is on the Route. Skipped: the learner already held it. Cancelled: a re-read landed the Fact after all. */
+  status: z.enum(["planning", "inserted", "skipped", "cancelled"]),
+  /** The foundation stop's key, once inserted. */
+  stop: z.string().nullable(),
+});
+
 export const untangleGap = z.object({
   key: z.string(),
   kind: z.enum(["prerequisite", "coverage"]),
@@ -758,6 +782,8 @@ export const untangleState = z.object({
   offerSettled: z.enum(["accepted", "declined"]).nullable(),
   /** After Straight to practice: the stops whose every Fact came to mind cold. The Route starts past them. */
   heldCold: z.array(z.string()).optional(),
+  /** Foundation detours taken, oldest first. Absent on sessions from before detours. */
+  detours: z.array(untangleDetour).optional(),
 });
 
 /** Evidence an Untangle writes for one Fact, in the shape practice shares. */

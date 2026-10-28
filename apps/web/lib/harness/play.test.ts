@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playSession, type Learner, type LearnerAsk } from "./play";
 import type { UntangleTutor } from "@/lib/learning/untangle";
-import type { Judgement, RouteStop } from "@/lib/learning/schemas";
+import type { RouteStop, UntangleJudgement as Judgement } from "@/lib/learning/schemas";
 
 const STOP: RouteStop = {
   key: "seasons-tilt",
@@ -13,6 +13,15 @@ const STOP: RouteStop = {
     { slug: "tilt-angle", statement: "Earth's axis is tilted about 23 degrees.", premises: [], hunch: "Is Earth upright as it orbits?" },
     { slug: "tilt-sunlight", statement: "Tilt changes how directly sunlight hits.", premises: ["tilt-angle"], hunch: "What does a slanted torch beam do?" },
   ],
+};
+
+const FOUNDATION: RouteStop = {
+  key: "earth-orbit",
+  label: "Earth's orbit",
+  definition: "Earth travels around the Sun once a year.",
+  why: "Tilt only matters as Earth goes round.",
+  role: "prerequisite",
+  facts: [{ slug: "orbit-year", statement: "Earth goes once around the Sun each year.", premises: [], hunch: "How long does one trip around the Sun take?" }],
 };
 
 const said = (verdict: Judgement["verdict"], misconception: string | null = null): Judgement => ({
@@ -40,6 +49,7 @@ function fakeTutor(verdicts: Judgement[]): UntangleTutor {
       },
     ],
     planRoute: async () => [STOP],
+    planFoundation: async () => FOUNDATION,
     teachStep: async (ctx) => ({
       resolution: "Good guess.",
       fact: ctx.current!.fact.statement,
@@ -120,6 +130,20 @@ describe("playSession", () => {
     expect(run.transcript).toContain("Learner pressed: I'm lost");
     expect(run.transcript).toContain("Learner pressed: Move on anyway");
     expect(run.transcript).toContain("angle: worked-example");
+  });
+
+  it("plays a detour: the foundation stop is taught first, the Fact is taken up again, and the report counts it", async () => {
+    const learner = scriptedLearner();
+    const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([{ ...said("notquite"), needsFoundation: "that Earth goes round the Sun" }]) });
+
+    expect(run.endedBy).toBe("closed");
+    expect(run.tutorCalls.planFoundation).toBe(1);
+    expect(run.detours).toBe(1);
+    // The tilt Fact's check, the foundation's hunch and check, then the tilt Fact again (its second go), then the next Fact.
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "hunch", "check", "check", "hunch", "check"]);
+    expect(learner.asked.flatMap((a) => (a.kind === "check" ? [a.attempt] : []))).toEqual([1, 1, 2, 1]);
+    expect(run.transcript).toContain("Detour: stepping down from Axial tilt to Earth's orbit (missing: that Earth goes round the Sun)");
+    expect(run.transcript).toContain("1. Earth's orbit (detour)");
   });
 
   it("tells the learner which go at a Fact each check is", async () => {

@@ -9,7 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
-import { loadFactModels } from "./learner-model-store";
+import { landedConceptKeys, loadFactModels } from "./learner-model-store";
 import type { TeachingAngle, Verdict } from "./schemas";
 
 const url = process.env.DEV_DATABASE_URL;
@@ -112,6 +112,20 @@ describe.skipIf(!safe)("the learner model, loaded from the Learning Map", { time
       expect(by.get(retaught!)).toMatchObject({ grasp: "shaky", anglesTried: ["worked-example", "picture"], checks: 3 });
       // Moving on is no check: shaky, with nothing answered.
       expect(by.get(passed!)).toMatchObject({ grasp: "shaky", checks: 0 });
+    });
+  });
+
+  it("names the concepts whose Facts have landed, in any outcome, for a detour to skip", async () => {
+    await rolledBack(async (tx) => {
+      const me = await learner(tx);
+      const ratios = await concept(tx, me, "ratios");
+      const slope = await concept(tx, me, "slope");
+      await concept(tx, me, "limits");
+      await evidence(tx, me, await fact(tx, me, ratios, "a"), "it");
+      await evidence(tx, me, await fact(tx, me, slope, "b"), "it");
+      await evidence(tx, me, await fact(tx, me, slope, "c"), "notquite");
+      // Landed: every Fact checked under it landed. Shaky anywhere, or nothing checked, is not.
+      expect(await landedConceptKeys(tx, me, ["ratios", "slope", "limits", "unknown"])).toEqual(["ratios"]);
     });
   });
 

@@ -8,6 +8,7 @@ import {
   anotherGo,
   currentRoute,
   currentStep,
+  detourAt,
   edgeQuestion,
   pendingWork,
   runUntangle,
@@ -55,6 +56,8 @@ export type PlayedSession = {
   tutorCalls: Partial<Record<keyof UntangleTutor, number>>;
   /** Distinct Facts a check was judged on, and those whose first check wasn't "it". */
   facts: { taught: number; struggled: number };
+  /** Foundation stops a detour put on the Route (skipped detours don't count). */
+  detours: number;
   /** The whole session, everything Broadly decided included, for the grader. */
   transcript: string;
 };
@@ -99,7 +102,8 @@ export async function playSession(input: {
     await step(eventFor(await input.learner.respond(ask)));
     if (state === before) break;
   }
-  return { state, endedBy, learnerTurns, tutorCalls, facts: factTally(state), transcript: sessionTranscript(state) };
+  const detours = (state.detours ?? []).filter((d) => d.status === "inserted").length;
+  return { state, endedBy, learnerTurns, tutorCalls, facts: factTally(state), detours, transcript: sessionTranscript(state) };
 }
 
 function factTally(state: UntangleState): PlayedSession["facts"] {
@@ -120,6 +124,7 @@ function counted(tutor: UntangleTutor, calls: PlayedSession["tutorCalls"]): Unta
   return {
     findEdge: wrap("findEdge"),
     planRoute: wrap("planRoute"),
+    planFoundation: wrap("planFoundation"),
     teachStep: wrap("teachStep"),
     judge: wrap("judge"),
     readContrast: wrap("readContrast"),
@@ -179,12 +184,16 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
   const route = currentRoute(state);
   if (route.length && state.confirmed) {
     lines.push("", "## Route");
-    route.forEach((s, i) => lines.push(`${i + 1}. ${s.label}: ${s.facts.map((f) => f.statement).join(" | ")}`));
+    const detourStops = new Set((state.detours ?? []).flatMap((d) => (d.status === "inserted" && d.stop ? [d.stop] : [])));
+    route.forEach((s, i) => lines.push(`${i + 1}. ${s.label}${detourStops.has(s.key) ? " (detour)" : ""}: ${s.facts.map((f) => f.statement).join(" | ")}`));
   }
   state.steps.forEach((s, i) => {
     const stop = route.find((r) => r.key === s.stopKey);
     const fact = stop?.facts.find((f) => f.slug === s.factSlug);
     const again = anotherGo(state, i);
+    const detour = detourAt(state, i);
+    if (detour?.kind === "into") lines.push("", `Detour: stepping down from ${detour.from} to ${stop?.label ?? s.stopKey}${detour.need ? ` (missing: ${detour.need})` : ""}`);
+    if (detour?.kind === "back") lines.push("", `Back from the detour through ${detour.foundation}`);
     lines.push("", `## Step ${i + 1}: ${stop?.label ?? s.stopKey}${again ? " (another go at the same Fact)" : ""}${all ? ` (Fact: ${fact?.statement ?? s.factSlug})` : ""}`);
     if (again) lines.push(`Broadly (re-teach${s.angle ? `, angle: ${s.angle}` : ""})`);
     else {

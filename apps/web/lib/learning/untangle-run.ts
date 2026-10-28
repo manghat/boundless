@@ -1,7 +1,7 @@
 import "server-only";
 import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { recordAiCall, sessionMayContinue } from "@/lib/learning/service";
-import { openRepairBeliefs, saveUntangle } from "@/lib/learning/untangle-service";
+import { landedConcepts, openRepairBeliefs, saveUntangle } from "@/lib/learning/untangle-service";
 import { edgeForLearner } from "@/lib/learning/edge-finding";
 import { currentRoute, runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 
@@ -20,7 +20,7 @@ export async function runAndSave(
   const { state, stores } = await runUntangle(row.state, event, {
     tutor,
     mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
-    outside: { openRepairs },
+    outside: { openRepairs, landed: (keys) => landedConcepts(learner.id, keys) },
   });
   if (state !== row.state) await saveUntangle(learner.id, row, state, stores);
   return state;

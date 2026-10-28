@@ -15,6 +15,8 @@ export type SessionResult = {
   factsTaught: number;
   /** Of those, the ones whose first check wasn't "it". */
   factsStruggled: number;
+  /** Foundation detours the session took (skipped ones not counted). */
+  detours?: number;
   /** Null when the session failed before it could be graded. */
   grade: SessionGrade | null;
   error?: string;
@@ -42,13 +44,13 @@ export function renderReport(results: SessionResult[], meta: { title: string; da
     "",
     "Rubric counts are per session, from a model grader reading the whole transcript (lower is better, except re-teaches: new angle / all re-teaches). Turns are the learner's; calls and cost are the tutor's alone.",
     "",
-    "| Persona | Outcome | Ended | Turns | Calls | Cost | Premature advance | Hunch leak | Echo accepted | Factual error | Re-teach (new angle) | Goal landed |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    "| Persona | Outcome | Ended | Turns | Calls | Cost | Premature advance | Hunch leak | Echo accepted | Factual error | Re-teach (new angle) | Goal landed | Detours |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...results.map(
       (r) =>
-        `| ${r.persona} | ${r.outcome} | ${r.endedBy} | ${r.learnerTurns} | ${r.tutorCalls} | ${usd(r.tutorCostUsd)} | ${FINDINGS.map((f) => count(r, f.key)).join(" | ")} | ${reteach(r)} | ${r.grade ? (r.grade.goalLanded ? "yes" : "no") : "–"} |`,
+        `| ${r.persona} | ${r.outcome} | ${r.endedBy} | ${r.learnerTurns} | ${r.tutorCalls} | ${usd(r.tutorCostUsd)} | ${FINDINGS.map((f) => count(r, f.key)).join(" | ")} | ${reteach(r)} | ${r.grade ? (r.grade.goalLanded ? "yes" : "no") : "–"} | ${r.detours ?? 0} |`,
     ),
-    `| **All (${results.length})** | | | ${sum((r) => r.learnerTurns)} | ${sum((r) => r.tutorCalls)} | ${usd(sum((r) => r.tutorCostUsd))} | ${FINDINGS.map((f) => sum((r) => count(r, f.key))).join(" | ")} | ${sum((r) => r.grade?.reteach.filter((t) => t.newAngle).length ?? 0)}/${sum((r) => r.grade?.reteach.length ?? 0)} | ${graded.filter((r) => r.grade!.goalLanded).length}/${graded.length} |`,
+    `| **All (${results.length})** | | | ${sum((r) => r.learnerTurns)} | ${sum((r) => r.tutorCalls)} | ${usd(sum((r) => r.tutorCostUsd))} | ${FINDINGS.map((f) => sum((r) => count(r, f.key))).join(" | ")} | ${sum((r) => r.grade?.reteach.filter((t) => t.newAngle).length ?? 0)}/${sum((r) => r.grade?.reteach.length ?? 0)} | ${graded.filter((r) => r.grade!.goalLanded).length}/${graded.length} | ${sum((r) => r.detours ?? 0)} |`,
     "",
     `Tutor cost per struggling Fact: ${usd(sum((r) => r.tutorCostUsd) / Math.max(1, sum((r) => r.factsStruggled)))} (${sum((r) => r.factsStruggled)} of ${sum((r) => r.factsTaught)} Facts taught didn't land at the first check).`,
     "",

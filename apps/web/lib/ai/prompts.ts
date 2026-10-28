@@ -476,7 +476,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.5.0";
+export const UNTANGLE_PROMPT_VERSION = "1.6.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -562,7 +562,9 @@ function untangleCurrent(ctx: UntangleContext) {
     }
     if (c.wrongIdeas.length) lines.push(`Wrong ideas still open on this Fact: ${c.wrongIdeas.join("; ")}`);
     if (c.lost) lines.push("The learner is lost here: start smaller, and assume nothing they haven't shown they hold.");
+    if (c.cameBack) lines.push(`Since then, Broadly stepped down to teach a foundation beneath this Fact: ${c.cameBack.join(" | ")}. Build on it: name it where the teaching leans on it.`);
   }
+  if (c.beneath) lines.push(`This stop is a foundation, taught because the learner was missing it beneath: ${c.beneath}. Teach only this plainer idea, from the ground; the Fact above comes after.`);
   if (c.angle) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
   if (c.teaching)
     lines.push(
@@ -594,6 +596,24 @@ Plan the Route: the shortest path of concept stops from where this learner is to
 When Edge Finding ran, it sets where the Route starts, part by part. Leave out a part they hold. Where their edge is, the part gets a stop that starts right there. Where they don't know a part, start beneath it: a part they don't know is never where teaching begins. Before it come foundation stops ("prerequisite") for the plainer ideas the part takes for granted and they haven't shown, plainest first (the everyday meaning behind a symbol, the rule a step quietly uses), then the part itself. Edge Finding's questions sit at the level of the goal, so an "I don't know" there says the ground beneath is missing too. When they don't know any part, the Route starts from the ground and is longer than the parts: usually 5-7 stops. Reuse a part's key for its stop.
 A foundation is never one the learner already holds: leave out a concept on their map that they've engaged with or demonstrated, and reuse its key in a Fact's reasoning instead.
 When the learner's video left gaps, the Route fills them: a stop per gap, the first gap's stop as early as its own prerequisites allow, reusing a gap's key for its stop.
+
+${untangleSession(ctx)}`;
+}
+
+/** A foundation detour: one stop for the missing piece beneath a Fact that isn't landing. */
+export function untangleFoundationPrompt(ctx: UntangleContext) {
+  const f = ctx.foundation;
+  const goes = (f?.goes ?? []).map(
+    (g) => `- Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}`,
+  );
+  return `${UNTANGLE_GUIDANCE}
+
+A Fact isn't landing because something beneath it is missing. Plan one foundation stop to teach first: ${f?.need ? `the missing piece is "${f.need}"` : "the plainest idea this Fact rests on that the learner hasn't shown they hold"}. The stop is that one plainer idea, not the Fact again and not a step toward the goal: a concept with 1-2 Facts, taught from the ground in everyday words, each with a hunch. Its Facts name no premises. Reuse a known concept's key when it is the same idea. Never plan a concept already on the Route.
+
+The stop it goes beneath: ${f?.stop ?? "(unknown)"}
+The Fact that isn't landing: ${f?.fact ?? "(unknown)"}
+The learner's goes at it so far:
+${goes.join("\n") || "(none)"}
 
 ${untangleSession(ctx)}`;
 }
