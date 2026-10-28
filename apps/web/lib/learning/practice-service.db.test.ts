@@ -97,4 +97,16 @@ describe.skipIf(!safe)("Practice Sessions through the service", { timeout: 60_00
       .where(eq(schema.learningEvents.learnerId, learnerId));
     expect(events.map((e) => e.type).filter((t) => t.startsWith("Practice")).sort()).toEqual(["PracticeClosedIdle", "PracticeOfferMade"]);
   });
+
+  it("Straight to practice meters its planning against the session it starts", async () => {
+    const { learnerId, outcomeId } = await seed();
+    structuredTutor({ route: () => ({ stops: [stop] }) });
+
+    const row = await createStraightPractice(learnerId, outcomeId);
+
+    const usage = await db.select({ kind: schema.aiUsage.kind, sessionId: schema.aiUsage.sessionId }).from(schema.aiUsage).where(eq(schema.aiUsage.learnerId, learnerId));
+    expect(usage.length).toBeGreaterThan(0);
+    expect(usage).toEqual(usage.map(() => ({ kind: "practice", sessionId: row.id })));
+    expect(row.state.plan?.map((s) => s.key)).toEqual(["softmax"]);
+  });
 });
