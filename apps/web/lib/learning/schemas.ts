@@ -459,6 +459,14 @@ export const edgePlan = z.object({
 });
 export type EdgePlan = z.infer<typeof edgePlan>;
 
+/**
+ * The closed set of ways to teach a Fact, in the order a re-teach reaches for
+ * them: a worked example with numbers, a picture in words, an analogy, a
+ * step-by-step derivation, a contrasting case. A re-teach never repeats one.
+ */
+export const teachingAngle = z.enum(["worked-example", "picture", "analogy", "derivation", "contrasting-case"]);
+export type TeachingAngle = z.infer<typeof teachingAngle>;
+
 export const teaching = z.object({
   resolution: z.string().describe("One or two sentences answering the learner's hunch in its own words, never judging it."),
   fact: z.string().describe("The Fact, stated plainly."),
@@ -661,6 +669,12 @@ export const untangleStep = z.object({
     .nullable()
     .optional(),
   dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
+  /** The angle this step's teaching took. Absent on steps from before angles. */
+  angle: teachingAngle.optional(),
+  /** The learner said "I'm lost" on this step. */
+  lost: z.boolean().optional(),
+  /** The learner chose Move on anyway: the Fact stays shaky. */
+  movedOn: z.boolean().optional(),
 });
 
 export const untangleGap = z.object({
