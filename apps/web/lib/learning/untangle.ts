@@ -14,12 +14,17 @@
  * Everything the model is shown is assembled from the state alone, so a cold
  * resume teaches exactly as an unbroken session would.
  */
-import type { Gut, Judgement, ProgressState, RouteFact, RouteStop, Teaching, TeachableMoment, Verdict } from "./schemas";
+import type { ContrastRead, Gut, Judgement, ProgressState, RouteFact, RouteStop, Teaching, TeachableMoment, Verdict } from "./schemas";
 
 export type RouteVersion = { version: number; stops: RouteStop[] };
 
 export type CheckAnswer = { answer: string; thinking: string; gut: Gut | null; dontKnow: boolean };
 export type StepJudgement = Omit<Judgement, "verdict"> & { verdict: Verdict };
+
+/** One contrast question for a new wrong idea, the learner's answer, and the fix given on the spot. */
+export type StepContrast = { question: string; answer: string | null; outcome: "broke" | "held" | null; fix: string | null };
+/** The learner said they think they were right: Broadly re-reads the answer. Only the re-read can change the call. */
+export type StepDispute = { status: "asked" | "kept" | "revised"; reply: string | null };
 
 export type UntangleStep = {
   stopKey: string;
@@ -28,9 +33,11 @@ export type UntangleStep = {
   teaching: Teaching | null;
   check: CheckAnswer | null;
   judgement: StepJudgement | null;
+  contrast?: StepContrast | null;
+  dispute?: StepDispute;
 };
 
-export type StepPhase = "hunch" | "teach" | "check" | "judging" | "done";
+export type StepPhase = "hunch" | "teach" | "check" | "judging" | "contrast" | "contrast-reading" | "done";
 
 export type UntangleState = {
   id: string;
@@ -62,6 +69,12 @@ export type UntangleEvent =
   | { type: "taught"; teaching: Teaching }
   | { type: "answer"; answer: string; thinking: string; gut: Gut | null; dontKnow?: boolean }
   | { type: "judged"; judgement: Judgement }
+  /** The learner's answer to a contrast question. */
+  | { type: "contrast-answer"; text: string }
+  | { type: "contrast-read"; read: ContrastRead }
+  /** "I think I'm right": asks for a re-read of the latest check, never overrides it. */
+  | { type: "dispute" }
+  | { type: "reread"; judgement: Judgement }
   | { type: "moment-written"; moment: TeachableMoment }
   /** The learner accepts or declines the offer made at the close. */
   | { type: "settle-offer"; accepted: boolean }
@@ -86,16 +99,28 @@ export type FactEvidence = {
 export type UntangleStore =
   | { kind: "join-region"; stops: RouteStop[] }
   | { kind: "keep-fact"; stopKey: string; fact: RouteFact }
-  | { kind: "write-evidence"; evidence: FactEvidence };
+  | { kind: "write-evidence"; evidence: FactEvidence }
+  /** A wrong idea came back after its contrast: it earns a Repair Activity. */
+  | { kind: "open-repair"; stopKey: string; belief: string; activity: string };
 
-export type UntangleWork = "plan-route" | "teach-step" | "judge" | "write-moment";
+export type UntangleWork = "plan-route" | "teach-step" | "judge" | "read-contrast" | "reread" | "write-moment";
 
 /** Everything a model call sees, built from the state alone. Fixed parts first. */
 export type UntangleContext = {
   goal: string;
   known: { key: string; label: string; held: ProgressState }[];
   route: { key: string; label: string; why: string; status: StopStatus; facts: string[] }[];
-  current: { stop: { key: string; label: string; definition: string }; fact: RouteFact; hunchAnswer: string | null; teaching: Teaching | null; check: CheckAnswer | null } | null;
+  current: {
+    stop: { key: string; label: string; definition: string };
+    fact: RouteFact;
+    hunchAnswer: string | null;
+    teaching: Teaching | null;
+    check: CheckAnswer | null;
+    /** Set while a contrast question is out: the wrong idea it sets against a case where it breaks. */
+    contrast: { wrongIdea: string; question: string; answer: string | null } | null;
+  } | null;
+  /** The check the learner thinks was misread, while it waits for a re-read. */
+  disputed: { fact: string; question: string; answer: string; thinking: string | null; verdict: Verdict; held: string[]; missing: string[]; reply: string } | null;
   factsKept: { stopKey: string; statement: string }[];
   evidence: { factSlug: string; verdict: Verdict; gut: Gut | null }[];
   openWrongIdeas: string[];
@@ -108,6 +133,8 @@ export type UntangleTutor = {
   planRoute(ctx: UntangleContext): Promise<RouteStop[]>;
   teachStep(ctx: UntangleContext): Promise<Teaching>;
   judge(ctx: UntangleContext): Promise<Judgement>;
+  readContrast(ctx: UntangleContext): Promise<ContrastRead>;
+  reread(ctx: UntangleContext): Promise<Judgement>;
   teachableMoment(ctx: UntangleContext): Promise<TeachableMoment>;
 };
 
@@ -127,6 +154,8 @@ export function phaseOf(step: UntangleStep): StepPhase {
   if (!step.teaching) return "teach";
   if (!step.check) return "check";
   if (!step.judgement) return "judging";
+  if (step.contrast && step.contrast.answer === null) return "contrast";
+  if (step.contrast && !step.contrast.outcome) return "contrast-reading";
   return "done";
 }
 
@@ -183,29 +212,89 @@ function withCurrent(state: UntangleState, patch: Partial<UntangleStep>): Untang
   return { ...state, steps };
 }
 
-function judgedStep(state: UntangleState, judgement: StepJudgement): { state: UntangleState; stores: UntangleStore[] } {
-  const step = state.steps.at(-1)!;
-  const fact = currentRoute(state).find((s) => s.key === step.stopKey)?.facts.find((f) => f.slug === step.factSlug);
-  const next = openNext(withCurrent(state, { judgement }));
-  const stores: UntangleStore[] = [];
-  if (fact) stores.push({ kind: "keep-fact", stopKey: step.stopKey, fact });
-  stores.push({
+/** Wrong ideas match loosely: case, spacing and end punctuation aside. */
+const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").replace(/[.!?;:,]+$/, "").trim();
+const sameIdea = (a: string | null | undefined, b: string) => !!a && norm(a) === norm(b);
+
+/**
+ * A verdict as the learner sees it. Partly always splits what held from what
+ * didn't, so a Partly with nothing held is Not quite and one with nothing
+ * missing is That's it. A quote of their thinking stays only if it is theirs.
+ */
+function settle(raw: Judgement, check: CheckAnswer | null): StepJudgement {
+  let verdict: Verdict = raw.verdict;
+  if (verdict === "partly" && !raw.held.length) verdict = "notquite";
+  else if (verdict === "partly" && !raw.missing.length) verdict = "it";
+  const said = norm(`${check?.answer ?? ""} \n ${check?.thinking ?? ""}`);
+  const quote = raw.quote?.trim() && said.includes(norm(raw.quote)) ? raw.quote.trim() : null;
+  return { ...raw, verdict, quote, misconception: raw.misconception?.trim() || null };
+}
+
+function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict, misconception: string | null): UntangleStore {
+  return {
     kind: "write-evidence",
     evidence: {
       factSlug: step.factSlug,
       stopKey: step.stopKey,
       outcomeId: state.outcomeId,
       mode: "recall",
-      verdict: judgement.verdict,
+      verdict,
       gut: step.check?.gut ?? null,
       hintRung: 0,
       recent: true,
       cameToMindUnprompted: false,
-      misconception: judgement.misconception,
+      misconception,
     },
-  });
-  return { state: next, stores };
+  };
 }
+
+/** The current step is settled: keep its Fact, write its evidence (with the wrong idea, if still open), and open the next. */
+function finishStep(state: UntangleState, misconception: string | null, extra: UntangleStore[] = []): { state: UntangleState; stores: UntangleStore[] } {
+  const step = state.steps.at(-1)!;
+  const fact = currentRoute(state).find((s) => s.key === step.stopKey)?.facts.find((f) => f.slug === step.factSlug);
+  const stores: UntangleStore[] = [];
+  if (fact) stores.push({ kind: "keep-fact", stopKey: step.stopKey, fact });
+  stores.push(...extra, evidenceFor(state, step, step.judgement!.verdict, misconception));
+  return { state: openNext(state), stores };
+}
+
+/**
+ * A verdict arrives. A new wrong idea gets one contrast question before the
+ * step closes; a wrong idea seen once before earns a Repair Activity instead.
+ */
+function judgedStep(state: UntangleState, raw: Judgement): { state: UntangleState; stores: UntangleStore[] } {
+  const step = state.steps.at(-1)!;
+  const judgement = settle(raw, step.check);
+  const judged = withCurrent(state, { judgement });
+  const idea = judgement.misconception;
+  if (!idea) return finishStep(judged, null);
+  const before = state.steps.slice(0, -1).filter((s) => sameIdea(s.judgement?.misconception, idea));
+  const question = judgement.contrast?.trim();
+  if (!before.length && question) return unchanged(withCurrent(judged, { contrast: { question, answer: null, outcome: null, fix: null } }));
+  if (before.length !== 1) return finishStep(judged, idea);
+  const activity = judgement.repair?.trim() || before[0]!.contrast?.fix || `Set "${idea}" against a few cases of your own and see where it gives way.`;
+  return finishStep(judged, idea, [{ kind: "open-repair", stopKey: step.stopKey, belief: idea, activity }]);
+}
+
+/** The check a dispute may be about: the latest one judged, not already landed or disputed, before the learner moves on. */
+export function disputable(state: UntangleState): number | null {
+  if (state.status !== "lesson" && state.status !== "closed") return null;
+  const i = state.steps.findLastIndex((s) => s.judgement);
+  const step = state.steps[i];
+  if (!step || phaseOf(step) !== "done" || step.dispute || step.check?.dontKnow) return null;
+  if (step.judgement!.verdict !== "partly" && step.judgement!.verdict !== "notquite") return null;
+  const later = state.steps.slice(i + 1);
+  if (later.length > 1 || later.some((s) => s.hunch.answer !== null)) return null;
+  return i;
+}
+
+function patchStep(state: UntangleState, i: number, patch: Partial<UntangleStep>): UntangleState {
+  const steps = [...state.steps];
+  steps[i] = { ...steps[i]!, ...patch };
+  return { ...state, steps };
+}
+
+const asked = (state: UntangleState) => state.steps.findIndex((s) => s.dispute?.status === "asked");
 
 const unchanged = (state: UntangleState) => ({ state, stores: [] as UntangleStore[] });
 
@@ -241,11 +330,32 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       const check: CheckAnswer = { answer: event.answer.trim(), thinking: event.thinking.trim(), gut: event.gut, dontKnow: !!event.dontKnow };
       const answered = withCurrent(state, { check });
       if (!check.dontKnow) return unchanged(answered);
-      return judgedStep(answered, { verdict: "edge", held: [], missing: [], creditedMove: null, misconception: null, reply: "" });
+      return finishStep(withCurrent(answered, { judgement: { verdict: "edge", held: [], missing: [], creditedMove: null, misconception: null, reply: "", quote: null } }), null);
     }
     case "judged":
       if (step?.phase !== "judging") return unchanged(state);
       return judgedStep(state, event.judgement);
+    case "contrast-answer":
+      if (step?.phase !== "contrast" || !event.text.trim()) return unchanged(state);
+      return unchanged(withCurrent(state, { contrast: { ...step.contrast!, answer: event.text.trim() } }));
+    case "contrast-read": {
+      if (step?.phase !== "contrast-reading") return unchanged(state);
+      const settled = withCurrent(state, { contrast: { ...step.contrast!, outcome: event.read.broke ? "broke" : "held", fix: event.read.fix } });
+      return finishStep(settled, event.read.broke ? null : step.judgement!.misconception);
+    }
+    case "dispute": {
+      const i = disputable(state);
+      return unchanged(i === null ? state : patchStep(state, i, { dispute: { status: "asked", reply: null } }));
+    }
+    case "reread": {
+      const i = asked(state);
+      if (i < 0) return unchanged(state);
+      const was = state.steps[i]!;
+      const again = settle(event.judgement, was.check);
+      if (again.verdict === was.judgement!.verdict) return unchanged(patchStep(state, i, { dispute: { status: "kept", reply: again.reply } }));
+      const next = patchStep(state, i, { judgement: { ...again, contrast: null, repair: null }, dispute: { status: "revised", reply: again.reply } });
+      return { state: next, stores: [evidenceFor(next, was, again.verdict, again.misconception)] };
+    }
     case "moment-written":
       if (state.status !== "lesson" || pendingWork(state) !== "write-moment") return unchanged(state);
       return unchanged({ ...state, status: "closed", moment: event.moment });
@@ -258,10 +368,12 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
 /** The model work the state is waiting on, if any. */
 export function pendingWork(state: UntangleState): UntangleWork | null {
   if (state.status === "planning") return "plan-route";
+  if (asked(state) >= 0) return "reread";
   if (state.status !== "lesson") return null;
   const step = currentStep(state);
   if (step?.phase === "teach") return "teach-step";
   if (step?.phase === "judging") return "judge";
+  if (step?.phase === "contrast-reading") return "read-contrast";
   if (step?.phase === "done" && !schedule(state).length && !state.moment) return "write-moment";
   return null;
 }
@@ -303,8 +415,13 @@ export function untangleContext(state: UntangleState): UntangleContext {
             hunchAnswer: step.hunch.answer,
             teaching: step.teaching,
             check: step.check,
+            contrast:
+              step.contrast && step.judgement?.misconception
+                ? { wrongIdea: step.judgement.misconception, question: step.contrast.question, answer: step.contrast.answer }
+                : null,
           }
         : null,
+    disputed: disputedContext(state, factOf),
     factsKept: state.steps.flatMap((s) => (s.judgement && factOf(s) ? [{ stopKey: s.stopKey, statement: factOf(s)!.statement }] : [])),
     evidence: state.steps.flatMap((s) => (s.judgement ? [{ factSlug: s.factSlug, verdict: s.judgement.verdict, gut: s.check?.gut ?? null }] : [])),
     openWrongIdeas: [...new Set(state.steps.flatMap((s) => (s.judgement?.misconception ? [s.judgement.misconception] : [])))],
@@ -323,6 +440,22 @@ export function untangleContext(state: UntangleState): UntangleContext {
   };
 }
 
+function disputedContext(state: UntangleState, factOf: (s: UntangleStep) => RouteFact | undefined): UntangleContext["disputed"] {
+  const s = state.steps[asked(state)];
+  if (!s?.judgement || !s.check) return null;
+  const j = s.judgement;
+  return {
+    fact: factOf(s)?.statement ?? s.factSlug,
+    question: s.teaching?.check.question ?? "",
+    answer: s.check.answer,
+    thinking: s.check.thinking || null,
+    verdict: j.verdict,
+    held: j.held,
+    missing: j.missing,
+    reply: j.reply,
+  };
+}
+
 async function perform(work: UntangleWork, tutor: UntangleTutor, ctx: UntangleContext): Promise<UntangleEvent> {
   switch (work) {
     case "plan-route":
@@ -331,6 +464,10 @@ async function perform(work: UntangleWork, tutor: UntangleTutor, ctx: UntangleCo
       return { type: "taught", teaching: await tutor.teachStep(ctx) };
     case "judge":
       return { type: "judged", judgement: await tutor.judge(ctx) };
+    case "read-contrast":
+      return { type: "contrast-read", read: await tutor.readContrast(ctx) };
+    case "reread":
+      return { type: "reread", judgement: await tutor.reread(ctx) };
     case "write-moment":
       return { type: "moment-written", moment: await tutor.teachableMoment(ctx) };
   }
