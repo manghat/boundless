@@ -528,6 +528,185 @@ export const outcomePracticeWayIn = practiceWayIn.exclude(["desk"]);
 export type OutcomePracticeWayIn = z.infer<typeof outcomePracticeWayIn>;
 
 // ---------------------------------------------------------------------------
+// Session state, stored as JSON on `practice_sessions.state` and
+// `untangles.state`, parsed on read. Fields added after launch stay optional,
+// so older rows still load.
+// ---------------------------------------------------------------------------
+
+export const practiceMode = z.enum(["recall", "discrimination", "composition"]);
+export type PracticeMode = z.infer<typeof practiceMode>;
+
+/** Highest hint rung asked for; 3 is the worked step. */
+export const rung = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+export type Rung = z.infer<typeof rung>;
+
+/** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
+export const storedJudgement = judgement.extend({ verdict });
+
+/** A learner's answer to a check or a practice problem. */
+export const checkAnswer = z.object({ answer: z.string(), thinking: z.string(), gut: gut.nullable(), dontKnow: z.boolean() });
+
+const metFact = z.object({
+  id: z.string(),
+  conceptKey: z.string(),
+  conceptLabel: z.string(),
+  statement: z.string(),
+  recent: z.boolean(),
+  /** The outcome the Fact is practised under, when it isn't the session's own (a Desk session crosses outcomes). */
+  outcomeId: z.string().optional(),
+});
+
+/** A met Fact picked for a Practice Session, with its mode (recall when absent). */
+export const practiceFact = metFact.extend({
+  mode: practiceMode.optional(),
+  /** The concept a tell-apart problem sets it beside. */
+  contrast: z.object({ label: z.string(), definition: z.string().nullable() }).nullable().optional(),
+  /** The met Facts a chain problem joins it with; each gets evidence too. */
+  with: z.array(metFact).optional(),
+});
+
+/** Where the learner came in, past the practice card. Each kind is one of `practiceWayIn`. */
+const way = practiceWayIn.enum;
+export const practiceEntry = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal(way.desk) }),
+  z.object({ kind: z.literal(way.video), title: z.string() }),
+  z.object({ kind: z.literal(way.taught) }),
+  z.object({ kind: z.literal(way.map), concepts: z.array(z.string()) }),
+  z.object({ kind: z.literal(way.straight) }),
+]);
+
+export const practiceItem = z.object({
+  /** The target Facts. One per recall problem; later modes may target several. */
+  factIds: z.array(z.string()),
+  mode: practiceMode,
+  problem: practiceProblem.nullable(),
+  rung,
+  answer: checkAnswer.nullable(),
+  judgement: storedJudgement.nullable(),
+});
+
+/** Which structural piece earned the Demonstrated offer. */
+export const earnedPath = z.enum(["composition", "discrimination", "spaced-recalls"]);
+/** Why Broadly asks "Give it another pass?". */
+export const passReason = z.enum(["confident", "repeated"]);
+
+/** What a Practice Session's close offers. Only the learner's acceptance moves Progress State. */
+export const closeOffer = z.object({
+  demonstrated: z.array(z.object({ key: z.string(), label: z.string(), path: earnedPath })),
+  /** Ready but for an open wrong idea: said so, so the learner knows what's in the way. */
+  heldBack: z.array(z.object({ key: z.string(), label: z.string(), beliefs: z.array(z.string()) })),
+  anotherPass: z.array(z.object({ key: z.string(), label: z.string(), why: passReason })),
+});
+
+export const practiceState = z.object({
+  id: z.string(),
+  /** Null on a Desk session, which crosses outcomes: each Fact names its own. */
+  outcomeId: z.string().nullable(),
+  outcomeLabel: z.string(),
+  status: z.enum(["open", "closed"]),
+  /** The Facts Broadly picked, in the order they'll be set. */
+  facts: z.array(practiceFact),
+  items: z.array(practiceItem),
+  moment: teachableMoment.nullable(),
+  /** Set when the session's ceiling stopped it between steps; any event clears it. */
+  stoppedFor: z.literal("ceiling").nullable(),
+  /** The hidden difficulty band (START_BAND when absent). Server-side only. */
+  band: z.number().optional(),
+  entry: practiceEntry.optional(),
+  /** Straight to practice: the Facts were planned, never shown, so none is recent and each answer is a cold start. */
+  coldStart: z.boolean().optional(),
+  /** Straight to practice: the Route planned before the first problem, kept for the Untangle that follows. */
+  plan: z.array(routeStop).optional(),
+  /** Set when the session closed itself after about two hours idle. */
+  closedIdle: z.boolean().optional(),
+  /** The close's offer, set as the session closes; null when there was nothing to offer. */
+  offer: closeOffer.nullable().optional(),
+  /** The learner's answer to the offer: the concept keys they took up. Only this moves Progress State. */
+  offerAnswer: z.object({ demonstrated: z.array(z.string()), anotherPass: z.array(z.string()) }).nullable().optional(),
+});
+
+/** One Edge Finding answer. `choice` null is "I don't know". */
+export const edgeAnswer = z.object({ partKey: z.string(), factSlug: z.string(), choice: z.number().nullable(), thinking: z.string() });
+
+export const edgeFinding = z.object({
+  /** Null until the parts are planned. */
+  parts: z.array(edgePart).nullable(),
+  answers: z.array(edgeAnswer),
+  skipped: z.boolean(),
+});
+
+export const routeVersion = z.object({ version: z.number(), stops: z.array(routeStop) });
+
+export const untangleStep = z.object({
+  stopKey: z.string(),
+  factSlug: z.string(),
+  hunch: z.object({ prompt: z.string(), answer: z.string().nullable() }),
+  teaching: teaching.nullable(),
+  check: checkAnswer.nullable(),
+  judgement: storedJudgement.nullable(),
+  contrast: z
+    .object({ question: z.string(), answer: z.string().nullable(), outcome: z.enum(["broke", "held"]).nullable(), fix: z.string().nullable() })
+    .nullable()
+    .optional(),
+  dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
+});
+
+export const untangleGap = z.object({
+  key: z.string(),
+  kind: z.enum(["prerequisite", "coverage"]),
+  title: z.string(),
+  description: z.string(),
+  closureTarget: z.string(),
+  /** The concept the gap blocks, when it names one; the Route reuses it as a stop key. */
+  conceptKey: z.string().nullable(),
+  back: z.object({ attachmentId: z.string(), at: z.number() }).nullable(),
+});
+
+export const untangleState = z.object({
+  id: z.string(),
+  outcomeId: z.string(),
+  outcomeLabel: z.string(),
+  status: z.enum(["finding", "planning", "context", "lesson", "closed"]),
+  /** Find your edge: the Edge Finding run before the Route is planned. Absent on the other First Moves. */
+  edge: edgeFinding.nullable().optional(),
+  /** On a video outcome: the gaps this Untangle fills, the one tapped first leading. Absent on goal-first outcomes. */
+  gaps: z.array(untangleGap).optional(),
+  /** Versioned: the latest is the Route in force. */
+  routes: z.array(routeVersion),
+  confirmed: z.boolean(),
+  /** Stops the learner took off the Route; they stay on the map, shown "off the route". */
+  dropped: z.array(z.string()),
+  steps: z.array(untangleStep),
+  moment: teachableMoment.nullable(),
+  /** The learner's Progress State per concept key when the Untangle started. */
+  held: z.record(z.string(), progressState),
+  /** Concepts already on the learner's map, so the Route reuses their keys. */
+  known: z.array(z.object({ key: z.string(), label: z.string() })),
+  /** Set when the session's ceiling stopped it between steps; any event clears it. */
+  stoppedFor: z.literal("ceiling").nullable(),
+  /** The learner's answer to the close's offer. Only they move Progress State. */
+  offerSettled: z.enum(["accepted", "declined"]).nullable(),
+  /** After Straight to practice: the stops whose every Fact came to mind cold. The Route starts past them. */
+  heldCold: z.array(z.string()).optional(),
+});
+
+/** Evidence an Untangle writes for one Fact, in the shape practice shares. */
+export const factEvidence = z.object({
+  factSlug: z.string(),
+  stopKey: z.string(),
+  outcomeId: z.string(),
+  mode: practiceMode,
+  verdict,
+  gut: gut.nullable(),
+  hintRung: rung,
+  recent: z.boolean(),
+  cameToMindUnprompted: z.boolean(),
+  misconception: z.string().nullable(),
+  /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar. */
+  diagnostic: z.boolean().optional(),
+});
+
+// ---------------------------------------------------------------------------
 // 6. The whole-map view — a per-learner view preference, never map data
 // ---------------------------------------------------------------------------
 

@@ -10,6 +10,7 @@ import { newId } from "@/lib/id";
 import { taughtFactKey } from "./learner-map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
 import type { DraftField, UntangleState, UntangleStore } from "./untangle";
+import { untangleState } from "./schemas";
 
 export async function storeUntangleWrites(db: MapDb, learnerId: string, state: UntangleState, stores: UntangleStore[]) {
   for (const s of stores) {
@@ -73,6 +74,16 @@ export async function saveUntangleDraft(db: MapDb, learnerId: string, untangleId
     )
     .returning({ id: untangles.id });
   return saved.length > 0;
+}
+
+/** A stored Untangle's state, checked against the contract. Older rows lack the later, optional fields and still load. */
+export function readUntangleState(json: unknown): UntangleState {
+  return untangleState.parse(json);
+}
+
+/** An untangles row with its state read through `readUntangleState`. */
+export function readUntangleRow<R extends { state: unknown }>(row: R): R & { state: UntangleState } {
+  return { ...row, state: readUntangleState(row.state) };
 }
 
 /** Save the engine's next state if nobody moved the session since it was read. Returns whether it saved. */

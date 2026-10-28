@@ -79,10 +79,10 @@ import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
 import { offerAtClose, startUntangle, untangleContext, type DraftField, type UntangleContext, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
-import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { closeIfIdle, heldCold, pickFacts, startPractice, type PracticeEntry, type PracticeFact, type PracticeState, type PracticeStore } from "./practice";
 import type { RouteStop } from "./schemas";
-import { loadBarEvidence, loadPracticeCandidates, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";
+import { loadBarEvidence, loadPracticeCandidates, readPracticeRow, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";
 import { closeOffer, conversationEvidence, type CloseConcept, type CloseOffer } from "./demonstrated";
 import { practiceEligible, practiceModes, worthRevisiting, type PracticeFactRecord, type RevisitGroup } from "./learner-map-read";
 import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
@@ -838,7 +838,7 @@ const KNOWN_CONCEPTS = 40;
 export async function getUntangle(learnerId: string, untangleId: string): Promise<UntangleRow> {
   const row = await db.query.untangles.findFirst({ where: and(eq(untangles.id, untangleId), eq(untangles.learnerId, learnerId)) });
   if (!row) throw new LearningError("That Untangle isn't here anymore.", 404);
-  return row;
+  return readUntangleRow(row);
 }
 
 /** The outcome's Untangle, if it has one (one per outcome). */
@@ -847,7 +847,7 @@ export async function getOutcomeUntangle(learnerId: string, outcomeId: string): 
     where: and(eq(untangles.outcomeId, outcomeId), eq(untangles.learnerId, learnerId)),
     orderBy: desc(untangles.createdAt),
   });
-  return row ?? null;
+  return row ? readUntangleRow(row) : null;
 }
 
 /** What an Untangle (or Straight to practice's planning) starts from: the outcome, what the learner holds, and concepts the Route may reuse. */
@@ -870,7 +870,8 @@ async function latestStraightPractice(learnerId: string, outcomeId: string): Pro
     where: and(eq(practiceSessions.outcomeId, outcomeId), eq(practiceSessions.learnerId, learnerId), sql`${practiceSessions.state}->'entry'->>'kind' = 'straight'`),
     orderBy: desc(practiceSessions.createdAt),
   });
-  return row?.state.plan?.length ? row.state : null;
+  const state = row ? readPracticeRow(row).state : null;
+  return state?.plan?.length ? state : null;
 }
 
 /**
@@ -905,7 +906,7 @@ export async function keepUntangleDraft(learnerId: string, untangleId: string, d
 /** Open Untangles by outcome, for the Desk's Continue tiles. */
 export async function listOpenUntangles(learnerId: string): Promise<UntangleState[]> {
   const rows = await db.query.untangles.findMany({ where: and(eq(untangles.learnerId, learnerId), ne(untangles.status, "closed")), columns: { state: true } });
-  return rows.map((r) => r.state);
+  return rows.map((r) => readUntangleRow(r).state);
 }
 
 /**
@@ -946,7 +947,8 @@ export async function listPracticeChoices(learnerId: string, outcomeId: string):
 }
 
 /** An open session idle about two hours is closed quietly on its next read; every answer already wrote its evidence. */
-async function closedIfIdle(learnerId: string, row: PracticeRow): Promise<PracticeRow> {
+async function closedIfIdle(learnerId: string, stored: PracticeRow): Promise<PracticeRow> {
+  const row = readPracticeRow(stored);
   const next = closeIfIdle(row.state, row.lastActivityAt, new Date());
   if (next === row.state) return row;
   const [saved] = await db
@@ -954,7 +956,10 @@ async function closedIfIdle(learnerId: string, row: PracticeRow): Promise<Practi
     .set({ state: next, status: next.status, rev: sql`${practiceSessions.rev} + 1`, updatedAt: new Date() })
     .where(and(eq(practiceSessions.id, row.id), eq(practiceSessions.learnerId, learnerId), eq(practiceSessions.rev, row.rev)))
     .returning();
-  if (!saved) return (await db.query.practiceSessions.findFirst({ where: eq(practiceSessions.id, row.id) })) ?? row;
+  if (!saved) {
+    const moved = await db.query.practiceSessions.findFirst({ where: eq(practiceSessions.id, row.id) });
+    return moved ? readPracticeRow(moved) : row;
+  }
   await recordEvent(learnerId, "PracticeClosedIdle", { practiceId: row.id }, row.outcomeId ?? undefined);
   return saved;
 }

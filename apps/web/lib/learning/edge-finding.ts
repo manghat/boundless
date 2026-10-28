@@ -9,20 +9,16 @@
  * EDGE_QUESTION_CAP questions, "I don't know" always offered, skippable at
  * any point. The Untangle engine drives it (see ./untangle.ts).
  */
-import type { EdgePart, EdgeQuestion, MapConfidence, RouteFact, RouteStop, Verdict } from "./schemas";
+import type { z } from "zod";
+import type { edgeAnswer, edgeFinding, EdgePart, EdgeQuestion, MapConfidence, RouteFact, RouteStop, Verdict } from "./schemas";
 
 export const EDGE_QUESTION_CAP = 8;
 const PART_CAP = 4;
 
 /** One answer. `choice` null is "I don't know". */
-export type EdgeAnswer = { partKey: string; factSlug: string; choice: number | null; thinking: string };
+export type EdgeAnswer = z.infer<typeof edgeAnswer>;
 
-export type EdgeFinding = {
-  /** Null until the parts are planned. */
-  parts: EdgePart[] | null;
-  answers: EdgeAnswer[];
-  skipped: boolean;
-};
+export type EdgeFinding = z.infer<typeof edgeFinding>;
 
 export type PartLocation = {
   key: string;

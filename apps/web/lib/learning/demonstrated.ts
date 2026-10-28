@@ -13,7 +13,8 @@
  * A Demonstrated concept missed with confidence, or more than once, earns
  * "Give it another pass?"; a reopen is the learner's choice.
  */
-import type { Gut, ProgressState, Verdict } from "./schemas";
+import type { z } from "zod";
+import type { closeOffer as closeOfferSchema, earnedPath, Gut, passReason, ProgressState, Verdict } from "./schemas";
 import type { PracticeMode } from "./practice";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,7 +38,7 @@ export type BarEvidence = {
 };
 
 /** Which structural piece earned the offer, recorded for tuning the bar after launch. */
-export type EarnedPath = "composition" | "discrimination" | "spaced-recalls";
+export type EarnedPath = z.infer<typeof earnedPath>;
 
 export type FactHold = "unanswered" | "recent" | "worked-step" | "guessing" | "missed";
 export type Holding = { kind: "fact"; factId: string; why: FactHold } | { kind: "structure" } | { kind: "wrong-idea"; belief: string };
@@ -127,7 +128,7 @@ export function conversationEvidence(
 }
 
 /** Why Broadly asks "Give it another pass?": a confident miss, or more than one miss. */
-export type PassReason = "confident" | "repeated";
+export type PassReason = z.infer<typeof passReason>;
 
 const isMiss = (e: BarEvidence) => e.verdict === "notquite" || e.verdict === "edge";
 
@@ -159,12 +160,7 @@ export type CloseConcept = {
 };
 
 /** What a Practice Session's close offers. Only the learner's acceptance moves Progress State. */
-export type CloseOffer = {
-  demonstrated: { key: string; label: string; path: EarnedPath }[];
-  /** Ready but for an open wrong idea: said so, so the learner knows what's in the way. */
-  heldBack: { key: string; label: string; beliefs: string[] }[];
-  anotherPass: { key: string; label: string; why: PassReason }[];
-};
+export type CloseOffer = z.infer<typeof closeOfferSchema>;
 
 /** The offer at a session's close, over the concepts it touched; null when there's nothing to say. */
 export function closeOffer(sessionId: string, concepts: CloseConcept[]): CloseOffer | null {

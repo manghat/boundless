@@ -16,28 +16,38 @@
  * resume teaches exactly as an unbroken session would.
  */
 import { answerEdge, cleanEdgePlan, edgeDone, edgeEvidence, heldParts, locateParts, nextQuestion, startEdgeFinding, type EdgeFinding, type PartLocation } from "./edge-finding";
-import type { ContrastRead, EdgePart, Gut, Judgement, ProgressState, RouteFact, RouteStop, Teaching, TeachableMoment, Verdict } from "./schemas";
+import type { z } from "zod";
+import type {
+  checkAnswer,
+  ContrastRead,
+  EdgePart,
+  factEvidence,
+  Gut,
+  Judgement,
+  ProgressState,
+  RouteFact,
+  routeVersion,
+  RouteStop,
+  storedJudgement,
+  Teaching,
+  TeachableMoment,
+  untangleGap,
+  untangleState,
+  untangleStep,
+  Verdict,
+} from "./schemas";
 
-export type RouteVersion = { version: number; stops: RouteStop[] };
+export type RouteVersion = z.infer<typeof routeVersion>;
 
-export type CheckAnswer = { answer: string; thinking: string; gut: Gut | null; dontKnow: boolean };
-export type StepJudgement = Omit<Judgement, "verdict"> & { verdict: Verdict };
+export type CheckAnswer = z.infer<typeof checkAnswer>;
+export type StepJudgement = z.infer<typeof storedJudgement>;
 
 /** One contrast question for a new wrong idea, the learner's answer, and the fix given on the spot. */
-export type StepContrast = { question: string; answer: string | null; outcome: "broke" | "held" | null; fix: string | null };
+export type StepContrast = NonNullable<UntangleStep["contrast"]>;
 /** The learner said they think they were right: Broadly re-reads the answer. Only the re-read can change the call. */
-export type StepDispute = { status: "asked" | "kept" | "revised"; reply: string | null };
+export type StepDispute = NonNullable<UntangleStep["dispute"]>;
 
-export type UntangleStep = {
-  stopKey: string;
-  factSlug: string;
-  hunch: { prompt: string; answer: string | null };
-  teaching: Teaching | null;
-  check: CheckAnswer | null;
-  judgement: StepJudgement | null;
-  contrast?: StepContrast | null;
-  dispute?: StepDispute;
-};
+export type UntangleStep = z.infer<typeof untangleStep>;
 
 /** Typed drafts, kept server-side for the step in hand (by its index) so a closed tab loses nothing. */
 export type DraftField = "hunch" | "answer" | "thinking";
@@ -48,46 +58,11 @@ export type UntangleDrafts = { step: number; fields: Partial<Record<DraftField, 
  * Named by its pocket key (plan + gap id). `back` is the moment in the video it
  * unlocks: "Back to 4:12, it'll land now".
  */
-export type UntangleGap = {
-  key: string;
-  kind: "prerequisite" | "coverage";
-  title: string;
-  description: string;
-  closureTarget: string;
-  /** The concept the gap blocks, when it names one; the Route reuses it as a stop key. */
-  conceptKey: string | null;
-  back: { attachmentId: string; at: number } | null;
-};
+export type UntangleGap = z.infer<typeof untangleGap>;
 
 export type StepPhase = "hunch" | "teach" | "check" | "judging" | "contrast" | "contrast-reading" | "done";
 
-export type UntangleState = {
-  id: string;
-  outcomeId: string;
-  outcomeLabel: string;
-  status: "finding" | "planning" | "context" | "lesson" | "closed";
-  /** Find your edge: the Edge Finding run before the Route is planned. Absent on the other First Moves. */
-  edge?: EdgeFinding | null;
-  /** On a video outcome: the gaps this Untangle fills, the one tapped first leading. Absent on goal-first outcomes. */
-  gaps?: UntangleGap[];
-  /** Versioned: the latest is the Route in force. */
-  routes: RouteVersion[];
-  confirmed: boolean;
-  /** Stops the learner took off the Route; they stay on the map, shown "off the route". */
-  dropped: string[];
-  steps: UntangleStep[];
-  moment: TeachableMoment | null;
-  /** The learner's Progress State per concept key when the Untangle started. */
-  held: Record<string, ProgressState>;
-  /** Concepts already on the learner's map, so the Route reuses their keys. */
-  known: { key: string; label: string }[];
-  /** Set when the session's ceiling stopped it between steps; any event clears it. */
-  stoppedFor: "ceiling" | null;
-  /** The learner's answer to the close's offer. Only they move Progress State. */
-  offerSettled: "accepted" | "declined" | null;
-  /** After Straight to practice: the stops whose every Fact came to mind cold. The Route starts past them. */
-  heldCold?: string[];
-};
+export type UntangleState = z.infer<typeof untangleState>;
 
 export type UntangleEvent =
   | { type: "start" }
@@ -115,20 +90,7 @@ export type UntangleEvent =
   | { type: "resume" };
 
 /** Evidence for one Fact, in the shape practice shares. An Untangle check is always recent, so never unprompted. */
-export type FactEvidence = {
-  factSlug: string;
-  stopKey: string;
-  outcomeId: string;
-  mode: "recall" | "discrimination" | "composition";
-  verdict: Verdict;
-  gut: Gut | null;
-  hintRung: 0 | 1 | 2 | 3;
-  recent: boolean;
-  cameToMindUnprompted: boolean;
-  misconception: string | null;
-  /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar. */
-  diagnostic?: boolean;
-};
+export type FactEvidence = z.infer<typeof factEvidence>;
 
 /** What the route handler stores, in order. */
 export type UntangleStore =

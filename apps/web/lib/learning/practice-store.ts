@@ -12,6 +12,7 @@ import type { MapDb } from "./learner-map-store";
 import type { PracticeFactRecord, PracticeWatchedMark } from "./learner-map-read";
 import type { PracticeState, PracticeStore } from "./practice";
 import type { BarEvidence, ConversationAnswer } from "./demonstrated";
+import { practiceState } from "./schemas";
 
 export async function storePracticeWrites(db: MapDb, learnerId: string, state: PracticeState, stores: PracticeStore[]) {
   for (const { evidence: e } of stores) {
@@ -31,6 +32,16 @@ export async function storePracticeWrites(db: MapDb, learnerId: string, state: P
       misconception: e.misconception,
     });
   }
+}
+
+/** A stored session's state, checked against the contract. Older rows lack the later, optional fields and still load. */
+export function readPracticeState(json: unknown): PracticeState {
+  return practiceState.parse(json);
+}
+
+/** A practice_sessions row with its state read through `readPracticeState`. */
+export function readPracticeRow<R extends { state: unknown }>(row: R): R & { state: PracticeState } {
+  return { ...row, state: readPracticeState(row.state) };
 }
 
 /** Save the engine's next state if nobody moved the session since it was read. Returns whether it saved. */
