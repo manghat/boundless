@@ -6,7 +6,8 @@ import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
 import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
-import { currentRoute, edgeQuestion, stopStatus, type StopStatus, type UntangleState } from "@/lib/learning/untangle";
+import { currentRoute, edgeQuestion, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import type { WaitContext } from "@/components/ui/waiting-lines";
 
 export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
 
@@ -134,4 +135,34 @@ export function edgeView(state: UntangleState): EdgeView | null {
     parts,
     question: now ? { partLabel: now.part.label, question: now.question.question, options: now.question.options } : null,
   };
+}
+
+/** What the learner is waiting on after sending `event` from `state`: the line the waiting indicator says. */
+export function untangleWait(event: UntangleEvent, state: UntangleState): WaitContext | null {
+  switch (event.type) {
+    case "edge-answer":
+      return "edge";
+    case "edge-skip":
+      return "route";
+    case "confirm-route":
+    case "hunch":
+      return "teaching";
+    case "answer":
+    case "contrast-answer":
+      return "judging";
+    case "dispute":
+      return "reread";
+    case "resume": {
+      if (state.status === "finding") return "edge";
+      if (state.status === "planning") return "route";
+      if (state.status === "closed") return "moment";
+      if (state.steps.some((s) => s.dispute?.status === "asked")) return "reread";
+      const step = state.steps.at(-1);
+      if (!step) return "teaching";
+      const phase = phaseOf(step);
+      return phase === "teach" ? "teaching" : phase === "judging" || phase === "contrast-reading" ? "judging" : phase === "done" ? "moment" : null;
+    }
+    default:
+      return null;
+  }
 }

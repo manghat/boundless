@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "@/lib/learning/fixtures";
-import { computeLayout, fitLayout, layoutFrame, SETTLE_BEAT_MS, SETTLE_QUIET_MS, settleDelay, type Layout } from "./layout";
+import { computeLayout, contentBounds, fitLayout, fitViewBox, layoutFrame, SETTLE_BEAT_MS, SETTLE_QUIET_MS, settleDelay, type Layout } from "./layout";
 
 const nodes = samplePlan.map.nodes.map((n) => ({ id: n.id, role: n.role, label: n.label }));
 const edges = samplePlan.map.edges;
@@ -169,5 +169,32 @@ describe("settleDelay", () => {
 
   it("falls back to a quiet spell when the caller doesn't say", () => {
     expect(settleDelay(undefined)).toBe(SETTLE_QUIET_MS);
+  });
+});
+
+describe("framing a small map tile to its content", () => {
+  for (const [w, h] of [
+    [272, 224],
+    [272, 176],
+    [448, 448],
+    [180, 320],
+  ] as const) {
+    it(`shows every node and caption inside a ${w}×${h} box`, () => {
+      // Laid out at least 320 tall, as a filled map is, then framed to fit the box.
+      const lh = Math.max(320, h);
+      const l = fitLayout(computeLayout({ nodes, edges, width: layoutFrame(w), height: layoutFrame(lh) }), w, lh);
+      const vb = fitViewBox(contentBounds(l), w, h);
+      expect(vb.width / vb.height).toBeCloseTo(w / h, 5);
+      for (const b of boxes(l)) {
+        expect(b.x0).toBeGreaterThanOrEqual(vb.x);
+        expect(b.x1).toBeLessThanOrEqual(vb.x + vb.width);
+        expect(b.y0).toBeGreaterThanOrEqual(vb.y);
+        expect(b.y1).toBeLessThanOrEqual(vb.y + vb.height);
+      }
+    });
+  }
+
+  it("never zooms in on a sparse map", () => {
+    expect(fitViewBox({ x: 100, y: 100, width: 40, height: 40 }, 200, 100)).toEqual({ x: 20, y: 70, width: 200, height: 100 });
   });
 });

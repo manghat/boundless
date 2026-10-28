@@ -26,7 +26,7 @@ export default async function UntanglePage({ params }: Params) {
   if (row.outcomeId !== outcome.id) notFound();
 
   return (
-    <AppShell learner={learner} active={{ kind: "outcome", id: outcome.id }}>
+    <AppShell learner={learner} active={{ kind: "outcome", id: outcome.id }} focus>
       <UntangleSession
         initial={untangleView(row.state)}
         region={{ nodes: outcome.mapNodes, edges: outcome.mapEdges, progress: outcome.progress }}

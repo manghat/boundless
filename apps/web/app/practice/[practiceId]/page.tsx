@@ -24,7 +24,7 @@ export default async function DeskPracticePage({ params }: Params) {
   if (row.outcomeId) redirect(`/o/${row.outcomeId}/practice/${row.id}`);
 
   return (
-    <AppShell learner={learner} active={{ kind: "desk" }}>
+    <AppShell learner={learner} active={{ kind: "desk" }} focus>
       <PracticeSession initial={practiceView(row.state)} outcomeHref="/" backLabel="Back to your Desk" />
     </AppShell>
   );

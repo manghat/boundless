@@ -1,7 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
 import type { MapNode } from "@/lib/learning/schemas";
-import { edgeView, firstMoveCard, routeRail, untangleContinue, untangleMap } from "./view-model";
+import { edgeView, firstMoveCard, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
+
+describe("what an Untangle waits on", () => {
+  it("names the model work each move sets off", () => {
+    expect(untangleWait({ type: "confirm-route" }, context())).toBe("teaching");
+    expect(untangleWait({ type: "hunch", text: "" }, lesson())).toBe("teaching");
+    expect(untangleWait({ type: "answer", answer: "a", thinking: "", gut: null }, lesson())).toBe("judging");
+    expect(untangleWait({ type: "dispute" }, lesson())).toBe("reread");
+    expect(untangleWait({ type: "edge-skip" }, context())).toBe("route");
+  });
+
+  it("on Carry on, picks up where the state is waiting", () => {
+    expect(untangleWait({ type: "resume" }, { ...context(), status: "planning" })).toBe("route");
+    expect(untangleWait({ type: "resume" }, { ...context(), status: "finding" })).toBe("edge");
+    const teach = lesson();
+    teach.steps[1]!.hunch.answer = "a guess";
+    expect(untangleWait({ type: "resume" }, teach)).toBe("teaching");
+  });
+});
 
 const fact = (slug: string) => ({ slug, statement: `${slug} statement.`, premises: [], hunch: `${slug}?` });
 const stop = (key: string, facts = [fact(`${key}-1`)]) => ({ key, label: key, definition: "d", why: `why ${key}`, role: "core" as const, facts });
