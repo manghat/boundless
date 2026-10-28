@@ -14,7 +14,9 @@ import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
- * never grading. Bump a prompt's version when its behaviour changes.
+ * never grading. Bump a prompt's version when its behaviour changes. A bump
+ * to the Untangle's prompts needs an evaluation-harness run that doesn't
+ * regress before it merges (docs/evals/README.md).
  */
 
 const VOICE = `
