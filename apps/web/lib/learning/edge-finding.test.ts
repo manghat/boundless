@@ -1,0 +1,147 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
+const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
+const { runUntangle, startUntangle, currentStep, currentRoute, edgeQuestion, stopStatus, stepsLeft } = await import("./untangle");
+const { cleanEdgePlan, edgeForLearner, locateParts, overallConfidence } = await import("./edge-finding");
+type RouteStop = import("./schemas").RouteStop;
+type UntangleState = import("./untangle").UntangleState;
+type EdgeAnswer = import("./edge-finding").EdgeAnswer;
+
+afterEach(() => useTestTutor(null));
+
+const q = (slug: string) => ({ factSlug: slug, fact: `Fact ${slug}.`, question: `About ${slug}?`, options: ["A", "B", "C"], answer: 0 });
+const part = (key: string) => ({
+  key,
+  label: key,
+  definition: `${key} defined.`,
+  why: `${key} matters.`,
+  role: "core" as const,
+  questions: [q(`${key}-base`), q(`${key}-hard`)],
+});
+const PARTS = [part("softmax"), part("queries-keys"), part("scaling")];
+
+const STOP: RouteStop = {
+  key: "queries-keys",
+  label: "Queries & keys",
+  definition: "A query is compared with every key to score a match.",
+  why: "Where the scores come from.",
+  role: "core",
+  facts: [{ slug: "query-key-score", statement: "A score is a query dotted with a key.", premises: [], hunch: "How might a word ask a question?" }],
+};
+
+/** A mock model playing the tutor: the given parts, then a Route, a teaching, an "it" and a close. */
+function tutorWith(parts = PARTS, route: RouteStop[] = [STOP]) {
+  return structuredTutor({
+    edge: () => ({ parts }),
+    route: () => ({ stops: route }),
+    teaching: (n) => ({ resolution: "Close.", fact: `Fact ${n + 1}`, because: "Because.", steps: [], check: { question: `Question ${n + 1}?`, vocab: [] } }),
+    judgement: () => ({ verdict: "it", held: [], missing: [], creditedMove: null, misconception: null, reply: "Yes." }),
+    moment: () => ({ lean: "x", start: "y" }),
+  });
+}
+
+const finding = () => startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, { findEdge: true });
+const pick = (choice: number | null, thinking = "") => ({ type: "edge-answer" as const, choice, thinking });
+
+async function drive(state: UntangleState, events: Parameters<typeof runUntangle>[1][]) {
+  const stores = [];
+  for (const e of events) {
+    const out = await runUntangle(state, e, { tutor: untangleTutor() });
+    state = out.state;
+    stores.push(...out.stores);
+  }
+  return { state, stores };
+}
+
+describe("Edge Finding (Find your edge)", () => {
+  it("plans the parts and waits on the first question, with no Route yet", async () => {
+    const { calls } = tutorWith();
+    const { state } = await drive(finding(), [{ type: "start" }]);
+    expect(state.status).toBe("finding");
+    expect(edgeQuestion(state)?.question.question).toBe("About softmax-base?");
+    expect(calls.map((c) => c.name)).toEqual(["edge"]);
+    expect(stepsLeft(state)).toBeUndefined();
+  });
+
+  it("asks at most eight questions, then plans the Route", async () => {
+    const { calls } = tutorWith(["a", "b", "c", "d"].map(part));
+    let { state } = await drive(finding(), [{ type: "start" }]);
+    let asked = 0;
+    while (state.status === "finding" && asked < 20) {
+      ({ state } = await drive(state, [pick(0)]));
+      asked++;
+    }
+    expect(asked).toBe(8);
+    expect(state.status).toBe("context");
+    expect(calls.map((c) => c.name)).toEqual(["edge", "route"]);
+  });
+
+  it("can be skipped at any point; parts not reached stay foggy", async () => {
+    tutorWith();
+    const { state } = await drive(finding(), [{ type: "start" }, pick(0), { type: "edge-skip" }]);
+    expect(state.status).toBe("context");
+    expect(locateParts(state.edge!).map((p) => [p.key, p.confidence])).toEqual([
+      ["softmax", "sketched"],
+      ["queries-keys", "foggy"],
+      ["scaling", "foggy"],
+    ]);
+  });
+
+  it('takes "I don\'t know" as the edge in that part and moves on to the next part', async () => {
+    tutorWith();
+    const { state } = await drive(finding(), [{ type: "start" }, pick(null, "no idea")]);
+    expect(locateParts(state.edge!)[0]).toMatchObject({ key: "softmax", located: "edge", confidence: "sketched" });
+    expect(edgeQuestion(state)?.part.key).toBe("queries-keys");
+  });
+
+  it("ignores an answer that isn't one of the options", async () => {
+    tutorWith();
+    const { state } = await drive(finding(), [{ type: "start" }, pick(7)]);
+    expect(state.edge!.answers).toEqual([]);
+  });
+
+  it("says its confidence per part and overall in words", () => {
+    const parts = cleanEdgePlan(PARTS);
+    const answers: EdgeAnswer[] = [
+      { partKey: "softmax", factSlug: "edge-softmax-base", choice: 0, thinking: "" },
+      { partKey: "softmax", factSlug: "edge-softmax-hard", choice: 0, thinking: "" },
+      { partKey: "queries-keys", factSlug: "edge-queries-keys-base", choice: 0, thinking: "" },
+      { partKey: "queries-keys", factSlug: "edge-queries-keys-hard", choice: 2, thinking: "" },
+    ];
+    const located = locateParts({ parts, answers, skipped: false });
+    expect(located.map((p) => [p.located, p.confidence])).toEqual([
+      ["holds", "charted"],
+      ["edge", "charted"],
+      [null, "foggy"],
+    ]);
+    expect(overallConfidence(located)).toBe("mostly charted");
+    expect(overallConfidence(locateParts({ parts, answers: [], skipped: false }))).toBe("foggy");
+  });
+
+  it("starts the Route where Edge Finding located the edge, and writes the answers as evidence once confirmed", async () => {
+    // softmax held (both right); the edge is in queries-keys ("I don't know"). The planner leaves softmax out.
+    const { calls } = tutorWith(PARTS.slice(0, 2));
+    const before = await drive(finding(), [{ type: "start" }, pick(0), pick(0), pick(null)]);
+    expect(before.stores).toEqual([]);
+    expect(JSON.stringify(calls.find((c) => c.name === "route")!.prompt)).toContain("their edge is here");
+    const { state, stores } = await drive(before.state, [{ type: "confirm-route" }]);
+    expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
+    expect(stopStatus(state, "softmax")).toBe("found");
+    expect(currentStep(state)?.stopKey).toBe("queries-keys");
+    expect(stores[0]!.kind).toBe("join-region");
+    const evidence = stores.flatMap((s) => (s.kind === "write-evidence" ? [[s.evidence.stopKey, s.evidence.factSlug, s.evidence.verdict]] : []));
+    expect(evidence).toEqual([
+      ["softmax", "edge-softmax-base", "it"],
+      ["softmax", "edge-softmax-hard", "it"],
+      ["queries-keys", "edge-queries-keys-base", "edge"],
+    ]);
+  });
+
+  it("never shows the learner the right answer to a question still ahead", () => {
+    const edge = edgeForLearner({ parts: cleanEdgePlan(PARTS), skipped: false, answers: [{ partKey: "softmax", factSlug: "edge-softmax-base", choice: 1, thinking: "" }] });
+    expect(edge.parts![0]!.questions.map((x) => x.answer)).toEqual([0, -1]);
+  });
+});

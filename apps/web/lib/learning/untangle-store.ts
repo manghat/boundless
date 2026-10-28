@@ -1,10 +1,11 @@
 /**
  * Stores what an Untangle step produced: Route stops joining the region, Facts
- * kept, evidence per Fact, and the engine's next state. Takes the database
+ * kept, evidence per Fact, Repair Activities for repeated wrong ideas, and the
+ * engine's next state. Takes the database
  * handle (or a transaction) so the route stores one step atomically.
  */
 import { and, eq, sql } from "drizzle-orm";
-import { factEvidence, learnerFacts, untangles } from "@/lib/db/schema";
+import { factEvidence, learnerFacts, repairs, untangles } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { taughtFactKey } from "./learner-map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
@@ -16,6 +17,13 @@ export async function storeUntangleWrites(db: MapDb, learnerId: string, state: U
       await writeToLearnerMap(db, learnerId, { kind: "untangle-route", outcomeId: state.outcomeId, untangleId: state.id, stops: s.stops });
     } else if (s.kind === "keep-fact") {
       await writeToLearnerMap(db, learnerId, { kind: "untangle-step", untangleId: state.id, stopKey: s.stopKey, fact: s.fact });
+    } else if (s.kind === "open-repair") {
+      // One open repair per concept is enough.
+      const [open] = await db
+        .select({ id: repairs.id })
+        .from(repairs)
+        .where(and(eq(repairs.outcomeId, state.outcomeId), eq(repairs.nodeId, s.stopKey), eq(repairs.status, "open")));
+      if (!open) await db.insert(repairs).values({ id: newId("rep"), outcomeId: state.outcomeId, nodeId: s.stopKey, belief: s.belief, activity: s.activity });
     } else {
       const [fact] = await db
         .select({ id: learnerFacts.id })

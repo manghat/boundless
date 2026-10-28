@@ -6,8 +6,9 @@ import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
-import { currentRoute, offerAtClose, phaseOf, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
-import { routeRail, untangleMap, type RegionView } from "./view-model";
+import { currentRoute, disputable, offerAtClose, phaseOf, stopStatus, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
+import { edgeView, routeRail, untangleMap, type RegionView } from "./view-model";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
 import { joinSpoken } from "@/lib/learning/speaking";
 
@@ -61,6 +62,15 @@ export function UntangleSession({ initial, region, outcomeHref }: { initial: Unt
       <p className="eyebrow mt-4">Untangle</p>
       <h1 className="display mt-1 max-w-3xl text-display-lg">{state.outcomeLabel}</h1>
 
+      {state.status === "finding" &&
+        (() => {
+          const view = edgeView(state);
+          return view ? (
+            <EdgeFindingView view={view} busy={busy} onAnswer={(choice, thinking) => send({ type: "edge-answer", choice, thinking })} onSkip={() => send({ type: "edge-skip" })} />
+          ) : (
+            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Finding the parts of your goal…" />
+          );
+        })()}
       {state.status === "planning" && (
         <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Planning a route…" />
       )}
@@ -166,6 +176,10 @@ function ContextScreen({ state, map, busy, onConfirm }: { state: UntangleState; 
         <p id="route-head" className="eyebrow">
           Here&apos;s the route I&apos;d take
         </p>
+        {(() => {
+          const view = edgeView(state);
+          return view ? <EdgeConfidence view={view} className="mb-4" /> : null;
+        })()}
         <p className="mt-1 text-ui leading-relaxed text-ink-soft">
           The dashed nodes on the map are only a preview. Change anything before we start; nothing joins your map until you confirm.
         </p>
@@ -173,6 +187,7 @@ function ContextScreen({ state, map, busy, onConfirm }: { state: UntangleState; 
           {route.map((s, i) => {
             const off = dropped.includes(s.key);
             const held = state.held[s.key] === "demonstrated";
+            const found = !held && stopStatus(state, s.key) === "found";
             return (
               <li key={s.key} className={cn("flex items-start gap-3 py-2.5", off && "opacity-55")}>
                 <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-ink-faint/60 font-mono text-label text-ink-faint">{i + 1}</span>
@@ -180,11 +195,12 @@ function ContextScreen({ state, map, busy, onConfirm }: { state: UntangleState; 
                   <p className={cn("text-ui font-medium", off && "line-through decoration-ink-faint")}>
                     {s.label}
                     {held && <span className="ml-2 rounded-full bg-living-wash px-2 py-0.5 text-caption font-normal text-living">you hold this</span>}
+                    {found && <span className="ml-2 rounded-full bg-living-wash px-2 py-0.5 text-caption font-normal text-living">you showed this</span>}
                     {off && <span className="ml-2 text-caption font-normal text-ink-faint">off the route</span>}
                   </p>
                   <p className="text-small text-ink-soft">{s.why}</p>
                 </div>
-                {!held && (
+                {!held && !found && (
                   <button
                     type="button"
                     onClick={() => setDropped((d) => (off ? d.filter((k) => k !== s.key) : [...d, s.key]))}
@@ -217,7 +233,7 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
       <ol className="mt-3">
         {rail.map((s, i) => {
           const here = s.status === "here";
-          const done = s.status === "taught" || s.status === "held";
+          const done = s.status === "taught" || s.status === "held" || s.status === "found";
           return (
             <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.status === "off" && "opacity-45")}>
               {i < rail.length - 1 && <span aria-hidden className="absolute left-[9px] top-5 h-full w-px bg-rule" />}
@@ -232,6 +248,7 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
                   {s.label}
                   {s.status === "off" && <span className="ml-2 text-caption text-ink-faint">off the route</span>}
                   {s.status === "held" && <span className="ml-2 text-caption text-living">you hold this</span>}
+                  {s.status === "found" && <span className="ml-2 text-caption text-living">you showed this</span>}
                 </p>
                 {s.factsKept.map((f) => (
                   <p key={f} className="mt-1 text-small text-ink-soft">
@@ -344,12 +361,30 @@ function CheckView({ state, step, live, busy, send }: { state: UntangleState; st
           ) : (
             <p className="text-ui leading-relaxed">{j.reply}</p>
           )}
-          {j.verdict === "partly" && (j.held.length > 0 || j.missing.length > 0) && (
-            <p className="text-ui text-ink-soft">
-              {j.held.join(" ")} {j.missing.join(" ")}
-            </p>
+          {j.quote && (
+            <blockquote className="text-ui text-ink-soft">
+              <span className="text-ink-faint">You wrote: </span>“{j.quote}”
+            </blockquote>
+          )}
+          {j.verdict === "partly" && (
+            <dl className="grid gap-1 text-ui text-ink-soft sm:grid-cols-[auto_1fr] sm:gap-x-3">
+              <dt className="eyebrow pt-0.5">What held</dt>
+              <dd>{j.held.join(" ")}</dd>
+              <dt className="eyebrow pt-0.5">What didn&apos;t</dt>
+              <dd>{j.missing.join(" ")}</dd>
+            </dl>
           )}
           {j.creditedMove && <p className="text-small text-ink-soft">One move worth keeping: {j.creditedMove}.</p>}
+          {step.dispute?.reply && <p className="text-ui leading-relaxed">{step.dispute.reply}</p>}
+          {step.dispute?.status === "asked" && (
+            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading it again…" />
+          )}
+          {disputable(state) === state.steps.indexOf(step) && (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => send({ type: "dispute" })}>
+              I think I&apos;m right
+            </Button>
+          )}
+          {step.contrast && <ContrastView state={state} step={step} live={live} busy={busy} send={send} />}
           {step.check?.gut && <p className="font-mono text-caption text-ink-faint">gut check: {step.check.gut.replace("-", " ")}</p>}
         </div>
       )}
@@ -443,6 +478,38 @@ function ThinkingBox({ id, voice, value, onChange, onEnter: go }: { id: string; 
         </p>
       )}
       <ListeningControl voice={voice} />
+    </div>
+  );
+}
+
+/** One contrast question for a wrong idea, then the fix on the spot. */
+function ContrastView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [text, setText] = useState("");
+  const c = step.contrast!;
+  const submit = () => text.trim() && send({ type: "contrast-answer", text });
+  return (
+    <div className="mt-3 border-l-2 border-rule pl-3">
+      <p className="eyebrow">Try this one</p>
+      <p className="text-ui">{c.question}</p>
+      {c.answer === null && live ? (
+        <div className="mt-2 space-y-2">
+          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={field} />
+          <Button disabled={busy || !text.trim()} onClick={submit}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            Answer
+          </Button>
+        </div>
+      ) : (
+        c.answer && (
+          <p className="mt-1 text-ui text-ink-soft">
+            <span className="text-ink-faint">You said: </span>“{c.answer}”
+          </p>
+        )
+      )}
+      {c.answer !== null && !c.outcome && live && (
+        <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading your answer…" />
+      )}
+      {c.fix && <p className="mt-2 text-ui leading-relaxed">{c.fix}</p>}
     </div>
   );
 }

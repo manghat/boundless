@@ -471,7 +471,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.0.0";
+export const UNTANGLE_PROMPT_VERSION = "1.1.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -486,6 +486,14 @@ ${VOICE}
 function untangleSession(ctx: UntangleContext) {
   const lines = [`Goal: ${ctx.goal}`];
   if (ctx.known.length) lines.push(`Concepts already on the learner's map (reuse a key when it's the same idea): ${ctx.known.map((k) => `${k.key} "${k.label}" (${k.held})`).join("; ")}`);
+  if (ctx.edge.length) {
+    lines.push("Edge Finding (where the learner's understanding of each part ends; a starting point, never a result):");
+    for (const p of ctx.edge) {
+      const where = p.located === "holds" ? "they hold this" : p.located === "edge" ? "their edge is here" : "not located";
+      lines.push(`- ${p.label} [${p.key}]: ${where} (${p.confidence})`);
+      for (const a of p.answers) lines.push(`  Asked: ${a.question} Chose: ${a.chose}${a.right === null ? "" : a.right ? " (right)" : " (wrong)"}${a.thinking ? ` Thinking: ${a.thinking}` : ""}`);
+    }
+  }
   if (ctx.route.length) {
     lines.push("Route:");
     ctx.route.forEach((s, i) => lines.push(`${i + 1}. ${s.label} [${s.key}] (${s.status}): ${s.why} Facts: ${s.facts.join(" | ")}`));
@@ -519,7 +527,15 @@ function untangleCurrent(ctx: UntangleContext) {
 export function untanglePlanPrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Plan the Route: the shortest path of concept stops from what this learner needs first to the goal. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Keep it short: 2-4 stops is usual.
+Plan the Route: the shortest path of concept stops from what this learner needs first to the goal. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Keep it short: 2-4 stops is usual. When Edge Finding located the learner's edge, start the Route there: leave out parts they hold, reuse a part's key for its stop, and start with the part where their edge is.
+
+${untangleSession(ctx)}`;
+}
+
+export function untangleEdgePrompt(ctx: UntangleContext) {
+  return `${UNTANGLE_GUIDANCE}
+
+Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact: 3-4 short options whose wrong ones are the likeliest wrong ideas, and the index of the right one. The learner can always answer "I don't know" instead. This is mapping, not a test: plain, concrete, never a trick.
 
 ${untangleSession(ctx)}`;
 }
@@ -537,13 +553,43 @@ ${untangleCurrent(ctx)}`;
 export function untangleJudgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
+Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (always split what held from what didn't, at least one sentence each); "notquite" when it doesn't. Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
+Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
 
 Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
 
 ${untangleSession(ctx)}
 
 ${untangleCurrent(ctx)}`;
+}
+
+export function untangleContrastPrompt(ctx: UntangleContext) {
+  const c = ctx.current?.contrast;
+  return `${UNTANGLE_GUIDANCE}
+
+The learner's answer showed a wrong idea, so you asked one contrast question. Read their answer to it: did the wrong idea give way? Then give the fix on the spot, building on what they just said.
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}
+The wrong idea: ${c?.wrongIdea ?? "(none)"}
+Contrast question: ${c?.question ?? "(none)"}
+Their answer to it: ${c?.answer ?? "(none)"}`;
+}
+
+export function untangleRereadPrompt(ctx: UntangleContext) {
+  const d = ctx.disputed;
+  return `${UNTANGLE_GUIDANCE}
+
+The learner thinks their answer was right. Re-read it fresh and call it again. Keep your call if it stands, and say plainly why; change it only if you misread what they wrote. Their saying so is never a reason by itself.
+
+${untangleSession(ctx)}
+
+Fact: ${d?.fact ?? ""}
+Check: ${d?.question ?? ""}
+Their answer: ${d?.answer ?? ""}
+Their thinking out loud: ${d?.thinking ?? "(none)"}
+Your first call: ${d?.verdict ?? ""}. Held: ${d?.held.join(" ") || "(nothing)"} Missing: ${d?.missing.join(" ") || "(nothing)"} You said: ${d?.reply ?? ""}`;
 }
 
 export function untangleMomentPrompt(ctx: UntangleContext) {

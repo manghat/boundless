@@ -73,6 +73,7 @@ import { addCoverage } from "./map";
 import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
 import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
+import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { loadMapView, storeMapView } from "./map-view-store";
 import type { MapView } from "./schemas";
@@ -791,6 +792,12 @@ export async function saveMapView(learnerId: string, view: MapView): Promise<Map
   return storeMapView(db, learnerId, view);
 }
 
+/** The learner's Same idea / Not the same on a Stack, or undoing a merge (unsure). Their word overrides the model's. */
+export async function settleSameIdea(learnerId: string, input: LearnerSameIdea): Promise<void> {
+  const write = await judgeSameIdea(db, learnerId, input);
+  if (!write) throw new LearningError("Those ideas aren't on your map any more.", 404);
+}
+
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
 export async function listHeldConcepts(learnerId: string): Promise<HeldConcept[]> {
   return heldConcepts(await loadLearnerMapView(db, learnerId));
@@ -844,7 +851,7 @@ export async function getOutcomeUntangle(learnerId: string, outcomeId: string): 
 }
 
 /** A fresh Untangle for the outcome, knowing what the learner already holds. Admission is the caller's. */
-export async function createUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow> {
+export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean } = {}): Promise<UntangleRow> {
   const outcome = await getOutcome(learnerId, outcomeId);
   const view = await loadLearnerMapView(db, learnerId);
   const keyOf = new Map(view.concepts.map((c) => [c.id, c.key]));
@@ -854,7 +861,7 @@ export async function createUntangle(learnerId: string, outcomeId: string): Prom
     if (key) held[key] = p.state;
   }
   const known = [...view.concepts].reverse().slice(0, KNOWN_CONCEPTS).map((c) => ({ key: c.key, label: c.label }));
-  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known });
+  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known }, opts);
   const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
   await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);
   return row!;

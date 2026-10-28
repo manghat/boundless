@@ -1,10 +1,11 @@
 "use client";
-/** A tapped concept on the whole map: its state, the outcomes it stands in, its height, its Facts and the reasoning through them. */
+/** A tapped concept on the whole map: its state, the outcomes it stands in, its height, any Stack or merge, its Facts and the reasoning through them. */
 import { X } from "lucide-react";
 import type { ConceptReasoning, WholeMap, WholeMapConcept } from "@/lib/learning/learner-map-read";
 import { STATE_COPY } from "@/components/map/visual-language";
 import { depthCopy } from "./hues";
 import { ChainLine } from "./reasoning";
+import { SameIdeaOffers } from "./same-idea-card";
 
 const SHOWN = 4;
 
@@ -59,6 +60,7 @@ export function ConceptCard({
         ))}
       </ul>
       <p className="mt-2 text-small text-ink-soft">{depthCopy(concept.depth)}</p>
+      <SameIdeaOffers label={concept.label} state={concept.state} offers={whole.sameIdea[concept.id] ?? []} onSelect={onSelect} />
 
       <div className="mt-4 border-t border-rule-soft pt-3">
         <p className="eyebrow">Facts under it</p>
