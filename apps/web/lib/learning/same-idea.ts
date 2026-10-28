@@ -103,6 +103,13 @@ export function sameIdeaCandidates(
  */
 export type StackPair = { aId: string; bId: string; verdict: Exclude<SameIdeaVerdict, "different"> };
 
+/** Pairs whose latest word from the learner is Not the same (judgements oldest first): practice tells them apart. */
+export function notSamePairs(judgements: readonly SameIdeaJudgement[]): { aId: string; bId: string }[] {
+  const latest = new Map<string, SameIdeaJudgement>();
+  for (const j of judgements) if (j.by === "learner") latest.set(pairKey(j.aId, j.bId), j);
+  return [...latest.values()].filter((j) => j.verdict === "different").map(({ aId, bId }) => ({ aId, bId }));
+}
+
 export function stackPairs(state: { aliases: readonly ConceptAlias[]; judgements: readonly SameIdeaJudgement[] }): StackPair[] {
   const aliases = new Map(state.aliases.map((a) => [a.aliasId, a.canonicalId]));
   const latest = { model: new Map<string, SameIdeaJudgement>(), learner: new Map<string, SameIdeaJudgement>() };

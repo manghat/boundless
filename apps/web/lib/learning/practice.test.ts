@@ -155,6 +155,64 @@ describe("Practice Session", () => {
   });
 });
 
+describe("Modes and steering", () => {
+  const tellApart = (id: string): PracticeFact => ({ ...fact(id), mode: "discrimination", contrast: { label: "Sigmoid", definition: "Squashes one score into (0, 1)." } });
+  const chain = (id: string): PracticeFact => ({
+    ...fact(id),
+    mode: "composition",
+    with: [{ id: "f_scores", conceptKey: "queries-keys", conceptLabel: "Queries & keys", statement: "A score is a query dotted with a key.", recent: false }],
+  });
+  const promptOf = (calls: { name: string; prompt: unknown }[], n: number) => JSON.stringify(calls.filter((c) => c.name === "problem")[n]?.prompt).replaceAll("\\n", "\n");
+
+  it("sets each Fact in the mode the map chose: a tell-apart problem sees the concept beside it", async () => {
+    const { calls } = scripted();
+    const { state } = await drive(fresh([tellApart("f1")]), [{ type: "start" }]);
+    expect(currentItem(state)).toMatchObject({ mode: "discrimination", factIds: ["f1"] });
+    expect(promptOf(calls, 0)).toContain("Mode: tell apart");
+    expect(promptOf(calls, 0)).toContain("Tell it apart from: Sigmoid (Squashes one score into (0, 1).)");
+  });
+
+  it("chains a Fact with the Facts its reasoning joins, and writes evidence for every one of them", async () => {
+    const { calls } = scripted([judged("it")]);
+    const { state, stores } = await drive(fresh([chain("f1")]), [{ type: "start" }, answer()]);
+    expect(promptOf(calls, 0)).toContain("Mode: chain");
+    expect(promptOf(calls, 0)).toContain("A score is a query dotted with a key.");
+    expect(stores.map((s) => [s.evidence.factId, s.evidence.mode])).toEqual([
+      ["f1", "composition"],
+      ["f_scores", "composition"],
+    ]);
+    expect(practiceView(state).items[0]?.wrote).toHaveLength(2);
+  });
+
+  it("steers the next problem a step harder after a clean answer, and gentler after a miss", async () => {
+    const { calls } = scripted([judged("it"), judged("notquite")]);
+    await drive(fresh([fact("f1"), fact("f2"), fact("f3")]), [{ type: "start" }, answer(), answer()]);
+    expect(promptOf(calls, 1)).toMatch(/Steer: .*a step harder/);
+    expect(promptOf(calls, 2)).toMatch(/Steer: .*gentler/);
+  });
+
+  it("holds the difficulty band near 85% success: one miss outweighs several clean answers", async () => {
+    scripted([judged("it"), judged("it"), judged("it"), judged("notquite")]);
+    const { state } = await drive(fresh([fact("f1"), fact("f2"), fact("f3"), fact("f4"), fact("f5")]), [{ type: "start" }, answer(), answer(), answer()]);
+    const climbed = state.band!;
+    const { state: after } = await drive(state, [answer()]);
+    expect(climbed).toBeGreaterThan(fresh().band!);
+    expect(after.band!).toBeLessThan(fresh().band!);
+  });
+
+  it("drops the next problem back a mode after a miss", async () => {
+    scripted([judged("notquite")]);
+    const { state } = await drive(fresh([tellApart("f1"), chain("f2")]), [{ type: "start" }, answer()]);
+    expect(currentItem(state)).toMatchObject({ factIds: ["f2"], mode: "recall" });
+  });
+
+  it("never shows the difficulty band to the learner", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [{ type: "start" }, answer()]);
+    expect(JSON.stringify(practiceView(state))).not.toMatch(/band|harder|gentler/);
+  });
+});
+
 describe("Choosing the Facts", () => {
   const now = new Date("2026-10-28T12:00:00Z");
   const metAt = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * 3_600_000).toISOString();

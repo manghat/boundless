@@ -49,6 +49,24 @@ describe("The Practice Session stack", () => {
     expect(html).not.toContain("A score is a query dotted with a key.");
   });
 
+  it("keeps a rail of modes in view, with the live problem's mode current", () => {
+    const html = render(midway());
+    const rail = html.slice(html.indexOf('aria-label="Modes"'), html.indexOf("</ol>", html.indexOf('aria-label="Modes"')));
+    expect(rail).toContain("Recall");
+    expect(rail).toContain("Tell apart");
+    expect(rail).toContain("Chain");
+    expect(rail).toMatch(/aria-current="step"[^>]*>[^]*?Recall/);
+  });
+
+  it("keeps a map in view that lights each concept as it is met, unnamed until then", () => {
+    const html = render(midway());
+    const map = html.slice(html.indexOf('aria-label="Concepts met"'), html.indexOf("</ul>", html.indexOf('aria-label="Concepts met"')));
+    expect(map).toContain("Softmax");
+    expect(map).toContain('data-lit="held"');
+    expect(map).toContain('data-lit="dark"');
+    expect(map).not.toContain("Queries");
+  });
+
   it("shows the hints taken so far and the next rung, a recent Fact's gap note, and a quiet link to what an answer wrote", () => {
     const html = render(midway());
     expect(html).toContain("First nudge");

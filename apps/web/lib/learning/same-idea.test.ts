@@ -10,6 +10,7 @@ import {
   plannerHeldConcepts,
   sameIdeaCandidates,
   stackPairs,
+  notSamePairs,
   type IdentityConcept,
 } from "./same-idea";
 import type { SameIdeaJudgement } from "./learner-map";
@@ -96,6 +97,18 @@ describe("stackPairs: possible matches the learner may settle", () => {
       { aId: "c5", bId: "c6", verdict: "unsure", by: "learner", at },
     ];
     expect(stackPairs({ judgements, aliases: [{ aliasId: "c1", canonicalId: "c9" }] })).toEqual([{ aId: "c5", bId: "c6", verdict: "unsure" }]);
+  });
+});
+
+describe("notSamePairs: pairs the learner said are Not the same", () => {
+  it("keeps the learner's latest word, never the model's", () => {
+    const judgements: SameIdeaJudgement[] = [
+      { aId: "c1", bId: "c2", verdict: "different", by: "learner", at },
+      { aId: "c3", bId: "c4", verdict: "different", by: "model", at },
+      { aId: "c5", bId: "c6", verdict: "different", by: "learner", at },
+      { aId: "c6", bId: "c5", verdict: "unsure", by: "learner", at },
+    ];
+    expect(notSamePairs(judgements)).toEqual([{ aId: "c1", bId: "c2" }]);
   });
 });
 

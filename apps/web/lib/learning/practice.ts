@@ -27,8 +27,30 @@ const RECENT_ITEMS = 3;
 export type Rung = 0 | 1 | 2 | 3;
 export type PracticeMode = "recall" | "discrimination" | "composition";
 
-/** A met Fact picked for this session. Only the server sees it until the problem's verdict. */
-export type PracticeFact = { id: string; conceptKey: string; conceptLabel: string; statement: string; recent: boolean };
+type MetFact = { id: string; conceptKey: string; conceptLabel: string; statement: string; recent: boolean };
+
+/**
+ * A met Fact picked for this session, with the mode the learner map chose for
+ * it (`practiceModes`; recall when absent). Only the server sees it until the
+ * problem's verdict.
+ */
+export type PracticeFact = MetFact & {
+  mode?: PracticeMode;
+  /** The concept a tell-apart problem sets it beside. */
+  contrast?: { label: string; definition: string | null } | null;
+  /** The met Facts a chain problem joins it with; each gets evidence too. */
+  with?: MetFact[];
+};
+
+/**
+ * The hidden difficulty band: an internal dial that holds the learner near
+ * 85% success, never shown. A clean answer nudges it up; a miss drops it
+ * further, so it settles where about one in seven misses.
+ */
+export const TARGET_SUCCESS = 0.85;
+export const START_BAND = 3;
+const BAND = { min: 1, max: 5, up: 0.3 } as const;
+const BAND_DOWN = (BAND.up * TARGET_SUCCESS) / (1 - TARGET_SUCCESS);
 
 export type PracticeAnswer = { answer: string; thinking: string; gut: Gut | null; dontKnow: boolean };
 export type PracticeJudgement = Omit<Judgement, "verdict"> & { verdict: Verdict };
@@ -57,6 +79,8 @@ export type PracticeState = {
   moment: TeachableMoment | null;
   /** Set when the session's ceiling stopped it between steps; any event clears it. */
   stoppedFor: "ceiling" | null;
+  /** The hidden difficulty band (START_BAND when absent). Server-side only. */
+  band?: number;
 };
 
 export type PracticeEvent =
@@ -90,6 +114,11 @@ export type PracticeContext = {
   current: {
     mode: PracticeMode;
     targets: { concept: string; statement: string }[];
+    /** A tell-apart problem's concept beside the target. */
+    contrast: { concept: string; definition: string | null } | null;
+    /** The hidden band, in words, and how the last answer steers this problem. */
+    difficulty: string;
+    steer: string | null;
     problem: PracticeProblem | null;
     rung: Rung;
     answer: PracticeAnswer | null;
@@ -107,7 +136,7 @@ export type PracticeTutor = {
 };
 
 export function startPractice(input: Pick<PracticeState, "id" | "outcomeId" | "outcomeLabel" | "facts">): PracticeState {
-  return { ...input, status: "open", items: [], moment: null, stoppedFor: null };
+  return { ...input, status: "open", items: [], moment: null, stoppedFor: null, band: START_BAND };
 }
 
 export function phaseOf(item: PracticeItem): ItemPhase {
@@ -150,10 +179,32 @@ export function pickFacts(eligible: EligibleFact[], evidence: { factId: string }
   return picks.map(({ metAt: _, ...f }, i) => ({ ...f, recent: recent(picks[i]!) }));
 }
 
+const missed = (item: PracticeItem | undefined) => item?.judgement?.verdict === "notquite" || item?.judgement?.verdict === "edge";
+const clean = (item: PracticeItem) => item.judgement?.verdict === "it" && item.rung === 0;
+
+/** The band after an answer: up a little on a clean one, down further on a miss, halfway on a partial. */
+export function steerBand(band: number, item: PracticeItem): number {
+  const step = clean(item) ? BAND.up : missed(item) ? -BAND_DOWN : -BAND_DOWN / 2;
+  return Math.min(BAND.max, Math.max(BAND.min, band + step));
+}
+
+/**
+ * The mode a Fact is set in now: the one the map chose, dropped back a mode
+ * when the answer just before missed (a chain falls to telling apart if it
+ * can, else recall).
+ */
+function modeNow(fact: PracticeFact, previous: PracticeItem | undefined): PracticeMode {
+  const planned = fact.mode ?? "recall";
+  if (!missed(previous) || planned === "recall") return planned;
+  return planned === "composition" && fact.contrast ? "discrimination" : "recall";
+}
+
 function openNext(state: PracticeState): PracticeState {
   const next = state.facts[state.items.length];
   if (!next) return state;
-  const item: PracticeItem = { factIds: [next.id], mode: "recall", problem: null, rung: 0, answer: null, judgement: null };
+  const mode = modeNow(next, state.items.at(-1));
+  const factIds = mode === "composition" ? [next.id, ...(next.with ?? []).map((f) => f.id)] : [next.id];
+  const item: PracticeItem = { factIds, mode, problem: null, rung: 0, answer: null, judgement: null };
   return { ...state, items: [...state.items, item] };
 }
 
@@ -163,7 +214,12 @@ function withCurrent(state: PracticeState, patch: Partial<PracticeItem>): Practi
   return { ...state, items };
 }
 
-const factsOf = (state: PracticeState, item: PracticeItem) => item.factIds.flatMap((id) => state.facts.filter((f) => f.id === id));
+/** The item's target Facts: the Fact it was set for, then any it chains with. */
+const factsOf = (state: PracticeState, item: PracticeItem): MetFact[] => {
+  const all = new Map<string, MetFact>();
+  for (const f of state.facts) for (const g of [f, ...(f.with ?? [])]) if (!all.has(g.id)) all.set(g.id, g);
+  return item.factIds.flatMap((id) => all.get(id) ?? []);
+};
 
 function evidenceOf(state: PracticeState, item: PracticeItem): PracticeEvidence[] {
   if (!item.judgement) return [];
@@ -184,8 +240,9 @@ function evidenceOf(state: PracticeState, item: PracticeItem): PracticeEvidence[
 
 function judgedItem(state: PracticeState, judgement: PracticeJudgement) {
   const judged = withCurrent(state, { judgement });
-  const stores = evidenceOf(judged, judged.items.at(-1)!).map((evidence): PracticeStore => ({ kind: "write-evidence", evidence }));
-  return { state: openNext(judged), stores };
+  const item = judged.items.at(-1)!;
+  const stores = evidenceOf(judged, item).map((evidence): PracticeStore => ({ kind: "write-evidence", evidence }));
+  return { state: openNext({ ...judged, band: steerBand(judged.band ?? START_BAND, item) }), stores };
 }
 
 const unchanged = (state: PracticeState) => ({ state, stores: [] as PracticeStore[] });
@@ -231,6 +288,29 @@ export function pendingWork(state: PracticeState): PracticeWork | null {
   return null;
 }
 
+function contrastOf(state: PracticeState, item: PracticeItem): NonNullable<PracticeContext["current"]>["contrast"] {
+  if (item.mode !== "discrimination") return null;
+  const c = state.facts.find((f) => f.id === item.factIds[0])?.contrast;
+  return c ? { concept: c.label, definition: c.definition } : null;
+}
+
+/** The hidden band in words for the model. Never shown to the learner. */
+function difficultyWords(band: number): string {
+  if (band < 1.75) return "gentle: one step, in a setting close to familiar";
+  if (band < 2.5) return "easy-going: one or two steps";
+  if (band < 3.5) return "middling: two steps, in a fresh setting";
+  if (band < 4.25) return "demanding: a few steps, in an unfamiliar setting";
+  return "stretching: several steps, an unfamiliar setting, a tempting wrong turn";
+}
+
+/** How the answer just before steers this problem. */
+function steerWords(previous: PracticeItem | undefined): string | null {
+  if (!previous?.judgement) return null;
+  if (clean(previous)) return "the last answer came cleanly, so make this one a step harder.";
+  if (missed(previous)) return "the last answer missed, so make this one gentler and come at it from a different side.";
+  return "the last answer half-landed, so keep this one about as hard and aim at the part that slipped.";
+}
+
 export function practiceContext(state: PracticeState): PracticeContext {
   const item = state.items.at(-1);
   const answered = state.items.filter((i) => i.judgement && i.problem && i.answer);
@@ -241,6 +321,9 @@ export function practiceContext(state: PracticeState): PracticeContext {
         ? {
             mode: item.mode,
             targets: factsOf(state, item).map((f) => ({ concept: f.conceptLabel, statement: f.statement })),
+            contrast: contrastOf(state, item),
+            difficulty: difficultyWords(state.band ?? START_BAND),
+            steer: steerWords(state.items.at(-2)),
             problem: item.problem,
             rung: item.rung,
             answer: item.answer,
@@ -332,7 +415,26 @@ export type PracticeView = {
   items: PracticeItemView[];
   moment: TeachableMoment | null;
   stoppedFor: PracticeState["stoppedFor"];
+  /** The mode rail: one mode per problem, as set or (ahead) as planned. */
+  modes: PracticeMode[];
+  /** The lighting map: one node per concept in the session, unnamed until a problem on it has its verdict. */
+  map: { label: string | null; lit: "dark" | "met" | "held" }[];
 };
+
+/** Each concept the session touches lights once a problem on it has a verdict: held when one landed, met otherwise. */
+function lightingMap(state: PracticeState): PracticeView["map"] {
+  const nodes = new Map<string, { label: string | null; lit: "dark" | "met" | "held" }>();
+  for (const f of state.facts) for (const g of [f, ...(f.with ?? [])]) if (!nodes.has(g.conceptKey)) nodes.set(g.conceptKey, { label: null, lit: "dark" });
+  for (const item of state.items) {
+    if (!item.judgement) continue;
+    for (const f of factsOf(state, item)) {
+      const node = nodes.get(f.conceptKey)!;
+      node.label = f.conceptLabel;
+      if (node.lit !== "held") node.lit = item.judgement.verdict === "it" ? "held" : "met";
+    }
+  }
+  return [...nodes.values()];
+}
 
 /**
  * The state as the page may see it: no Fact or concept named before its
@@ -348,6 +450,8 @@ export function practiceView(state: PracticeState): PracticeView {
     total: state.facts.length,
     moment: state.moment,
     stoppedFor: state.stoppedFor,
+    modes: state.facts.map((f, i) => state.items[i]?.mode ?? f.mode ?? "recall"),
+    map: lightingMap(state),
     items: state.items.map((item) => {
       const facts = factsOf(state, item);
       const judged = !!item.judgement;

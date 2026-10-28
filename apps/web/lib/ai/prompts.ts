@@ -10,7 +10,7 @@ import type {
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
 import type { UntangleContext } from "@/lib/learning/untangle";
-import type { PracticeContext } from "@/lib/learning/practice";
+import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
@@ -605,11 +605,20 @@ ${untangleSession(ctx)}`;
 // alone (see `practiceContext`).
 // ---------------------------------------------------------------------------
 
-export const PRACTICE_PROMPT_VERSION = "1.0.0";
+export const PRACTICE_PROMPT_VERSION = "1.1.0";
+
+const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
+  recall: "recall",
+  discrimination: "tell apart",
+  composition: "chain",
+};
 
 const PRACTICE_GUIDANCE = `
-You are running a short practice session for one learner. Each problem brings back one Fact they have already met, in a setting unlike the one they learned it in, so it has to come to mind on its own.
-- A recall problem asks the learner to use or explain the Fact in a fresh, concrete situation, answered in a sentence or two. It never names the Fact, its concept, or the answer.
+You are running a short practice session for one learner. Each problem brings back a Fact they have already met, in a setting unlike the one they learned it in, so it has to come to mind on its own. No problem ever names the Fact, its concept, or the answer.
+- recall: the learner uses or explains the Fact in a fresh, concrete situation, answered in a sentence or two.
+- tell apart: a situation where the target Fact and the concept beside it could both seem to fit; the learner has to say which applies and why the other doesn't.
+- chain: a situation that needs all the target Facts together, one leading to the next; the learner has to put them in a working order.
+- Pitch each problem at the difficulty given, and follow the steer from the last answer. The difficulty is internal: never mention it, a level or a score.
 - The hint ladder has three rungs: a nudge, a narrower nudge, then a worked step that walks the reasoning. Hints are help, never a penalty.
 - Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
 - Quote the learner's own words back when it helps.
@@ -632,7 +641,12 @@ function practiceSession(ctx: PracticeContext) {
 function practiceCurrent(ctx: PracticeContext) {
   const c = ctx.current;
   if (!c) return "";
-  const lines = [`Mode: ${c.mode}`, ...c.targets.map((t) => `Target Fact (${t.concept}): ${t.statement}`)];
+  const lines = [`Mode: ${PRACTICE_MODE_WORDS[c.mode]}`, ...c.targets.map((t) => `Target Fact (${t.concept}): ${t.statement}`)];
+  if (c.contrast) lines.push(`Tell it apart from: ${c.contrast.concept}${c.contrast.definition ? ` (${c.contrast.definition})` : ""}`);
+  if (!c.answer) {
+    lines.push(`Difficulty (never mention it): ${c.difficulty}`);
+    if (c.steer) lines.push(`Steer: ${c.steer}`);
+  }
   if (c.problem) lines.push(`Problem set: ${c.problem.question}`, `Hints the learner asked for: ${c.rung} of 3${c.rung ? ` (${c.problem.hints.slice(0, c.rung).join(" | ")})` : ""}`);
   if (c.answer) lines.push(`Their answer: ${c.answer.answer}`, `Their thinking out loud: ${c.answer.thinking || "(none)"}`, `Their gut check: ${c.answer.gut ?? "(not given)"}`);
   return lines.join("\n");

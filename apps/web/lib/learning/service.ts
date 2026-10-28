@@ -88,7 +88,7 @@ import { offerAtClose, startUntangle, type DraftField, type UntangleState, type 
 import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { pickFacts, startPractice, type PracticeState, type PracticeStore } from "./practice";
 import { loadPracticeCandidates, savePracticeState, storePracticeWrites } from "./practice-store";
-import { practiceEligible } from "./learner-map-read";
+import { practiceEligible, practiceModes } from "./learner-map-read";
 
 export type UntangleRow = typeof untangles.$inferSelect;
 export type PracticeRow = typeof practiceSessions.$inferSelect;
@@ -951,9 +951,24 @@ export async function getOpenPractice(learnerId: string, outcomeId: string): Pro
  */
 export async function createPractice(learnerId: string, outcomeId: string, conceptKeys: string[]): Promise<PracticeRow> {
   const [outcome, candidates, view] = await Promise.all([getOutcome(learnerId, outcomeId), loadPracticeCandidates(db, learnerId), loadLearnerMapView(db, learnerId)]);
+  const now = new Date();
   const eligible = practiceEligible(outcome.region, conceptKeys, candidates.facts, candidates.marks, view.aliasOf);
-  const facts = pickFacts(eligible, candidates.evidence, new Date());
-  if (!facts.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
+  const picked = pickFacts(eligible, candidates.evidence, now);
+  if (!picked.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
+  // The learner map chooses each Fact's mode: recall → tell apart → chain.
+  const met = new Map(practiceEligible(outcome.region, [], candidates.facts, candidates.marks, view.aliasOf).map((f) => [f.id, f]));
+  const canonical = (id: string) => view.aliasOf?.[id] ?? id;
+  const pairs = (ps: { aId: string; bId: string }[]) => ps.map((p) => ({ aId: canonical(p.aId), bId: canonical(p.bId) }));
+  const plans = practiceModes(
+    picked.map((f) => ({ id: f.id, conceptId: outcome.region.conceptIds[f.conceptKey] ?? f.conceptKey })),
+    { concepts: view.concepts, edges: view.edges, stacks: pairs(view.stacks ?? []), notSame: pairs(candidates.notSame), chains: candidates.chains, metFactIds: [...met.keys()], evidence: candidates.evidence },
+  );
+  const facts = picked.map((f) => {
+    const plan = plans[f.id]!;
+    const contrast = plan.contrast && { label: plan.contrast.label, definition: plan.contrast.definition };
+    const withFacts = pickFacts(plan.withFactIds.flatMap((id) => met.get(id) ?? []), [], now, plan.withFactIds.length);
+    return { ...f, mode: plan.mode, contrast, with: withFacts };
+  });
   const state = startPractice({ id: newId("prc"), outcomeId, outcomeLabel: outcome.label, facts });
   const [row] = await db.insert(practiceSessions).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
   await recordEvent(learnerId, "PracticeStarted", { practiceId: state.id, conceptKeys, factIds: facts.map((f) => f.id) }, outcomeId);
