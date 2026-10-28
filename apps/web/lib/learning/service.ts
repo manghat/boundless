@@ -9,6 +9,7 @@ import {
   followUps,
   gapFinds,
   learnerConcepts,
+  learnerFacts,
   learningEvents,
   outcomes,
   repairs,
@@ -61,15 +62,7 @@ import type {
 import { canFind, gapTargetHash, savedCandidates, type FindStore } from "./finder";
 import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
-import {
-  deskFollowUps,
-  followUpsToRevive,
-  followUpsToSchedule,
-  laterDueAt,
-  newlyDemonstrated,
-  nextRound,
-  type FollowUpResult,
-} from "./follow-ups";
+import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups";
 import { addCoverage } from "./map";
 import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
@@ -88,7 +81,8 @@ import { offerAtClose, startUntangle, type DraftField, type UntangleState, type 
 import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { pickFacts, startPractice, type PracticeState, type PracticeStore } from "./practice";
 import { loadPracticeCandidates, savePracticeState, storePracticeWrites } from "./practice-store";
-import { practiceEligible } from "./learner-map-read";
+import { practiceEligible, worthRevisiting, type RevisitGroup } from "./learner-map-read";
+import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
 
 export type UntangleRow = typeof untangles.$inferSelect;
 export type PracticeRow = typeof practiceSessions.$inferSelect;
@@ -946,17 +940,27 @@ export async function getOpenPractice(learnerId: string, outcomeId: string): Pro
 
 /**
  * A fresh Practice Session on the concepts the learner chose (all the
- * region's when none): Broadly picks about six met Facts. 400 when nothing
- * there has been met. Admission is the caller's.
+ * region's when none): Broadly picks about six met Facts. With `due`, only
+ * the region's Facts that are due ("Worth revisiting"); a Fact with a due date
+ * counts as met. 400 when nothing there has been met. Admission is the caller's.
  */
-export async function createPractice(learnerId: string, outcomeId: string, conceptKeys: string[]): Promise<PracticeRow> {
-  const [outcome, candidates, view] = await Promise.all([getOutcome(learnerId, outcomeId), loadPracticeCandidates(db, learnerId), loadLearnerMapView(db, learnerId)]);
-  const eligible = practiceEligible(outcome.region, conceptKeys, candidates.facts, candidates.marks, view.aliasOf);
-  const facts = pickFacts(eligible, candidates.evidence, new Date());
+export async function createPractice(learnerId: string, outcomeId: string, conceptKeys: string[], opts: { due?: boolean } = {}): Promise<PracticeRow> {
+  const now = new Date();
+  const [outcome, candidates, view, dated] = await Promise.all([
+    getOutcome(learnerId, outcomeId),
+    loadPracticeCandidates(db, learnerId),
+    loadLearnerMapView(db, learnerId),
+    loadDueDates(db, learnerId),
+  ]);
+  const datedIds = new Set(dated.map((d) => d.factId));
+  const alsoMet = Object.fromEntries(candidates.facts.filter((f) => datedIds.has(f.id)).map((f) => [f.id, new Date(f.createdAt).toISOString()]));
+  const dueNow = new Set(dated.filter((d) => new Date(d.dueAt) <= now).map((d) => d.factId));
+  const eligible = practiceEligible(outcome.region, conceptKeys, candidates.facts, candidates.marks, view.aliasOf, alsoMet).filter((f) => !opts.due || dueNow.has(f.id));
+  const facts = pickFacts(eligible, candidates.evidence, now);
   if (!facts.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
   const state = startPractice({ id: newId("prc"), outcomeId, outcomeLabel: outcome.label, facts });
   const [row] = await db.insert(practiceSessions).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
-  await recordEvent(learnerId, "PracticeStarted", { practiceId: state.id, conceptKeys, factIds: facts.map((f) => f.id) }, outcomeId);
+  await recordEvent(learnerId, "PracticeStarted", { practiceId: state.id, conceptKeys, due: Boolean(opts.due), factIds: facts.map((f) => f.id) }, outcomeId);
   return row!;
 }
 
@@ -964,6 +968,9 @@ export async function createPractice(learnerId: string, outcomeId: string, conce
 export async function savePractice(learnerId: string, row: Pick<PracticeRow, "id" | "rev">, next: PracticeState, stores: PracticeStore[]) {
   await db.transaction(async (tx) => {
     await storePracticeWrites(tx, learnerId, next, stores);
+    // Each answer moves its Fact's due date, and may mark its concept Held Up.
+    const at = new Date().toISOString();
+    await storeDueAfterPractice(tx, learnerId, next.id, stores.map(({ evidence: e }) => ({ factId: e.factId, cameToMindUnprompted: e.cameToMindUnprompted, recent: e.recent, at })));
     if (!(await savePracticeState(tx, learnerId, row, next))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
   });
 }
@@ -1040,45 +1047,6 @@ export async function settleRepairs(
 // Follow-up Challenges
 // ---------------------------------------------------------------------------
 
-async function scheduleFollowUps(learnerId: string, outcomeId: string, nodeIds: string[], round: number, from: Date) {
-  if (!nodeIds.length) return [];
-  const existing = await db
-    .select({ nodeId: followUps.nodeId, round: followUps.round })
-    .from(followUps)
-    .where(and(eq(followUps.outcomeId, outcomeId), inArray(followUps.nodeId, nodeIds)));
-  const slots = followUpsToSchedule(nodeIds, round, existing, from);
-  if (!slots.length) return [];
-  // The unique (outcome, node, round) index settles any race between two accepts.
-  const rows = await db
-    .insert(followUps)
-    .values(slots.map((f) => ({ id: newId("fup"), learnerId, outcomeId, ...f })))
-    .onConflictDoNothing()
-    .returning({ id: followUps.id, nodeId: followUps.nodeId, round: followUps.round, dueAt: followUps.dueAt });
-  for (const r of rows) {
-    await recordEvent(learnerId, "FollowUpScheduled", { followUpId: r.id, nodeId: r.nodeId, round: r.round, dueAt: r.dueAt.toISOString() }, outcomeId);
-  }
-  return rows.map((r) => r.id);
-}
-
-/** A re-opened node shown again picks its round back up, with a fresh situation. */
-async function reviveFollowUps(learnerId: string, outcomeId: string, nodeIds: string[], from: Date) {
-  if (!nodeIds.length) return [];
-  const existing = await db.query.followUps.findMany({ where: and(eq(followUps.outcomeId, outcomeId), inArray(followUps.nodeId, nodeIds)) });
-  const revived: string[] = [];
-  for (const f of followUpsToRevive(nodeIds, existing)) {
-    const dueAt = laterDueAt(f.round, from);
-    const [row] = await db
-      .update(followUps)
-      .set({ status: "scheduled", dueAt, challenge: null, evidenceId: null, completedAt: null })
-      .where(and(eq(followUps.id, f.id), eq(followUps.status, "reopened")))
-      .returning({ id: followUps.id });
-    if (!row) continue;
-    revived.push(row.id);
-    await recordEvent(learnerId, "FollowUpScheduled", { followUpId: f.id, nodeId: f.nodeId, round: f.round, dueAt: dueAt.toISOString(), revived: true }, outcomeId);
-  }
-  return revived;
-}
-
 /** A follow-up the learner can still settle: theirs, on this outcome, and still scheduled. */
 export async function getOpenFollowUp(learnerId: string, outcomeId: string, followUpId: string | null): Promise<FollowUp | null> {
   if (!followUpId) return null;
@@ -1089,10 +1057,10 @@ export async function getOpenFollowUp(learnerId: string, outcomeId: string, foll
 export type SettledFollowUp = { id: string; nodeId: string; round: number; result: FollowUpResult; nextRound: number | null };
 
 /**
- * After the learner accepts a read: nodes it newly demonstrates get their
- * first follow-up (or pick a re-opened round back up). A follow-up's own read
- * settles its round — held up earns the next round, re-opened waits for the
- * node to be shown again, and anything else brings the same round back later.
+ * After the learner accepts a read: concepts it newly demonstrates get their
+ * Facts' first due dates (per-Fact due dates replace Follow-up rounds). A
+ * legacy follow-up's own read still settles its round, but schedules no more
+ * rounds: its Facts' due dates carry on from the cutover.
  */
 export async function settleFollowUps(
   learnerId: string,
@@ -1106,10 +1074,12 @@ export async function settleFollowUps(
 ) {
   const now = new Date();
   const fresh = newlyDemonstrated(input.before, input.accepted);
-  const scheduled = [
-    ...(await reviveFollowUps(learnerId, input.outcomeId, fresh, now)),
-    ...(await scheduleFollowUps(learnerId, input.outcomeId, fresh, 1, now)),
-  ];
+  const scheduled: string[] = [];
+  if (fresh.length) {
+    const { region } = await getOutcome(learnerId, input.outcomeId);
+    const conceptIds = fresh.flatMap((key) => (region.conceptIds[key] ? [region.conceptIds[key]!] : []));
+    await storeFirstDueDates(db, learnerId, conceptIds, now, input.evidenceId);
+  }
 
   let settled: SettledFollowUp | null = null;
   if (input.followUp) {
@@ -1123,11 +1093,9 @@ export async function settleFollowUps(
           : { dueAt: laterDueAt(f.round, now), challenge: null };
     const [row] = await db.update(followUps).set(patch).where(open).returning();
     if (row) {
-      const next = result === "held-up" ? nextRound(row.round) : null;
-      settled = { id: row.id, nodeId: row.nodeId, round: row.round, result, nextRound: next };
+      settled = { id: row.id, nodeId: row.nodeId, round: row.round, result, nextRound: null };
       const type = result === "held-up" ? "FollowUpHeldUp" : result === "reopened" ? "FollowUpReopened" : "FollowUpRescheduled";
       await recordEvent(learnerId, type, { followUpId: row.id, nodeId: row.nodeId, round: row.round, evidenceId: input.evidenceId, dueAt: row.dueAt.toISOString() }, row.outcomeId);
-      if (next) scheduled.push(...(await scheduleFollowUps(learnerId, row.outcomeId, [row.nodeId], next, now)));
     }
   }
   return { scheduled, settled };
@@ -1164,31 +1132,19 @@ export async function followUpBackground(followUp: FollowUp, outcome: RegionalOu
   };
 }
 
-export type DueFollowUp = { id: string; outcomeId: string; outcomeLabel: string; nodeId: string; nodeLabel: string; round: number };
-
-/** The learner's due follow-ups for the Desk (a gentle few). */
-export async function listDueFollowUps(learnerId: string, now = new Date()): Promise<DueFollowUp[]> {
-  const rows = await db
-    .select({ followUp: followUps, outcomeLabel: outcomes.label })
-    .from(followUps)
-    .innerJoin(outcomes, eq(outcomes.id, followUps.outcomeId))
-    .where(and(eq(followUps.learnerId, learnerId), eq(followUps.status, "scheduled"), lte(followUps.dueAt, now), eq(outcomes.learnerId, learnerId)))
-    .orderBy(asc(followUps.dueAt))
-    .limit(12);
-  const labels = rows.length ? new Map((await loadLearnerMapView(db, learnerId)).concepts.map((c) => [c.key, c.label])) : new Map<string, string>();
-  const views = rows.map((r) => ({
-    ...r.followUp,
-    outcomeLabel: r.outcomeLabel,
-    nodeLabel: labels.get(r.followUp.nodeId) ?? null,
-  }));
-  return deskFollowUps(views, now).map((f) => ({
-    id: f.id,
-    outcomeId: f.outcomeId,
-    outcomeLabel: f.outcomeLabel,
-    nodeId: f.nodeId,
-    nodeLabel: f.nodeLabel!,
-    round: f.round,
-  }));
+/**
+ * "Worth revisiting" on the Desk: the learner's due Facts, grouped by an
+ * outcome they sit on (a gentle few). Converted Follow-ups arrive here as the
+ * due dates the cutover wrote.
+ */
+export async function listWorthRevisiting(learnerId: string, now = new Date()): Promise<RevisitGroup[]> {
+  const due = await loadDueDates(db, learnerId, { dueBy: now });
+  if (!due.length) return [];
+  const [view, facts] = await Promise.all([
+    loadLearnerMapView(db, learnerId),
+    db.select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.id, due.map((d) => d.factId)))),
+  ]);
+  return worthRevisiting(view, facts, due, now);
 }
 
 type LearnerSpend = { spentUsd: number; searchQueries: number; oldest: Date | null };

@@ -15,7 +15,7 @@ import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
 import { remainingAllowance } from "@/lib/learning/allowance";
 import { countHeldResources } from "@/lib/learning/held";
-import { getMapView, getWholeMap, listDueFollowUps, listOpenUntangles, readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
+import { getMapView, getWholeMap, listOpenUntangles, listWorthRevisiting, readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
 import { WholeMapGlimpse } from "@/components/whole-map/whole-map-glimpse";
 import { RoomLeft } from "@/components/desk/room-left";
 import { SectionHead } from "@/components/ui/section-head";
@@ -28,9 +28,9 @@ export default async function HomePage() {
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
 
-  const [{ outcomes, resources }, followUps, heldCount, readySamples, roomLeft, ownerAlerts, whole, mapView, openUntangles] = await Promise.all([
+  const [{ outcomes, resources }, revisits, heldCount, readySamples, roomLeft, ownerAlerts, whole, mapView, openUntangles] = await Promise.all([
     loadLibrary(learner.id),
-    listDueFollowUps(learner.id),
+    learner.isGuest ? Promise.resolve([]) : listWorthRevisiting(learner.id),
     countHeldResources(learner.id),
     learner.isGuest ? readyVideoIds(SAMPLES.map((s) => s.id)) : Promise.resolve([]),
     // Teaching and practice need an account, so guests aren't shown a teaching allowance.
@@ -97,7 +97,7 @@ export default async function HomePage() {
         {returning ? (
           <div className="mt-8 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="min-w-0 space-y-10">
-              <WorthRevisiting followUps={followUps} />
+              <WorthRevisiting groups={revisits} />
               {outcomes.length > 0 ? (
                 <section aria-labelledby="maps-heading">
                   <h2 id="maps-heading" className="sr-only">
