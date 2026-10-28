@@ -2,8 +2,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
+import { Waiting } from "@/components/ui/waiting";
 import type { GapUntangle } from "@/lib/learning/gap-untangle";
 import type { UntangleGap } from "@/lib/learning/untangle";
 
@@ -46,9 +47,9 @@ export function UntangleIt({ outcomeId, gaps, link, size = "sm" }: { outcomeId: 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <Button size={size} onClick={() => void start()} disabled={busy}>
-        {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-        {busy ? "Getting ready…" : "Untangle it"}
+        Untangle it
       </Button>
+      {busy && <Waiting context="start" className="basis-full" />}
       {error ? (
         <span role="alert" className="text-small text-ink-soft">
           {error}

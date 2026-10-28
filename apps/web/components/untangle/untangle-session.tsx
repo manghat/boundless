@@ -9,7 +9,9 @@ import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
 import { currentRoute, disputable, offerAtClose, phaseOf, stopStatus, type DraftField, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
-import { edgeView, routeRail, untangleMap, type RegionView } from "./view-model";
+import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import { Waiting } from "@/components/ui/waiting";
+import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
 import { joinSpoken } from "@/lib/learning/speaking";
 import { PractiseOffer } from "@/components/practice/practise-offer";
@@ -80,15 +82,18 @@ export function UntangleSession({
   const [state, setState] = useState(initial);
   const [regionNow, setRegionNow] = useState(region);
   const [busy, setBusy] = useState(false);
+  const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const send = async (event: UntangleEvent) => {
     if (busy) return;
     setBusy(true);
+    setWaitingOn(untangleWait(event, state));
     setError(null);
     const res = await fetch(`/api/untangles/${state.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { state?: UntangleState; error?: string } | null;
     setBusy(false);
+    setWaitingOn(null);
     if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
     // Stops that joined the region now draw as part of the map.
     if (!state.confirmed && body.state.confirmed) setRegionNow((r) => joinedRegion(r, body.state!));
@@ -114,11 +119,11 @@ export function UntangleSession({
           return view ? (
             <EdgeFindingView view={view} busy={busy} onAnswer={(choice, thinking) => send({ type: "edge-answer", choice, thinking })} onSkip={() => send({ type: "edge-skip" })} />
           ) : (
-            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Finding the parts of your goal…" />
+            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
           );
         })()}
       {state.status === "planning" && (
-        <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Planning a route…" />
+        <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
       )}
       {state.status === "context" && <ContextScreen state={state} map={map} busy={busy} onConfirm={(dropped) => send({ type: "confirm-route", dropped })} />}
       {(state.status === "lesson" || state.status === "closed") && (
@@ -137,15 +142,17 @@ export function UntangleSession({
                 send={send}
               />
             ))}
+            {waitingOn && <Waiting context={waitingOn} />}
             <BackToVideo state={state} />
             {state.status === "lesson" && here && phaseOf(here) === "done" && (
-              <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Thinking about what this showed…" />
+              <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
             )}
             {state.status === "closed" && <Close state={state} busy={busy} send={send} outcomeHref={outcomeHref} />}
             <p className="border-t border-rule-soft pt-3 font-mono text-caption text-ink-faint">↵ Enter moves on · Shift+Enter for a new line</p>
           </main>
         </div>
       )}
+      {waitingOn && state.status !== "lesson" && state.status !== "closed" && <Waiting context={waitingOn} className="mt-6" />}
       {error && (
         <p role="alert" className="mt-4 text-small text-ink-soft">
           {error}
@@ -167,7 +174,8 @@ function joinedRegion(region: RegionView, state: UntangleState): RegionView {
   return { ...region, nodes: [...nodes, ...joined], edges: [...region.edges, ...edges] };
 }
 
-function Pending({ busy, stopped, onResume, what }: { busy: boolean; stopped: UntangleState["stoppedFor"]; onResume: () => void; what: string }) {
+/** A step waiting on Broadly with nothing in flight: say so, and offer to carry on. While a call runs, the session's Waiting line speaks instead. */
+function Pending({ busy, stopped, onResume }: { busy: boolean; stopped: UntangleState["stoppedFor"]; onResume: () => void }) {
   if (stopped === "ceiling")
     return (
       <div className="mt-6 space-y-2">
@@ -177,15 +185,13 @@ function Pending({ busy, stopped, onResume, what }: { busy: boolean; stopped: Un
         </Button>
       </div>
     );
+  if (busy) return null;
   return (
     <div className="mt-6 flex items-center gap-2 text-ui text-ink-soft">
-      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-      <span>{busy ? what : "Waiting on Broadly."}</span>
-      {!busy && (
-        <Button variant="ghost" size="sm" onClick={onResume}>
-          Carry on
-        </Button>
-      )}
+      <span>Waiting on Broadly.</span>
+      <Button variant="ghost" size="sm" onClick={onResume}>
+        Carry on
+      </Button>
     </div>
   );
 }
@@ -368,7 +374,7 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
           step.hunch.answer && <p className="mt-2 text-small text-ink-faint">You guessed: “{step.hunch.answer}”</p>
         )}
       </div>
-      {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Working out how to teach this…" />}
+      {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {step.teaching && <TeachingView step={step} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
@@ -416,7 +422,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
           </blockquote>
         )
       )}
-      {phase === "judging" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading your answer…" />}
+      {phase === "judging" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {j && (
         <div className="mt-4 space-y-2" role="status">
           <p className="flex items-center gap-2">
@@ -444,7 +450,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
           {j.creditedMove && <p className="text-small text-ink-soft">One move worth keeping: {j.creditedMove}.</p>}
           {step.dispute?.reply && <p className="text-ui leading-relaxed">{step.dispute.reply}</p>}
           {step.dispute?.status === "asked" && (
-            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading it again…" />
+            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
           )}
           {disputable(state) === state.steps.indexOf(step) && (
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => send({ type: "dispute" })}>
@@ -574,7 +580,7 @@ function ContrastView({ state, step, live, busy, send }: { state: UntangleState;
         )
       )}
       {c.answer !== null && !c.outcome && live && (
-        <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading your answer…" />
+        <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
       )}
       {c.fix && <p className="mt-2 text-ui leading-relaxed">{c.fix}</p>}
     </div>

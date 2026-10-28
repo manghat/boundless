@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
 import type { PracticeEvent, PracticeItemView, PracticeMode, PracticeView } from "@/lib/learning/practice";
+import { Waiting } from "@/components/ui/waiting";
+import type { WaitContext } from "@/components/ui/waiting-lines";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
@@ -30,6 +32,17 @@ const onEnter = (go: () => void) => (e: React.KeyboardEvent) => {
 
 const phase = (item: PracticeItemView) => (!item.problem ? "setting" : !item.answer ? "answer" : !item.judgement ? "judging" : "done");
 
+/** What the learner waits on after sending `event`: the line the waiting indicator says. A hint is instant. */
+export function practiceWait(event: PracticeEvent, view: PracticeView): WaitContext | null {
+  if (event.type === "answer") return "judging";
+  if (event.type === "start") return "problem";
+  if (event.type === "resume") {
+    const last = view.items.at(-1);
+    return last && phase(last) === "judging" ? "judging" : "problem";
+  }
+  return null;
+}
+
 /**
  * A Practice Session as a stack: earlier problems stay above, dimmed; the next
  * arrives after a verdict. A problem names no concept or Fact until its
@@ -38,15 +51,18 @@ const phase = (item: PracticeItemView) => (!item.problem ? "setting" : !item.ans
 export function PracticeSession({ initial, outcomeHref, backLabel = "Back to the outcome" }: { initial: PracticeView; outcomeHref: string; backLabel?: string }) {
   const [state, setState] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const send = async (event: PracticeEvent) => {
     if (busy) return;
     setBusy(true);
+    setWaitingOn(practiceWait(event, state));
     setError(null);
     const res = await fetch(`/api/practice/${state.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { state?: PracticeView; error?: string } | null;
     setBusy(false);
+    setWaitingOn(null);
     if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
     setState(body.state);
   };
@@ -90,6 +106,7 @@ export function PracticeSession({ initial, outcomeHref, backLabel = "Back to the
           </section>
         ))}
         {waiting && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
+        {waitingOn && <Waiting context={waitingOn} />}
         {state.status === "closed" && (
           <section aria-label="Where this leaves you" className="border-t border-rule-soft pt-8">
             {state.moment && (
@@ -262,15 +279,14 @@ function Pending({ busy, stopped, onResume }: { busy: boolean; stopped: Practice
         </Button>
       </div>
     );
+  // While a call runs, the session's Waiting line speaks instead.
+  if (busy) return null;
   return (
     <div className="flex items-center gap-2 text-ui text-ink-soft">
-      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-      <span>{busy ? "Thinking…" : "Waiting on Broadly."}</span>
-      {!busy && (
-        <Button variant="ghost" size="sm" onClick={onResume}>
-          Carry on
-        </Button>
-      )}
+      <span>Waiting on Broadly.</span>
+      <Button variant="ghost" size="sm" onClick={onResume}>
+        Carry on
+      </Button>
     </div>
   );
 }
