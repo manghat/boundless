@@ -34,22 +34,26 @@ export async function listPracticeChoices(learnerId: string, outcomeId: string):
   return [...counts.values()];
 }
 
-/** An open session idle about two hours is closed quietly on its next read; every answer already wrote its evidence. */
+/**
+ * An open session idle about two hours is closed quietly on its next read;
+ * every answer already wrote its evidence. It closes as any session does, so
+ * the close's offer is worked out and stored then.
+ */
 async function closedIfIdle(learnerId: string, stored: PracticeRow): Promise<PracticeRow> {
   const row = readPracticeRow(stored);
   const next = closeIfIdle(row.state, row.lastActivityAt, new Date());
   if (next === row.state) return row;
-  const [saved] = await db
-    .update(practiceSessions)
-    .set({ state: next, status: next.status, rev: sql`${practiceSessions.rev} + 1`, updatedAt: new Date() })
-    .where(and(eq(practiceSessions.id, row.id), eq(practiceSessions.learnerId, learnerId), eq(practiceSessions.rev, row.rev)))
-    .returning();
-  if (!saved) {
+  try {
+    await savePractice(learnerId, row, next, []);
+  } catch (err) {
+    // Another tab moved it first: read what it left.
+    if (!(err instanceof LearningError && err.status === 409)) throw err;
     const moved = await db.query.practiceSessions.findFirst({ where: eq(practiceSessions.id, row.id) });
     return moved ? readPracticeRow(moved) : row;
   }
   await recordEvent(learnerId, "PracticeClosedIdle", { practiceId: row.id }, row.outcomeId ?? undefined);
-  return saved;
+  const saved = await db.query.practiceSessions.findFirst({ where: eq(practiceSessions.id, row.id) });
+  return saved ? readPracticeRow(saved) : row;
 }
 
 export async function getPractice(learnerId: string, sessionId: string): Promise<PracticeRow> {
