@@ -58,13 +58,24 @@ async function seed(tx: MapDb) {
   }
   await tx.insert(schema.progressStates).values({ id: newId("pst"), learnerId, conceptId: ids.sigmoid, state: "engaged", outcomeId: ids.outA });
   const state = await loadIdentityState(tx, learnerId);
-  await storeIdentityWrite(tx, learnerId, writeSameIdeaVerdicts(state, [{ aId: ids.logistic, bId: ids.sigmoid, by: "model", verdict: "same", sameGrain: true }], "2026-10-01T00:00:00.000Z"));
+  await storeIdentityWrite(tx, learnerId, writeSameIdeaVerdicts(state, [{ aId: ids.logistic, bId: ids.sigmoid, by: "model", verdict: "same", grain: "same" }], "2026-10-01T00:00:00.000Z"));
   return { learnerId, ...ids };
 }
 
 const at = (minute: number) => new Date(Date.UTC(2026, 9, 2, 0, minute));
 
 describe.skipIf(!safe)("Same Idea verdicts on the dev database", { timeout: 60_000 }, () => {
+  it("links a narrower idea part-of the broader one instead of merging them, once", async () => {
+    const seen = await rolledBack(async (tx) => {
+      const s = await seed(tx);
+      const verdict = { aId: s.sigmoid, bId: s.logistic, by: "model" as const, verdict: "same" as const, grain: "a-narrower" as const };
+      for (const _ of [1, 2]) await storeIdentityWrite(tx, s.learnerId, writeSameIdeaVerdicts(await loadIdentityState(tx, s.learnerId), [verdict], at(1).toISOString()));
+      const view = await loadLearnerMapView(tx, s.learnerId);
+      return { edges: view.edges.map((e) => [e.fromConceptId === s.sigmoid, e.toConceptId === s.logistic, e.type]), merged: view.merged?.length ?? 0 };
+    });
+    expect(seen).toEqual({ edges: [[true, true, "part-of"]], merged: 0 });
+  });
+
   it("never merges differing Progress States on the model's word: the pair waits as a Stack on both", async () => {
     const seen = await rolledBack(async (tx) => {
       const s = await seed(tx);
@@ -106,7 +117,7 @@ describe.skipIf(!safe)("Same Idea verdicts on the dev database", { timeout: 60_0
       await tx.update(schema.progressStates).set({ state: "not-yet" }).where(eq(schema.progressStates.learnerId, s.learnerId));
       await judgeSameIdea(tx, s.learnerId, { aId: s.sigmoid, bId: s.logistic, verdict: "different" }, at(1));
       const state = await loadIdentityState(tx, s.learnerId);
-      await storeIdentityWrite(tx, s.learnerId, writeSameIdeaVerdicts(state, [{ aId: s.logistic, bId: s.sigmoid, by: "model", verdict: "same", sameGrain: true }], at(2).toISOString()));
+      await storeIdentityWrite(tx, s.learnerId, writeSameIdeaVerdicts(state, [{ aId: s.logistic, bId: s.sigmoid, by: "model", verdict: "same", grain: "same" }], at(2).toISOString()));
       const view = await loadLearnerMapView(tx, s.learnerId);
       return { concepts: view.concepts.length, offers: sameIdeaOf(view) };
     });

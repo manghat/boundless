@@ -9,6 +9,7 @@ import {
   type LearnerMapSnapshot,
   type LearnerMapWrite,
   type MapSource,
+  type SameIdeaGrain,
 } from "./learner-map";
 
 /** Ids unique across every write in the file, as stored ids are. */
@@ -277,7 +278,7 @@ function applied(snapshot: LearnerMapSnapshot, write: Omit<LearnerMapWrite, "log
 describe("writeSameIdeaVerdicts: the identity verdict source", () => {
   const at = "2026-10-28T10:00:00.000Z";
   const none = (): IdentityState => ({ states: {}, aliases: [], judgements: [] });
-  const model = (aId: string, bId: string, verdict: "same" | "different" | "unsure", sameGrain = true) => ({ aId, bId, verdict, by: "model" as const, sameGrain });
+  const model = (aId: string, bId: string, verdict: "same" | "different" | "unsure", grain: SameIdeaGrain = "same") => ({ aId, bId, verdict, by: "model" as const, grain });
   const learner = (aId: string, bId: string, verdict: "same" | "different" | "unsure") => ({ aId, bId, verdict, by: "learner" as const });
 
   it("merges a model's Same Idea as an alias from the newcomer to the concept it matched, logged with the verdict", () => {
@@ -287,10 +288,19 @@ describe("writeSameIdeaVerdicts: the identity verdict source", () => {
     expect(write.log.map((e) => e.type)).toEqual(["SameIdeaJudged", "SameIdeaMerged"]);
   });
 
-  it("never merges a narrower or broader idea: a Same Idea at a different grain is logged as different", () => {
-    const write = writeSameIdeaVerdicts(none(), [model("con_sgd", "con_gd", "same", false)], at);
+  it("never merges a narrower or broader idea: it is logged as different and linked part-of, narrower to broader", () => {
+    const write = writeSameIdeaVerdicts(none(), [model("con_sgd", "con_gd", "same", "a-narrower"), model("con_nn", "con_neuron", "different", "b-narrower")], at);
     expect(write.addAliases).toEqual([]);
-    expect(write.judgements.map((j) => j.verdict)).toEqual(["different"]);
+    expect(write.judgements.map((j) => j.verdict)).toEqual(["different", "different"]);
+    expect(write.addPartOf).toEqual([
+      { narrowerId: "con_sgd", broaderId: "con_gd" },
+      { narrowerId: "con_neuron", broaderId: "con_nn" },
+    ]);
+  });
+
+  it("links nothing part-of when the model is unsure, or the ideas are the same grain", () => {
+    const write = writeSameIdeaVerdicts(none(), [model("con_a", "con_b", "unsure", "a-narrower"), model("con_c", "con_d", "different")], at);
+    expect(write.addPartOf).toEqual([]);
   });
 
   it("logs different and unsure verdicts without merging anything", () => {
@@ -314,7 +324,7 @@ describe("writeSameIdeaVerdicts: the identity verdict source", () => {
 
   it("lets the learner's verdict override the model's: a model verdict on a pair the learner judged is dropped", () => {
     const state: IdentityState = { ...none(), judgements: [{ aId: "con_b", bId: "con_a", verdict: "different", by: "learner", at }] };
-    expect(writeSameIdeaVerdicts(state, [model("con_a", "con_b", "same")], at)).toEqual({ addAliases: [], removeAliases: [], judgements: [], log: [] });
+    expect(writeSameIdeaVerdicts(state, [model("con_a", "con_b", "same")], at)).toEqual({ addAliases: [], removeAliases: [], addPartOf: [], judgements: [], log: [] });
   });
 
   it("undoes a merge when the learner says not the same: the alias goes, the verdict stays in the log", () => {
@@ -351,6 +361,6 @@ describe("writeSameIdeaVerdicts: the identity verdict source", () => {
 
   it("never writes Progress State", () => {
     const write = writeSameIdeaVerdicts({ ...none(), states: { con_a: "engaged", con_b: "engaged" } }, [model("con_a", "con_b", "same")], at);
-    expect(Object.keys(write).sort()).toEqual(["addAliases", "judgements", "log", "removeAliases"]);
+    expect(Object.keys(write).sort()).toEqual(["addAliases", "addPartOf", "judgements", "log", "removeAliases"]);
   });
 });

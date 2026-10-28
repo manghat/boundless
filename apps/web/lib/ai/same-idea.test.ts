@@ -40,8 +40,8 @@ describe("judgeSameIdeas", () => {
     const { model } = generatingTutor(
       JSON.stringify({
         judgements: [
-          { pair: 1, verdict: "same", sameGrain: true },
-          { pair: 2, verdict: "different", sameGrain: true },
+          { pair: 1, verdict: "same", grain: "same" },
+          { pair: 2, verdict: "different", grain: "same" },
         ],
       }),
     );
@@ -50,8 +50,8 @@ describe("judgeSameIdeas", () => {
       { a: logistic, b: relu },
     ]);
     expect(result.verdicts).toEqual([
-      { aId: "con_log", bId: "con_sig", by: "model", verdict: "same", sameGrain: true },
-      { aId: "con_log", bId: "con_relu", by: "model", verdict: "different", sameGrain: true },
+      { aId: "con_log", bId: "con_sig", by: "model", verdict: "same", grain: "same" },
+      { aId: "con_log", bId: "con_relu", by: "model", verdict: "different", grain: "same" },
     ]);
     const prompt = JSON.stringify(model.doGenerateCalls[0]!.prompt);
     for (const s of ["Sigmoid", "Logistic function", "ReLU"]) expect(prompt).toContain(s);
@@ -59,9 +59,9 @@ describe("judgeSameIdeas", () => {
   });
 
   it("leans towards keeping duplicates: a pair the model skipped is unsure, and a pair it invented is ignored", async () => {
-    generatingTutor(JSON.stringify({ judgements: [{ pair: 7, verdict: "same", sameGrain: true }] }));
+    generatingTutor(JSON.stringify({ judgements: [{ pair: 7, verdict: "same", grain: "same" }] }));
     const result = await judgeSameIdeas([{ a: logistic, b: sigmoid }]);
-    expect(result.verdicts).toEqual([{ aId: "con_log", bId: "con_sig", by: "model", verdict: "unsure", sameGrain: true }]);
+    expect(result.verdicts).toEqual([{ aId: "con_log", bId: "con_sig", by: "model", verdict: "unsure", grain: "same" }]);
   });
 
   it("makes no call when there are no pairs", async () => {

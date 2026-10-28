@@ -28,19 +28,28 @@ export type IdentityState = {
   judgements: readonly SameIdeaJudgement[];
 };
 
+/** Whether two ideas sit at the same grain, or which one is narrower than the other. */
+export type SameIdeaGrain = "same" | "a-narrower" | "b-narrower";
+
 /**
- * An incoming verdict. A model's `sameGrain: false` (one idea narrower or
- * broader than the other) is never the Same Idea. A learner says same or
- * different, or unsure when they undo either: the pair goes back to a Stack.
+ * An incoming verdict. A model's pair at a different grain (one idea narrower
+ * or broader than the other) is never the Same Idea: it is linked part-of. A
+ * learner says same or different, or unsure when they undo either: the pair
+ * goes back to a Stack.
  */
 export type SameIdeaInput =
-  | { aId: string; bId: string; by: "model"; verdict: SameIdeaVerdict; sameGrain: boolean }
+  | { aId: string; bId: string; by: "model"; verdict: SameIdeaVerdict; grain: SameIdeaGrain }
   | { aId: string; bId: string; by: "learner"; verdict: SameIdeaVerdict };
 
-/** What verdicts change: aliases to add and remove (by alias id), and the append-only verdict log. Never Progress State. */
+/**
+ * What verdicts change: aliases to add and remove (by alias id), part-of
+ * links between a narrower idea and a broader one, and the append-only
+ * verdict log. Never Progress State.
+ */
 export type IdentityWrite = {
   addAliases: ConceptAlias[];
   removeAliases: string[];
+  addPartOf: { narrowerId: string; broaderId: string }[];
   judgements: SameIdeaJudgement[];
   log: MapLogEntry[];
 };
@@ -70,7 +79,7 @@ export type FactSource =
  * whose answer moved it, or the read that newly Demonstrated its concept.
  */
 export type MapRecordSource =
-  | ConceptSource
+  | EdgeSource
   | FactSource
   | { kind: "migration"; followUpId: string }
   | { kind: "practice"; sessionId: string }
@@ -93,8 +102,11 @@ export type MapConceptEdge = {
   fromConceptId: string;
   toConceptId: string;
   type: ConceptEdgeType;
-  source: ConceptSource;
+  source: EdgeSource;
 };
+
+/** Where an edge came from: what brought its concept, or a Same Idea check that found one idea narrower than another. */
+export type EdgeSource = ConceptSource | { kind: "same-idea"; by: "model" };
 
 /**
  * A Fact: one true statement under a concept. A video's Facts are keyed by
@@ -387,7 +399,7 @@ const STATE_RANK: Record<ProgressState, number> = { "not-yet": 0, "in-view": 1, 
  * unsure removes any alias between the pair: unsure is the undo, back to a Stack.
  */
 export function writeSameIdeaVerdicts(state: IdentityState, inputs: readonly SameIdeaInput[], at: string): IdentityWrite {
-  const write: IdentityWrite = { addAliases: [], removeAliases: [], judgements: [], log: [] };
+  const write: IdentityWrite = { addAliases: [], removeAliases: [], addPartOf: [], judgements: [], log: [] };
   const aliases = new Map(state.aliases.map((a) => [a.aliasId, a.canonicalId]));
   const learnerJudged = new Set(state.judgements.filter((j) => j.by === "learner").map((j) => pairKey(j.aId, j.bId)));
   const stateOf = (id: string) => state.states[id] ?? "not-yet";
@@ -397,9 +409,14 @@ export function writeSameIdeaVerdicts(state: IdentityState, inputs: readonly Sam
     if (aId === bId) continue;
     if (by === "model" && learnerJudged.has(pairKey(aId, bId))) continue;
     if (by === "learner") learnerJudged.add(pairKey(aId, bId));
-    const verdict: SameIdeaVerdict = input.by === "model" && input.verdict === "same" && !input.sameGrain ? "different" : input.verdict;
+    const grain = input.by === "model" ? input.grain : "same";
+    const verdict: SameIdeaVerdict = grain !== "same" && input.verdict === "same" ? "different" : input.verdict;
     write.judgements.push({ aId, bId, verdict, by, at });
     write.log.push({ type: "SameIdeaJudged", aId, bId, verdict, by });
+    // Only same-grain ideas merge; a narrower idea is linked as part of the broader one.
+    if (grain !== "same" && verdict !== "unsure") {
+      write.addPartOf.push(grain === "a-narrower" ? { narrowerId: aId, broaderId: bId } : { narrowerId: bId, broaderId: aId });
+    }
 
     if (verdict === "same") {
       let alias = by === "model" ? aId : canonicalOf(aliases, aId);

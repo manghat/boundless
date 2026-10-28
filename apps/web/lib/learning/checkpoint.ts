@@ -19,7 +19,7 @@
  * shared fixes overlay (shared-fixes-store.ts), with no model calls.
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { learnerConcepts, learningEvents, mapAliases, mapIdentityVerdicts, progressStates } from "@/lib/db/schema";
+import { conceptEdges, learnerConcepts, learningEvents, mapAliases, mapIdentityVerdicts, progressStates } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { AiCallRecord } from "./cost";
 import type { AiCallKind } from "./budget";
@@ -133,6 +133,26 @@ export async function storeIdentityWrite(tx: MapDb, learnerId: string, write: Re
       .insert(mapAliases)
       .values(write.addAliases.map((a) => ({ id: newId("als"), learnerId, kind: "concept" as const, aliasId: a.aliasId, canonicalId: a.canonicalId })))
       .onConflictDoNothing();
+  }
+  if (write.addPartOf.length) {
+    const edges = write.addPartOf.map((p) => ({
+      id: newId("edg"),
+      learnerId,
+      fromConceptId: p.narrowerId,
+      toConceptId: p.broaderId,
+      type: "part-of" as const,
+      source: { kind: "same-idea" as const, by: "model" as const },
+    }));
+    const added = await tx.insert(conceptEdges).values(edges).onConflictDoNothing().returning();
+    for (const e of added) {
+      await tx.insert(learningEvents).values({
+        id: newId("evt"),
+        learnerId,
+        outcomeId: null,
+        type: "ConceptEdgeAdded",
+        payload: { type: "ConceptEdgeAdded", edgeId: e.id, fromConceptId: e.fromConceptId, toConceptId: e.toConceptId, edgeType: e.type },
+      });
+    }
   }
   if (write.judgements.length) {
     await tx.insert(mapIdentityVerdicts).values(
