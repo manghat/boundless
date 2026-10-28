@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "./fixtures";
 import type { MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
-import { acceptInRegion, heldConcepts, neighboursOf, regionOf, withAliases, type LearnerMapView } from "./learner-map-read";
+import { acceptInRegion, heldConcepts, neighboursOf, regionOf, sameIdeaOf, withAliases, type LearnerMapView } from "./learner-map-read";
 import type { OutcomePlan } from "./schemas";
 
 const concept = (key: string, label = key): MapConcept => ({ id: `con_${key}`, key, label, definition: null, source: { kind: "migration", outcomeId: "out_a", nodeId: key } });
@@ -121,7 +121,7 @@ describe("regionOf: an outcome's region of the one Learning Map", () => {
   });
 
   it("is empty before anything links to the outcome and no plan drew it", () => {
-    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [] });
+    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [], sameIdea: {} });
   });
 
   it("still centres on the outcome when concepts are linked but no plan named a goal", () => {
@@ -264,6 +264,58 @@ describe("withAliases: Same Idea merges resolve on read", () => {
 
   it("is lossless: with the alias gone (undo), the map reads exactly as before the merge", () => {
     expect(withAliases(twinned(), [])).toEqual(twinned());
+  });
+});
+
+describe("sameIdeaOf: Stacks and merges the learner may settle", () => {
+  const at = "2026-10-01T00:00:00.000Z";
+  const withTwin = (): LearnerMapView => {
+    const view = twoOutcomes();
+    return {
+      ...view,
+      concepts: [...view.concepts, concept("logistic-fn", "Logistic function")],
+      links: [...view.links, link("out_b", "logistic-fn")],
+      progress: [{ conceptId: "con_sigmoid", state: "engaged", evidenceIds: [], updatedAt: at, outcomeId: "out_a" }],
+    };
+  };
+
+  it("shows a possible match as a Stack on both concepts, each naming the other, where it stands and where it lives", () => {
+    const view = { ...withTwin(), stacks: [{ aId: "con_logistic-fn", bId: "con_sigmoid" }] };
+    const offers = sameIdeaOf(view);
+    expect(offers["con_sigmoid"]).toEqual([
+      {
+        kind: "stack",
+        pair: ["con_sigmoid", "con_logistic-fn"],
+        with: { conceptId: "con_logistic-fn", label: "Logistic function", state: "not-yet", outcomes: [{ outcomeId: "out_b", label: "Fit a logistic regression" }] },
+      },
+    ]);
+    expect(offers["con_logistic-fn"]?.[0]?.with).toMatchObject({ conceptId: "con_sigmoid", label: "Sigmoid", state: "engaged" });
+    // The region names it by node key.
+    expect(regionOf(view, outcomeA).sameIdea.sigmoid?.[0]?.kind).toBe("stack");
+  });
+
+  it("shows a merge on the concept it reads as, with the pair to undo it", () => {
+    const view = withAliases(withTwin(), [{ aliasId: "con_logistic-fn", canonicalId: "con_sigmoid", by: "learner" }]);
+    expect(sameIdeaOf(view)).toEqual({
+      con_sigmoid: [{ kind: "merged", pair: ["con_logistic-fn", "con_sigmoid"], by: "learner", with: { conceptId: "con_logistic-fn", label: "Logistic function" } }],
+    });
+  });
+
+  it("drops a Stack whose two concepts now read as one, and one naming a concept the learner no longer has", () => {
+    const merged = withAliases({ ...withTwin(), stacks: [{ aId: "con_logistic-fn", bId: "con_sigmoid" }, { aId: "con_gone", bId: "con_matrix" }] }, [
+      { aliasId: "con_logistic-fn", canonicalId: "con_sigmoid" },
+    ]);
+    expect(Object.values(sameIdeaOf(merged)).flat().map((o) => o.kind)).toEqual(["merged"]);
+  });
+
+  it("round-trips: merging then undoing reads the map, its regions and its Stacks exactly as before", () => {
+    const before = { ...withTwin(), stacks: [{ aId: "con_logistic-fn", bId: "con_sigmoid" }] };
+    const merged = withAliases({ ...before, stacks: [] }, [{ aliasId: "con_logistic-fn", canonicalId: "con_sigmoid", by: "learner" }]);
+    expect(merged.concepts).toHaveLength(before.concepts.length - 1);
+    const undone = withAliases(before, []);
+    expect(undone).toEqual(before);
+    expect(regionOf(undone, outcomeB)).toEqual(regionOf(before, outcomeB));
+    expect(sameIdeaOf(undone)).toEqual(sameIdeaOf(before));
   });
 });
 
