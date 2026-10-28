@@ -112,7 +112,7 @@ export async function storeLearnerMapWrite(db: MapDb, learnerId: string, write: 
 
 /** Load, write and store one source's input to the learner's map, in one transaction. */
 export async function writeToLearnerMap(db: MapDb, learnerId: string, source: MapSource) {
-  const outcomeId = source.kind === "planner-link" ? source.outcomeId : undefined;
+  const outcomeId = source.kind === "planner-link" || source.kind === "untangle-route" ? source.outcomeId : undefined;
   return db.transaction(async (tx) => {
     const snapshot = await loadLearnerMap(tx, learnerId, outcomeId);
     const write = writeLearnerMap(snapshot, source, newId);

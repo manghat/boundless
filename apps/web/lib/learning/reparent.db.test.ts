@@ -10,6 +10,7 @@ import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import { reparentGuest } from "./reparent";
+import { startUntangle } from "./untangle";
 
 const url = process.env.DEV_DATABASE_URL;
 const safe = Boolean(url) && url !== process.env.DATABASE_URL;
@@ -61,6 +62,10 @@ describe.skipIf(!safe)("guest's Learning Map on signing in", () => {
         await tx.insert(schema.factDueDates).values({ id: newId("due"), learnerId: guest, factId: fact, round: 1, dueAt: new Date(), source });
         const followUp = newId("fup");
         await tx.insert(schema.followUps).values({ id: followUp, learnerId: guest, outcomeId, nodeId: "chain-rule", round: 1, dueAt: new Date() });
+        const untangleId = newId("unt");
+        const state = startUntangle({ id: untangleId, outcomeId, outcomeLabel: "o", held: {}, known: [] });
+        await tx.insert(schema.untangles).values({ id: untangleId, learnerId: guest, outcomeId, state, status: state.status });
+        await tx.insert(schema.factEvidence).values({ id: newId("fev"), learnerId: guest, factId: fact, outcomeId, sessionId: untangleId, mode: "recall", verdict: "it", recent: true, cameToMindUnprompted: false });
 
         // What onLinkAccount does, then Better Auth deletes the guest.
         await reparentGuest(tx, guest, acct);
@@ -78,6 +83,8 @@ describe.skipIf(!safe)("guest's Learning Map on signing in", () => {
           facts: (await tx.select().from(schema.learnerFacts).where(eq(schema.learnerFacts.learnerId, acct))).map((f) => [f.key, keyOf(f.conceptId)]),
           due: (await tx.select().from(schema.factDueDates).where(eq(schema.factDueDates.learnerId, acct))).length,
           followUps: (await tx.select().from(schema.followUps).where(eq(schema.followUps.id, followUp))).map((f) => f.learnerId === acct),
+          untangles: (await tx.select().from(schema.untangles).where(eq(schema.untangles.learnerId, acct))).length,
+          evidence: (await tx.select({ key: schema.learnerFacts.key }).from(schema.factEvidence).innerJoin(schema.learnerFacts, eq(schema.learnerFacts.id, schema.factEvidence.factId)).where(eq(schema.factEvidence.learnerId, acct))).map((e) => e.key),
         };
         throw new Rollback();
       })
@@ -98,6 +105,8 @@ describe.skipIf(!safe)("guest's Learning Map on signing in", () => {
       facts: [["chain-rule#statement", "chain-rule"]],
       due: 1,
       followUps: [true],
+      untangles: 1,
+      evidence: ["chain-rule#statement"],
     });
   }, 60_000);
 });

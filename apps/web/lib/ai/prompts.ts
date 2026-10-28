@@ -9,6 +9,7 @@ import type {
   OutcomePlan,
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
+import type { UntangleContext } from "@/lib/learning/untangle";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
@@ -433,4 +434,91 @@ function fmt(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Untangle: teaching a goal with no video. The fixed guidance comes first so
+// implicit caching applies; the session's own context follows, assembled from
+// the stored state alone (see `untangleContext`).
+// ---------------------------------------------------------------------------
+
+export const UNTANGLE_PROMPT_VERSION = "1.0.0";
+
+const UNTANGLE_GUIDANCE = `
+You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
+- A Fact is one single true statement, plain and self-contained, that a learner could recall on its own.
+- A hunch is never judged. It invites a guess before teaching; the teaching answers it in its own words.
+- A check is an open question answered in a sentence or two. It never names its own answer.
+- Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
+- Quote the learner's own words back when it helps.
+${VOICE}
+`.trim();
+
+function untangleSession(ctx: UntangleContext) {
+  const lines = [`Goal: ${ctx.goal}`];
+  if (ctx.known.length) lines.push(`Concepts already on the learner's map (reuse a key when it's the same idea): ${ctx.known.map((k) => `${k.key} "${k.label}" (${k.held})`).join("; ")}`);
+  if (ctx.route.length) {
+    lines.push("Route:");
+    ctx.route.forEach((s, i) => lines.push(`${i + 1}. ${s.label} [${s.key}] (${s.status}): ${s.why} Facts: ${s.facts.join(" | ")}`));
+  }
+  if (ctx.factsKept.length) lines.push(`Facts kept so far: ${ctx.factsKept.map((f) => f.statement).join(" | ")}`);
+  if (ctx.openWrongIdeas.length) lines.push(`Wrong ideas the answers showed: ${ctx.openWrongIdeas.join("; ")}`);
+  if (ctx.recent.length) {
+    lines.push("The last few steps, word for word:");
+    for (const r of ctx.recent)
+      lines.push(
+        `- Fact: ${r.fact}\n  Hunch asked: ${r.hunch}\n  Learner's hunch: ${r.hunchAnswer || "(none)"}\n  Check: ${r.question ?? "(none)"}\n  Answer: ${r.answer || "(none)"}\n  Thinking: ${r.thinking ?? "(none)"}\n  Verdict: ${r.verdict ?? "(none)"}`,
+      );
+  }
+  return lines.join("\n");
+}
+
+function untangleCurrent(ctx: UntangleContext) {
+  const c = ctx.current;
+  if (!c) return "";
+  const lines = [
+    `Current stop: ${c.stop.label}: ${c.stop.definition}`,
+    `Fact to teach: ${c.fact.statement}`,
+    `Hunch asked: ${c.fact.hunch}`,
+    `Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`,
+  ];
+  if (c.teaching) lines.push(`You taught: ${c.teaching.fact} ${c.teaching.because}`, `Check: ${c.teaching.check.question}`);
+  if (c.check) lines.push(`Their answer: ${c.check.answer}`, `Their thinking out loud: ${c.check.thinking || "(none)"}`, `Their gut check: ${c.check.gut ?? "(not given)"}`);
+  return lines.join("\n");
+}
+
+export function untanglePlanPrompt(ctx: UntangleContext) {
+  return `${UNTANGLE_GUIDANCE}
+
+Plan the Route: the shortest path of concept stops from what this learner needs first to the goal. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Keep it short: 2-4 stops is usual.
+
+${untangleSession(ctx)}`;
+}
+
+export function untangleTeachPrompt(ctx: UntangleContext) {
+  return `${UNTANGLE_GUIDANCE}
+
+Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check question.
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}`;
+}
+
+export function untangleJudgePrompt(ctx: UntangleContext) {
+  return `${UNTANGLE_GUIDANCE}
+
+Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}`;
+}
+
+export function untangleMomentPrompt(ctx: UntangleContext) {
+  return `${UNTANGLE_GUIDANCE}
+
+Close the session with one teachable moment: the one thing these answers revealed, and how the next piece starts right there. No recap, no list, no count.
+
+${untangleSession(ctx)}`;
 }

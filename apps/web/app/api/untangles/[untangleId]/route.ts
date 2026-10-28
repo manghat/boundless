@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireLearner } from "@/lib/learner";
+import { route } from "@/lib/http";
+import { gut } from "@/lib/learning/schemas";
+import { acceptUntangleOffer, admitAiSession, getUntangle, LearningError } from "@/lib/learning/service";
+import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/untangle";
+import { runAndSave, untangleView } from "../run";
+
+export const maxDuration = 60;
+
+/** The events a learner sends. The rest (a planned Route, a teaching, a verdict, the close) come only from the tutor. */
+const learnerEvent = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("confirm-route"), dropped: z.array(z.string()).max(10).optional() }),
+  z.object({ type: z.literal("hunch"), text: z.string().max(4000) }),
+  z.object({
+    type: z.literal("answer"),
+    answer: z.string().max(4000),
+    thinking: z.string().max(8000),
+    gut: gut.nullable(),
+    dontKnow: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal("settle-offer"), accepted: z.boolean() }),
+  z.object({ type: z.literal("resume") }),
+]);
+
+/** Move an Untangle on by one learner event; Broadly's steps follow until it's the learner's turn again. */
+export const POST = route(async (req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {
+  const learner = await requireLearner();
+  const { untangleId } = await ctx.params;
+  const body = z.object({ event: learnerEvent }).safeParse(await req.json().catch(() => null));
+  if (!body.success) throw new LearningError("That isn't something an Untangle can take.", 400);
+  const event: UntangleEvent = body.data.event;
+  const row = await getUntangle(learner.id, untangleId);
+  // A session started on an earlier day is admitted again, for its remaining steps only.
+  if (row.state.status !== "closed" && needsReadmission(row.lastActivityAt, new Date())) {
+    await admitAiSession(learner, "untangle", { stepsLeft: stepsLeft(row.state) });
+  }
+  const state = await runAndSave(learner, row, event);
+  if (event.type === "settle-offer" && state.offerSettled === "accepted" && row.state.offerSettled === null) {
+    await acceptUntangleOffer(learner.id, state);
+  }
+  return NextResponse.json({ state: untangleView(state) });
+});

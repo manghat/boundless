@@ -4,7 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
-import { getFollowUp, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
+import { getFollowUp, getOutcomeUntangle, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
+import { FirstMoveCard } from "@/components/untangle/first-move";
+import { firstMoveCard } from "@/components/untangle/view-model";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { Workspace } from "@/components/workspace/workspace";
@@ -15,12 +17,18 @@ type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ 
 /** One load per request, shared by the page and its metadata. */
 const load = cache(async (outcomeId: string) => {
   const learner = await getLearner();
-  if (!learner) return { learner: null, data: null };
+  if (!learner) return { learner: null, data: null, firstMove: null };
   try {
-    const [ws, finds, repairFinds] = await Promise.all([getOutcomeWorkspace(learner.id, outcomeId), listGapFinds(learner.id, outcomeId), listRepairFinds(learner.id, outcomeId)]);
-    return { learner, data: toWorkspaceData(ws, finds, repairFinds) };
+    const [ws, finds, repairFinds, untangle] = await Promise.all([
+      getOutcomeWorkspace(learner.id, outcomeId),
+      listGapFinds(learner.id, outcomeId),
+      listRepairFinds(learner.id, outcomeId),
+      getOutcomeUntangle(learner.id, outcomeId),
+    ]);
+    const firstMove = firstMoveCard({ outcomeId, calibration: ws.outcome.calibration, goalFirst: ws.attachments.length === 0 }, untangle?.state ?? null);
+    return { learner, data: toWorkspaceData(ws, finds, repairFinds), firstMove };
   } catch (err) {
-    if (err instanceof LearningError && err.status === 404) return { learner, data: null };
+    if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null };
     throw err;
   }
 });
@@ -48,7 +56,7 @@ async function openingFollowUp(learnerId: string, outcomeId: string, raw: string
 
 export default async function OutcomePage({ params, searchParams }: Params) {
   const { outcomeId } = await params;
-  const { learner, data } = await load(outcomeId);
+  const { learner, data, firstMove } = await load(outcomeId);
   if (!learner) return <GuestGate />;
   if (!data) notFound();
   const followUp = await openingFollowUp(learner.id, outcomeId, (await searchParams).followUp);
@@ -72,6 +80,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
         </nav>
       }
     >
+      {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
       <Workspace data={data} followUp={followUp} />
     </AppShell>
   );

@@ -1,0 +1,28 @@
+import "server-only";
+import { untangleTutor } from "@/lib/ai/untangle-tutor";
+import { recordAiCall, saveUntangle, sessionMayContinue } from "@/lib/learning/service";
+import { runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+
+/**
+ * The glue every Untangle route shares: run the engine on one event, metering
+ * each model step against the session and checking its ceiling between steps,
+ * then store what it produced.
+ */
+export async function runAndSave(
+  learner: { id: string; isOwner: boolean },
+  row: { id: string; rev: number; state: UntangleState },
+  event: UntangleEvent,
+): Promise<UntangleState> {
+  const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }));
+  const { state, stores } = await runUntangle(row.state, event, {
+    tutor,
+    mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
+  });
+  if (state !== row.state) await saveUntangle(learner.id, row, state, stores);
+  return state;
+}
+
+/** What the learner's page sees. A wrong idea Broadly suspects stays server-side, as with Repair Activities. */
+export function untangleView(state: UntangleState): UntangleState {
+  return { ...state, steps: state.steps.map((s) => (s.judgement ? { ...s, judgement: { ...s.judgement, misconception: null } } : s)) };
+}

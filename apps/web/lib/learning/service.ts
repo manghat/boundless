@@ -13,6 +13,7 @@ import {
   repairs,
   resourceCandidates,
   resources,
+  untangles,
   user,
   type Attachment,
   type FollowUp,
@@ -77,6 +78,10 @@ import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
+import { offerAtClose, startUntangle, type UntangleState, type UntangleStore } from "./untangle";
+import { saveUntangleState, storeUntangleWrites } from "./untangle-store";
+
+export type UntangleRow = typeof untangles.$inferSelect;
 
 /**
  * All learner data access goes through here, always scoped by learnerId.
@@ -252,13 +257,14 @@ export async function setResourceDuration(learnerId: string, resourceId: string,
 // Outcomes & attachments
 // ---------------------------------------------------------------------------
 
+/** Open a Learning Outcome: from a resource, or goal-first with no resource (`resourceId` null). */
 export async function openOutcome(
   learnerId: string,
-  input: { resourceId: string; label: string; origin: OutcomeCandidate | null; calibration: Calibration },
+  input: { resourceId: string | null; label: string; origin: OutcomeCandidate | null; calibration: Calibration },
 ) {
-  await getResource(learnerId, input.resourceId);
+  if (input.resourceId) await getResource(learnerId, input.resourceId);
   const outcomeId = newId("out");
-  const attachmentId = newId("att");
+  const attachmentId = input.resourceId ? newId("att") : null;
   await db.transaction(async (tx) => {
     await tx.insert(outcomes).values({
       id: outcomeId,
@@ -267,9 +273,14 @@ export async function openOutcome(
       origin: input.origin,
       calibration: input.calibration,
     });
-    await tx.insert(attachments).values({ id: attachmentId, outcomeId, resourceId: input.resourceId });
+    if (attachmentId && input.resourceId) await tx.insert(attachments).values({ id: attachmentId, outcomeId, resourceId: input.resourceId });
   });
-  await recordEvent(learnerId, "PrimaryOutcomeSelected", { label: input.label, fromCandidate: input.origin?.id ?? null, calibration: input.calibration }, outcomeId);
+  await recordEvent(
+    learnerId,
+    "PrimaryOutcomeSelected",
+    { label: input.label, fromCandidate: input.origin?.id ?? null, calibration: input.calibration, goalFirst: !input.resourceId },
+    outcomeId,
+  );
   return { outcomeId, attachmentId };
 }
 
@@ -713,6 +724,73 @@ export async function acceptProgress(
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
 export async function listHeldConcepts(learnerId: string): Promise<HeldConcept[]> {
   return heldConcepts(await loadLearnerMapView(db, learnerId));
+}
+
+// ---------------------------------------------------------------------------
+// Untangle (engine: ./untangle.ts; stores: ./untangle-store.ts)
+// ---------------------------------------------------------------------------
+
+/** Concepts the planner may reuse, latest first. */
+const KNOWN_CONCEPTS = 40;
+
+export async function getUntangle(learnerId: string, untangleId: string): Promise<UntangleRow> {
+  const row = await db.query.untangles.findFirst({ where: and(eq(untangles.id, untangleId), eq(untangles.learnerId, learnerId)) });
+  if (!row) throw new LearningError("That Untangle isn't here anymore.", 404);
+  return row;
+}
+
+/** The outcome's Untangle, if it has one (one per outcome). */
+export async function getOutcomeUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow | null> {
+  const row = await db.query.untangles.findFirst({
+    where: and(eq(untangles.outcomeId, outcomeId), eq(untangles.learnerId, learnerId)),
+    orderBy: desc(untangles.createdAt),
+  });
+  return row ?? null;
+}
+
+/** A fresh Untangle for the outcome, knowing what the learner already holds. Admission is the caller's. */
+export async function createUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow> {
+  const outcome = await getOutcome(learnerId, outcomeId);
+  const view = await loadLearnerMapView(db, learnerId);
+  const keyOf = new Map(view.concepts.map((c) => [c.id, c.key]));
+  const held: Record<string, ProgressState> = {};
+  for (const p of view.progress) {
+    const key = keyOf.get(p.conceptId);
+    if (key) held[key] = p.state;
+  }
+  const known = [...view.concepts].reverse().slice(0, KNOWN_CONCEPTS).map((c) => ({ key: c.key, label: c.label }));
+  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known });
+  const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
+  await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);
+  return row!;
+}
+
+/** Store one step: what it wrote to the map and evidence, and the next state. 409 if another tab moved it first. */
+export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id" | "rev">, next: UntangleState, stores: UntangleStore[]) {
+  await db.transaction(async (tx) => {
+    await storeUntangleWrites(tx, learnerId, next, stores);
+    if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
+    if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
+  });
+}
+
+/**
+ * The learner accepted the close's offer: engaged, at most, for each stop
+ * taught, never lowering a state they've reached since the Untangle began.
+ */
+export async function acceptUntangleOffer(learnerId: string, state: UntangleState) {
+  const offer = offerAtClose(state);
+  if (!offer || state.offerSettled !== "accepted") return;
+  const outcome = await getOutcome(learnerId, state.outcomeId);
+  const below = (k: string) => (outcome.region.progress[k]?.state ?? "not-yet") === "not-yet" || outcome.region.progress[k]?.state === "in-view";
+  const updates = offer.stopKeys.filter(below).map((nodeId) => ({ nodeId, to: offer.to }));
+  if (!updates.length) return;
+  const write = acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId: state.id, at: new Date().toISOString(), updates });
+  await db.transaction(async (tx) => {
+    await storeAcceptance(tx, learnerId, outcome.id, write);
+    await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
+  });
+  await recordEvent(learnerId, "ProgressUpdateAccepted", { untangleId: state.id, updates }, outcome.id);
 }
 
 // ---------------------------------------------------------------------------

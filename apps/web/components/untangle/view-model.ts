@@ -1,0 +1,97 @@
+/**
+ * What the Untangle pages draw, worked out from the engine's state and the
+ * outcome's region of the map. Pure, so the pages stay thin.
+ */
+import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first-move";
+import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
+import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
+import { currentRoute, stopStatus, type StopStatus, type UntangleState } from "@/lib/learning/untangle";
+
+export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
+
+export type UntangleMap = {
+  nodes: MapNode[];
+  edges: MapEdge[];
+  states: Record<string, ProgressState>;
+  ghostIds: string[];
+  fadedIds: string[];
+};
+
+/**
+ * The map beside the coach. Before the Route is confirmed its new stops are
+ * ghosts, a preview drawn over the region that joins nothing. After, the
+ * region is drawn as stored, with stops taken off the route set aside.
+ */
+export function untangleMap(state: UntangleState, region: RegionView): UntangleMap {
+  const goal = region.nodes.find((n) => n.role === "goal") ?? {
+    id: FALLBACK_GOAL_ID,
+    label: state.outcomeLabel,
+    description: state.outcomeLabel,
+    role: "goal" as const,
+    bloom: "apply" as const,
+    coverage: "covered" as const,
+  };
+  const states: Record<string, ProgressState> = {};
+  for (const [id, p] of Object.entries(region.progress)) states[id] = p.state;
+  const rest = region.nodes.filter((n) => n.role !== "goal");
+  if (state.confirmed) return { nodes: [goal, ...rest], edges: region.edges, states, ghostIds: [], fadedIds: [...state.dropped] };
+
+  const onMap = new Set(region.nodes.map((n) => n.id));
+  const route = currentRoute(state);
+  const ghosts: MapNode[] = route
+    .filter((s) => !onMap.has(s.key))
+    .map((s) => ({ id: s.key, label: s.label, description: s.why, role: s.role, bloom: "understand", coverage: "covered" }));
+  const edges = new Map(region.edges.map((e) => [`${e.from}->${e.to}`, e]));
+  const chain = [...route.map((s) => s.key), goal.id];
+  chain.slice(0, -1).forEach((from, i) => {
+    const to = chain[i + 1]!;
+    const e: MapEdge = { from, to, type: to === goal.id ? "part-of" : "prerequisite" };
+    if (!edges.has(`${from}->${to}`) && !edges.has(`${to}->${from}`)) edges.set(`${from}->${to}`, e);
+  });
+  return { nodes: [goal, ...rest, ...ghosts], edges: [...edges.values()], states, ghostIds: ghosts.map((g) => g.id), fadedIds: [...state.dropped] };
+}
+
+export type RailStop = { key: string; label: string; why: string; status: StopStatus; factsKept: string[] };
+
+/** The Route as a rail: where each stop stands and the Facts kept there. */
+export function routeRail(state: UntangleState): RailStop[] {
+  return currentRoute(state).map((s) => ({
+    key: s.key,
+    label: s.label,
+    why: s.why,
+    status: stopStatus(state, s.key),
+    factsKept: state.steps.filter((st) => st.stopKey === s.key && st.judgement).flatMap((st) => s.facts.filter((f) => f.slug === st.factSlug).map((f) => f.statement)),
+  }));
+}
+
+/** Only Start from the ground is built so far; the other moves are shown, a tap away once they arrive. */
+const READY: Record<FirstMove, boolean> = {
+  "from-the-ground": true,
+  "find-your-edge": false,
+  "straight-to-practice": false,
+  "find-something-to-watch": false,
+};
+
+export type FirstMoveOption = { move: FirstMove; label: string; line: string; ready: boolean };
+export type FirstMoveCard =
+  | { kind: "choose"; suggested: FirstMoveOption; others: FirstMoveOption[] }
+  | { kind: "continue"; href: string; label: string };
+
+/** The workspace's opening card: one suggested First Move on a goal-first outcome, or one Continue once an Untangle exists. */
+export function firstMoveCard(
+  outcome: { outcomeId: string; calibration: Calibration; goalFirst: boolean },
+  untangle: UntangleState | null,
+): FirstMoveCard | null {
+  if (untangle) {
+    const href = `/o/${outcome.outcomeId}/untangle/${untangle.id}`;
+    if (untangle.status === "closed") return { kind: "continue", href, label: "Back to your Untangle" };
+    const route = currentRoute(untangle);
+    const here = untangle.steps.at(-1)?.stopKey;
+    const stop = route.find((s) => s.key === here) ?? route[0];
+    return { kind: "continue", href, label: stop ? `Continue · ${stop.label}` : "Continue your Untangle" };
+  }
+  if (!outcome.goalFirst) return null;
+  const option = (move: FirstMove): FirstMoveOption => ({ move, ...FIRST_MOVE_COPY[move], ready: READY[move] });
+  const { suggested, others } = firstMove({ kind: "goal-first", familiarity: outcome.calibration.familiarity, path: outcome.calibration.path, shownBy: null });
+  return { kind: "choose", suggested: option(suggested), others: others.map(option) };
+}

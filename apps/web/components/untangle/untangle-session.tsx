@@ -1,0 +1,459 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { LivingMap } from "@/components/map/living-map";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
+import type { Gut, Verdict } from "@/lib/learning/schemas";
+import { currentRoute, offerAtClose, phaseOf, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import { routeRail, untangleMap, type RegionView } from "./view-model";
+
+/** Plain calls about the answer, never the learner. No ticks, crosses or red. */
+const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
+const GUTS: { id: Gut; label: string }[] = [
+  { id: "guessing", label: "Guessing" },
+  { id: "think-so", label: "Think so" },
+  { id: "sure", label: "Sure" },
+];
+
+const field =
+  "block w-full resize-none rounded-[var(--radius-control)] border border-rule bg-paper-raised px-3 py-2.5 text-ui leading-relaxed outline-none placeholder:text-ink-faint focus:border-ink-faint";
+
+/** Enter moves on; Shift+Enter is a new line. */
+const onEnter = (go: () => void) => (e: React.KeyboardEvent) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    e.preventDefault();
+    go();
+  }
+};
+
+export function UntangleSession({ initial, region, outcomeHref }: { initial: UntangleState; region: RegionView; outcomeHref: string }) {
+  const [state, setState] = useState(initial);
+  const [regionNow, setRegionNow] = useState(region);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (event: UntangleEvent) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/untangles/${state.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { state?: UntangleState; error?: string } | null;
+    setBusy(false);
+    if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+    // Stops that joined the region now draw as part of the map.
+    if (!state.confirmed && body.state.confirmed) setRegionNow((r) => joinedRegion(r, body.state!));
+    setState(body.state);
+  };
+
+  const map = useMemo(() => untangleMap(state, regionNow), [state, regionNow]);
+  const here = state.steps.at(-1);
+  const current = here && phaseOf(here) !== "done" ? here.stopKey : null;
+
+  return (
+    <div className="mx-auto max-w-[88rem] px-5 pb-28 pt-4 sm:px-8">
+      <Link href={outcomeHref} className="inline-flex items-center gap-1 text-small text-ink-soft hover:text-ink">
+        <ArrowLeft className="size-3.5" aria-hidden /> Back to the outcome
+      </Link>
+      <p className="eyebrow mt-4">Untangle</p>
+      <h1 className="display mt-1 max-w-3xl text-display-lg">{state.outcomeLabel}</h1>
+
+      {state.status === "planning" && (
+        <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Planning a route…" />
+      )}
+      {state.status === "context" && <ContextScreen state={state} map={map} busy={busy} onConfirm={(dropped) => send({ type: "confirm-route", dropped })} />}
+      {(state.status === "lesson" || state.status === "closed") && (
+        <div className="mt-6 grid gap-8 lg:grid-cols-[17rem_minmax(0,44rem)_1fr]">
+          <Rail state={state} map={map} current={current} />
+          <main className="space-y-8">
+            {state.steps.map((s, i) => (
+              <StepView key={`${s.stopKey}/${s.factSlug}`} state={state} step={s} live={i === state.steps.length - 1 && state.status === "lesson"} busy={busy} send={send} />
+            ))}
+            {state.status === "lesson" && here && phaseOf(here) === "done" && (
+              <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Thinking about what this showed…" />
+            )}
+            {state.status === "closed" && <Close state={state} busy={busy} send={send} outcomeHref={outcomeHref} />}
+            <p className="border-t border-rule-soft pt-3 font-mono text-caption text-ink-faint">↵ Enter moves on · Shift+Enter for a new line</p>
+          </main>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 text-small text-ink-soft">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The confirmed stops, as they now sit in the region. */
+function joinedRegion(region: RegionView, state: UntangleState): RegionView {
+  const on = new Set(region.nodes.map((n) => n.id));
+  const joined = currentRoute(state)
+    .filter((s) => !state.dropped.includes(s.key) && !on.has(s.key))
+    .map((s) => ({ id: s.key, label: s.label, description: s.why, role: s.role, bloom: "understand" as const, coverage: "not-covered" as const }));
+  const goal = region.nodes.find((n) => n.role === "goal")?.id ?? "goal";
+  const nodes = region.nodes.length ? region.nodes : [{ id: goal, label: state.outcomeLabel, description: state.outcomeLabel, role: "goal" as const, bloom: "apply" as const, coverage: "covered" as const }];
+  const edges = joined.map((s) => ({ from: s.id, to: goal, type: s.role === "prerequisite" ? ("prerequisite" as const) : ("part-of" as const) }));
+  return { ...region, nodes: [...nodes, ...joined], edges: [...region.edges, ...edges] };
+}
+
+function Pending({ busy, stopped, onResume, what }: { busy: boolean; stopped: UntangleState["stoppedFor"]; onResume: () => void; what: string }) {
+  if (stopped === "ceiling")
+    return (
+      <div className="mt-6 space-y-2">
+        <p className="text-ui text-ink-soft">This session has used its share of today&apos;s room. Everything so far is kept; pick it up when there&apos;s room again.</p>
+        <Button variant="secondary" disabled={busy} onClick={onResume}>
+          Try again
+        </Button>
+      </div>
+    );
+  return (
+    <div className="mt-6 flex items-center gap-2 text-ui text-ink-soft">
+      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+      <span>{busy ? what : "Waiting on Broadly."}</span>
+      {!busy && (
+        <Button variant="ghost" size="sm" onClick={onResume}>
+          Carry on
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function MapTile({ map, className, highlight }: { map: ReturnType<typeof untangleMap>; className?: string; highlight?: string[] }) {
+  return (
+    <LivingMap
+      fill
+      details={false}
+      legend={false}
+      nodes={map.nodes}
+      edges={map.edges}
+      states={map.states}
+      ghostIds={map.ghostIds}
+      fadedIds={map.fadedIds}
+      highlight={highlight}
+      ariaLabel="Your learning map, with the route"
+      className={className}
+    />
+  );
+}
+
+/** The context screen: the map beside the coach, the Route previewed as ghosts. Nothing joins the map until confirmed. */
+function ContextScreen({ state, map, busy, onConfirm }: { state: UntangleState; map: ReturnType<typeof untangleMap>; busy: boolean; onConfirm: (dropped: string[]) => void }) {
+  const [dropped, setDropped] = useState<string[]>([]);
+  const route = currentRoute(state);
+  const kept = route.filter((s) => !dropped.includes(s.key));
+  const preview = useMemo(() => ({ ...map, fadedIds: dropped }), [map, dropped]);
+  const confirm = () => kept.length && onConfirm(dropped);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key === "Enter" && !(t && /^(INPUT|TEXTAREA|BUTTON)$/.test(t.tagName))) confirm();
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+  return (
+    <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_28rem]">
+      <div className="h-[28rem] overflow-hidden rounded-[var(--radius-card)] border border-rule-soft">
+        <MapTile map={preview} className="h-full w-full" />
+      </div>
+      <section aria-labelledby="route-head">
+        <p id="route-head" className="eyebrow">
+          Here&apos;s the route I&apos;d take
+        </p>
+        <p className="mt-1 text-ui leading-relaxed text-ink-soft">
+          The dashed nodes on the map are only a preview. Change anything before we start; nothing joins your map until you confirm.
+        </p>
+        <ol className="mt-3 divide-y divide-rule-soft border-y border-rule-soft">
+          {route.map((s, i) => {
+            const off = dropped.includes(s.key);
+            const held = state.held[s.key] === "demonstrated";
+            return (
+              <li key={s.key} className={cn("flex items-start gap-3 py-2.5", off && "opacity-55")}>
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-ink-faint/60 font-mono text-label text-ink-faint">{i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <p className={cn("text-ui font-medium", off && "line-through decoration-ink-faint")}>
+                    {s.label}
+                    {held && <span className="ml-2 rounded-full bg-living-wash px-2 py-0.5 text-caption font-normal text-living">you hold this</span>}
+                    {off && <span className="ml-2 text-caption font-normal text-ink-faint">off the route</span>}
+                  </p>
+                  <p className="text-small text-ink-soft">{s.why}</p>
+                </div>
+                {!held && (
+                  <button
+                    type="button"
+                    onClick={() => setDropped((d) => (off ? d.filter((k) => k !== s.key) : [...d, s.key]))}
+                    className="shrink-0 text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+                  >
+                    {off ? "Put it back" : "I already know this"}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="mt-4">
+          <Button size="lg" disabled={busy || !kept.length} onClick={confirm}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            Looks right, start
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** The Route as a rail, the current stop highlighted, Facts kept under each stop. */
+function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<typeof untangleMap>; current: string | null }) {
+  const rail = routeRail(state);
+  return (
+    <nav aria-label="Route" className="lg:sticky lg:top-6 lg:self-start">
+      <p className="eyebrow">The route</p>
+      <ol className="mt-3">
+        {rail.map((s, i) => {
+          const here = s.status === "here";
+          const done = s.status === "taught" || s.status === "held";
+          return (
+            <li key={s.key} className={cn("relative flex gap-3 pb-5 last:pb-0", s.status === "off" && "opacity-45")}>
+              {i < rail.length - 1 && <span aria-hidden className="absolute left-[9px] top-5 h-full w-px bg-rule" />}
+              <span
+                aria-hidden
+                className={cn("relative z-10 mt-0.5 grid size-[19px] shrink-0 place-items-center rounded-full border bg-paper", here ? "border-living" : done ? "border-living/60" : "border-ink-faint/60")}
+              >
+                <span className={cn("rounded-full", here ? "size-2.5 bg-living" : done ? "size-2 bg-living/60" : "size-1.5")} />
+              </span>
+              <div className="min-w-0">
+                <p className={cn("text-ui", here ? "font-medium" : "text-ink-soft")} aria-current={here ? "step" : undefined}>
+                  {s.label}
+                  {s.status === "off" && <span className="ml-2 text-caption text-ink-faint">off the route</span>}
+                  {s.status === "held" && <span className="ml-2 text-caption text-living">you hold this</span>}
+                </p>
+                {s.factsKept.map((f) => (
+                  <p key={f} className="mt-1 text-small text-ink-soft">
+                    <span className="text-caption text-living">Fact kept · </span>
+                    {f}
+                  </p>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="mt-6 h-44 overflow-hidden rounded-[var(--radius-card)] border border-rule-soft">
+        <MapTile map={map} className="h-full w-full" highlight={current ? [current] : []} />
+      </div>
+      <p className="mt-1 text-caption text-ink-faint">Your map, keeping pace.</p>
+    </nav>
+  );
+}
+
+function StepView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const stop = currentRoute(state).find((s) => s.key === step.stopKey);
+  const phase = phaseOf(step);
+  const [hunch, setHunch] = useState("");
+  return (
+    <section aria-label={`${stop?.label ?? step.stopKey}: step`} className={cn("space-y-6 border-t border-rule-soft pt-5", !live && "opacity-80")}>
+      <div>
+        <p className="eyebrow">Hunch · {stop?.label}</p>
+        <p className="display mt-1 text-lead">{step.hunch.prompt}</p>
+        {phase === "hunch" && live ? (
+          <>
+            <textarea
+              autoFocus
+              value={hunch}
+              onChange={(e) => setHunch(e.target.value)}
+              onKeyDown={onEnter(() => send({ type: "hunch", text: hunch }))}
+              rows={2}
+              placeholder="A guess is fine. I'll show you where it lands."
+              className={cn(field, "mt-3")}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <Button disabled={busy} onClick={() => send({ type: "hunch", text: hunch })}>
+                {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+                Show me
+              </Button>
+              <span className="text-caption text-ink-faint">Hunches aren&apos;t judged and leave no mark.</span>
+            </div>
+          </>
+        ) : (
+          step.hunch.answer && <p className="mt-2 text-small text-ink-faint">You guessed: “{step.hunch.answer}”</p>
+        )}
+      </div>
+      {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Working out how to teach this…" />}
+      {step.teaching && <TeachingView step={step} />}
+      {step.teaching && <CheckView state={state} step={step} live={live} busy={busy} send={send} />}
+    </section>
+  );
+}
+
+function TeachingView({ step }: { step: UntangleStep }) {
+  const t = step.teaching!;
+  return (
+    <div>
+      <p className="text-small italic text-ink-soft">{t.resolution}</p>
+      <p className="display mt-3 text-display">{t.fact}</p>
+      <p className="mt-1 text-ui text-ink-soft">{t.because}</p>
+      {t.steps.length > 0 && (
+        <ol className="mt-4 space-y-3">
+          {t.steps.map((s, i) => (
+            <li key={`${i}-${s.head}`} className="flex gap-3">
+              <span className="mt-0.5 font-mono text-caption text-ink-faint">{i + 1}</span>
+              <div>
+                <p className="text-ui font-medium">{s.head}</p>
+                <p className="text-ui leading-relaxed text-ink-soft">{s.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function CheckView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const phase = phaseOf(step);
+  const [answer, setAnswer] = useState("");
+  const [thinking, setThinking] = useState("");
+  const [gut, setGut] = useState<Gut | null>(null);
+  const submit = () => answer.trim().length > 1 && send({ type: "answer", answer, thinking, gut });
+  const j = step.judgement;
+  return (
+    <div>
+      <p className="eyebrow">Check · in your words</p>
+      <p className="display mt-1 text-lead">{step.teaching!.check.question}</p>
+      {phase === "check" && live ? (
+        <div className="mt-3 space-y-4">
+          <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(submit)} rows={3} placeholder="A sentence or two." className={field} />
+          <div>
+            <label className="eyebrow" htmlFor={`thinking-${step.factSlug}`}>
+              Thinking out loud <span className="normal-case tracking-normal text-ink-faint">· optional</span>
+            </label>
+            <textarea
+              id={`thinking-${step.factSlug}`}
+              value={thinking}
+              onChange={(e) => setThinking(e.target.value)}
+              onKeyDown={onEnter(submit)}
+              rows={2}
+              placeholder="How you got there, however rough."
+              className={cn(field, "mt-1")}
+            />
+          </div>
+          <fieldset>
+            <legend className="eyebrow">
+              Gut check <span className="normal-case tracking-normal text-ink-faint">· optional</span>
+            </legend>
+            <div className="mt-1 flex gap-2" role="radiogroup">
+              {GUTS.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={gut === g.id}
+                  onClick={() => setGut(gut === g.id ? null : g.id)}
+                  className={cn("rounded-full border px-3 py-1 text-small transition-colors", gut === g.id ? "border-ink bg-paper-sunk text-ink" : "border-rule text-ink-soft hover:border-ink-faint")}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" disabled={busy || answer.trim().length < 2} onClick={submit}>
+              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              Submit
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => send({ type: "answer", answer: "", thinking, gut: null, dontKnow: true })}>
+              I don&apos;t know
+            </Button>
+          </div>
+        </div>
+      ) : (
+        step.check &&
+        !step.check.dontKnow && (
+          <blockquote className="mt-2 border-l-0 text-ui text-ink-soft">
+            <span className="text-ink-faint">You said: </span>“{step.check.answer}”
+          </blockquote>
+        )
+      )}
+      {phase === "judging" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} what="Reading your answer…" />}
+      {j && (
+        <div className="mt-4 space-y-2" role="status">
+          <p className="flex items-center gap-2">
+            <VerdictGlyph v={j.verdict} />
+            <span className="display text-display">{VERDICT[j.verdict]}</span>
+          </p>
+          {j.verdict === "edge" ? (
+            <p className="text-ui text-ink-soft">That&apos;s new ground, and it&apos;s where we pick up next.</p>
+          ) : (
+            <p className="text-ui leading-relaxed">{j.reply}</p>
+          )}
+          {j.verdict === "partly" && (j.held.length > 0 || j.missing.length > 0) && (
+            <p className="text-ui text-ink-soft">
+              {j.held.join(" ")} {j.missing.join(" ")}
+            </p>
+          )}
+          {j.creditedMove && <p className="text-small text-ink-soft">One move worth keeping: {j.creditedMove}.</p>}
+          {step.check?.gut && <p className="font-mono text-caption text-ink-faint">gut check: {step.check.gut.replace("-", " ")}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VerdictGlyph({ v }: { v: Verdict }) {
+  return (
+    <svg viewBox="0 0 20 20" className="size-5 shrink-0" aria-hidden>
+      {v === "it" && <circle cx="10" cy="10" r="6" className="fill-living" />}
+      {v === "partly" && (
+        <>
+          <circle cx="10" cy="10" r="6" className="fill-none stroke-living" strokeWidth="1.5" />
+          <path d="M10 4 A6 6 0 0 1 10 16 Z" className="fill-living" />
+        </>
+      )}
+      {v === "notquite" && (
+        <>
+          <circle cx="10" cy="10" r="6" className="fill-none stroke-ember-deep" strokeWidth="1.5" />
+          <path d="M5.5 10 H14.5" className="stroke-ember-deep" strokeWidth="1.5" strokeLinecap="round" />
+        </>
+      )}
+      {v === "edge" && <circle cx="10" cy="10" r="6" className="fill-dusk-wash stroke-dusk" strokeWidth="1.5" strokeDasharray="3 2.4" />}
+    </svg>
+  );
+}
+
+/** The close: one teachable moment that moves forward, and an offer of engaged at most, the learner's to take. */
+function Close({ state, busy, send, outcomeHref }: { state: UntangleState; busy: boolean; send: (e: UntangleEvent) => void; outcomeHref: string }) {
+  const offer = offerAtClose(state);
+  const labels = offer ? currentRoute(state).filter((s) => offer.stopKeys.includes(s.key)).map((s) => s.label) : [];
+  return (
+    <section aria-label="Where this leaves you" className="border-t border-rule-soft pt-5">
+      {state.moment && (
+        <>
+          <p className="display text-lead">{state.moment.lean}</p>
+          <p className="mt-1 text-ui text-ink-soft">{state.moment.start}</p>
+        </>
+      )}
+      {offer && state.offerSettled === null && (
+        <div className="mt-5 space-y-2">
+          <p className="text-ui">You&apos;ve been taught {labels.join(" and ")}. Count {labels.length > 1 ? "them" : "it"} as engaged on your map?</p>
+          <p className="text-small text-ink-faint">Being taught isn&apos;t holding it yet. Practice is what shows that.</p>
+          <div className="flex gap-2">
+            <Button disabled={busy} onClick={() => send({ type: "settle-offer", accepted: true })}>
+              Yes, engaged
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => send({ type: "settle-offer", accepted: false })}>
+              Not yet
+            </Button>
+          </div>
+        </div>
+      )}
+      {state.offerSettled === "accepted" && <p className="mt-5 text-ui text-ink-soft">Counted as engaged on your map.</p>}
+      <Link href={outcomeHref} className="mt-5 inline-flex text-small text-ink-soft underline underline-offset-2 hover:text-ink">
+        Back to the outcome
+      </Link>
+    </section>
+  );
+}
