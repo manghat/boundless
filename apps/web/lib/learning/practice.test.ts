@@ -251,6 +251,24 @@ describe("Choosing the Facts", () => {
     expect(picked.map((f) => f.id)).not.toContain("a0");
     expect(picked.map((f) => f.id)).not.toContain("a1");
   });
+
+  it("picks Facts left shaky first, even recent ones, ahead of the gap and evidence rules", () => {
+    const eligible = Array.from({ length: 8 }, (_, i) => met(`a${i}`, "a", 48 + i));
+    const shaky = new Set(["a7", "a6"]);
+    const picked = pickFacts([...eligible, met("b0", "b", 1)], [{ factId: "a7" }, { factId: "a7" }], now, 3, new Set([...shaky, "b0"]));
+    expect(picked.map((f) => f.id).sort()).toEqual(["a6", "a7", "b0"]);
+  });
+
+  it("spreads shaky Facts across concepts before any steady one, then fills as before", () => {
+    const eligible = [met("a1", "a", 48), met("a2", "a", 50), met("b1", "b", 60), met("b2", "b", 70)];
+    const picked = pickFacts(eligible, [], now, 3, new Set(["a1", "a2"]));
+    expect(picked.map((f) => f.id)).toEqual(["a2", "a1", "b2"]);
+  });
+
+  it("with nothing shaky, picks as it always has", () => {
+    const eligible = Array.from({ length: 8 }, (_, i) => met(`a${i}`, "a", 48 + i));
+    expect(pickFacts(eligible, [], now, 4, new Set())).toEqual(pickFacts(eligible, [], now, 4));
+  });
 });
 
 describe("Ways into practice", () => {
