@@ -21,6 +21,8 @@ import type {
   FollowUpStatus,
   LedgerState,
   MapEdge,
+  MapLens,
+  MapViewSettings,
   MapNode,
   MapProgress,
   OutcomeCandidate,
@@ -32,6 +34,8 @@ import type {
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
 import type { AiCallKind } from "@/lib/learning/budget";
+import type { FactEvidence, UntangleState } from "@/lib/learning/untangle";
+import type { Gut, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
 
@@ -612,6 +616,79 @@ export const factDueDates = broadly.table(
   },
   (t) => [uniqueIndex("fact_due_dates_learner_fact").on(t.learnerId, t.factId), index("fact_due_dates_due").on(t.learnerId, t.dueAt)],
 );
+
+// ---------------------------------------------------------------------------
+// Untangle: teaching with no video (engine: `lib/learning/untangle.ts`)
+// ---------------------------------------------------------------------------
+
+/**
+ * One Untangle per outcome: the engine's state as one typed document, so a
+ * cold resume reads exactly what a warm session held. `rev` guards against two
+ * tabs moving the same session at once.
+ */
+export const untangles = broadly.table(
+  "untangles",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    state: jsonb("state").$type<UntangleState>().notNull(),
+    status: text("status").$type<UntangleState["status"]>().notNull(),
+    rev: integer("rev").notNull().default(0),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("untangles_learner").on(t.learnerId), index("untangles_outcome").on(t.outcomeId)],
+);
+
+/**
+ * Evidence per Fact, written by every check (and, later, every practice and
+ * Edge Finding answer). Never moves Progress State by itself.
+ */
+export const factEvidence = broadly.table(
+  "fact_evidence",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    factId: text("fact_id")
+      .notNull()
+      .references(() => learnerFacts.id, { onDelete: "cascade" }),
+    outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
+    /** The session that wrote it (an Untangle's id). */
+    sessionId: text("session_id"),
+    mode: text("mode").$type<FactEvidence["mode"]>().notNull(),
+    verdict: text("verdict").$type<Verdict>().notNull(),
+    gut: text("gut").$type<Gut>(),
+    hintRung: integer("hint_rung").notNull().default(0),
+    recent: boolean("recent").notNull(),
+    cameToMindUnprompted: boolean("came_to_mind_unprompted").notNull(),
+    misconception: text("misconception"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fact_evidence_learner_fact").on(t.learnerId, t.factId), index("fact_evidence_session").on(t.sessionId)],
+);
+
+/**
+ * How the learner likes to look at their whole map: the lens and the tuning
+ * drawer. A view preference, one row per learner; it never touches map data.
+ * Read through `readMapView`, so a stale shape falls back to defaults.
+ */
+export const mapViewPreferences = broadly.table("map_view_preferences", {
+  learnerId: text("learner_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lens: text("lens").$type<MapLens>().notNull().default("pillars"),
+  settings: jsonb("settings").$type<MapViewSettings>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 export type Resource = typeof resources.$inferSelect;
 export type Outcome = typeof outcomes.$inferSelect;

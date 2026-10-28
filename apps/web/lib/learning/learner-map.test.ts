@@ -185,6 +185,65 @@ describe("writeLearnerMap: planner link", () => {
 });
 
 /** The snapshot after a write is stored: links upsert by (outcome, concept). */
+describe("writeLearnerMap: an Untangle", () => {
+  const stop = (key: string, role: "prerequisite" | "core" = "core") => ({
+    key,
+    label: key.replace(/-/g, " "),
+    definition: `${key} defined neutrally.`,
+    why: `Why ${key} is on the route.`,
+    role,
+    facts: [{ slug: `${key}-fact`, statement: `A fact about ${key}.`, premises: [], hunch: "Guess?" }],
+  });
+  const route = (stops: ReturnType<typeof stop>[]): MapSource => ({ kind: "untangle-route", outcomeId: "out_g", untangleId: "unt_1", stops });
+
+  it("joins a confirmed Route's stops to the outcome's region, adding only concepts new to the map", () => {
+    const before = applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), video, counter()));
+    const write = writeLearnerMap(before, route([stop("sigmoid-function", "prerequisite"), stop("softmax")]), counter());
+    expect(write.concepts.map((c) => c.key)).toEqual(["softmax"]);
+    expect(write.concepts[0]).toMatchObject({ definition: "softmax defined neutrally.", source: { kind: "untangle-route", outcomeId: "out_g", untangleId: "unt_1", conceptSlug: "softmax" } });
+    const keyOf = (id: string) => [...before.concepts, ...write.concepts].find((c) => c.id === id)!.key;
+    expect(write.links.map((l) => [keyOf(l.conceptId), l.role, l.wording, l.attachmentId])).toEqual([
+      ["sigmoid-function", "prerequisite", "Why sigmoid-function is on the route.", null],
+      ["softmax", "core", "Why softmax is on the route.", null],
+    ]);
+    expect(write.log.filter((e) => e.type === "ConceptLinked")).toHaveLength(2);
+    expect(write.edges).toEqual([]);
+  });
+
+  it("leaves a link the outcome already has as it was", () => {
+    const first = writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter());
+    const again = writeLearnerMap(applied(emptyLearnerMap(), first), route([stop("softmax", "prerequisite")]), counter());
+    expect(again.links).toEqual([]);
+  });
+
+  const step = (slug: string, premises: string[] = []): MapSource => ({
+    kind: "untangle-step",
+    untangleId: "unt_1",
+    stopKey: "softmax",
+    fact: { slug, statement: `Statement ${slug}.`, premises, hunch: "Guess?" },
+  });
+
+  it("keeps the Fact taught under its stop's concept, chained to the earlier Facts it rests on", () => {
+    let map = applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter()));
+    const first = writeLearnerMap(map, step("positive"), counter());
+    expect(first.facts).toEqual([
+      expect.objectContaining({ key: "untangle/unt_1/positive", conceptId: map.concepts[0]!.id, statement: "Statement positive.", source: { kind: "untangle-step", untangleId: "unt_1", stopKey: "softmax", factSlug: "positive" } }),
+    ]);
+    expect(first.chains).toEqual([]);
+    map = applied(map, first);
+    const second = writeLearnerMap(map, step("sums-to-one", ["positive", "never-kept"]), counter());
+    expect(second.chains).toEqual([expect.objectContaining({ premiseFactIds: [first.facts[0]!.id], conclusionFactId: second.facts[0]!.id })]);
+    expect(second.log.map((e) => e.type)).toEqual(["FactAdded", "ChainAdded"]);
+  });
+
+  it("keeps nothing for a stop that never joined the map, or a Fact already kept", () => {
+    expect(writeLearnerMap(emptyLearnerMap(), step("positive"), counter()).facts).toEqual([]);
+    let map = applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter()));
+    map = applied(map, writeLearnerMap(map, step("positive"), counter()));
+    expect(writeLearnerMap(map, step("positive"), counter())).toEqual({ concepts: [], edges: [], facts: [], chains: [], links: [], log: [] });
+  });
+});
+
 function applied(snapshot: LearnerMapSnapshot, write: Omit<LearnerMapWrite, "log">): LearnerMapSnapshot {
   const links = new Map(snapshot.links.map((l) => [`${l.outcomeId} ${l.conceptId}`, l]));
   for (const l of write.links) links.set(`${l.outcomeId} ${l.conceptId}`, l);

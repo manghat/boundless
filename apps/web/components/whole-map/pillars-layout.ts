@@ -22,7 +22,7 @@ export type PillarsLayout = {
   pillars: Pillar[];
 };
 
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 /** A stable 0..1 from a string, so jitter is the same on every load. */
 export function hash01(s: string) {
@@ -34,11 +34,28 @@ export function hash01(s: string) {
   return ((h >>> 0) % 100000) / 100000;
 }
 
-type Body = { id: string; x: number; y: number; tx: number; ty: number; pull: number };
+export type Body = { id: string; x: number; y: number; tx: number; ty: number; pull: number };
 
-/** Pull each dot toward its target, push apart any closer than minD, keep inside the box. */
-function relax(bodies: Body[], minD: number, iters: number, box: { x0: number; y0: number; x1: number; y1: number }) {
+export type Springs = { pairs: [number, number][]; k: number; rest: number };
+
+/** Pull each dot toward its target (and toward the dots springs join it to), push apart any closer than minD, keep inside the box. */
+export function relax(bodies: Body[], minD: number, iters: number, box: { x0: number; y0: number; x1: number; y1: number }, springs?: Springs) {
   for (let it = 0; it < iters; it++) {
+    if (springs && springs.k > 0) {
+      for (const [i, j] of springs.pairs) {
+        const a = bodies[i]!;
+        const c = bodies[j]!;
+        const dx = c.x - a.x;
+        const dy = c.y - a.y;
+        const d = Math.hypot(dx, dy) || 0.001;
+        if (d <= springs.rest) continue;
+        const f = ((d - springs.rest) * springs.k * 0.5) / d;
+        a.x += dx * f;
+        a.y += dy * f;
+        c.x -= dx * f;
+        c.y -= dy * f;
+      }
+    }
     for (const p of bodies) {
       p.x += (p.tx - p.x) * 0.06 * p.pull;
       p.y += (p.ty - p.y) * 0.06 * p.pull;
@@ -68,7 +85,10 @@ function relax(bodies: Body[], minD: number, iters: number, box: { x0: number; y
   }
 }
 
-export function layoutPillars(whole: WholeMap, width: number, height: number, opts: { iterations?: number } = {}): PillarsLayout {
+/** The tuning drawer's forces: how far apart ideas sit (0.6–1.6) and how hard reasoning pulls them together (0–1). */
+export type Forces = { spacing?: number; pull?: number; iterations?: number };
+
+export function layoutPillars(whole: WholeMap, width: number, height: number, opts: Forces = {}): PillarsLayout {
   const w = Math.max(280, Math.round(width / 20) * 20);
   const h = Math.max(200, Math.round(height / 20) * 20);
   const m = 12;
@@ -83,7 +103,7 @@ export function layoutPillars(whole: WholeMap, width: number, height: number, op
   const perPillar = Math.max(8, whole.concepts.length / n);
   const baseD = clamp(Math.sqrt((plotH * pillarW * 0.5) / perPillar), 6, 26);
   const dot = clamp(baseD * 0.3, 2.6, 7);
-  const minD = baseD;
+  const minD = baseD * (opts.spacing ?? 1);
   const centre = new Map(whole.outcomes.map((o, i) => [o.id, m + (i + 0.5) * colW]));
   const levelY = Array.from({ length: levels }, (_, lvl) => h - bottomPad - (lvl + 0.5) * stepY);
 
@@ -96,7 +116,9 @@ export function layoutPillars(whole: WholeMap, width: number, height: number, op
     const ty = levelY[Math.min(c.depth, levels - 1)]!;
     return { id: c.id, x: tx, y: ty + (hash01(`${c.id}y`) - 0.5) * stepY * 0.5, tx, ty, pull: shared ? 1.8 : 1 };
   });
-  relax(bodies, minD, opts.iterations ?? 70, { x0: m + dot, y0: topPad, x1: w - m - dot, y1: h - bottomPad });
+  const index = new Map(bodies.map((b, i) => [b.id, i]));
+  const pairs = whole.chains.flatMap((ch) => ch.premiseConceptIds.map((p): [number, number] => [index.get(p)!, index.get(ch.conclusionConceptId)!]));
+  relax(bodies, minD, opts.iterations ?? 70, { x0: m + dot, y0: topPad, x1: w - m - dot, y1: h - bottomPad }, { pairs, k: (opts.pull ?? 0) * 0.08, rest: minD * 1.6 });
   const pos: Record<string, Pt> = Object.fromEntries(bodies.map((b) => [b.id, { x: b.x, y: b.y }]));
 
   // Each pillar stands on its own roots and is as tall as the deepest reasoning in it.

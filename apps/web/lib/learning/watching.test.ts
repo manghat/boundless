@@ -45,6 +45,11 @@ describe("met Facts", () => {
     expect(metFactIds(facts, []).size).toBe(0);
   });
 
+  it("counts a Fact taught in an Untangle as met, with nothing watched", () => {
+    const taught: Pick<MapFact, "id" | "source"> = { id: "fct_t", source: { kind: "untangle-step", untangleId: "unt_1", stopKey: "softmax", factSlug: "positive" } };
+    expect([...metFactIds([taught], [])]).toEqual(["fct_t"]);
+  });
+
   it("never counts a migrated Fact as met by watching", () => {
     const migrated: Pick<MapFact, "id" | "source"> = { id: "fct_m", source: { kind: "migration", outcomeId: "out_1", nodeId: "x" } };
     const marks = [{ conceptId: "con_x", resourceId: "res_1", segmentIndex: 4, watchedAt: T0 }];

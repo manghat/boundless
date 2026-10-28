@@ -83,11 +83,16 @@ export function engagedOffer(input: {
   });
 }
 
-/** The Facts met by watching: a video's Facts from a segment the learner left a watched mark in. */
+/**
+ * The Facts the learner has met: a video's Facts from a segment they left a
+ * watched mark in, and every Fact an Untangle taught (those are only written
+ * once a check has taught them).
+ */
 export function metFactIds(facts: Pick<MapFact, "id" | "source">[], marks: Pick<WatchedMark, "resourceId" | "segmentIndex">[]): Set<string> {
   const watched = new Set(marks.map((m) => `${m.resourceId} ${m.segmentIndex}`));
   const out = new Set<string>();
   for (const f of facts) {
+    if (f.source.kind === "untangle-step") out.add(f.id);
     if (f.source.kind === "video-understanding" && watched.has(`${f.source.resourceId} ${f.source.segmentIndex}`)) out.add(f.id);
   }
   return out;

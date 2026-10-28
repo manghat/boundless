@@ -68,6 +68,26 @@ export function streamingTutor(chunks: string[]) {
   });
 }
 
+/**
+ * Install a mock tutor for structured calls, answering each by its output's
+ * name (`Output.object({ name })`): the answer function gets how many calls of
+ * that name came before. `calls` records every call's name and prompt.
+ */
+export function structuredTutor(answers: Record<string, (n: number) => unknown>) {
+  const calls: { name: string; prompt: unknown }[] = [];
+  const mock = mockTutor({
+    doGenerate: async (options) => {
+      const name = options.responseFormat?.type === "json" ? (options.responseFormat.name ?? "") : "";
+      const answer = answers[name];
+      if (!answer) throw new Error(`structuredTutor: no answer for "${name}"`);
+      const n = calls.filter((c) => c.name === name).length;
+      calls.push({ name, prompt: options.prompt });
+      return { content: [{ type: "text" as const, text: JSON.stringify(answer(n)) }], finishReason: stop, usage, warnings: [] };
+    },
+  });
+  return { ...mock, calls };
+}
+
 /** Install a mock tutor that answers every generate call with the given text (e.g. JSON for structured output). */
 export function generatingTutor(text: string) {
   return mockTutor({

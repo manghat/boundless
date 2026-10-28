@@ -13,7 +13,7 @@
  * is the same concept, as the old per-outcome maps and the ledger assumed.
  */
 import { canonicalOf, type ConceptAlias } from "./learner-map-read";
-import type { MapNodeRole, MapNode, OutcomePlan, ProgressState, ResourceUnderstanding } from "./schemas";
+import type { MapNodeRole, MapNode, OutcomePlan, ProgressState, ResourceUnderstanding, RouteFact, RouteStop } from "./schemas";
 
 export type SameIdeaVerdict = "same" | "different" | "unsure";
 export type SameIdeaJudge = "model" | "learner";
@@ -48,13 +48,17 @@ export type IdentityWrite = {
 export type ConceptSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; conceptSlug: string }
   | { kind: "planner-link"; outcomeId: string; attachmentId: string; nodeId: string }
-  | { kind: "migration"; outcomeId: string; nodeId: string };
+  | { kind: "migration"; outcomeId: string; nodeId: string }
+  /** A stop on a Route the learner confirmed. */
+  | { kind: "untangle-route"; outcomeId: string; untangleId: string; conceptSlug: string };
 
 /** A Fact or chain from a video names the segment it came from and the Fact's slug in the shared understanding. */
 export type FactSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; segmentIndex: number; factSlug: string }
   /** The cutover: a concept's statement, written to carry its Follow-up due date. */
-  | { kind: "migration"; outcomeId: string; nodeId: string };
+  | { kind: "migration"; outcomeId: string; nodeId: string }
+  /** A Fact taught by an Untangle step. */
+  | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string };
 
 /** Where a stored map record came from, at the finest grain known. A migrated due date names its Follow-up round. */
 export type MapRecordSource = ConceptSource | FactSource | { kind: "migration"; followUpId: string };
@@ -139,7 +143,16 @@ export type MapSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; understanding: ResourceUnderstanding }
   | { kind: "planner-link"; outcomeId: string; attachmentId: string; plan: OutcomePlan }
   /** The cutover: an old per-outcome map's merged nodes. Like a planner link, it writes only links. */
-  | { kind: "migration"; outcomeId: string; nodes: MapNode[] };
+  | { kind: "migration"; outcomeId: string; nodes: MapNode[] }
+  /** A Route the learner confirmed: its stops join the outcome's region. Writes links, and concepts new to the map. */
+  | { kind: "untangle-route"; outcomeId: string; untangleId: string; stops: RouteStop[] }
+  /** A check in an Untangle: the Fact taught joins the map under its stop, chained to the Facts it rests on. */
+  | { kind: "untangle-step"; untangleId: string; stopKey: string; fact: RouteFact };
+
+/** The key of a Fact an Untangle taught: scoped to the Untangle, as a video's are to the video. */
+export function taughtFactKey(untangleId: string, slug: string) {
+  return `untangle/${untangleId}/${slug}`;
+}
 
 /** What one source adds or changes. `links` are upserts keyed by (outcome, concept). */
 export type LearnerMapWrite = {
@@ -240,7 +253,71 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
       write.log.push({ type: "ConceptLinked", outcomeId: source.outcomeId, conceptId: concept.id, role: link.role, attachmentId });
     }
   }
+  if (source.kind === "untangle-route") writeRoute(snapshot, source, byKey, addConcept, write, newId);
+  if (source.kind === "untangle-step") writeTaughtFact(snapshot, source, byKey, write, newId);
   return write;
+}
+
+/** A confirmed Route: each stop is linked to the outcome (an existing link stays as it was). */
+function writeRoute(
+  snapshot: LearnerMapSnapshot,
+  source: Extract<MapSource, { kind: "untangle-route" }>,
+  byKey: Map<string, MapConcept>,
+  addConcept: (c: Omit<MapConcept, "id">) => MapConcept,
+  write: LearnerMapWrite,
+  newId: (prefix: string) => string,
+) {
+  const linked = new Set(snapshot.links.filter((l) => l.outcomeId === source.outcomeId).map((l) => l.conceptId));
+  for (const stop of source.stops) {
+    const concept =
+      byKey.get(stop.key) ??
+      addConcept({
+        key: stop.key,
+        label: stop.label,
+        definition: stop.definition,
+        source: { kind: "untangle-route", outcomeId: source.outcomeId, untangleId: source.untangleId, conceptSlug: stop.key },
+      });
+    if (linked.has(concept.id)) continue;
+    linked.add(concept.id);
+    const link: OutcomeConceptLink = {
+      id: newId("lnk"),
+      outcomeId: source.outcomeId,
+      conceptId: concept.id,
+      role: stop.role,
+      coverage: "not-covered",
+      wording: stop.why,
+      bloom: "understand",
+      attachmentId: null,
+    };
+    write.links.push(link);
+    write.log.push({ type: "ConceptLinked", outcomeId: source.outcomeId, conceptId: concept.id, role: link.role, attachmentId: null });
+  }
+}
+
+/** The Fact a check taught, under its stop's concept, chained to the earlier Facts of the same Untangle it rests on. */
+function writeTaughtFact(
+  snapshot: LearnerMapSnapshot,
+  source: Extract<MapSource, { kind: "untangle-step" }>,
+  byKey: Map<string, MapConcept>,
+  write: LearnerMapWrite,
+  newId: (prefix: string) => string,
+) {
+  const concept = byKey.get(source.stopKey);
+  const facts = new Map(snapshot.facts.map((f) => [f.key, f]));
+  const key = taughtFactKey(source.untangleId, source.fact.slug);
+  if (!concept || facts.has(key)) return;
+  const at: FactSource = { kind: "untangle-step", untangleId: source.untangleId, stopKey: source.stopKey, factSlug: source.fact.slug };
+  const fact: MapFact = { id: newId("fct"), key, conceptId: concept.id, statement: source.fact.statement, source: at };
+  write.facts.push(fact);
+  write.log.push({ type: "FactAdded", factId: fact.id, key, conceptId: concept.id, source: at });
+  const premiseFactIds = [...new Set(source.fact.premises)].flatMap((p) => {
+    const f = facts.get(taughtFactKey(source.untangleId, p));
+    return f ? [f.id] : [];
+  });
+  if (!premiseFactIds.length) return;
+  const chain: MapChain = { id: newId("chn"), premiseFactIds, conclusionFactId: fact.id, source: at };
+  write.chains.push(chain);
+  write.log.push({ type: "ChainAdded", chainId: chain.id, premiseFactIds, conclusionFactId: fact.id });
 }
 
 const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);

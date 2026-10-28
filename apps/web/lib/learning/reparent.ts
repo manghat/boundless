@@ -5,8 +5,8 @@
  * account's copy wins and the guest's references follow it; the guest's
  * duplicates go when the guest is deleted.
  */
-import { and, eq, notInArray, sql } from "drizzle-orm";
-import { conceptLedger, followUps, learningEvents, outcomes, resources } from "@/lib/db/schema";
+import { and, eq, notExists, notInArray, sql } from "drizzle-orm";
+import { conceptLedger, followUps, learningEvents, mapViewPreferences, outcomes, resources, untangles } from "@/lib/db/schema";
 import type { MapDb } from "./learner-map-store";
 
 export async function reparentGuest(db: MapDb, from: string, to: string) {
@@ -15,6 +15,8 @@ export async function reparentGuest(db: MapDb, from: string, to: string) {
     await tx.update(outcomes).set({ learnerId: to }).where(eq(outcomes.learnerId, from));
     await tx.update(learningEvents).set({ learnerId: to }).where(eq(learningEvents.learnerId, from));
     await tx.update(followUps).set({ learnerId: to }).where(eq(followUps.learnerId, from));
+    // An Untangle's state names concepts by key, so it moves as it is.
+    await tx.update(untangles).set({ learnerId: to }).where(eq(untangles.learnerId, from));
     // Concepts the account already holds keep their entry; the guest's copy goes with the guest.
     await tx
       .update(conceptLedger)
@@ -26,6 +28,11 @@ export async function reparentGuest(db: MapDb, from: string, to: string) {
         ),
       );
     await reparentLearnerMap(tx, from, to);
+    // The guest's whole-map view comes along unless the account already chose its own.
+    await tx
+      .update(mapViewPreferences)
+      .set({ learnerId: to })
+      .where(and(eq(mapViewPreferences.learnerId, from), notExists(tx.select({ id: mapViewPreferences.learnerId }).from(mapViewPreferences).where(eq(mapViewPreferences.learnerId, to)))));
   });
 }
 
@@ -58,6 +65,7 @@ async function reparentLearnerMap(tx: MapDb, from: string, to: string) {
 
   await run(sql`update broadly.fact_due_dates d set learner_id = ${to}, fact_id = ${fact("d.fact_id")}
     where d.learner_id = ${from} and not exists (select 1 from broadly.fact_due_dates x where x.learner_id = ${to} and x.fact_id = ${fact("d.fact_id")})`);
+  await run(sql`update broadly.fact_evidence v set learner_id = ${to}, fact_id = ${fact("v.fact_id")} where v.learner_id = ${from}`);
   await run(sql`update broadly.fact_chains c set learner_id = ${to}, conclusion_fact_id = ${fact("c.conclusion_fact_id")},
       premise_fact_ids = coalesce((select jsonb_agg(coalesce((select m.aid from fm m where m.gid = p.id), p.id) order by p.n)
         from jsonb_array_elements_text(c.premise_fact_ids) with ordinality as p(id, n)), '[]'::jsonb)

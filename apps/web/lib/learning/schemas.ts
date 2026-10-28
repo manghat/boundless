@@ -397,3 +397,108 @@ export type LedgerState = z.infer<typeof ledgerState>;
 /** Watched time ranges in seconds, merged and sorted. */
 export const coverageRanges = z.array(z.tuple([z.number(), z.number()]));
 export type CoverageRanges = z.infer<typeof coverageRanges>;
+
+// ---------------------------------------------------------------------------
+// Untangle: teaching with no video. Model output is flat; Gemini enforces
+// min/maxItems but not string lengths.
+// ---------------------------------------------------------------------------
+
+export const gut = z.enum(["guessing", "think-so", "sure"]);
+export type Gut = z.infer<typeof gut>;
+
+/** A Check's plain call about the answer, never the learner. "edge" is the call for "I don't know". */
+export const verdict = z.enum(["it", "partly", "notquite", "edge"]);
+export type Verdict = z.infer<typeof verdict>;
+
+export const routeFact = z.object({
+  slug: z.string().describe("Kebab-case, unique within the Route."),
+  statement: z.string().describe("One true claim, in plain words, that this step teaches."),
+  premises: z.array(z.string()).describe("Slugs of earlier Facts on this Route this one rests on. Empty if none."),
+  hunch: z.string().describe("A question asked before teaching, inviting a guess at this Fact. Concrete, never a trick."),
+});
+export type RouteFact = z.infer<typeof routeFact>;
+
+export const routeStop = z.object({
+  key: z.string().describe("Kebab-case concept slug. Reuse a known concept's key when it is the same idea."),
+  label: z.string().describe("Short concept name, 1-4 words."),
+  definition: z.string().describe("A neutral one-sentence definition that holds outside this goal."),
+  why: z.string().describe("Why this stop is on the Route, in one warm sentence."),
+  role: z.enum(["prerequisite", "core"]),
+  facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."),
+});
+export type RouteStop = z.infer<typeof routeStop>;
+
+export const plannedRoute = z.object({
+  stops: z.array(routeStop).min(1).max(5).describe("The shortest path of concept stops to the goal, in teaching order."),
+});
+export type PlannedRoute = z.infer<typeof plannedRoute>;
+
+export const teaching = z.object({
+  resolution: z.string().describe("One or two sentences answering the learner's hunch in its own words, never judging it."),
+  fact: z.string().describe("The Fact, stated plainly."),
+  because: z.string().describe("Why it is true, in one sentence."),
+  steps: z.array(z.object({ head: z.string(), body: z.string() })).max(4).describe("The reasoning in 1-4 short moves."),
+  check: z.object({
+    question: z.string().describe("An open question, answered in a sentence or two, that shows whether the Fact landed. Never names the answer."),
+    vocab: z.array(z.string()).describe("Terms the learner may use in their answer."),
+  }),
+});
+export type Teaching = z.infer<typeof teaching>;
+
+export const judgement = z.object({
+  verdict: z.enum(["it", "partly", "notquite"]),
+  held: z.array(z.string()).describe("What held in the answer, one sentence per part."),
+  missing: z.array(z.string()).describe("What didn't hold, one sentence per part. Empty for 'it'."),
+  creditedMove: z.string().nullable().describe("One specific move from the learner's thinking worth crediting, or null."),
+  misconception: z.string().nullable().describe("A wrong idea the answer shows, in a few words, or null."),
+  reply: z.string().describe("Two sentences at most, warm and plain, about the answer, never the learner."),
+});
+export type Judgement = z.infer<typeof judgement>;
+
+export const teachableMoment = z.object({
+  lean: z.string().describe("The one thing the answers revealed, in one sentence. No recap, list or count."),
+  start: z.string().describe("How the next stop starts right there, in one sentence."),
+});
+export type TeachableMoment = z.infer<typeof teachableMoment>;
+
+// ---------------------------------------------------------------------------
+// 6. The whole-map view — a per-learner view preference, never map data
+// ---------------------------------------------------------------------------
+
+/** How sure Broadly is of its read of the learner on a concept, in map words (GLOSSARY: Confidence Signal). */
+export const mapConfidence = z.enum(["foggy", "sketched", "charted"]);
+export type MapConfidence = z.infer<typeof mapConfidence>;
+
+/** The three ways of looking at the whole map. Pillars is the default. */
+export const mapLens = z.enum(["pillars", "petals", "threads"]);
+export type MapLens = z.infer<typeof mapLens>;
+
+/** When reasoning across outcomes is drawn. */
+export const mapLinkMode = z.enum(["always", "tap", "never"]);
+export type MapLinkMode = z.infer<typeof mapLinkMode>;
+
+/**
+ * The tuning drawer. Every field falls back to its default on anything it
+ * doesn't recognise, so a stale or hand-edited preference never breaks the map.
+ */
+export const mapViewSettings = z.object({
+  hiddenOutcomes: z.array(z.string()).max(500).catch([]),
+  hiddenStates: z.array(progressState).catch([]),
+  hiddenConfidence: z.array(mapConfidence).catch([]),
+  labels: z.boolean().catch(true),
+  sizeByFacts: z.boolean().catch(false),
+  /** null = the lens's own default: Threads is quiet until tapped, the others always draw them. */
+  links: mapLinkMode.nullable().catch(null),
+  /** Pillars only: how far apart ideas sit, and how hard reasoning pulls them together. */
+  spacing: z.number().min(0.6).max(1.6).catch(1),
+  pull: z.number().min(0).max(1).catch(0),
+  /** The neighbourhood around a tapped idea, in steps of reasoning; 0 = the whole map. */
+  depth: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).catch(0),
+});
+export type MapViewSettings = z.infer<typeof mapViewSettings>;
+
+export const mapView = z.object({
+  lens: mapLens.catch("pillars"),
+  settings: mapViewSettings.catch(() => mapViewSettings.parse({})),
+});
+export type MapView = z.infer<typeof mapView>;

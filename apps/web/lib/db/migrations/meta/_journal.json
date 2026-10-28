@@ -120,6 +120,20 @@
       "when": 1793136065954,
       "tag": "0016_same_idea_embeddings",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793163992171,
+      "tag": "0017_map_view_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793164234384,
+      "tag": "0018_untangles",
+      "breakpoints": true
     }
   ]
 }
