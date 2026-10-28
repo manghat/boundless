@@ -557,6 +557,8 @@ export function untangleJudgePrompt(ctx: UntangleContext) {
 Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (always split what held from what didn't, at least one sentence each); "notquite" when it doesn't. Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
 Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
 
+Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
+
 ${untangleSession(ctx)}
 
 ${untangleCurrent(ctx)}`;
