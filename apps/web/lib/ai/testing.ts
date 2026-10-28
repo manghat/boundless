@@ -1,4 +1,4 @@
-import { MockEmbeddingModelV4, MockLanguageModelV4, convertArrayToReadableStream } from "ai/test";
+import { MockEmbeddingModelV4, MockLanguageModelV4, MockTranscriptionModelV4, convertArrayToReadableStream } from "ai/test";
 import { setTutor, type Tutor } from "@/lib/ai/tutor";
 
 /**
@@ -24,7 +24,17 @@ export function useTestTutor(model: MockLanguageModelV4 | null, embedding: MockE
     setTutor(null);
     return null;
   }
-  const t: Tutor = { model: () => model, modelId: () => model.modelId, searchTools: {}, embedding, embeddingId: embedding.modelId };
+  const t: Tutor = {
+    model: () => model,
+    modelId: () => model.modelId,
+    searchTools: {},
+    embedding,
+    embeddingId: embedding.modelId,
+    transcription: new MockTranscriptionModelV4(),
+    liveGrant: async () => {
+      throw new Error("The test tutor has no live transcriber");
+    },
+  };
   setTutor(t);
   return t;
 }

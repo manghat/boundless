@@ -1,13 +1,24 @@
 import "server-only";
-import type { EmbeddingModel, LanguageModel, ToolSet } from "ai";
-import { EMBEDDING_MODEL_ID, MODEL_IDS, embeddingModel, models, searchTools } from "@/lib/ai/models";
+import type { EmbeddingModel, LanguageModel, ToolSet, TranscriptionModel } from "ai";
+import {
+  EMBEDDING_MODEL_ID,
+  MODEL_IDS,
+  embeddingModel,
+  fileTranscriptionModel,
+  mintLiveGrant,
+  models,
+  searchTools,
+  type LiveGrant,
+} from "@/lib/ai/models";
 
 export type TutorRole = keyof typeof MODEL_IDS;
+export type { LiveGrant };
 
 /**
- * The one door to a model. Every coach, planner, video understanding, finder
- * and evidence call asks the tutor for the model that plays its role, so tests
- * can swap the whole thing for the AI SDK's mock model (see `lib/ai/testing.ts`).
+ * The one door to a model. Every coach, planner, video understanding, finder,
+ * evidence and transcription call asks the tutor for the model that plays its
+ * role, so tests can swap the whole thing for the AI SDK's mock model (see
+ * `lib/ai/testing.ts`).
  */
 export type Tutor = {
   model(role: TutorRole): LanguageModel;
@@ -19,6 +30,10 @@ export type Tutor = {
   embedding: EmbeddingModel;
   /** The embedding model id, stored with each embedding so a model change re-embeds. */
   embeddingId: string;
+  /** Thinking out loud's fallback: transcribes one recorded clip. */
+  transcription: TranscriptionModel;
+  /** Thinking out loud live: a short-lived grant the browser uses to stream to the live transcriber. */
+  liveGrant(vocabulary: string[], grantSeconds: number): Promise<LiveGrant>;
 };
 
 const gemini: Tutor = {
@@ -27,6 +42,8 @@ const gemini: Tutor = {
   searchTools,
   embedding: embeddingModel,
   embeddingId: EMBEDDING_MODEL_ID,
+  transcription: fileTranscriptionModel,
+  liveGrant: mintLiveGrant,
 };
 
 let override: Tutor | null = null;
