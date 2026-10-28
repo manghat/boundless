@@ -152,6 +152,10 @@ _Avoid_: Duplicate, match, dedupe, merge (in learner-facing copy)
 Two ideas in a learning map that might be the same idea, drawn on top of each other until the learner says "same idea" or "not the same". The learner never has to act on a stack. "Twins" is the alternative name, still to be decided in the UI.
 _Avoid_: Conflict, duplicate warning
 
+**Shared Fix**:
+What enough learners who watched the same video agree about a pair of its ideas (about five or more, at about 80%): the same idea, or different. Only learners' own verdicts count, and the count holds no learner ids. A later learner is offered a shared fix as a stack to confirm ("Other learners found these are the same idea"), never as a change made for them. The owner is alerted each time one is applied.
+_Avoid_: Crowd verdict, global merge, correction
+
 **Edge Finding**:
 A short, skippable run of questions that locates where a learner's understanding of each part of a goal ends, so that teaching starts at that edge. Its result is a route, never a score. "Edge hunt" is the alternative name, still to be decided in the UI.
 _Avoid_: Probe, diagnostic, test, placement quiz

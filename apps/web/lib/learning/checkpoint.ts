@@ -14,6 +14,9 @@
  * Model calls come in through `ops` (the tutor's Same Idea operations), and
  * are recorded as `identity` usage, which never counts against the learner's
  * allowance. Identity's own allowance is `IDENTITY_BATCH` concepts a batch.
+ *
+ * The second job recounts the video pairs the learner has settled into the
+ * shared fixes overlay (shared-fixes-store.ts), with no model calls.
  */
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { learnerConcepts, learningEvents, mapAliases, mapIdentityVerdicts, progressStates } from "@/lib/db/schema";
@@ -22,6 +25,7 @@ import type { AiCallRecord } from "./cost";
 import type { AiCallKind } from "./budget";
 import { writeSameIdeaVerdicts, type SameIdeaInput, type SameIdeaJudgement } from "./learner-map";
 import type { MapDb } from "./learner-map-store";
+import { refreshSharedFixes } from "./shared-fixes-store";
 import { IDENTITY_BATCH, sameIdeaCandidates, type IdentityConcept } from "./same-idea";
 
 type Idea = { id: string; label: string; definition: string | null };
@@ -46,10 +50,13 @@ export async function tryLearnerLock(tx: MapDb, learnerId: string): Promise<bool
 }
 
 export async function runCheckpoint(db: MapDb, learnerId: string, ops: CheckpointOps, now = new Date()): Promise<CheckpointResult> {
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     if (!(await tryLearnerLock(tx, learnerId))) return { ran: false as const };
     return identityBatch(tx, learnerId, ops, now);
   });
+  // The second job: recount the pairs this learner settled into the shared fixes overlay, in its own transaction.
+  if (result.ran) await db.transaction((tx) => refreshSharedFixes(tx, learnerId, now));
+  return result;
 }
 
 async function identityBatch(tx: MapDb, learnerId: string, ops: CheckpointOps, now: Date): Promise<CheckpointResult> {

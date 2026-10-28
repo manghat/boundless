@@ -45,14 +45,17 @@ export type LearnerMapView = {
   /** After `withAliases`: each merge in force, so the learner can see and undo it. */
   merged?: ConceptMerge[];
   /** Possible matches waiting as Stacks (see `stackPairs`), by stored concept id. */
-  stacks?: { aId: string; bId: string }[];
+  stacks?: { aId: string; bId: string; others?: OthersFound }[];
 };
 
+/** What other learners who watched the same video found about a pair: a shared fix, only ever offered. */
+export type OthersFound = "same" | "different";
+
 /** A Same Idea merge: `aliasId` reads as `canonicalId`. Deleting it undoes the merge. `by` is who said Same Idea. */
-export type ConceptAlias = { aliasId: string; canonicalId: string; by?: SameIdeaJudge };
+export type ConceptAlias = { aliasId: string; canonicalId: string; by?: SameIdeaJudge; others?: OthersFound };
 
 /** A merge in force: the merged-away concept, the concept its alias names, and the one it finally reads as. */
-export type ConceptMerge = { aliasId: string; intoId: string; canonicalId: string; label: string; by: SameIdeaJudge };
+export type ConceptMerge = { aliasId: string; intoId: string; canonicalId: string; label: string; by: SameIdeaJudge; others?: OthersFound };
 
 /** Follows an alias chain to its end; a loop resolves to the concept itself. */
 export function canonicalOf(aliases: ReadonlyMap<string, string>, id: string): string {
@@ -111,7 +114,7 @@ export function withAliases(view: LearnerMapView, aliases: readonly ConceptAlias
       ...(view.merged ?? []),
       ...aliases
         .filter((a) => map.get(a.aliasId) === a.canonicalId && to(a.aliasId) !== a.aliasId)
-        .map((a) => ({ aliasId: a.aliasId, intoId: a.canonicalId, canonicalId: to(a.aliasId), label: labels.get(a.aliasId)!, by: a.by ?? ("model" as const) })),
+        .map((a) => ({ aliasId: a.aliasId, intoId: a.canonicalId, canonicalId: to(a.aliasId), label: labels.get(a.aliasId)!, by: a.by ?? ("model" as const), ...(a.others ? { others: a.others } : {}) })),
     ],
   };
 }
@@ -126,8 +129,8 @@ export type StackSide = { conceptId: string; label: string; state: ProgressState
  * and the concept it names, to undo it.
  */
 export type SameIdeaOffer =
-  | { kind: "stack"; pair: [string, string]; with: StackSide }
-  | { kind: "merged"; pair: [string, string]; by: SameIdeaJudge; with: { conceptId: string; label: string } };
+  | { kind: "stack"; pair: [string, string]; with: StackSide; others?: OthersFound }
+  | { kind: "merged"; pair: [string, string]; by: SameIdeaJudge; with: { conceptId: string; label: string }; others?: OthersFound };
 
 /** Every concept's Stacks and merges, by concept id as it reads now (after `withAliases`). */
 export function sameIdeaOf(view: LearnerMapView): Record<string, SameIdeaOffer[]> {
@@ -149,12 +152,13 @@ export function sameIdeaOf(view: LearnerMapView): Record<string, SameIdeaOffer[]
     const key = a < b ? `${a} ${b}` : `${b} ${a}`;
     if (a === b || !concepts.has(a) || !concepts.has(b) || seen.has(key)) continue;
     seen.add(key);
-    (out[a] ??= []).push({ kind: "stack", pair: [a, b], with: side(b) });
-    (out[b] ??= []).push({ kind: "stack", pair: [b, a], with: side(a) });
+    const others = s.others ? { others: s.others } : {};
+    (out[a] ??= []).push({ kind: "stack", pair: [a, b], with: side(b), ...others });
+    (out[b] ??= []).push({ kind: "stack", pair: [b, a], with: side(a), ...others });
   }
   for (const m of view.merged ?? []) {
     if (!concepts.has(m.canonicalId)) continue;
-    (out[m.canonicalId] ??= []).push({ kind: "merged", pair: [m.aliasId, m.intoId], by: m.by, with: { conceptId: m.aliasId, label: m.label } });
+    (out[m.canonicalId] ??= []).push({ kind: "merged", pair: [m.aliasId, m.intoId], by: m.by, with: { conceptId: m.aliasId, label: m.label }, ...(m.others ? { others: m.others } : {}) });
   }
   return out;
 }

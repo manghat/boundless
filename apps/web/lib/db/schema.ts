@@ -524,6 +524,30 @@ export const mapIdentityVerdicts = broadly.table(
   (t) => [index("map_identity_verdicts_pair").on(t.learnerId, t.aId, t.bId)],
 );
 
+/**
+ * Shared fixes: the overlay beside a video's shared understanding. One row
+ * per pair of the video's shared concept ids (slugs, sorted), counting the
+ * learners whose latest word on the pair was Same idea or Not the same.
+ * Holds no learner ids. `fix` is set while enough learners agree (see
+ * `lib/learning/shared-fixes.ts`); later learners are offered it to confirm.
+ */
+export const sharedFixes = broadly.table(
+  "shared_fixes",
+  {
+    id: text("id").primaryKey(),
+    externalId: text("external_id").notNull(),
+    aSlug: text("a_slug").notNull(),
+    bSlug: text("b_slug").notNull(),
+    same: integer("same").notNull().default(0),
+    different: integer("different").notNull().default(0),
+    fix: text("fix").$type<"same" | "different">(),
+    fixedAt: timestamp("fixed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("shared_fixes_pair").on(t.externalId, t.aSlug, t.bSlug)],
+);
+
 /** An outcome's region of the map: the link carries role, coverage and outcome-framed wording. */
 export const outcomeConcepts = broadly.table(
   "outcome_concepts",

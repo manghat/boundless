@@ -49,6 +49,7 @@ export function SameIdeaOffers({ label, state, offers, onSelect }: { label: stri
               <p className="eyebrow">Same idea</p>
               <p className="mt-1.5 text-ui text-ink-soft">
                 <span className="font-medium text-ink">{o.with.label}</span> reads as this idea now{o.by === "learner" ? ", as you said" : ""}.
+                {o.others === "different" && <> Others found these different.</>}
               </p>
               <button type="button" className={`${button} mt-2`} disabled={waiting} onClick={() => settle(o.pair, "unsure")}>
                 Undo
@@ -62,6 +63,8 @@ export function SameIdeaOffers({ label, state, offers, onSelect }: { label: stri
             <p className="mt-1.5 text-ui text-ink-soft">
               <span className="font-medium text-ink">{label}</span> and {other}
               {o.with.outcomes.length > 0 && <> (in {o.with.outcomes.map((x) => x.label).join(", ")})</>} might be the same idea.
+              {o.others === "same" && <> Other learners found these are the same idea.</>}
+              {o.others === "different" && <> Others found these different.</>}
               {differs && <> You&rsquo;re at different points with each: {STATE_COPY[o.with.state].label.toLowerCase()} there. Merging keeps the further one.</>}
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
