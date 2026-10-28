@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Waiting } from "@/components/ui/waiting";
 import { cn } from "@/lib/cn";
 import { postForId } from "@/lib/post-for-id";
 
@@ -53,12 +53,12 @@ export function PractiseOffer({
       <p className="mt-1 text-small leading-relaxed text-ink-soft">{line}</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button disabled={busy} onClick={start}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-          {busy ? "Setting the first problem…" : "Try some problems"}
+          Try some problems
         </Button>
         <button type="button" onClick={() => setHidden(true)} className="text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline">
           Not now
         </button>
+        {busy && <Waiting context="problem" className="basis-full" />}
         {error && (
           <p role="alert" className="text-small text-ink-soft">
             {error}

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/ui/button";
 import { FALLBACK_MAX_SECONDS, PAUSE_MARK_MS } from "@/lib/learning/speaking";
 import { audioMessage, encodeWav, parseLiveMessage, SAMPLE_RATE } from "@/lib/voice/live";
 
@@ -50,6 +51,26 @@ function prefersSpeaking(): boolean {
     return true;
   }
 }
+/** The first-time explainer: seen once on this browser, and reopenable. */
+const INTRO_KEY = "broadly.thinking-out-loud.intro";
+function introSeen(): boolean {
+  try {
+    return localStorage.getItem(INTRO_KEY) === "seen";
+  } catch {
+    return false;
+  }
+}
+function rememberIntro() {
+  try {
+    localStorage.setItem(INTRO_KEY, "seen");
+  } catch {
+    // Only a convenience: without storage the explainer just shows again.
+  }
+}
+
+export const MIC_DENIED_NOTE = "Your browser kept the microphone off, so we'll type this one. Allow the mic for this site in your browser, then tap Speak.";
+export const NO_MIC_NOTE = "This browser can't listen here, so typing it is.";
+
 function rememberPreference(speak: boolean) {
   try {
     localStorage.setItem(PREF_KEY, speak ? "speak" : "type");
@@ -64,6 +85,7 @@ export function useThinkingOutLoud({ terms, onPhrase }: { terms: string[]; onPhr
   const [interim, setInterim] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
+  const [intro, setIntro] = useState(false);
   const session = useRef<{
     started: Started;
     stream: MediaStream;
@@ -172,7 +194,7 @@ export function useThinkingOutLoud({ terms, onPhrase }: { terms: string[]; onPhr
     } catch {
       await file(body.id, 0);
       setStatus("off");
-      return setNote("The microphone is off, so typing it is. You can turn it on in your browser and tap Speak.");
+      return setNote(MIC_DENIED_NOTE);
     }
     const ctx = new AudioContext();
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
@@ -184,7 +206,7 @@ export function useThinkingOutLoud({ terms, onPhrase }: { terms: string[]; onPhr
       await file(body.id, 0);
       if (alive.current) {
         setStatus("off");
-        setNote("This browser can't listen here, so typing it is.");
+        setNote(NO_MIC_NOTE);
       }
       return;
     }
@@ -265,10 +287,33 @@ export function useThinkingOutLoud({ terms, onPhrase }: { terms: string[]; onPhr
     await stop();
   }, [stop]);
 
-  // Listening starts with the section when the learner thinks out loud by default…
+  /** From the explainer: listen now (the browser asks for the microphone here, with the why on screen). */
+  const startFromIntro = useCallback(async () => {
+    rememberIntro();
+    setIntro(false);
+    await start();
+  }, [start]);
+  /** From the explainer: type this one, and later ones. */
+  const typeFromIntro = useCallback(async () => {
+    rememberIntro();
+    setIntro(false);
+    await typeInstead();
+  }, [typeInstead]);
+  const showIntro = useCallback(() => setIntro(true), []);
+  const closeIntro = useCallback(() => {
+    rememberIntro();
+    setIntro(false);
+  }, []);
+
+  // Listening starts with the section when the learner thinks out loud by default,
+  // once they've seen what it is; the first time, the explainer comes first…
   useEffect(() => {
     alive.current = true;
-    if (prefersSpeaking() && typeof navigator !== "undefined" && navigator.mediaDevices) void start();
+    if (prefersSpeaking()) {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices) setNote(NO_MIC_NOTE);
+      else if (!introSeen()) setIntro(true);
+      else void start();
+    }
     // …and a section left any other way is still filed.
     return () => {
       alive.current = false;
@@ -282,45 +327,105 @@ export function useThinkingOutLoud({ terms, onPhrase }: { terms: string[]; onPhr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { status, interim, note, seconds, start, stop, typeInstead };
+  return { status, interim, note, seconds, start, stop, typeInstead, intro, startFromIntro, typeFromIntro, showIntro, closeIntro };
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
+/**
+ * The first-time explainer, inline above the controls: why speak, what
+ * happens, what's kept, and how to stop. Starting here is what asks the
+ * browser for the microphone, so the prompt arrives with its reason.
+ */
+export function ThinkingOutLoudIntro({ listening, onStart, onType, onClose }: { listening: boolean; onStart: () => void; onType: () => void; onClose: () => void }) {
+  return (
+    <section aria-label="Thinking out loud, explained" className="mt-2 rounded-[var(--radius-card)] border border-rule-soft bg-paper-raised px-4 py-3 text-small leading-relaxed text-ink-soft">
+      <p className="text-ui font-medium text-ink">Talk it through, out loud?</p>
+      <p className="mt-1">
+        How you got there tells me more than the answer does. Say your reasoning as it comes, wrong turns and all, and I can see where it&apos;s solid and where it wobbles.
+      </p>
+      <ul className="mt-2 space-y-1">
+        <li>I listen only while this question is open. Your words land in the box above, and you can fix anything before it&apos;s filed.</li>
+        <li>Pauses get a little mark, like …(4s)…, because thinking takes time and that&apos;s fine.</li>
+        <li>Your audio is never stored. Only the words are kept.</li>
+        <li>Tap Type instead whenever you like.</li>
+      </ul>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {listening ? (
+          <Button size="sm" onClick={onClose}>
+            Got it
+          </Button>
+        ) : (
+          <>
+            <Button size="sm" onClick={onStart}>
+              <Mic className="size-3.5" aria-hidden /> Start listening
+            </Button>
+            <button type="button" onClick={onType} className="text-small text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+              I&apos;ll type
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** The control beside the thinking box: what listening is doing, and the one action that changes it. */
-export function ListeningControl({ voice }: { voice: ReturnType<typeof useThinkingOutLoud> }) {
-  const { status, seconds, note, start, typeInstead } = voice;
+export function ListeningControl({ voice }: { voice: ListeningVoice }) {
+  const { status, seconds, note, start, typeInstead, intro } = voice;
+  const listening = status === "live" || status === "recording";
+  const how = (
+    <button type="button" onClick={voice.showIntro} className="text-ink-faint underline-offset-2 hover:text-ink hover:underline">
+      How does this work?
+    </button>
+  );
   return (
     <div className="mt-1.5 space-y-1">
+      {intro && <ThinkingOutLoudIntro listening={listening} onStart={() => void voice.startFromIntro()} onType={() => void voice.typeFromIntro()} onClose={voice.closeIntro} />}
       <div className="flex flex-wrap items-center gap-3 text-caption text-ink-faint">
-        {status === "off" && (
-          <button type="button" onClick={() => void start()} className="inline-flex items-center gap-1.5 text-ink-soft hover:text-ink">
-            <Mic className="size-3.5" aria-hidden /> Speak
-          </button>
+        {status === "off" && !intro && (
+          <>
+            <button type="button" onClick={() => void start()} className="inline-flex items-center gap-1.5 text-ink-soft hover:text-ink">
+              <Mic className="size-3.5" aria-hidden /> Speak
+            </button>
+            {how}
+          </>
         )}
         {status === "starting" && (
           <span className="inline-flex items-center gap-1.5">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden /> Getting ready to listen…
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> Getting ready to listen…
           </span>
         )}
-        {(status === "live" || status === "recording") && (
+        {listening && (
           <>
-            <span className="inline-flex items-center gap-1.5 text-living" role="status">
-              <span className="size-2 animate-pulse rounded-full bg-living" aria-hidden /> Listening · {clock(seconds)}
+            <span className="inline-flex items-center gap-1.5 font-medium text-living" role="status">
+              <Mic className="size-3.5" aria-hidden />
+              <span className="size-2 rounded-full bg-living motion-safe:animate-pulse" aria-hidden />
+              Listening… <span className="font-normal tabular-nums">{clock(seconds)}</span>
             </span>
             <button type="button" onClick={() => void typeInstead()} className="inline-flex items-center gap-1.5 text-ink-soft hover:text-ink">
               <MicOff className="size-3.5" aria-hidden /> Type instead
             </button>
+            {!intro && how}
           </>
         )}
         {status === "transcribing" && (
           <span className="inline-flex items-center gap-1.5" role="status">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden /> Writing up what you said…
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> Writing up what you said…
           </span>
         )}
         <span className={cn(status === "off" && "hidden")}>Your audio is never kept.</span>
       </div>
-      {note && <p className="text-caption text-ink-soft">{note}</p>}
+      {note && (
+        <p className="text-caption text-ink-soft" role="status">
+          {note}
+        </p>
+      )}
     </div>
   );
 }
+
+export type ListeningVoice = Pick<
+  ReturnType<typeof useThinkingOutLoud>,
+  "status" | "seconds" | "note" | "intro" | "start" | "typeInstead" | "startFromIntro" | "typeFromIntro" | "showIntro" | "closeIntro"
+>;

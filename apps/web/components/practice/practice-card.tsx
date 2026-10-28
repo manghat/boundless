@@ -2,8 +2,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
+import { Waiting } from "@/components/ui/waiting";
 import { cn } from "@/lib/cn";
 import { postForId } from "@/lib/post-for-id";
 
@@ -72,9 +73,9 @@ export function PracticeCard({ outcomeId, choices, openHref }: { outcomeId: stri
         </ul>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button disabled={busy} onClick={start}>
-            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-            {busy ? "Setting the first problem…" : "Start practice"}
+            Start practice
           </Button>
+          {busy && <Waiting context="problem" className="basis-full" />}
           {error && (
             <p role="alert" className="text-small text-ink-soft">
               {error}

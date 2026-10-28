@@ -25,7 +25,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { cn } from "@/lib/cn";
 import { cleanMap } from "./map-data";
-import { computeLayout, fitLayout, layoutFrame, settleDelay, type Layout } from "./layout";
+import { computeLayout, contentBounds, fitLayout, fitViewBox, layoutFrame, settleDelay, type Layout } from "./layout";
 import { MapMotion, type EdgeEls } from "./motion-engine";
 import { round1 } from "./geometry";
 import { NodeVisual } from "./node-visual";
@@ -68,6 +68,11 @@ export type LivingMapProps = {
   ariaLabel?: string;
   /** Full variant only: take the height of the container instead of deriving it from the width. */
   fill?: boolean;
+  /**
+   * Full variant only, with `fill`: frame the drawing to its nodes and their
+   * captions, so a small box shows the whole map instead of cropping it.
+   */
+  fit?: boolean;
   /** Full variant only: show the node card over the map. Off when the host shows details elsewhere. */
   details?: boolean;
   /**
@@ -115,6 +120,7 @@ function FullMap({
   legend = true,
   ariaLabel,
   fill = false,
+  fit = false,
   details = true,
   growing,
   ghostIds,
@@ -159,6 +165,8 @@ function FullMap({
     return () => ro.disconnect();
   }, [hasNodes, fill]);
   const height = fill && fillHeight ? Math.max(320, fillHeight) : width ? heightFor(width) : 440;
+  // A fitted map is laid out at `height` but drawn into the box it actually has.
+  const boxH = fit && fill && fillHeight ? fillHeight : height;
   // A filled map sits in a fixed-height pane: a card docked beneath it would squeeze the map and re-lay it out.
   const docked = !fill && (width ?? 1000) < DOCK_BREAKPOINT;
 
@@ -196,6 +204,11 @@ function FullMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [laid, growing]);
   const layout = useMemo(() => (base && width ? fitLayout(base, width, height) : null), [base, width, height]);
+  const viewBox = useMemo(() => {
+    if (!layout || !width || !fit) return `0 0 ${width} ${height}`;
+    const b = fitViewBox(contentBounds(layout), width, boxH);
+    return `${b.x} ${b.y} ${b.width} ${b.height}`;
+  }, [layout, width, height, boxH, fit]);
   const ghosts = useMemo(() => (layout && neighbours?.length ? placeNeighbours(layout, neighbours) : []), [layout, neighbours]);
   const rimCaptions = useMemo(() => {
     const groups = new Map<string, { label: string; xs: number[]; ys: number[] }>();
@@ -399,7 +412,7 @@ function FullMap({
     <div className={cn(className, fill && "flex flex-col")} data-variant="full" onKeyDown={onRootKey}>
       <div
         ref={wrapRef}
-        className={cn("relative w-full touch-manipulation select-none", fill && "min-h-[20rem] flex-1 overflow-hidden")}
+        className={cn("relative w-full touch-manipulation select-none", fill && "flex-1 overflow-hidden", fill && !fit && "min-h-[20rem]")}
         style={fill ? undefined : { height }}
       >
         {!layout || !width ? (
@@ -407,8 +420,8 @@ function FullMap({
         ) : (
           <svg
             width={width}
-            height={height}
-            viewBox={`0 0 ${width} ${height}`}
+            height={boxH}
+            viewBox={viewBox}
             role="group"
             aria-label={ariaLabel ?? `Your learning map. ${summary}. Tab through the ideas, or use the arrow keys.`}
             className="block overflow-visible"

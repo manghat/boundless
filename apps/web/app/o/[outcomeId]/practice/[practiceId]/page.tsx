@@ -24,7 +24,7 @@ export default async function PracticePage({ params }: Params) {
   if (!row || row.outcomeId !== outcomeId) notFound();
 
   return (
-    <AppShell learner={learner} active={{ kind: "outcome", id: outcomeId }}>
+    <AppShell learner={learner} active={{ kind: "outcome", id: outcomeId }} focus>
       <PracticeSession initial={practiceView(row.state)} outcomeHref={`/o/${outcomeId}`} />
     </AppShell>
   );
