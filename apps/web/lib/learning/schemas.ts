@@ -429,7 +429,7 @@ export const routeStop = z.object({
 export type RouteStop = z.infer<typeof routeStop>;
 
 export const plannedRoute = z.object({
-  stops: z.array(routeStop).min(1).max(5).describe("The shortest path of concept stops to the goal, in teaching order."),
+  stops: z.array(routeStop).min(1).max(7).describe("The shortest path of concept stops from where this learner is to the goal, in teaching order."),
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;
 

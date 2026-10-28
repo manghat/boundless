@@ -1,0 +1,128 @@
+{
+  "_note": "Edge Finding from a real Untangle (Explain why the derivative of e^x is e^x), 2026-10-28: the learner answered I don't know in every part.",
+  "outcomeLabel": "Explain why the derivative of e^x is e^x",
+  "edge": {
+    "parts": [
+      {
+        "key": "exponential-rate-of-change",
+        "why": "Seeing that the slope of any exponential curve is tied directly to its height sets up the special role of base e.",
+        "role": "prerequisite",
+        "label": "Exponential Growth Rate",
+        "questions": [
+          {
+            "fact": "The derivative of any exponential function b^x is equal to b^x multiplied by a constant factor.",
+            "answer": 1,
+            "options": [
+              "It is constant across the whole curve",
+              "It is directly proportional to the y-value",
+              "It grows linearly with x",
+              "It equals 1 everywhere"
+            ],
+            "factSlug": "edge-exponential-slope-proportional-to-height",
+            "question": "If you look at the tangent slope to y = 2^x at any point, how does that slope compare to the y-value at that point?"
+          },
+          {
+            "fact": "The proportionality constant between the slope of b^x and its value is determined entirely by the base b.",
+            "answer": 0,
+            "options": [
+              "The specific choice of base b",
+              "The starting value of x",
+              "Whether x is an integer or fraction",
+              "The units used on the axes"
+            ],
+            "factSlug": "edge-base-determines-proportionality-constant",
+            "question": "What determines whether the slope of an exponential curve b^x is steeper or flatter than its height y?"
+          }
+        ],
+        "definition": "An exponential function grows at a rate directly proportional to its current value."
+      },
+      {
+        "key": "definition-of-the-derivative",
+        "why": "Applying the formal limit expression to b^x isolates the exact algebraic piece that makes e unique.",
+        "role": "prerequisite",
+        "label": "Derivative from First Principles",
+        "questions": [
+          {
+            "fact": "The derivative of f(x) is the limit as h approaches 0 of (f(x+h) - f(x)) / h.",
+            "answer": 0,
+            "options": [
+              "Limit as h -> 0 of (f(x+h) - f(x)) / h",
+              "Limit as h -> 0 of (f(x) - f(h)) / x",
+              "Limit as h -> 0 of f(x+h) / h",
+              "Limit as h -> 0 of (f(x) + h) / f(x)"
+            ],
+            "factSlug": "edge-difference-quotient-definition",
+            "question": "Which algebraic setup represents the slope of f(x) as the step size h shrinks to zero?"
+          },
+          {
+            "fact": "In the difference quotient for b^x, factoring out b^x leaves the limit of (b^h - 1) / h.",
+            "answer": 1,
+            "options": [
+              "It cannot be factored out because h is tied to x",
+              "It factors cleanly out of the numerator as b^x * ((b^h - 1) / h)",
+              "It cancels entirely with the denominator h",
+              "It becomes (b^x - 1) * (b^h / h)"
+            ],
+            "factSlug": "edge-factoring-base-power-from-quotient",
+            "question": "When you substitute f(x) = b^x into the difference quotient, how does b^x separate out?"
+          }
+        ],
+        "definition": "The derivative of a function is the limit of its average rate of change as the step size approaches zero."
+      },
+      {
+        "key": "natural-base-e",
+        "why": "This exact definition turns the proportionality constant into 1, leaving the derivative identical to the original function.",
+        "role": "core",
+        "label": "The Natural Base e",
+        "questions": [
+          {
+            "fact": "The constant factor in the derivative of e^x equals exactly 1.",
+            "answer": 1,
+            "options": [
+              "0",
+              "1",
+              "e",
+              "Undefined"
+            ],
+            "factSlug": "edge-e-definition-limit-value",
+            "question": "What is the value of the limit as h approaches 0 of (e^h - 1) / h?"
+          },
+          {
+            "fact": "Because the limit multiplier is 1, the derivative of e^x is 1 * e^x, or simply e^x.",
+            "answer": 0,
+            "options": [
+              "Because e was specifically chosen so its initial slope at x = 0 is 1",
+              "Because exponents always disappear when differentiated",
+              "Because the natural logarithm of any variable is 1",
+              "Because the function is symmetric around the origin"
+            ],
+            "factSlug": "edge-derivative-equals-itself",
+            "question": "Why does the derivative of e^x end up being exactly e^x rather than a multiple like 2 * e^x?"
+          }
+        ],
+        "definition": "The number e is the unique base for which the limit of (b^h - 1) / h equals 1 as h approaches 0."
+      }
+    ],
+    "answers": [
+      {
+        "choice": null,
+        "partKey": "exponential-rate-of-change",
+        "factSlug": "edge-exponential-slope-proportional-to-height",
+        "thinking": "I'm not really sure."
+      },
+      {
+        "choice": null,
+        "partKey": "definition-of-the-derivative",
+        "factSlug": "edge-difference-quotient-definition",
+        "thinking": ""
+      },
+      {
+        "choice": null,
+        "partKey": "natural-base-e",
+        "factSlug": "edge-e-definition-limit-value",
+        "thinking": ""
+      }
+    ],
+    "skipped": false
+  }
+}
