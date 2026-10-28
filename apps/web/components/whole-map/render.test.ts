@@ -1,13 +1,15 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { wholeMapOf, type WholeMapSnapshot } from "@/lib/learning/learner-map-read";
+import { conceptReasoning, wholeMapOf, type WholeMapSnapshot } from "@/lib/learning/learner-map-read";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => createElement("a", { href, ...rest }, children) }));
 
 const { WholeMapView } = await import("./whole-map-view");
 const { WholeMapGlimpse } = await import("./whole-map-glimpse");
 const { ConceptHoverCard } = await import("./hover-card");
+const { ConceptCard } = await import("./concept-card");
 const { DEFAULT_MAP_VIEW } = await import("@/lib/learning/map-view");
 const { outcomeHues } = await import("./hues");
 
@@ -147,5 +149,30 @@ describe("ConceptHoverCard: a peek at an idea without leaving the view", () => {
     expect(html).toContain("2 Facts");
     expect(html).toContain("Stands on 1 step");
     expect(html).not.toMatch(/score|streak|grade|percent/i);
+  });
+});
+
+describe("Stacks on the whole map", () => {
+  const stacked = () => wholeMapOf({ ...snapshot(), stacks: [{ aId: "con_derivative", bId: "con_backprop" }] });
+
+  it("marks both ideas of an unsure pair as a Stack, and the card offers Same idea and Not the same", () => {
+    const whole = stacked();
+    const map = renderToString(createElement(WholeMapView, { whole }));
+    expect(map.match(/Might be the same idea as another/g)).toHaveLength(2);
+    const card = renderToString(
+      createElement(ConceptCard, {
+        concept: whole.concepts.find((c) => c.id === "con_derivative")!,
+        reasoning: conceptReasoning(whole, "con_derivative")!,
+        whole,
+        hues: outcomeHues(whole.outcomes),
+        onSelect: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(card).toContain("A Stack");
+    expect(card).toContain("Backpropagation");
+    expect(card).toMatch(/Same idea<\/button>/);
+    expect(card).toMatch(/Not the same<\/button>/);
+    expect(card).toContain("different points");
   });
 });

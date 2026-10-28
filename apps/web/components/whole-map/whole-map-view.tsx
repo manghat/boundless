@@ -50,6 +50,7 @@ function Dot({
   hues,
   dim,
   selected,
+  stacked,
   onSelect,
   onHover,
 }: {
@@ -59,6 +60,7 @@ function Dot({
   hues: Map<string, string>;
   dim: number;
   selected: boolean;
+  stacked: boolean;
   onSelect: (id: string) => void;
   onHover: (id: string | null, at?: Pt) => void;
 }) {
@@ -70,7 +72,7 @@ function Dot({
     <g
       role="button"
       tabIndex={0}
-      aria-label={`${c.label}. ${STATE_COPY[c.state].label}. ${depthCopy(c.depth)}`}
+      aria-label={`${c.label}. ${STATE_COPY[c.state].label}. ${depthCopy(c.depth)}${stacked ? ". Might be the same idea as another" : ""}`}
       aria-pressed={selected}
       opacity={dim}
       className="cursor-pointer outline-none focus-visible:[&>circle:first-child]:stroke-living-bright"
@@ -87,6 +89,7 @@ function Dot({
       }}
     >
       <circle cx={at.x} cy={at.y} r={Math.max(r + 5, 10)} fill="transparent" />
+      {stacked && <circle cx={at.x} cy={at.y} r={r + 4.5} fill="none" className="stroke-ink-soft/70" strokeWidth={1} strokeDasharray="2.5 2" aria-hidden />}
       {selected && <circle cx={at.x} cy={at.y} r={r + 6} className="fill-living-bright/25 stroke-living-bright" strokeWidth={1.2} />}
       {n > 1 && (
         <g transform={`rotate(-90 ${at.x} ${at.y})`} aria-hidden>
@@ -334,6 +337,17 @@ export function WholeMapView({
                 ))}
               </g>
             )}
+            <g aria-hidden>
+              {Object.entries(whole.sameIdea).flatMap(([id, offers]) =>
+                offers
+                  .filter((o) => o.kind === "stack" && id < o.with.conceptId && vis.has(id) && vis.has(o.with.conceptId) && L.pos[id] && L.pos[o.with.conceptId])
+                  .map((o) => {
+                    const a = L.pos[id]!;
+                    const b = L.pos[o.with.conceptId]!;
+                    return <line key={`${id} ${o.with.conceptId}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="stroke-ink-soft/60" strokeWidth={1} strokeDasharray="3 3" />;
+                  }),
+              )}
+            </g>
             {L.marks
               .filter((m) => vis.has(m.conceptId) && !(m.outcomeId && hidden.has(m.outcomeId)))
               .map((m) => {
@@ -347,6 +361,7 @@ export function WholeMapView({
                     hues={hues}
                     dim={dimOf(c, m.outcomeId)}
                     selected={c.id === selected}
+                    stacked={!!whole.sameIdea[c.id]?.some((o) => o.kind === "stack")}
                     onSelect={select}
                     onHover={(id, at) => setHover(id && at ? { id, at } : null)}
                   />
