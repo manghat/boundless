@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
   ownerAlerts,
@@ -83,8 +83,8 @@ import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
-import { offerAtClose, startUntangle, type UntangleState, type UntangleStore } from "./untangle";
-import { saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { offerAtClose, startUntangle, type DraftField, type UntangleState, type UntangleStore } from "./untangle";
+import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 
 export type UntangleRow = typeof untangles.$inferSelect;
 import { engagedOffer, type EngagedOfferItem } from "./watching";
@@ -874,6 +874,17 @@ export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id
     if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
     if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
   });
+}
+
+/** Keep a typed draft for the step in hand, so a closed tab loses nothing. */
+export async function keepUntangleDraft(learnerId: string, untangleId: string, draft: { step: number; field: DraftField; text: string }) {
+  return saveUntangleDraft(db, learnerId, untangleId, draft);
+}
+
+/** Open Untangles by outcome, for the Desk's Continue tiles. */
+export async function listOpenUntangles(learnerId: string): Promise<UntangleState[]> {
+  const rows = await db.query.untangles.findMany({ where: and(eq(untangles.learnerId, learnerId), ne(untangles.status, "closed")), columns: { state: true } });
+  return rows.map((r) => r.state);
 }
 
 /**

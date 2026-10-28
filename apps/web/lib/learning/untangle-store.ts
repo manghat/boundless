@@ -9,7 +9,7 @@ import { factEvidence, learnerFacts, repairs, untangles } from "@/lib/db/schema"
 import { newId } from "@/lib/id";
 import { taughtFactKey } from "./learner-map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
-import type { UntangleState, UntangleStore } from "./untangle";
+import type { DraftField, UntangleState, UntangleStore } from "./untangle";
 
 export async function storeUntangleWrites(db: MapDb, learnerId: string, state: UntangleState, stores: UntangleStore[]) {
   for (const s of stores) {
@@ -47,6 +47,31 @@ export async function storeUntangleWrites(db: MapDb, learnerId: string, state: U
       });
     }
   }
+}
+
+/**
+ * Keep one typed draft for the step in hand. A draft for another step starts
+ * the drafts afresh; one for a step that isn't the latest keeps nothing.
+ * Never touches `rev`. Returns whether it kept it.
+ */
+export async function saveUntangleDraft(db: MapDb, learnerId: string, untangleId: string, draft: { step: number; field: DraftField; text: string }): Promise<boolean> {
+  const field = sql.raw(`'{fields,${draft.field}}'`);
+  const saved = await db
+    .update(untangles)
+    .set({
+      drafts: sql`case when (${untangles.drafts}->>'step')::int = ${draft.step}
+        then jsonb_set(${untangles.drafts}, ${field}, to_jsonb(${draft.text}::text))
+        else jsonb_build_object('step', ${draft.step}::int, 'fields', jsonb_build_object(${draft.field}::text, ${draft.text}::text)) end`,
+    })
+    .where(
+      and(
+        eq(untangles.id, untangleId),
+        eq(untangles.learnerId, learnerId),
+        sql`jsonb_array_length(${untangles.state}->'steps') - 1 = ${draft.step}`,
+      ),
+    )
+    .returning({ id: untangles.id });
+  return saved.length > 0;
 }
 
 /** Save the engine's next state if nobody moved the session since it was read. Returns whether it saved. */

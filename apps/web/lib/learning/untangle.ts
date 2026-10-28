@@ -39,6 +39,10 @@ export type UntangleStep = {
   dispute?: StepDispute;
 };
 
+/** Typed drafts, kept server-side for the step in hand (by its index) so a closed tab loses nothing. */
+export type DraftField = "hunch" | "answer" | "thinking";
+export type UntangleDrafts = { step: number; fields: Partial<Record<DraftField, string>> };
+
 export type StepPhase = "hunch" | "teach" | "check" | "judging" | "contrast" | "contrast-reading" | "done";
 
 export type UntangleState = {
@@ -267,6 +271,25 @@ function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict,
   };
 }
 
+/**
+ * A re-route only adds: the new plan's stops lead, in its order, and every
+ * stop it leaves out stays on the Route, shown "off the route". Once the
+ * Route is confirmed, only the stops new to it join the region.
+ */
+function reroute(state: UntangleState, planned: RouteStop[]): { state: UntangleState; stores: UntangleStore[] } {
+  const before = currentRoute(state);
+  const plannedKeys = new Set(planned.map((s) => s.key));
+  const left = before.filter((s) => !plannedKeys.has(s.key));
+  const stops = cleanRoute([...planned, ...left]);
+  const dropped = [...new Set([...state.dropped.filter((k) => !plannedKeys.has(k)), ...left.map((s) => s.key)])];
+  const added = stops.filter((s) => !before.some((b) => b.key === s.key));
+  let next: UntangleState = { ...state, routes: [...state.routes, { version: state.routes.length + 1, stops }], dropped };
+  if (!state.confirmed || !added.length) return { state: next, stores: [] };
+  // A lesson waiting on its next step (every Fact so far done) picks up on the new stops.
+  if (currentStep(next)?.phase === "done") next = openNext(next);
+  return { state: next, stores: [{ kind: "join-region", stops: added }] };
+}
+
 /** Edge Finding's answers, as Facts kept and evidence on the stops that joined. Written once the Route is confirmed, so nothing lands uninvited. */
 function edgeStores(state: UntangleState, joined: RouteStop[]): UntangleStore[] {
   if (!state.edge) return [];
@@ -364,18 +387,19 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       if (state.status !== "finding" || !state.edge?.parts) return unchanged(state);
       return unchanged({ ...state, edge: { ...state.edge, skipped: true }, status: "planning" });
     case "route-planned": {
-      if (state.status !== "planning") return unchanged(state);
-      // The parts Edge Finding found held lead the Route, so it starts at the edge with them in view.
+      if (state.status === "closed" || state.status === "finding") return unchanged(state);
+      // The parts Edge Finding found held lead the first Route, so it starts at the edge with them in view.
       const planned = new Set(event.stops.map((s) => s.key));
-      const found = state.edge ? heldParts(state.edge).filter((s) => !planned.has(s.key)) : [];
+      const found = state.status === "planning" && state.edge ? heldParts(state.edge).filter((s) => !planned.has(s.key)) : [];
       const stops = cleanRoute([...found, ...event.stops]);
       if (!stops.length) return unchanged(state);
-      return unchanged({ ...state, status: "context", routes: [...state.routes, { version: state.routes.length + 1, stops }] });
+      if (state.status === "planning") return unchanged({ ...state, status: "context", routes: [...state.routes, { version: 1, stops }] });
+      return reroute(state, stops);
     }
     case "confirm-route": {
       if (state.status !== "context") return unchanged(state);
       const route = currentRoute(state);
-      const dropped = (event.dropped ?? []).filter((k) => route.some((s) => s.key === k));
+      const dropped = [...new Set([...state.dropped, ...(event.dropped ?? [])])].filter((k) => route.some((s) => s.key === k));
       const joined = route.filter((s) => !dropped.includes(s.key));
       if (!joined.length) return unchanged(state);
       const next = openNext({ ...state, status: "lesson", confirmed: true, dropped });
@@ -610,4 +634,21 @@ export function offerAtClose(state: UntangleState): { to: "engaged"; stopKeys: s
     .map((s) => s.key)
     .filter((k) => taught.has(k) && HELD_RANK[state.held[k] ?? "not-yet"] < HELD_RANK.engaged);
   return stopKeys.length ? { to: "engaged", stopKeys } : null;
+}
+
+/**
+ * The "where were we" line for a session picked up on a later day, written in
+ * code from the state alone: the last Fact kept and the stop in hand.
+ */
+export function whereWereWe(state: UntangleState): string | null {
+  if (state.status !== "lesson") return null;
+  const route = currentRoute(state);
+  const kept = state.steps.filter((s) => s.judgement).at(-1);
+  const keptFact = kept && route.find((s) => s.key === kept.stopKey)?.facts.find((f) => f.slug === kept.factSlug);
+  const step = currentStep(state);
+  const stop = step && step.phase !== "done" ? route.find((s) => s.key === step.stopKey) : undefined;
+  const next = stop ? (kept?.stopKey === stop.key ? `more on ${stop.label}` : stop.label) : null;
+  if (keptFact && next) return `Where were we: you kept “${keptFact.statement}” Next, ${next}.`;
+  if (keptFact) return `Where were we: you kept “${keptFact.statement}”`;
+  return next ? `Where were we: next, ${next}.` : null;
 }
