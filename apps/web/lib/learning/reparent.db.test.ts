@@ -109,4 +109,44 @@ describe.skipIf(!safe)("guest's Learning Map on signing in", () => {
       evidence: ["chain-rule#statement"],
     });
   }, 60_000);
+
+  it("brings the guest's spent allowance along, and a Same Idea verdict the account already gave isn't doubled", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const guest = await learner(tx);
+        const acct = await learner(tx);
+        const a = { guest: await concept(tx, guest, "softmax"), acct: await concept(tx, acct, "softmax") };
+        const b = { guest: await concept(tx, guest, "argmax"), acct: await concept(tx, acct, "argmax") };
+        const c = await concept(tx, guest, "temperature");
+        await tx.insert(schema.aiUsage).values({ id: newId("aiu"), learnerId: guest, kind: "untangle", inputTokens: 100, outputTokens: 50 });
+        await tx.insert(schema.mapIdentityVerdicts).values([
+          { id: newId("idv"), learnerId: acct, kind: "concept", aId: a.acct, bId: b.acct, verdict: "different", by: "learner" },
+          { id: newId("idv"), learnerId: guest, kind: "concept", aId: a.guest, bId: b.guest, verdict: "different", by: "learner" },
+          { id: newId("idv"), learnerId: guest, kind: "concept", aId: a.guest, bId: c, verdict: "different", by: "model" },
+        ]);
+
+        await reparentGuest(tx, guest, acct);
+        await tx.delete(schema.user).where(eq(schema.user.id, guest));
+
+        const verdicts = await tx.select().from(schema.mapIdentityVerdicts).where(eq(schema.mapIdentityVerdicts.learnerId, acct));
+        seen = {
+          usage: (await tx.select().from(schema.aiUsage).where(eq(schema.aiUsage.learnerId, acct))).map((u) => [u.kind, u.inputTokens]),
+          verdicts: verdicts.map((v) => [v.aId === a.acct, v.bId === b.acct || v.bId === c, v.by]).sort(),
+        };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual({
+      usage: [["untangle", 100]],
+      verdicts: [
+        [true, true, "learner"],
+        [true, true, "model"],
+      ],
+    });
+  }, 60_000);
 });
