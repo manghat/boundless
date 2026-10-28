@@ -710,9 +710,8 @@ export const practiceSessions = broadly.table(
     learnerId: text("learner_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    outcomeId: text("outcome_id")
-      .notNull()
-      .references(() => outcomes.id, { onDelete: "cascade" }),
+    /** Null on a Desk session, which crosses outcomes. */
+    outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "cascade" }),
     state: jsonb("state").$type<PracticeState>().notNull(),
     status: text("status").$type<PracticeState["status"]>().notNull(),
     rev: integer("rev").notNull().default(0),
@@ -746,6 +745,8 @@ export const factEvidence = broadly.table(
     hintRung: integer("hint_rung").notNull().default(0),
     recent: boolean("recent").notNull(),
     cameToMindUnprompted: boolean("came_to_mind_unprompted").notNull(),
+    /** Answered on Straight to practice, before anything was taught. */
+    coldStart: boolean("cold_start").notNull().default(false),
     misconception: text("misconception"),
     createdAt: createdAt(),
   },

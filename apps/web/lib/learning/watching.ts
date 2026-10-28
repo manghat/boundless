@@ -92,7 +92,7 @@ export function metFactIds(facts: Pick<MapFact, "id" | "source">[], marks: Pick<
   const watched = new Set(marks.map((m) => `${m.resourceId} ${m.segmentIndex}`));
   const out = new Set<string>();
   for (const f of facts) {
-    if (f.source.kind === "untangle-step") out.add(f.id);
+    if (f.source.kind === "untangle-step" || f.source.kind === "straight-to-practice") out.add(f.id);
     if (f.source.kind === "video-understanding" && watched.has(`${f.source.resourceId} ${f.source.segmentIndex}`)) out.add(f.id);
   }
   return out;

@@ -27,6 +27,7 @@ export async function storePracticeWrites(db: MapDb, learnerId: string, state: P
       hintRung: e.hintRung,
       recent: e.recent,
       cameToMindUnprompted: e.cameToMindUnprompted,
+      coldStart: e.coldStart,
       misconception: e.misconception,
     });
   }

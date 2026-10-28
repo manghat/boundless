@@ -76,7 +76,7 @@ describe("the First Move card", () => {
       suggested: { move: "from-the-ground", label: "Start from the ground", ready: true },
       others: [
         { move: "find-your-edge", ready: true },
-        { move: "straight-to-practice", ready: false },
+        { move: "straight-to-practice", ready: true },
         { move: "find-something-to-watch", ready: false },
       ],
     });

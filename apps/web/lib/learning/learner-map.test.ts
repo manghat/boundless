@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan, sampleUnderstanding, sampleUnderstandingWithFacts, sampleVideoId } from "./fixtures";
+import type { RouteStop } from "./schemas";
 import {
   emptyLearnerMap,
   writeLearnerMap,
@@ -241,6 +242,23 @@ describe("writeLearnerMap: an Untangle", () => {
     let map = applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter()));
     map = applied(map, writeLearnerMap(map, step("positive"), counter()));
     expect(writeLearnerMap(map, step("positive"), counter())).toEqual({ concepts: [], edges: [], facts: [], chains: [], links: [], log: [] });
+  });
+
+  it("Straight to practice: the planned Route joins the region with every Fact, chained, scoped to the session", () => {
+    const planned: RouteStop = { ...stop("softmax"), facts: [...stop("softmax").facts, { slug: "sums-to-one", statement: "They sum to one.", premises: ["softmax-fact"], hunch: "Guess?" }] };
+    const source: MapSource = { kind: "straight-to-practice", outcomeId: "out_g", practiceId: "prc_1", stops: [stop("sigmoid", "prerequisite"), planned] };
+    const write = writeLearnerMap(emptyLearnerMap(), source, counter());
+    expect(write.concepts.map((c) => [c.key, c.source])).toEqual([
+      ["sigmoid", { kind: "straight-to-practice", outcomeId: "out_g", practiceId: "prc_1", conceptSlug: "sigmoid" }],
+      ["softmax", { kind: "straight-to-practice", outcomeId: "out_g", practiceId: "prc_1", conceptSlug: "softmax" }],
+    ]);
+    expect(write.links.map((l) => l.outcomeId)).toEqual(["out_g", "out_g"]);
+    expect(write.facts.map((f) => [f.key, f.source])).toEqual([
+      ["practice/prc_1/sigmoid-fact", { kind: "straight-to-practice", practiceId: "prc_1", stopKey: "sigmoid", factSlug: "sigmoid-fact" }],
+      ["practice/prc_1/softmax-fact", { kind: "straight-to-practice", practiceId: "prc_1", stopKey: "softmax", factSlug: "softmax-fact" }],
+      ["practice/prc_1/sums-to-one", { kind: "straight-to-practice", practiceId: "prc_1", stopKey: "softmax", factSlug: "sums-to-one" }],
+    ]);
+    expect(write.chains).toEqual([expect.objectContaining({ premiseFactIds: [write.facts[1]!.id], conclusionFactId: write.facts[2]!.id })]);
   });
 });
 

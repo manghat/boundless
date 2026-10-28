@@ -53,7 +53,7 @@ describe.skipIf(!safe)("storing a Practice Session", () => {
         await storePracticeWrites(tx as MapDb, learnerId, state, [
           {
             kind: "write-evidence",
-            evidence: { factId: facts[0]!.id, outcomeId, mode: "recall", verdict: "it", gut: "sure", hintRung: 1, recent: true, cameToMindUnprompted: false, misconception: null },
+            evidence: { factId: facts[0]!.id, outcomeId, mode: "recall", verdict: "it", gut: "sure", hintRung: 1, recent: true, cameToMindUnprompted: false, coldStart: false, misconception: null },
           },
         ]);
         const first = await savePracticeState(tx as MapDb, learnerId, { id: state.id, rev: 0 }, state);
@@ -100,7 +100,7 @@ describe.skipIf(!safe)("storing a Practice Session", () => {
         const [f] = await tx.select({ id: schema.learnerFacts.id }).from(schema.learnerFacts).where(eq(schema.learnerFacts.learnerId, learnerId));
         const state = startPractice({ id: newId("prc"), outcomeId, outcomeLabel: "Explain attention", facts: [] });
         await storePracticeWrites(tx as MapDb, learnerId, state, [
-          { kind: "write-evidence", evidence: { factId: f!.id, outcomeId, mode: "composition", verdict: "it", gut: "think-so", hintRung: 2, recent: false, cameToMindUnprompted: false, misconception: null } },
+          { kind: "write-evidence", evidence: { factId: f!.id, outcomeId, mode: "composition", verdict: "it", gut: "think-so", hintRung: 2, recent: false, cameToMindUnprompted: false, coldStart: false, misconception: null } },
         ]);
         await storeConversationEvidence(tx as MapDb, learnerId, {
           outcomeId,

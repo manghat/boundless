@@ -12,6 +12,7 @@ import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
 import { edgeView, routeRail, untangleMap, type RegionView } from "./view-model";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
 import { joinSpoken } from "@/lib/learning/speaking";
+import { PractiseOffer } from "@/components/practice/practise-offer";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
@@ -648,6 +649,16 @@ function Close({ state, busy, send, outcomeHref }: { state: UntangleState; busy:
         </div>
       )}
       {state.offerSettled === "accepted" && <p className="mt-5 text-ui text-ink-soft">Counted as engaged on your map.</p>}
+      {state.steps.some((s) => s.judgement) && (
+        <PractiseOffer
+          className="mt-5"
+          outcomeId={state.outcomeId}
+          body={{ from: "taught" }}
+          eyebrow="Offered after teaching"
+          title="Want to see if it sticks? A few problems on what you were just taught."
+          line="You just met these, so they'll be marked recent: we'll come back to them after a gap."
+        />
+      )}
       <Link href={outcomeHref} className="mt-5 inline-flex text-small text-ink-soft underline underline-offset-2 hover:text-ink">
         Back to the outcome
       </Link>

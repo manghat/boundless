@@ -647,7 +647,7 @@ export function practiceEligible(
     if (!key) return [];
     const s = f.source;
     const metAt =
-      (s.kind === "untangle-step" ? iso(f.createdAt) : s.kind === "video-understanding" && "segmentIndex" in s ? firstWatched.get(`${s.resourceId} ${s.segmentIndex}`) : undefined) ??
+      (s.kind === "untangle-step" || s.kind === "straight-to-practice" ? iso(f.createdAt) : s.kind === "video-understanding" && "segmentIndex" in s ? firstWatched.get(`${s.resourceId} ${s.segmentIndex}`) : undefined) ??
       alsoMet[f.id];
     return metAt ? [{ id: f.id, conceptKey: key, conceptLabel: labelOf.get(key) ?? key, statement: f.statement, metAt }] : [];
   });

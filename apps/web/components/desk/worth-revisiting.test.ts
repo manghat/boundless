@@ -17,6 +17,14 @@ describe("WorthRevisiting (server render)", () => {
     expect(html).not.toMatch(/overdue|streak|\d+ due/i);
   });
 
+  it("offers one session mixed across outcomes, or a Continue when one is open", () => {
+    const html = renderToString(createElement(WorthRevisiting, { groups: [group("out_1", ["Activations"]), group("out_2", ["Weights"])] }));
+    expect(html).toContain("Practise what&#x27;s due");
+    const open = renderToString(createElement(WorthRevisiting, { groups: [], openHref: "/practice/prc_1" }));
+    expect(open).toContain('href="/practice/prc_1"');
+    expect(open).toContain("Carry on practising");
+  });
+
   it("is absent when nothing is due", () => {
     expect(renderToString(createElement(WorthRevisiting, { groups: [] }))).toBe("");
   });

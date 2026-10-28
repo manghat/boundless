@@ -16,7 +16,7 @@
  * Everything the model is shown is assembled from the state alone, so a cold
  * resume carries on exactly as an unbroken session would.
  */
-import type { Gut, Judgement, PracticeProblem, TeachableMoment, Verdict } from "./schemas";
+import type { Gut, Judgement, PracticeProblem, RouteStop, TeachableMoment, Verdict } from "./schemas";
 import type { CloseOffer } from "./demonstrated";
 
 /** About six problems: practice fits a short sitting. */
@@ -28,7 +28,31 @@ const RECENT_ITEMS = 3;
 export type Rung = 0 | 1 | 2 | 3;
 export type PracticeMode = "recall" | "discrimination" | "composition";
 
-type MetFact = { id: string; conceptKey: string; conceptLabel: string; statement: string; recent: boolean };
+type MetFact = {
+  id: string;
+  conceptKey: string;
+  conceptLabel: string;
+  statement: string;
+  recent: boolean;
+  /** The outcome the Fact is practised under, when it isn't the session's own (a Desk session crosses outcomes). */
+  outcomeId?: string;
+};
+
+/** A Practice Session idle this long closes quietly: every answer already wrote its evidence. */
+export const IDLE_CLOSE_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Where the learner came in: the Desk's "Worth revisiting" band, a video right
+ * after watching, a goal-first outcome right after teaching, concepts tapped
+ * on the map, or Straight to practice. Absent on a session from the
+ * workspace's practice card.
+ */
+export type PracticeEntry =
+  | { kind: "desk" }
+  | { kind: "video"; title: string }
+  | { kind: "taught" }
+  | { kind: "map"; concepts: string[] }
+  | { kind: "straight" };
 
 /**
  * A met Fact picked for this session, with the mode the learner map chose for
@@ -71,7 +95,8 @@ export type ItemPhase = "setting" | "answer" | "judging" | "done";
 
 export type PracticeState = {
   id: string;
-  outcomeId: string;
+  /** Null on a Desk session, which crosses outcomes: each Fact names its own. */
+  outcomeId: string | null;
   outcomeLabel: string;
   status: "open" | "closed";
   /** The Facts Broadly picked, in the order they'll be set. */
@@ -82,6 +107,17 @@ export type PracticeState = {
   stoppedFor: "ceiling" | null;
   /** The hidden difficulty band (START_BAND when absent). Server-side only. */
   band?: number;
+  entry?: PracticeEntry;
+  /**
+   * Straight to practice: the Facts were planned, never shown, so none is
+   * "recent" and each piece of evidence is marked a cold start. What held
+   * cold tells an Untangle where to begin.
+   */
+  coldStart?: boolean;
+  /** Straight to practice: the Route planned before the first problem, kept for the Untangle that follows. */
+  plan?: RouteStop[];
+  /** Set when the session closed itself after about two hours idle. */
+  closedIdle?: boolean;
   /** The close's offer (see ./demonstrated), set as the session closes; null when there was nothing to offer. */
   offer?: CloseOffer | null;
   /** The learner's answer to the offer: the concept keys they took up. Only this moves Progress State. */
@@ -100,13 +136,15 @@ export type PracticeEvent =
 /** Evidence for one Fact, the shape every session shares (see FactEvidence in ./untangle). */
 export type PracticeEvidence = {
   factId: string;
-  outcomeId: string;
+  outcomeId: string | null;
   mode: PracticeMode;
   verdict: Verdict;
   gut: Gut | null;
   hintRung: Rung;
   recent: boolean;
   cameToMindUnprompted: boolean;
+  /** Answered on Straight to practice, before anything was taught. */
+  coldStart: boolean;
   misconception: string | null;
 };
 
@@ -140,8 +178,31 @@ export type PracticeTutor = {
   teachableMoment(ctx: PracticeContext): Promise<TeachableMoment>;
 };
 
-export function startPractice(input: Pick<PracticeState, "id" | "outcomeId" | "outcomeLabel" | "facts">): PracticeState {
-  return { ...input, status: "open", items: [], moment: null, stoppedFor: null, band: START_BAND };
+export function startPractice(input: Pick<PracticeState, "id" | "outcomeId" | "outcomeLabel" | "facts"> & Pick<Partial<PracticeState>, "entry" | "coldStart" | "plan">): PracticeState {
+  const facts = input.coldStart ? input.facts.map((f) => ({ ...f, recent: false })) : input.facts;
+  return { ...input, facts, status: "open", items: [], moment: null, stoppedFor: null, band: START_BAND };
+}
+
+/**
+ * After Straight to practice, where an Untangle would begin: the concepts
+ * whose every answered problem came cleanly with no hint. The Route starts
+ * past them. Empty for any other session.
+ */
+export function heldCold(state: PracticeState): string[] {
+  if (!state.coldStart) return [];
+  const clean = new Map<string, boolean>();
+  for (const item of state.items) {
+    if (!item.judgement) continue;
+    const ok = item.judgement.verdict === "it" && item.rung === 0;
+    for (const f of factsOf(state, item)) clean.set(f.conceptKey, (clean.get(f.conceptKey) ?? true) && ok);
+  }
+  return [...clean].filter(([, ok]) => ok).map(([key]) => key);
+}
+
+/** Close an open session quietly once it has sat idle about two hours. No teachable moment: the answers already wrote evidence. */
+export function closeIfIdle(state: PracticeState, lastActivityAt: Date, now: Date): PracticeState {
+  if (state.status !== "open" || now.getTime() - lastActivityAt.getTime() < IDLE_CLOSE_MS) return state;
+  return { ...state, status: "closed", closedIdle: true, stoppedFor: null };
 }
 
 export function phaseOf(item: PracticeItem): ItemPhase {
@@ -231,7 +292,7 @@ function evidenceOf(state: PracticeState, item: PracticeItem): PracticeEvidence[
   const verdict = item.judgement.verdict;
   return factsOf(state, item).map((f) => ({
     factId: f.id,
-    outcomeId: state.outcomeId,
+    outcomeId: f.outcomeId ?? state.outcomeId,
     mode: item.mode,
     verdict,
     gut: item.answer?.gut ?? null,
@@ -239,6 +300,7 @@ function evidenceOf(state: PracticeState, item: PracticeItem): PracticeEvidence[
     recent: f.recent,
     // A recent Fact, or one reached with help, never counts as having come to mind unprompted.
     cameToMindUnprompted: verdict === "it" && !f.recent && item.rung === 0,
+    coldStart: !!state.coldStart,
     misconception: item.judgement!.misconception,
   }));
 }
@@ -413,8 +475,14 @@ export type PracticeItemView = {
 
 export type PracticeView = {
   id: string;
-  outcomeId: string;
+  outcomeId: string | null;
   outcomeLabel: string;
+  /** The strip above the stack: where the learner came from. */
+  origin: { eyebrow: string; line: string };
+  /** The way in, for what the close offers next. */
+  from: PracticeEntry["kind"] | "workspace";
+  /** Closed by itself after about two hours idle. */
+  closedIdle: boolean;
   status: PracticeState["status"];
   total: number;
   items: PracticeItemView[];
@@ -428,6 +496,27 @@ export type PracticeView = {
   offer: { demonstrated: { key: string; label: string }[]; heldBack: { key: string; label: string }[]; anotherPass: { key: string; label: string }[] } | null;
   offerAnswer: PracticeState["offerAnswer"] | null;
 };
+
+const listed = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+/** The strip's words for where the learner came in. */
+export function practiceOrigin(state: Pick<PracticeState, "entry" | "outcomeLabel">): PracticeView["origin"] {
+  const entry = state.entry;
+  switch (entry?.kind) {
+    case "desk":
+      return { eyebrow: "From your Desk", line: "What's due, mixed across your outcomes." };
+    case "video":
+      return { eyebrow: "After watching", line: `What you just met in ${entry.title}, while it's fresh.` };
+    case "taught":
+      return { eyebrow: "After teaching", line: `What your Untangle just taught on ${state.outcomeLabel}.` };
+    case "map":
+      return { eyebrow: "From the map", line: `Practising ${listed(entry.concepts)}.` };
+    case "straight":
+      return { eyebrow: "Straight to practice", line: "Nothing taught first: what comes to mind shows where an Untangle would begin." };
+    default:
+      return { eyebrow: "From the workspace", line: `A session on ${state.outcomeLabel}.` };
+  }
+}
 
 /** Each concept the session touches lights once a problem on it has a verdict: held when one landed, met otherwise. */
 function lightingMap(state: PracticeState): PracticeView["map"] {
@@ -454,6 +543,9 @@ export function practiceView(state: PracticeState): PracticeView {
     id: state.id,
     outcomeId: state.outcomeId,
     outcomeLabel: state.outcomeLabel,
+    origin: practiceOrigin(state),
+    from: state.entry?.kind ?? "workspace",
+    closedIdle: !!state.closedIdle,
     status: state.status,
     total: state.facts.length,
     moment: state.moment,

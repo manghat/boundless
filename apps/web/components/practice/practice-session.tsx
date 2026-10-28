@@ -35,7 +35,7 @@ const phase = (item: PracticeItemView) => (!item.problem ? "setting" : !item.ans
  * arrives after a verdict. A problem names no concept or Fact until its
  * verdict. The close is one teachable moment.
  */
-export function PracticeSession({ initial, outcomeHref }: { initial: PracticeView; outcomeHref: string }) {
+export function PracticeSession({ initial, outcomeHref, backLabel = "Back to the outcome" }: { initial: PracticeView; outcomeHref: string; backLabel?: string }) {
   const [state, setState] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,11 +61,16 @@ export function PracticeSession({ initial, outcomeHref }: { initial: PracticeVie
   return (
     <div className="mx-auto max-w-2xl px-4 pb-40 pt-4 sm:px-8">
       <Link href={outcomeHref} className="inline-flex items-center gap-1 text-small text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-3.5" aria-hidden /> Back to the outcome
+        <ArrowLeft className="size-3.5" aria-hidden /> {backLabel}
       </Link>
       <div className="mb-6 mt-4 border-b border-rule-soft pb-3">
         <p className="eyebrow">Practice</p>
         <h1 className="display mt-1 text-display-lg">{state.outcomeLabel}</h1>
+        {/* Where the learner came from. */}
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5" data-origin>
+          <span className="eyebrow">{state.origin.eyebrow}</span>
+          <span className="text-small text-ink-soft">{state.origin.line}</span>
+        </p>
       </div>
       <div className="sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-rule-soft bg-paper/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
         <ModeRail modes={state.modes} current={state.status === "open" ? state.items.at(-1)?.mode ?? state.modes[0] ?? null : null} />
@@ -93,9 +98,13 @@ export function PracticeSession({ initial, outcomeHref }: { initial: PracticeVie
                 <p className="mt-1 text-ui text-ink-soft">{state.moment.start}</p>
               </>
             )}
+            {state.closedIdle && <p className="text-ui text-ink-soft">This session closed itself after a while away. Everything you answered is kept.</p>}
+            {state.from === "straight" && (
+              <p className="mt-2 text-small text-ink-soft">When you start an Untangle here, it begins where your answers stopped landing.</p>
+            )}
             {state.offer && <CloseOfferView view={state} onAnswered={setState} />}
             <Link href={outcomeHref} className="mt-5 inline-flex text-small text-ink-soft underline underline-offset-2 hover:text-ink">
-              Back to the outcome
+              {backLabel}
             </Link>
           </section>
         )}

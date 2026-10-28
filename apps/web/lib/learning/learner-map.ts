@@ -50,7 +50,9 @@ export type ConceptSource =
   | { kind: "planner-link"; outcomeId: string; attachmentId: string; nodeId: string }
   | { kind: "migration"; outcomeId: string; nodeId: string }
   /** A stop on a Route the learner confirmed. */
-  | { kind: "untangle-route"; outcomeId: string; untangleId: string; conceptSlug: string };
+  | { kind: "untangle-route"; outcomeId: string; untangleId: string; conceptSlug: string }
+  /** A stop on the Route Straight to practice planned before its first problem. */
+  | { kind: "straight-to-practice"; outcomeId: string; practiceId: string; conceptSlug: string };
 
 /** A Fact or chain from a video names the segment it came from and the Fact's slug in the shared understanding. */
 export type FactSource =
@@ -58,7 +60,9 @@ export type FactSource =
   /** The cutover: a concept's statement, written to carry its Follow-up due date. */
   | { kind: "migration"; outcomeId: string; nodeId: string }
   /** A Fact taught by an Untangle step. */
-  | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string };
+  | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string }
+  /** A Fact Straight to practice planned: met by being planned for practice, never taught. */
+  | { kind: "straight-to-practice"; practiceId: string; stopKey: string; factSlug: string };
 
 /**
  * Where a stored map record came from, at the finest grain known. A due date
@@ -156,11 +160,22 @@ export type MapSource =
   /** A Route the learner confirmed: its stops join the outcome's region. Writes links, and concepts new to the map. */
   | { kind: "untangle-route"; outcomeId: string; untangleId: string; stops: RouteStop[] }
   /** A check in an Untangle: the Fact taught joins the map under its stop, chained to the Facts it rests on. */
-  | { kind: "untangle-step"; untangleId: string; stopKey: string; fact: RouteFact };
+  | { kind: "untangle-step"; untangleId: string; stopKey: string; fact: RouteFact }
+  /**
+   * Straight to practice: the Route planned before the first problem. Its
+   * stops join the region and every Fact is kept at once, since practising
+   * them is how the learner meets them.
+   */
+  | { kind: "straight-to-practice"; outcomeId: string; practiceId: string; stops: RouteStop[] };
 
 /** The key of a Fact an Untangle taught: scoped to the Untangle, as a video's are to the video. */
 export function taughtFactKey(untangleId: string, slug: string) {
   return `untangle/${untangleId}/${slug}`;
+}
+
+/** The key of a Fact Straight to practice planned: scoped to the session. */
+export function plannedFactKey(practiceId: string, slug: string) {
+  return `practice/${practiceId}/${slug}`;
 }
 
 /** What one source adds or changes. `links` are upserts keyed by (outcome, concept). */
@@ -262,15 +277,30 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
       write.log.push({ type: "ConceptLinked", outcomeId: source.outcomeId, conceptId: concept.id, role: link.role, attachmentId });
     }
   }
-  if (source.kind === "untangle-route") writeRoute(snapshot, source, byKey, addConcept, write, newId);
+  if (source.kind === "untangle-route") {
+    const at = (conceptSlug: string): ConceptSource => ({ kind: "untangle-route", outcomeId: source.outcomeId, untangleId: source.untangleId, conceptSlug });
+    writeRoute(snapshot, source, at, byKey, addConcept, write, newId);
+  }
   if (source.kind === "untangle-step") writeTaughtFact(snapshot, source, byKey, write, newId);
+  if (source.kind === "straight-to-practice") {
+    const at = (conceptSlug: string): ConceptSource => ({ kind: "straight-to-practice", outcomeId: source.outcomeId, practiceId: source.practiceId, conceptSlug });
+    writeRoute(snapshot, source, at, byKey, addConcept, write, newId);
+    const kept: MapFact[] = [];
+    for (const stop of source.stops) {
+      for (const fact of stop.facts) {
+        const at: FactSource = { kind: "straight-to-practice", practiceId: source.practiceId, stopKey: stop.key, factSlug: fact.slug };
+        kept.push(...keepFact({ ...snapshot, facts: [...snapshot.facts, ...kept] }, byKey.get(stop.key), fact, at, (slug) => plannedFactKey(source.practiceId, slug), write, newId));
+      }
+    }
+  }
   return write;
 }
 
-/** A confirmed Route: each stop is linked to the outcome (an existing link stays as it was). */
+/** A Route's stops are linked to the outcome (an existing link stays as it was). */
 function writeRoute(
   snapshot: LearnerMapSnapshot,
-  source: Extract<MapSource, { kind: "untangle-route" }>,
+  source: { outcomeId: string; stops: RouteStop[] },
+  conceptSource: (conceptSlug: string) => ConceptSource,
   byKey: Map<string, MapConcept>,
   addConcept: (c: Omit<MapConcept, "id">) => MapConcept,
   write: LearnerMapWrite,
@@ -284,7 +314,7 @@ function writeRoute(
         key: stop.key,
         label: stop.label,
         definition: stop.definition,
-        source: { kind: "untangle-route", outcomeId: source.outcomeId, untangleId: source.untangleId, conceptSlug: stop.key },
+        source: conceptSource(stop.key),
       });
     if (linked.has(concept.id)) continue;
     linked.add(concept.id);
@@ -311,22 +341,35 @@ function writeTaughtFact(
   write: LearnerMapWrite,
   newId: (prefix: string) => string,
 ) {
-  const concept = byKey.get(source.stopKey);
-  const facts = new Map(snapshot.facts.map((f) => [f.key, f]));
-  const key = taughtFactKey(source.untangleId, source.fact.slug);
-  if (!concept || facts.has(key)) return;
   const at: FactSource = { kind: "untangle-step", untangleId: source.untangleId, stopKey: source.stopKey, factSlug: source.fact.slug };
-  const fact: MapFact = { id: newId("fct"), key, conceptId: concept.id, statement: source.fact.statement, source: at };
+  keepFact(snapshot, byKey.get(source.stopKey), source.fact, at, (slug) => taughtFactKey(source.untangleId, slug), write, newId);
+}
+
+/** Keep one Route Fact under its stop's concept, chained to the earlier Facts (same key scope) it rests on. Returns what it kept. */
+function keepFact(
+  snapshot: Pick<LearnerMapSnapshot, "facts">,
+  concept: MapConcept | undefined,
+  routeFact: RouteFact,
+  at: FactSource,
+  keyOf: (slug: string) => string,
+  write: LearnerMapWrite,
+  newId: (prefix: string) => string,
+): MapFact[] {
+  const facts = new Map(snapshot.facts.map((f) => [f.key, f]));
+  const key = keyOf(routeFact.slug);
+  if (!concept || facts.has(key)) return [];
+  const fact: MapFact = { id: newId("fct"), key, conceptId: concept.id, statement: routeFact.statement, source: at };
   write.facts.push(fact);
   write.log.push({ type: "FactAdded", factId: fact.id, key, conceptId: concept.id, source: at });
-  const premiseFactIds = [...new Set(source.fact.premises)].flatMap((p) => {
-    const f = facts.get(taughtFactKey(source.untangleId, p));
+  const premiseFactIds = [...new Set(routeFact.premises)].flatMap((p) => {
+    const f = facts.get(keyOf(p));
     return f ? [f.id] : [];
   });
-  if (!premiseFactIds.length) return;
+  if (!premiseFactIds.length) return [fact];
   const chain: MapChain = { id: newId("chn"), premiseFactIds, conclusionFactId: fact.id, source: at };
   write.chains.push(chain);
   write.log.push({ type: "ChainAdded", chainId: chain.id, premiseFactIds, conclusionFactId: fact.id });
+  return [fact];
 }
 
 const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
