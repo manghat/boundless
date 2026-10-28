@@ -6,7 +6,7 @@
  * duplicates go when the guest is deleted.
  */
 import { and, eq, notExists, notInArray, sql } from "drizzle-orm";
-import { conceptLedger, followUps, learningEvents, mapViewPreferences, outcomes, resources, untangles } from "@/lib/db/schema";
+import { conceptLedger, followUps, learningEvents, mapViewPreferences, outcomes, practiceSessions, resources, untangles } from "@/lib/db/schema";
 import type { MapDb } from "./learner-map-store";
 
 export async function reparentGuest(db: MapDb, from: string, to: string) {
@@ -17,6 +17,8 @@ export async function reparentGuest(db: MapDb, from: string, to: string) {
     await tx.update(followUps).set({ learnerId: to }).where(eq(followUps.learnerId, from));
     // An Untangle's state names concepts by key, so it moves as it is.
     await tx.update(untangles).set({ learnerId: to }).where(eq(untangles.learnerId, from));
+    // Guests can't practise (no guest mode for practice), but a session moves like an Untangle if one exists.
+    await tx.update(practiceSessions).set({ learnerId: to }).where(eq(practiceSessions.learnerId, from));
     // Concepts the account already holds keep their entry; the guest's copy goes with the guest.
     await tx
       .update(conceptLedger)
