@@ -136,6 +136,10 @@ _Avoid_: Stretch outcome
 The one evolving representation of everything a learner is learning, across all their outcomes, resources, gaps and evidence. Each learning outcome is a region of it, and an idea held in one region shows as held wherever it appears.
 _Avoid_: Course, playlist, curriculum, outcome map
 
+**Pillars**:
+The default lens on the whole learning map: each outcome is a pillar, an idea sits as high as the reasoning beneath it, and an idea in more than one outcome stands between their pillars. Petals and Threads are the other two lenses.
+_Avoid_: Tree view, graph view, layout
+
 **Concept**:
 A named idea in a learner's learning map, such as "Attention", defined in words that hold across every outcome it appears in. How it matters to a particular outcome belongs to that outcome, not to the concept.
 _Avoid_: Topic, skill, map node (in learner-facing copy)
@@ -155,6 +159,14 @@ _Avoid_: Conflict, duplicate warning
 **Shared Fix**:
 What enough learners who watched the same video agree about a pair of its ideas (about five or more, at about 80%): the same idea, or different. Only learners' own verdicts count, and the count holds no learner ids. A later learner is offered a shared fix as a stack to confirm ("Other learners found these are the same idea"), never as a change made for them. The owner is alerted each time one is applied.
 _Avoid_: Crowd verdict, global merge, correction
+
+**Checkpoint**:
+Background housekeeping on one learner's learning map, run after a session closes or on their next visit, never on their path: it checks new ideas for a same idea and recounts shared fixes. It never writes progress or any judgement about the learner.
+_Avoid_: Sync, cron job, batch
+
+**Cutover**:
+The one-time move of a learner's old per-outcome records (outcome maps, the concept ledger, follow-up rounds, watched coverage) onto their one learning map. Rerunning it adds nothing.
+_Avoid_: Migration (for learner data), import
 
 **Edge Finding**:
 A short, skippable run of questions that locates where a learner's understanding of each part of a goal ends, so that teaching starts at that edge. Its result is a route, never a score. "Edge hunt" is the alternative name, still to be decided in the UI.
@@ -183,6 +195,10 @@ _Avoid_: Quiz, drill, review, spaced repetition
 **Untangle**:
 Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on after each answer. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves. On a video outcome the same Untangle fills its Prerequisite and Coverage Gaps ("Untangle it"): one per outcome, its route pre-filled from the gaps. A gap it has taught stays on the outcome, drawn **untangled**, with the way back to the moment in the video it unlocks.
 _Avoid_: Lesson, tutorial, course, Scribble
+
+**Thinking out loud**:
+The learner speaking their reasoning instead of typing it, while they work through a check or a practice question. Broadly transcribes it word for word into the thinking box and keeps no audio. Speaking has its own daily minutes, apart from the teaching allowance.
+_Avoid_: Voice mode, dictation, recording
 
 **Teachable moment**:
 The one thing a session's answers revealed, used to shape the next piece ("You leaned on picking the biggest score. Queries & keys starts right there."). It closes an Untangle by moving forward; there is no recap, list or count.
