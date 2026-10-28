@@ -851,7 +851,7 @@ export async function getOutcomeUntangle(learnerId: string, outcomeId: string): 
 }
 
 /** A fresh Untangle for the outcome, knowing what the learner already holds. Admission is the caller's. */
-export async function createUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow> {
+export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean } = {}): Promise<UntangleRow> {
   const outcome = await getOutcome(learnerId, outcomeId);
   const view = await loadLearnerMapView(db, learnerId);
   const keyOf = new Map(view.concepts.map((c) => [c.id, c.key]));
@@ -861,7 +861,7 @@ export async function createUntangle(learnerId: string, outcomeId: string): Prom
     if (key) held[key] = p.state;
   }
   const known = [...view.concepts].reverse().slice(0, KNOWN_CONCEPTS).map((c) => ({ key: c.key, label: c.label }));
-  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known });
+  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known }, opts);
   const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
   await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);
   return row!;

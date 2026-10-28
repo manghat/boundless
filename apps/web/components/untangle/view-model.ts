@@ -5,7 +5,8 @@
 import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first-move";
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
 import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
-import { currentRoute, stopStatus, type StopStatus, type UntangleState } from "@/lib/learning/untangle";
+import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
+import { currentRoute, edgeQuestion, stopStatus, type StopStatus, type UntangleState } from "@/lib/learning/untangle";
 
 export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
 
@@ -64,10 +65,10 @@ export function routeRail(state: UntangleState): RailStop[] {
   }));
 }
 
-/** Only Start from the ground is built so far; the other moves are shown, a tap away once they arrive. */
+/** Start from the ground and Find your edge are built so far; the other moves are shown, a tap away once they arrive. */
 const READY: Record<FirstMove, boolean> = {
   "from-the-ground": true,
-  "find-your-edge": false,
+  "find-your-edge": true,
   "straight-to-practice": false,
   "find-something-to-watch": false,
 };
@@ -85,6 +86,7 @@ export function firstMoveCard(
   if (untangle) {
     const href = `/o/${outcome.outcomeId}/untangle/${untangle.id}`;
     if (untangle.status === "closed") return { kind: "continue", href, label: "Back to your Untangle" };
+    if (untangle.status === "finding") return { kind: "continue", href, label: "Continue · finding your edge" };
     const route = currentRoute(untangle);
     const here = untangle.steps.at(-1)?.stopKey;
     const stop = route.find((s) => s.key === here) ?? route[0];
@@ -94,4 +96,28 @@ export function firstMoveCard(
   const option = (move: FirstMove): FirstMoveOption => ({ move, ...FIRST_MOVE_COPY[move], ready: READY[move] });
   const { suggested, others } = firstMove({ kind: "goal-first", familiarity: outcome.calibration.familiarity, path: outcome.calibration.path, shownBy: null });
   return { kind: "choose", suggested: option(suggested), others: others.map(option) };
+}
+
+export type EdgeView = {
+  /** Progress is parts of the goal located, never questions answered. */
+  located: number;
+  total: number;
+  overall: OverallConfidence;
+  parts: Pick<PartLocation, "key" | "label" | "located" | "confidence">[];
+  /** The question being asked, if any. Its options never carry the right answer. */
+  question: { partLabel: string; question: string; options: string[] } | null;
+};
+
+/** Edge Finding as the learner sees it: parts located, how sure Broadly is in words, and the question now. Null without Edge Finding. */
+export function edgeView(state: UntangleState): EdgeView | null {
+  if (!state.edge?.parts) return null;
+  const parts = locateParts(state.edge);
+  const now = edgeQuestion(state);
+  return {
+    located: parts.filter((p) => p.located).length,
+    total: parts.length,
+    overall: overallConfidence(parts),
+    parts,
+    question: now ? { partLabel: now.part.label, question: now.question.question, options: now.question.options } : null,
+  };
 }
