@@ -34,6 +34,7 @@ function whole(): WholeMap {
     facts: [],
     chains: [chain("ab", ["a"], "b"), chain("bc", ["b"], "c"), chain("cd", ["c"], "d")],
     levels: 1,
+    sameIdea: {},
   };
 }
 

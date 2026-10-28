@@ -73,6 +73,7 @@ import { addCoverage } from "./map";
 import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
 import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
+import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { loadMapView, storeMapView } from "./map-view-store";
 import type { MapView } from "./schemas";
@@ -789,6 +790,12 @@ export async function getMapView(learnerId: string): Promise<MapView> {
 /** Remember the learner's lens and drawer. Only the view preference is written; the map itself is untouched. */
 export async function saveMapView(learnerId: string, view: MapView): Promise<MapView> {
   return storeMapView(db, learnerId, view);
+}
+
+/** The learner's Same idea / Not the same on a Stack, or undoing a merge (unsure). Their word overrides the model's. */
+export async function settleSameIdea(learnerId: string, input: LearnerSameIdea): Promise<void> {
+  const write = await judgeSameIdea(db, learnerId, input);
+  if (!write) throw new LearningError("Those ideas aren't on your map any more.", 404);
 }
 
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
