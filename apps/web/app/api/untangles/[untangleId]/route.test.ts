@@ -99,20 +99,28 @@ describe("POST /api/untangles/:id", () => {
     structuredTutor({ teaching: teachingAnswer });
     lastActivityAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     await send({ type: "hunch", text: "" });
-    // Two Facts (a teaching and a check each) and the close.
-    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 5 });
+    // Two Facts (a teaching and a check each), reading the explained goal, and the close.
+    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 6 });
   });
 
   it("schedules the background checkpoint when the Untangle closes, and not before", async () => {
-    structuredTutor({ moment: () => ({ lean: "You leaned on the biggest score.", start: "Queries & keys starts there." }) });
+    structuredTutor({
+      goal: () => ({ landed: true, missed: [], reply: "That holds." }),
+      moment: () => ({ lean: "You leaned on the biggest score.", start: "Queries & keys starts there." }),
+    });
     const lastCheck = (): UntangleState => {
       const s = lesson();
       const stop = { ...s.routes[0]!.stops[0]!, facts: [fact("a")] };
       return { ...s, routes: [{ version: 1, stops: [stop] }], steps: [{ ...s.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() }] };
     };
     svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 3, state: lastCheck(), lastActivityAt }));
-    // The last Fact moved past (Move on anyway): nothing left to teach, so it closes.
-    const res = await send({ type: "control", control: "move-on" });
+    // The last Fact moved past (Move on anyway): nothing left to teach, so the learner explains the goal.
+    const moved = ((await (await send({ type: "control", control: "move-on" })).json()) as { state: UntangleState }).state;
+    expect(moved.status).toBe("lesson");
+    expect(checkpoint.scheduleCheckpoint).not.toHaveBeenCalled();
+    // Once it's explained, it closes.
+    svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 4, state: moved, lastActivityAt }));
+    const res = await send({ type: "explain-goal", text: "It all fits." });
     expect(((await res.json()) as { state: UntangleState }).state.status).toBe("closed");
     expect(checkpoint.scheduleCheckpoint).toHaveBeenCalledWith("learner-1");
 

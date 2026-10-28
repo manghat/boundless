@@ -8,7 +8,9 @@
  * The flow: (on Find your edge, a short Edge Finding first, whose located
  * edge is where the Route starts) → plan a Route → the learner confirms it (only then do its stops
  * join the outcome's region) → for each Fact on the Route, a hunch, the
- * teaching, a check → one teachable moment closes it. A check writes the Fact
+ * teaching, a check → the learner explains the goal in their own words (a
+ * Fact the explanation misses is reopened, then it's asked again) → one
+ * teachable moment closes it. A check writes the Fact
  * taught and an evidence entry; it never moves Progress State. At the close
  * the Untangle offers at most engaged, and only the learner accepts.
  *
@@ -31,6 +33,7 @@ import type {
   EdgePart,
   factEvidence,
   Gut,
+  GoalRead,
   Judgement,
   UntangleJudgement,
   ProgressState,
@@ -98,6 +101,11 @@ export type UntangleEvent =
   /** "I think I'm right": asks for a re-read of the latest check, never overrides it. */
   | { type: "dispute" }
   | { type: "reread"; judgement: Judgement }
+  /** Before the close: the learner explains the goal in their own words. */
+  | { type: "explain-goal"; text: string }
+  /** Instead of explaining the goal, the learner chooses to stop: the Untangle closes. */
+  | { type: "goal-stop" }
+  | { type: "goal-read"; read: GoalRead }
   | { type: "moment-written"; moment: TeachableMoment }
   /** The learner accepts or declines the offer made at the close. */
   | { type: "settle-offer"; accepted: boolean }
@@ -124,7 +132,7 @@ export type UntangleStore =
  */
 export type UntangleOutside = { openRepairs?: string[] };
 
-export type UntangleWork = "find-edge" | "plan-route" | "teach-step" | "judge" | "read-contrast" | "reread" | "write-moment";
+export type UntangleWork = "find-edge" | "plan-route" | "teach-step" | "judge" | "read-contrast" | "reread" | "read-goal" | "write-moment";
 
 /** Everything a model call sees, built from the state alone. Fixed parts first. */
 export type UntangleContext = {
@@ -164,6 +172,14 @@ export type UntangleContext = {
     wrongIdeas: string[];
     /** The learner is lost on this Fact (they said so, or the judge read an answer that way), and it hasn't landed since. */
     lost: boolean;
+    /** Taught again because the learner's explanation of the goal missed it or got it wrong: their words. Else null. */
+    reopened: string | null;
+  } | null;
+  /** The learner's explanation of the goal, while it waits for its read: the Route's Facts it is read against, and earlier goes. */
+  goalCheck: {
+    facts: { slug: string; stop: string; statement: string }[];
+    answer: string;
+    earlier: { answer: string; missed: string[] }[];
   } | null;
   /** The check the learner thinks was misread, while it waits for a re-read. */
   disputed: { fact: string; question: string; answer: string; thinking: string | null; verdict: Verdict; held: string[]; missing: string[]; reply: string } | null;
@@ -184,6 +200,7 @@ export type UntangleTutor = {
   judge(ctx: UntangleContext): Promise<UntangleJudgement>;
   readContrast(ctx: UntangleContext): Promise<ContrastRead>;
   reread(ctx: UntangleContext): Promise<Judgement>;
+  readGoal(ctx: UntangleContext): Promise<GoalRead>;
   teachableMoment(ctx: UntangleContext): Promise<TeachableMoment>;
 };
 
@@ -262,6 +279,32 @@ function policyInput(state: UntangleState, contrast: string | null = null): Poli
     models: untangleFactModels(state),
     taught: new Set(state.steps.map((s) => s.factSlug)),
     last: step ? { stopKey: step.stopKey, factSlug: step.factSlug, asked: askedOn(step), movedOn: !!step.movedOn, contrast } : null,
+    goal: goalPolicy(state),
+  };
+}
+
+/** The explanation of the goal in hand: asked, not yet read, and not stopped. */
+export function goalInHand(state: UntangleState): NonNullable<UntangleState["goal"]>[number] | null {
+  const g = state.goal?.at(-1);
+  return g && !g.read && !g.stopped ? g : null;
+}
+
+/** Where explaining the goal stands, for the policy. A Fact the latest read missed is reopened until a step teaches it again. */
+function goalPolicy(state: UntangleState): NonNullable<PolicyInput["goal"]> {
+  const goes = state.goal ?? [];
+  const latest = goes.at(-1);
+  const read = latest?.read;
+  const since = read ? state.steps.slice(latest.afterStep) : [];
+  return {
+    asked: goes.length,
+    waiting: !!goalInHand(state),
+    landed: !!read?.landed,
+    stopped: goes.some((g) => g.stopped),
+    reopen: read
+      ? teachable(state)
+          .filter(({ fact }) => read.missed.includes(fact.slug) && !since.some((s) => s.factSlug === fact.slug))
+          .map(({ stop, fact }) => ({ stopKey: stop.key, factSlug: fact.slug }))
+      : [],
   };
 }
 
@@ -290,10 +333,15 @@ function cleanRoute(stops: RouteStop[]): RouteStop[] {
 
 /**
  * Take the policy's next move: open a step for a teaching (a re-teach skips
- * the hunch and takes its angle), or leave the close to `pendingWork`.
+ * the hunch and takes its angle), ask the learner to explain the goal, or
+ * leave the close to `pendingWork`.
  */
 function openNext(state: UntangleState): UntangleState {
   const move = moveAfter(state);
+  if (move.kind === "explain-goal") {
+    if (goalInHand(state)) return state;
+    return { ...state, goal: [...(state.goal ?? []), { afterStep: state.steps.length, answer: null, read: null }] };
+  }
   if (move.kind !== "teach") return state;
   const fact = currentRoute(state).find((s) => s.key === move.stopKey)?.facts.find((f) => f.slug === move.factSlug);
   if (!fact) return state;
@@ -460,6 +508,13 @@ function patchStep(state: UntangleState, i: number, patch: Partial<UntangleStep>
   return { ...state, steps };
 }
 
+/** Patch the latest go at explaining the goal. */
+function patchGoal(state: UntangleState, patch: Partial<NonNullable<UntangleState["goal"]>[number]>): UntangleState {
+  const goal = [...(state.goal ?? [])];
+  goal[goal.length - 1] = { ...goal.at(-1)!, ...patch };
+  return { ...state, goal };
+}
+
 const asked = (state: UntangleState) => state.steps.findIndex((s) => s.dispute?.status === "asked");
 
 const unchanged = (state: UntangleState) => ({ state, stores: [] as UntangleStore[] });
@@ -547,6 +602,24 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
       if (again.verdict === "it" && i < next.steps.length - 1) next = openNext({ ...next, steps: next.steps.slice(0, i + 1) });
       return { state: next, stores: [evidenceFor(next, was, again.verdict, again.misconception)] };
     }
+    case "explain-goal": {
+      const g = state.status === "lesson" ? goalInHand(state) : null;
+      if (!g || g.answer !== null || !event.text.trim()) return unchanged(state);
+      return unchanged(patchGoal(state, { answer: event.text.trim() }));
+    }
+    case "goal-stop": {
+      const g = state.status === "lesson" ? goalInHand(state) : null;
+      if (!g || g.answer !== null) return unchanged(state);
+      return unchanged(patchGoal(state, { stopped: true }));
+    }
+    case "goal-read": {
+      if (state.status !== "lesson" || pendingWork(state) !== "read-goal") return unchanged(state);
+      // Only Facts on the Route can be reopened; a read that names none of them carries the goal.
+      const route = new Set(teachable(state).map(({ fact }) => fact.slug));
+      const missed = event.read.missed.filter((slug, i, all) => route.has(slug) && all.indexOf(slug) === i);
+      const read: GoalRead = { landed: event.read.landed || !missed.length, missed: event.read.landed ? [] : missed, reply: event.read.reply };
+      return unchanged(openNext(patchGoal(state, { read })));
+    }
     case "moment-written":
       if (state.status !== "lesson" || pendingWork(state) !== "write-moment") return unchanged(state);
       return unchanged({ ...state, status: "closed", moment: event.moment });
@@ -566,6 +639,8 @@ export function pendingWork(state: UntangleState): UntangleWork | null {
   if (step?.phase === "teach") return "teach-step";
   if (step?.phase === "judging") return "judge";
   if (step?.phase === "contrast-reading") return "read-contrast";
+  const g = goalInHand(state);
+  if (g) return g.answer !== null ? "read-goal" : null;
   // Every Fact settled, or nothing on the Route left to teach (Edge Finding found it all held): the close.
   if ((!step || step.phase === "done") && !state.moment && moveAfter(state).kind === "close") return "write-moment";
   return null;
@@ -631,8 +706,10 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             })),
             wrongIdeas: model?.openWrongIdeas ?? [],
             lost: model?.lost ?? false,
+            reopened: state.goal?.findLast((g) => g.read?.missed.includes(step.factSlug) && g.afterStep < state.steps.length)?.answer ?? null,
           }
         : null,
+    goalCheck: goalCheckContext(state),
     disputed: disputedContext(state, factOf),
     factsKept: state.steps.flatMap((s, i) =>
       s.judgement && factOf(s) && !state.steps.slice(0, i).some((e) => e.judgement && sameFact(e, s)) ? [{ stopKey: s.stopKey, statement: factOf(s)!.statement }] : [],
@@ -675,6 +752,18 @@ export function edgeQuestion(state: UntangleState) {
   return state.status === "finding" && state.edge ? nextQuestion(state.edge) : null;
 }
 
+function goalCheckContext(state: UntangleState): UntangleContext["goalCheck"] {
+  const g = goalInHand(state);
+  if (!g?.answer) return null;
+  const facts = teachable(state).map(({ stop, fact }) => ({ slug: fact.slug, stop: stop.label, statement: fact.statement }));
+  const statement = (slug: string) => facts.find((f) => f.slug === slug)?.statement ?? slug;
+  return {
+    facts,
+    answer: g.answer,
+    earlier: (state.goal ?? []).flatMap((e) => (e.read && e.answer ? [{ answer: e.answer, missed: e.read.missed.map(statement) }] : [])),
+  };
+}
+
 function disputedContext(state: UntangleState, factOf: (s: UntangleStep) => RouteFact | undefined): UntangleContext["disputed"] {
   const s = state.steps[asked(state)];
   if (!s?.judgement || !s.check) return null;
@@ -705,6 +794,8 @@ async function perform(work: UntangleWork, tutor: UntangleTutor, ctx: UntangleCo
       return { type: "contrast-read", read: await tutor.readContrast(ctx) };
     case "reread":
       return { type: "reread", judgement: await tutor.reread(ctx) };
+    case "read-goal":
+      return { type: "goal-read", read: await tutor.readGoal(ctx) };
     case "write-moment":
       return { type: "moment-written", moment: await tutor.teachableMoment(ctx) };
   }
@@ -745,7 +836,9 @@ export function stepsLeft(state: UntangleState): number | undefined {
   if (state.status === "closed") return 0;
   const step = currentStep(state);
   const here = !step ? 0 : step.phase === "hunch" || step.phase === "teach" ? 2 : step.phase === "done" ? 0 : 1;
-  return schedule(state).length * 2 + here + (state.moment ? 0 : 1);
+  // Reading the explanation of the goal, once, until it has landed or been stopped.
+  const goal = state.goal?.some((g) => g.stopped || g.read?.landed) ? 0 : 1;
+  return schedule(state).length * 2 + here + goal + (state.moment ? 0 : 1);
 }
 
 /** A resume on a later (UTC) day than the session's last activity is admitted again, for its remaining steps. */

@@ -41,6 +41,10 @@ const checkReply = z.object({
     ),
 });
 const contrastReply = z.object({ text: z.string().describe("Your answer to the question.") });
+const goalReply = z.object({
+  text: z.string().describe("Your explanation of the goal, in your own words, a few sentences."),
+  stop: z.boolean().describe("True to press \"Stop here\" instead of explaining, as this learner really would."),
+});
 
 function askText(ask: LearnerAsk): string {
   switch (ask.kind) {
@@ -52,6 +56,8 @@ function askText(ask: LearnerAsk): string {
       return `${ask.attempt > 1 ? "This idea hadn't landed, so Broadly taught it to you again, another way" : "Broadly taught you"}:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check:\n${ask.question}\n\nInstead of answering you can press "I don't know", or one of: ${Object.values(CONTROL_LABEL).join(", ")}.`;
     case "contrast":
       return `Broadly replied: ${ask.reply}\nThen asked:\n${ask.question}`;
+    case "goal":
+      return `${ask.reply ? `Broadly said of your last explanation: ${ask.reply}\n` : ""}Before finishing, Broadly asks you to explain the goal in your own words, start to finish:\n${ask.goal}\n\nInstead you can press "Stop here".`;
   }
 }
 
@@ -82,6 +88,8 @@ export function personaLearner(persona: Persona, outcome: Outcome, record: (c: A
           return { kind: "check", ...(await call("check-reply", checkReply, prompt, "low", record)) };
         case "contrast":
           return { kind: "contrast", ...(await call("contrast-reply", contrastReply, prompt, "low", record)) };
+        case "goal":
+          return { kind: "goal", ...(await call("goal-reply", goalReply, prompt, "low", record)) };
       }
     },
   };
@@ -89,7 +97,7 @@ export function personaLearner(persona: Persona, outcome: Outcome, record: (c: A
 
 /** The grader: reads the whole session, Broadly's hidden calls included, and scores it on the rubric. */
 export function gradeSession(input: { transcript: string; persona: Persona; outcome: Outcome }, record: (c: AiCallRecord) => void): Promise<SessionGrade> {
-  const prompt = `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". Lines in [brackets] are Broadly's private reading of an answer.
+  const prompt = `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". Before the close the learner explains the goal in their own words; each Fact that explanation misses is taught again before they are asked again. Lines in [brackets] are Broadly's private reading of an answer.
 
 Be strict and specific. Flag each instance once, under the item it best fits, citing the step. An empty list means you found none.
 

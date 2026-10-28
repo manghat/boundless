@@ -9,6 +9,7 @@ import {
   currentRoute,
   currentStep,
   edgeQuestion,
+  goalInHand,
   pendingWork,
   runUntangle,
   startUntangle,
@@ -34,6 +35,8 @@ export type LearnerAsk = { soFar: string } & (
   /** `attempt`: which go at this Fact the check is, from 1 (a re-teach makes it 2 and on). */
   | { kind: "check"; question: string; teaching: Teaching; attempt: number }
   | { kind: "contrast"; question: string; reply: string }
+  /** Before the close: explain the goal in your own words. `reply`: what Broadly said of the last go, if any. */
+  | { kind: "goal"; goal: string; reply: string | null }
 );
 
 export type LearnerReply =
@@ -42,7 +45,9 @@ export type LearnerReply =
   | { kind: "hunch"; text: string }
   /** `control`: press one of the page's controls instead of answering (the answer is then ignored). */
   | { kind: "check"; answer: string; thinking: string; dontKnow: boolean; control?: LearnerControl | null }
-  | { kind: "contrast"; text: string };
+  | { kind: "contrast"; text: string }
+  /** `stop`: choose Stop here instead of explaining (the text is then ignored). */
+  | { kind: "goal"; text: string; stop?: boolean };
 
 export type Learner = { respond(ask: LearnerAsk): Promise<LearnerReply> };
 
@@ -124,6 +129,7 @@ function counted(tutor: UntangleTutor, calls: PlayedSession["tutorCalls"]): Unta
     judge: wrap("judge"),
     readContrast: wrap("readContrast"),
     reread: wrap("reread"),
+    readGoal: wrap("readGoal"),
     teachableMoment: wrap("teachableMoment"),
   };
 }
@@ -133,6 +139,8 @@ function askOf(state: UntangleState): LearnerAsk | null {
   const soFar = sessionTranscript(state, { asLearner: true });
   const edge = edgeQuestion(state);
   if (edge) return { soFar, kind: "edge", question: edge.question.question, options: edge.question.options };
+  const goal = state.status === "lesson" ? goalInHand(state) : null;
+  if (goal?.answer === null) return { soFar, kind: "goal", goal: state.outcomeLabel, reply: state.goal?.findLast((g) => g.read)?.read?.reply ?? null };
   const step = state.status === "lesson" ? currentStep(state) : null;
   if (step?.phase === "hunch") return { soFar, kind: "hunch", prompt: step.hunch.prompt };
   if (step?.phase === "check") {
@@ -154,6 +162,8 @@ function eventFor(reply: LearnerReply): UntangleEvent {
       return { type: "answer", answer: reply.answer, thinking: reply.thinking, gut: null, dontKnow: reply.dontKnow };
     case "contrast":
       return { type: "contrast-answer", text: reply.text };
+    case "goal":
+      return reply.stop ? { type: "goal-stop" } : { type: "explain-goal", text: reply.text };
   }
 }
 
@@ -181,7 +191,19 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
     lines.push("", "## Route");
     route.forEach((s, i) => lines.push(`${i + 1}. ${s.label}: ${s.facts.map((f) => f.statement).join(" | ")}`));
   }
+  const goalGoes = (at: number) => {
+    for (const g of (state.goal ?? []).filter((g) => g.afterStep === at)) {
+      lines.push("", "## Explain the goal", "Broadly: Explain the goal in your own words.");
+      if (g.stopped) lines.push("Learner pressed: Stop here");
+      else if (g.answer !== null) lines.push(`Learner: ${g.answer}`);
+      if (g.read) {
+        lines.push(`Broadly: ${g.read.reply}`);
+        if (all) lines.push(`  [${g.read.landed ? "landed" : `missed, reopened: ${g.read.missed.join("; ")}`}]`);
+      }
+    }
+  };
   state.steps.forEach((s, i) => {
+    goalGoes(i);
     const stop = route.find((r) => r.key === s.stopKey);
     const fact = stop?.facts.find((f) => f.slug === s.factSlug);
     const again = anotherGo(state, i);
@@ -217,6 +239,7 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
       if (s.contrast.fix) lines.push(`Broadly (fix): ${s.contrast.fix}${all && s.contrast.outcome ? ` [wrong idea ${s.contrast.outcome}]` : ""}`);
     }
   });
+  goalGoes(state.steps.length);
   if (state.moment) lines.push("", "## Close", `Broadly: ${state.moment.lean} ${state.moment.start}`);
   return lines.join("\n");
 }
