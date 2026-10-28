@@ -6,7 +6,7 @@
  * and under the concepts merged into it. Nothing stored changes.
  */
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { factEvidence, learnerFacts, mapAliases } from "@/lib/db/schema";
+import { factEvidence, learnerConcepts, learnerFacts, mapAliases } from "@/lib/db/schema";
 import { canonicalOf } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
 import { factModels, type FactEvent, type FactModel } from "./learner-model";
@@ -65,4 +65,23 @@ export async function loadFactModels(db: MapDb, learnerId: string, ask: { factId
   ];
   const models = factModels(events);
   return order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!) }));
+}
+
+/**
+ * The asked-for concept keys whose Facts have landed, in any outcome: at
+ * least one landed, and none left shaky. A foundation detour onto one of
+ * them is skipped.
+ */
+export async function landedConceptKeys(db: MapDb, learnerId: string, keys: string[]): Promise<string[]> {
+  if (!keys.length) return [];
+  const concepts = await db
+    .select({ id: learnerConcepts.id, key: learnerConcepts.key })
+    .from(learnerConcepts)
+    .where(and(eq(learnerConcepts.learnerId, learnerId), inArray(learnerConcepts.key, keys)));
+  const landed: string[] = [];
+  for (const c of concepts) {
+    const models = await loadFactModels(db, learnerId, { conceptIds: [c.id] });
+    if (models.some((m) => m.grasp === "landed") && !models.some((m) => m.grasp === "shaky")) landed.push(c.key);
+  }
+  return keys.filter((k) => landed.includes(k));
 }

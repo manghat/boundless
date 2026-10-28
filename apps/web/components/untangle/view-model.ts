@@ -53,8 +53,8 @@ export function untangleMap(state: UntangleState, region: RegionView): UntangleM
   return { nodes: [goal, ...rest, ...ghosts], edges: [...edges.values()], states, ghostIds: ghosts.map((g) => g.id), fadedIds: [...state.dropped] };
 }
 
-/** `again`: the current stop is on another go at a Fact that hasn't landed yet. Never a count. */
-export type RailStop = { key: string; label: string; why: string; status: StopStatus; factsKept: string[]; again: boolean };
+/** `again`: the current stop is on another go at a Fact that hasn't landed yet. Never a count. `detour`: a foundation stop a detour put in. */
+export type RailStop = { key: string; label: string; why: string; status: StopStatus; factsKept: string[]; again: boolean; detour: boolean };
 
 /** The Route as a rail: where each stop stands and the Facts kept there, each once. */
 export function routeRail(state: UntangleState): RailStop[] {
@@ -69,6 +69,7 @@ export function routeRail(state: UntangleState): RailStop[] {
       status,
       factsKept: s.facts.filter((f) => kept.has(f.slug)).map((f) => f.statement),
       again: status === "here" && anotherGo(state, last),
+      detour: !!state.detours?.some((d) => d.status === "inserted" && d.stop === s.key),
     };
   });
 }

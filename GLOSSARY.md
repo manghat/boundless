@@ -216,6 +216,10 @@ _Avoid_: Recap, summary, results, takeaways
 The ordered stops one Untangle takes toward a goal, each stop a concept, which the learner sees and confirms before teaching starts. A route can change along the way; a stop it drops stays on the learning map. "Route" is a working name.
 _Avoid_: Plan, lesson plan, curriculum, path
 
+**Detour**:
+A foundation stop Broadly puts on the Route, before the current stop, when a Fact isn't landing because something beneath it is missing. It happens without asking (the learner is told in a line), is skipped when the learner already holds that foundation anywhere on their map, and ends by taking the original Fact up again. Detours nest only so deep. The stop and its Facts join the map tagged as a detour.
+_Avoid_: Prerequisite lesson, remedial step, side quest
+
 **Shared Learning Snapshot**:
 A learner-approved shareable view of part of a learning map.
 _Avoid_: Public profile, transcript

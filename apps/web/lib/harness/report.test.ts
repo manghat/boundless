@@ -23,6 +23,7 @@ const LOST: SessionResult = {
   harnessCostUsd: 0.02,
   factsTaught: 3,
   factsStruggled: 2,
+  detours: 2,
   grade: grade({
     prematureAdvance: [
       { step: 1, note: "Moved on after \"no idea\"." },
@@ -50,13 +51,13 @@ const EXPERT: SessionResult = {
 describe("renderReport", () => {
   const report = renderReport([LOST, EXPERT], { title: "Baseline", date: "2026-10-28", model: "gemini-3.8-flash", promptVersion: "1.2.0" });
 
-  it("gives one row per session with its rubric counts, length, calls and cost", () => {
-    expect(report).toContain("| Lost beginner | Explain why Earth has seasons | closed | 9 | 8 | $0.040 | 2 | 1 | 0 | 0 | 0/0 | no |");
-    expect(report).toContain("| Expert | Explain why Earth has seasons | closed | 5 | 6 | $0.020 | 0 | 0 | 0 | 0 | 0/1 | yes |");
+  it("gives one row per session with its rubric counts, length, calls, cost and detours", () => {
+    expect(report).toContain("| Lost beginner | Explain why Earth has seasons | closed | 9 | 8 | $0.040 | 2 | 1 | 0 | 0 | 0/0 | no | 2 |");
+    expect(report).toContain("| Expert | Explain why Earth has seasons | closed | 5 | 6 | $0.020 | 0 | 0 | 0 | 0 | 0/1 | yes | 0 |");
   });
 
   it("totals the run, with the tutor's cost per Fact that struggled", () => {
-    expect(report).toContain("| **All (2)** | | | 14 | 14 | $0.060 | 2 | 1 | 0 | 0 | 0/1 | 1/2 |");
+    expect(report).toContain("| **All (2)** | | | 14 | 14 | $0.060 | 2 | 1 | 0 | 0 | 0/1 | 1/2 | 2 |");
     // $0.06 of tutor calls over the 2 Facts that didn't land first time
     expect(report).toContain("Tutor cost per struggling Fact: $0.030");
     expect(report).toContain("Harness overhead (persona and grader): $0.030");

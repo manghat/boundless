@@ -7,7 +7,22 @@ import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
-import { anotherGo, currentRoute, disputable, goalInHand, offerAtClose, phaseOf, stopStatus, type DraftField, type LearnerControl, type UntangleDrafts, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
+import {
+  anotherGo,
+  currentRoute,
+  detourAt,
+  disputable,
+  goalInHand,
+  offerAtClose,
+  phaseOf,
+  stopStatus,
+  type DraftField,
+  type LearnerControl,
+  type UntangleDrafts,
+  type UntangleEvent,
+  type UntangleState,
+  type UntangleStep,
+} from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
 import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { Waiting } from "@/components/ui/waiting";
@@ -326,14 +341,19 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
               {i < rail.length - 1 && <span aria-hidden className="absolute left-[9px] top-5 h-full w-px bg-rule" />}
               <span
                 aria-hidden
-                className={cn("relative z-10 mt-0.5 grid size-[19px] shrink-0 place-items-center rounded-full border bg-paper", here ? "border-living" : done ? "border-living/60" : "border-ink-faint/60")}
+                className={cn(
+                  "relative z-10 mt-0.5 grid size-[19px] shrink-0 place-items-center rounded-full border bg-paper",
+                  here ? "border-living" : done ? "border-living/60" : "border-ink-faint/60",
+                  s.detour && "border-dashed",
+                )}
               >
                 <span className={cn("rounded-full", here ? "size-2.5 bg-living" : done ? "size-2 bg-living/60" : "size-1.5")} />
               </span>
               <div className="min-w-0">
                 <p className={cn("text-ui", here ? "font-medium" : "text-ink-soft")} aria-current={here ? "step" : undefined}>
                   {s.label}
-                  {s.status === "off" && <span className="ml-2 text-caption text-ink-faint">off the route</span>}
+                  {s.detour && <span className="ml-2 text-caption text-ink-faint">a step down</span>}
+                  {s.status === "off" &&<span className="ml-2 text-caption text-ink-faint">off the route</span>}
                   {s.status === "held" && <span className="ml-2 text-caption text-living">you hold this</span>}
                   {s.status === "found" && <span className="ml-2 text-caption text-living">you showed this</span>}
                   {s.again && <span className="ml-2 text-caption text-ink-faint">another go</span>}
@@ -372,8 +392,16 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
   const phase = phaseOf(step);
   const [hunch, setHunch] = useDraft(state.id, index, "hunch", drafts.hunch ?? "");
   const again = anotherGo(state, index);
+  const detour = detourAt(state, index);
   return (
     <section aria-label={`${stop?.label ?? step.stopKey}: step`} className={cn("space-y-6 border-t border-rule-soft pt-5", !live && "opacity-80")}>
+      {detour && (
+        <p className="text-ui text-ink-soft">
+          {detour.kind === "into"
+            ? `Let's step down first: ${stop?.label ?? "a foundation"}${detour.need ? ` (${detour.need})` : ""} sits underneath ${detour.from}. Then we'll come back up.`
+            : `Back to ${stop?.label}, with ${detour.foundation} under you now.`}
+        </p>
+      )}
       {again ? (
         <div>
           <p className="eyebrow">Another go · {stop?.label}</p>
