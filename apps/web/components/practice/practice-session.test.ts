@@ -1,0 +1,60 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { practiceView, reduce, startPractice, type PracticeState } from "@/lib/learning/practice";
+
+vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => createElement("a", { href, ...rest }, children) }));
+
+const { PracticeSession } = await import("./practice-session");
+
+/** Two problems: the first answered and judged, the second waiting on the learner with one hint taken. */
+function midway(): PracticeState {
+  let s = startPractice({
+    id: "prc_1",
+    outcomeId: "out_1",
+    outcomeLabel: "Explain attention",
+    facts: [
+      { id: "f1", conceptKey: "softmax", conceptLabel: "Softmax", statement: "Softmax weights add up to one.", recent: false },
+      { id: "f2", conceptKey: "queries-keys", conceptLabel: "Queries & keys", statement: "A score is a query dotted with a key.", recent: true },
+    ],
+  });
+  const step = (e: Parameters<typeof reduce>[1]) => (s = reduce(s, e).state);
+  step({ type: "start" });
+  step({ type: "problem-set", problem: { question: "Three friends split a bill by scores. What must the shares do?", hints: ["h1", "h2", "w1"] } });
+  step({ type: "answer", answer: "They add up to the whole bill.", thinking: "", gut: "sure" });
+  step({ type: "judged", judgement: { verdict: "it", held: [], missing: [], creditedMove: null, misconception: null, reply: "Exactly the point." } });
+  step({ type: "problem-set", problem: { question: "A librarian matches a request to shelf labels. How is each match scored?", hints: ["First nudge", "h2", "w2"] } });
+  step({ type: "hint" });
+  return s;
+}
+
+const render = (s: PracticeState) => renderToString(createElement(PracticeSession, { initial: practiceView(s), outcomeHref: "/o/out_1" }));
+
+describe("The Practice Session stack", () => {
+  it("keeps earlier problems above, dimmed, with the live one below", () => {
+    const html = render(midway());
+    const first = html.indexOf("Three friends split a bill");
+    const second = html.indexOf("A librarian matches a request");
+    expect(first).toBeGreaterThan(-1);
+    expect(second).toBeGreaterThan(first);
+    expect(html.match(/data-past="true"/g)).toHaveLength(1);
+    expect(html).toContain("That&#x27;s it.");
+  });
+
+  it("reveals the target only after the verdict", () => {
+    const html = render(midway());
+    expect(html).toContain("This was Softmax");
+    expect(html).toContain("Softmax weights add up to one.");
+    expect(html).not.toContain("Queries &amp; keys");
+    expect(html).not.toContain("A score is a query dotted with a key.");
+  });
+
+  it("shows the hints taken so far and the next rung, a recent Fact's gap note, and a quiet link to what an answer wrote", () => {
+    const html = render(midway());
+    expect(html).toContain("First nudge");
+    expect(html).not.toContain(">h2<");
+    expect(html).toContain("A narrower nudge");
+    expect(html).toContain("after a gap");
+    expect(html).toContain("What this wrote");
+  });
+});

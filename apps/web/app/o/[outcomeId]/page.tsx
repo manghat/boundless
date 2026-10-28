@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
-import { getFollowUp, getOutcomeUntangle, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
+import { getFollowUp, getOpenPractice, getOutcomeUntangle, getOutcomeWorkspace, LearningError, listGapFinds, listPracticeChoices, listRepairFinds } from "@/lib/learning/service";
+import { PracticeCard, type PracticeChoice } from "@/components/practice/practice-card";
 import { FirstMoveCard } from "@/components/untangle/first-move";
 import { firstMoveCard } from "@/components/untangle/view-model";
 import { AppShell } from "@/components/shell/app-shell";
@@ -15,21 +16,30 @@ import { toWorkspaceData } from "@/components/workspace/view-model";
 
 type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ followUp?: string | string[] }> };
 
+/** Practice from the workspace: an open session to carry on, or the concepts with met Facts. No guest mode for practice. */
+async function practiceEntry(learner: { id: string; isGuest: boolean }, outcomeId: string): Promise<{ choices: PracticeChoice[]; openHref: string | null } | null> {
+  if (learner.isGuest) return null;
+  const open = await getOpenPractice(learner.id, outcomeId);
+  if (open) return { choices: [], openHref: `/o/${outcomeId}/practice/${open.id}` };
+  return { choices: await listPracticeChoices(learner.id, outcomeId), openHref: null };
+}
+
 /** One load per request, shared by the page and its metadata. */
 const load = cache(async (outcomeId: string) => {
   const learner = await getLearner();
-  if (!learner) return { learner: null, data: null, firstMove: null };
+  if (!learner) return { learner: null, data: null, firstMove: null, practice: null };
   try {
-    const [ws, finds, repairFinds, untangle] = await Promise.all([
+    const [ws, finds, repairFinds, untangle, practice] = await Promise.all([
       getOutcomeWorkspace(learner.id, outcomeId),
       listGapFinds(learner.id, outcomeId),
       listRepairFinds(learner.id, outcomeId),
       getOutcomeUntangle(learner.id, outcomeId),
+      practiceEntry(learner, outcomeId),
     ]);
     const firstMove = firstMoveCard({ outcomeId, calibration: ws.outcome.calibration, goalFirst: ws.attachments.length === 0 }, untangle?.state ?? null);
-    return { learner, data: toWorkspaceData(ws, finds, repairFinds), firstMove };
+    return { learner, data: toWorkspaceData(ws, finds, repairFinds), firstMove, practice };
   } catch (err) {
-    if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null };
+    if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null, practice: null };
     throw err;
   }
 });
@@ -57,7 +67,7 @@ async function openingFollowUp(learnerId: string, outcomeId: string, raw: string
 
 export default async function OutcomePage({ params, searchParams }: Params) {
   const { outcomeId } = await params;
-  const { learner, data, firstMove } = await load(outcomeId);
+  const { learner, data, firstMove, practice } = await load(outcomeId);
   if (!learner) return <GuestGate />;
   if (!data) notFound();
   // Map housekeeping on the learner's visit, after the page is sent.
@@ -84,6 +94,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
       }
     >
       {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
+      {practice && <PracticeCard outcomeId={data.outcome.id} choices={practice.choices} openHref={practice.openHref} />}
       <Workspace data={data} followUp={followUp} />
     </AppShell>
   );
