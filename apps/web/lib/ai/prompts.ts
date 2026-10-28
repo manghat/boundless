@@ -8,6 +8,7 @@ import type {
   MapNode,
   OutcomePlan,
   ResourceUnderstanding,
+  RouteStop,
 } from "@/lib/learning/schemas";
 import type { UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
@@ -473,7 +474,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.2.0";
+export const UNTANGLE_PROMPT_VERSION = "1.3.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -531,6 +532,17 @@ function untangleCurrent(ctx: UntangleContext) {
   return lines.join("\n");
 }
 
+/** One fact-check pass over the Facts of a planned Route, before it is shown. */
+export function untangleFactCheckPrompt(goal: string, stops: RouteStop[]) {
+  const facts = stops.flatMap((s) => s.facts.map((f) => `- [${f.slug}] (${s.label}) ${f.statement}\n  Hunch: ${f.hunch}`));
+  return `You are fact-checking the Facts a tutor is about to teach toward this goal: ${goal}
+
+Check every Fact statement, and every number, formula and example in it or its hunch, for correctness. A Fact must be true as stated, not just roughly; an oversimplification that a learner would later have to unlearn counts as a problem. List only the Facts with a problem: give a corrected statement in the same plain style, or null when no true version belongs on this Route. Fix a hunch only when it carries the same error. Don't rephrase anything that is already correct.
+
+Facts:
+${facts.join("\n")}`;
+}
+
 export function untanglePlanPrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
@@ -550,7 +562,7 @@ ${untangleSession(ctx)}`;
 export function untangleTeachPrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check question.
+Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check question. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route.
 
 ${untangleSession(ctx)}
 
