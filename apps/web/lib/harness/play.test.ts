@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { playSession, type Learner, type LearnerAsk } from "./play";
+import type { UntangleTutor } from "@/lib/learning/untangle";
+import type { Judgement, RouteStop } from "@/lib/learning/schemas";
+
+const STOP: RouteStop = {
+  key: "seasons-tilt",
+  label: "Axial tilt",
+  definition: "Earth's axis leans about 23 degrees from upright.",
+  why: "It is why seasons happen.",
+  role: "core",
+  facts: [
+    { slug: "tilt-angle", statement: "Earth's axis is tilted about 23 degrees.", premises: [], hunch: "Is Earth upright as it orbits?" },
+    { slug: "tilt-sunlight", statement: "Tilt changes how directly sunlight hits.", premises: ["tilt-angle"], hunch: "What does a slanted torch beam do?" },
+  ],
+};
+
+const said = (verdict: Judgement["verdict"], misconception: string | null = null): Judgement => ({
+  verdict,
+  held: verdict === "notquite" ? [] : ["Something held."],
+  missing: verdict === "it" ? [] : ["The why."],
+  creditedMove: null,
+  misconception,
+  reply: "Thanks.",
+  contrast: misconception ? "What about the southern hemisphere?" : null,
+});
+
+/** A fake tutor: one Edge Finding part, one stop of two Facts, the given verdicts in order. */
+function fakeTutor(verdicts: Judgement[]): UntangleTutor {
+  let n = 0;
+  return {
+    findEdge: async () => [
+      {
+        key: "seasons-tilt",
+        label: "Axial tilt",
+        definition: STOP.definition,
+        why: STOP.why,
+        role: "core",
+        questions: [{ factSlug: "tilt", fact: "Earth is tilted.", question: "Is Earth tilted?", options: ["Yes", "No"], answer: 0 }],
+      },
+    ],
+    planRoute: async () => [STOP],
+    teachStep: async (ctx) => ({
+      resolution: "Good guess.",
+      fact: ctx.current!.fact.statement,
+      because: "Because.",
+      steps: [],
+      check: { question: `Why does ${ctx.current!.fact.slug} matter?`, vocab: [] },
+    }),
+    judge: async () => verdicts[n++] ?? said("it"),
+    readContrast: async () => ({ broke: true, fix: "See how it flips." }),
+    reread: async () => said("it"),
+    teachableMoment: async () => ({ lean: "You leaned on distance.", start: "Next starts there." }),
+  };
+}
+
+/** A learner who says the same things every time, keeping what they were asked. */
+function scriptedLearner(): Learner & { asked: LearnerAsk[] } {
+  const asked: LearnerAsk[] = [];
+  return {
+    asked,
+    respond: async (ask) => {
+      asked.push(ask);
+      if (ask.kind === "edge") return { kind: "edge", choice: null, thinking: "No idea." };
+      if (ask.kind === "hunch") return { kind: "hunch", text: "Maybe it leans?" };
+      if (ask.kind === "check") return { kind: "check", answer: "Because sunlight spreads out.", thinking: "", dontKnow: false };
+      return { kind: "contrast", text: "Then it would be winter there." };
+    },
+  };
+}
+
+const OUTCOME = { id: "seasons", label: "Explain why the seasons happen" };
+
+describe("playSession", () => {
+  it("plays a learner through Edge Finding, the Route and the close, counting turns and tutor calls", async () => {
+    const learner = scriptedLearner();
+    const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("it"), said("it")]) });
+
+    expect(run.endedBy).toBe("closed");
+    expect(run.state.status).toBe("closed");
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "hunch", "check"]);
+    expect(run.learnerTurns).toBe(5);
+    // edge plan, route, two teachings, two judgements, the close
+    expect(run.tutorCalls).toEqual({ findEdge: 1, planRoute: 1, teachStep: 2, judge: 2, teachableMoment: 1 });
+    expect(run.transcript).toContain("Because sunlight spreads out.");
+    expect(run.transcript).toContain("Earth's axis is tilted about 23 degrees.");
+  });
+
+  it("answers a contrast question when a check shows a new wrong idea", async () => {
+    const learner = scriptedLearner();
+    const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("notquite", "closer to the sun is summer"), said("it")]) });
+
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "contrast", "hunch", "check"]);
+    expect(run.transcript).toContain("closer to the sun is summer");
+    expect(run.transcript).toContain("Then it would be winter there.");
+    expect(run.facts).toEqual({ taught: 2, struggled: 1 });
+  });
+
+  it("tells the learner which go at a Fact each check is", async () => {
+    const learner = scriptedLearner();
+    await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("it"), said("it")]) });
+
+    expect(learner.asked.flatMap((a) => (a.kind === "check" ? [a.attempt] : []))).toEqual([1, 1]);
+  });
+
+  it("stops at the turn cap rather than running forever", async () => {
+    const run = await playSession({ outcome: OUTCOME, learner: scriptedLearner(), tutor: fakeTutor([]), maxTurns: 2 });
+
+    expect(run.endedBy).toBe("turn-cap");
+    expect(run.learnerTurns).toBe(2);
+  });
+
+  it("shows the learner only what the page would show: no wrong idea Broadly suspects", async () => {
+    const learner = scriptedLearner();
+    await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("notquite", "closer to the sun is summer"), said("it")]) });
+
+    const contrast = learner.asked.find((a) => a.kind === "contrast")!;
+    expect(contrast.soFar).not.toContain("closer to the sun is summer");
+  });
+});
