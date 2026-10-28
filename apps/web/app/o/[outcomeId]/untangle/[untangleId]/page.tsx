@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getLearner } from "@/lib/learner";
+import { getOutcome, getUntangle, LearningError } from "@/lib/learning/service";
+import { AppShell } from "@/components/shell/app-shell";
+import { GuestGate } from "@/components/shell/guest-gate";
+import { UntangleSession } from "@/components/untangle/untangle-session";
+import { untangleView } from "@/app/api/untangles/run";
+
+type Params = { params: Promise<{ outcomeId: string; untangleId: string }> };
+
+export const metadata: Metadata = { title: "Untangle" };
+
+/** One Untangle, at its own URL: the context screen, then the lesson with the Route as a rail, then the close. */
+export default async function UntanglePage({ params }: Params) {
+  const { outcomeId, untangleId } = await params;
+  const learner = await getLearner();
+  if (!learner) return <GuestGate />;
+  const found = await Promise.all([getUntangle(learner.id, untangleId), getOutcome(learner.id, outcomeId)]).catch((err) => {
+    if (err instanceof LearningError && err.status === 404) return null;
+    throw err;
+  });
+  if (!found) notFound();
+  const [row, outcome] = found;
+  if (row.outcomeId !== outcome.id) notFound();
+
+  return (
+    <AppShell learner={learner} active={{ kind: "outcome", id: outcome.id }}>
+      <UntangleSession
+        initial={untangleView(row.state)}
+        region={{ nodes: outcome.mapNodes, edges: outcome.mapEdges, progress: outcome.progress }}
+        outcomeHref={`/o/${outcome.id}`}
+      />
+    </AppShell>
+  );
+}

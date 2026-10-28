@@ -1,0 +1,230 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
+const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
+const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission } = await import("./untangle");
+type Judgement = import("./schemas").Judgement;
+type RouteStop = import("./schemas").RouteStop;
+type UntangleState = import("./untangle").UntangleState;
+
+afterEach(() => useTestTutor(null));
+
+const STOPS: RouteStop[] = [
+  {
+    key: "softmax",
+    label: "Softmax",
+    definition: "Turns scores into positive weights that add up to one.",
+    why: "It shares attention out.",
+    role: "core",
+    facts: [
+      { slug: "softmax-positive", statement: "Softmax makes every weight positive.", premises: [], hunch: "How would you make 2, 1, 0 all positive?" },
+      { slug: "softmax-sums-to-one", statement: "Softmax weights add up to one.", premises: ["softmax-positive"], hunch: "How would you share them out?" },
+    ],
+  },
+  {
+    key: "queries-keys",
+    label: "Queries & keys",
+    definition: "A query is compared with every key to score a match.",
+    why: "Where the scores come from.",
+    role: "core",
+    facts: [{ slug: "query-key-score", statement: "A score is a query dotted with a key.", premises: [], hunch: "How might a word ask a question?" }],
+  },
+];
+
+const judged = (verdict: Judgement["verdict"], misconception: string | null = null): Judgement => ({
+  verdict,
+  held: verdict === "notquite" ? [] : ["The weights are positive."],
+  missing: verdict === "it" ? [] : ["They add up to one."],
+  creditedMove: "testing it against another case",
+  misconception,
+  reply: "Close.",
+});
+
+/** A mock model playing the tutor: a Route, a teaching per step, the given verdicts in order, and a teachable moment. */
+function scripted(verdicts: Judgement[] = [judged("it"), judged("it"), judged("it")], stops = STOPS) {
+  return structuredTutor({
+    route: () => ({ stops }),
+    teaching: (n) => ({
+      resolution: "Close to something real.",
+      fact: `Fact ${n + 1}`,
+      because: "Because shares can't be negative.",
+      steps: [{ head: "Exponentiate", body: "e to each score." }],
+      check: { question: `Question ${n + 1}?`, vocab: ["softmax"] },
+    }),
+    judgement: (n) => verdicts[n] ?? judged("it"),
+    moment: () => ({ lean: "You leaned on picking the biggest.", start: "Queries & keys starts right there." }),
+  });
+}
+
+const fresh = (held: UntangleState["held"] = {}) =>
+  startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held, known: [] });
+
+async function drive(state: UntangleState, events: Parameters<typeof runUntangle>[1][], mayContinue?: () => Promise<boolean>) {
+  const stores = [];
+  for (const e of events) {
+    const out = await runUntangle(state, e, { tutor: untangleTutor(), mayContinue });
+    state = out.state;
+    stores.push(...out.stores);
+  }
+  return { state, stores };
+}
+
+const answer = (text = "They become positive shares.") => ({ type: "answer" as const, answer: text, thinking: "I tried another case", gut: "think-so" as const });
+
+describe("Untangle", () => {
+  it("plans a Route and waits at the context screen with nothing joining the region", async () => {
+    scripted();
+    const { state, stores } = await drive(fresh(), [{ type: "start" }]);
+    expect(state.status).toBe("context");
+    expect(state.routes.at(-1)?.stops.map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
+    expect(stores).toEqual([]);
+  });
+
+  it("joins the Route's stops to the region only when the learner confirms it, without the ones dropped", async () => {
+    const { calls } = scripted();
+    const { state, stores } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route", dropped: ["queries-keys"] }]);
+    expect(stores).toEqual([{ kind: "join-region", stops: [expect.objectContaining({ key: "softmax" })] }]);
+    expect(state.status).toBe("lesson");
+    // The first hunch comes from the Route: no model call between confirming and the hunch.
+    expect(calls.map((c) => c.name)).toEqual(["route"]);
+    expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-positive", phase: "hunch" });
+  });
+
+  it("runs each step hunch → teach → check, in Route order", async () => {
+    const { calls } = scripted();
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
+    ({ state } = await drive(state, [{ type: "hunch", text: "Pick the biggest" }]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check" });
+    expect(currentStep(state)?.teaching?.check.question).toBe("Question 1?");
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer(), { type: "hunch", text: "" }]));
+    expect(currentStep(state)).toMatchObject({ stopKey: "queries-keys", factSlug: "query-key-score", phase: "check" });
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "judgement", "teaching", "judgement", "teaching"]);
+  });
+
+  it("ignores an answer before the teaching has arrived", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
+    const { state: after, stores } = await drive(state, [answer()]);
+    expect(after).toEqual(state);
+    expect(stores).toEqual([]);
+  });
+
+  it("gives every check a plain verdict and a Gut Check, and keeps the Fact with an evidence entry", async () => {
+    scripted([judged("partly", "softmax picks a winner")]);
+    const { state, stores } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, answer()]);
+    const step = state.steps[0]!;
+    expect(step.judgement?.verdict).toBe("partly");
+    expect(step.check?.gut).toBe("think-so");
+    expect(stores.slice(1)).toEqual([
+      { kind: "keep-fact", stopKey: "softmax", fact: STOPS[0]!.facts[0] },
+      {
+        kind: "write-evidence",
+        evidence: {
+          factSlug: "softmax-positive",
+          stopKey: "softmax",
+          outcomeId: "out_1",
+          mode: "recall",
+          verdict: "partly",
+          gut: "think-so",
+          hintRung: 0,
+          recent: true,
+          cameToMindUnprompted: false,
+          misconception: "softmax picks a winner",
+        },
+      },
+    ]);
+  });
+
+  it("calls \"I don't know\" the edge without asking the model", async () => {
+    const { calls } = scripted();
+    const { state, stores } = await drive(fresh(), [
+      { type: "start" },
+      { type: "confirm-route" },
+      { type: "hunch", text: "" },
+      { type: "answer", answer: "", thinking: "", gut: null, dontKnow: true },
+    ]);
+    expect(state.steps[0]!.judgement?.verdict).toBe("edge");
+    expect(calls.filter((c) => c.name === "judgement")).toHaveLength(0);
+    expect(stores.at(-1)).toMatchObject({ kind: "write-evidence", evidence: { verdict: "edge", gut: null } });
+  });
+
+  it("skips teaching a stop the learner already demonstrated", async () => {
+    scripted();
+    const { state } = await drive(fresh({ softmax: "demonstrated" }), [{ type: "start" }, { type: "confirm-route" }]);
+    expect(currentStep(state)).toMatchObject({ stopKey: "queries-keys", phase: "hunch" });
+  });
+
+  it("closes with one teachable moment, and offers at most engaged for the stops taught", async () => {
+    const { calls } = scripted();
+    const { state } = await drive(fresh({ "queries-keys": "in-view" }), [
+      { type: "start" },
+      { type: "confirm-route" },
+      ...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]),
+    ]);
+    expect(state.status).toBe("closed");
+    expect(state.moment).toEqual({ lean: "You leaned on picking the biggest.", start: "Queries & keys starts right there." });
+    expect(calls.filter((c) => c.name === "moment")).toHaveLength(1);
+    expect(offerAtClose(state)).toEqual({ to: "engaged", stopKeys: ["softmax", "queries-keys"] });
+  });
+
+  it("never offers a stop the learner already holds at engaged or beyond", async () => {
+    scripted();
+    const { state } = await drive(fresh({ softmax: "engaged" }), [
+      { type: "start" },
+      { type: "confirm-route" },
+      ...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]),
+    ]);
+    expect(offerAtClose(state)).toEqual({ to: "engaged", stopKeys: ["queries-keys"] });
+  });
+
+  it("lets the learner accept or decline the offer once, and only at the close", async () => {
+    scripted();
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
+    const early = await drive(state, [{ type: "settle-offer", accepted: true }]);
+    expect(early.state.offerSettled).toBeNull();
+    ({ state } = await drive(state, [...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]), { type: "settle-offer", accepted: true }]));
+    expect(state.offerSettled).toBe("accepted");
+    const again = await drive(state, [{ type: "settle-offer", accepted: false }]);
+    expect(again.state.offerSettled).toBe("accepted");
+  });
+
+  it("counts the model steps a resume still needs, so a later day admits only those", async () => {
+    scripted();
+    let { state } = await drive(fresh(), [{ type: "start" }]);
+    // Three Facts to teach (a teaching and a check each) and the close.
+    expect(stepsLeft(state)).toBe(7);
+    ({ state } = await drive(state, [{ type: "confirm-route" }, { type: "hunch", text: "" }, answer()]));
+    expect(stepsLeft(state)).toBe(5);
+    expect(needsReadmission(new Date("2026-10-27T23:50:00Z"), new Date("2026-10-28T00:10:00Z"))).toBe(true);
+    expect(needsReadmission(new Date("2026-10-28T00:10:00Z"), new Date("2026-10-28T23:00:00Z"))).toBe(false);
+  });
+
+  it("stops between steps when the session's ceiling is reached, and picks up where it stopped", async () => {
+    const { calls } = scripted();
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
+    ({ state } = await drive(state, [{ type: "hunch", text: "a guess" }], async () => false));
+    expect(state.stoppedFor).toBe("ceiling");
+    expect(currentStep(state)).toMatchObject({ phase: "teach" });
+    ({ state } = await drive(state, [{ type: "resume" }]));
+    expect(state.stoppedFor).toBeNull();
+    expect(currentStep(state)).toMatchObject({ phase: "check" });
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching"]);
+  });
+
+  it("builds a cold resume's step exactly as an unbroken session would", async () => {
+    const warm = scripted();
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "biggest wins" }, answer()]);
+    const stored = JSON.stringify(state);
+    await drive(state, [{ type: "hunch", text: "divide by the total" }]);
+    const warmPrompt = warm.calls.at(-1)!.prompt;
+
+    const cold = scripted();
+    state = JSON.parse(stored);
+    await drive(state, [{ type: "hunch", text: "divide by the total" }]);
+    expect(cold.calls.at(-1)!.prompt).toEqual(warmPrompt);
+  });
+});

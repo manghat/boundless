@@ -1,0 +1,82 @@
+/**
+ * What an Untangle step stores. Against the dev database only
+ * (`DEV_DATABASE_URL`), rolled back; skipped without it.
+ */
+import { drizzle } from "drizzle-orm/postgres-js";
+import { eq } from "drizzle-orm";
+import postgres from "postgres";
+import { afterAll, describe, expect, it } from "vitest";
+import * as schema from "@/lib/db/schema";
+import { newId } from "@/lib/id";
+import type { MapDb } from "./learner-map-store";
+import { startUntangle } from "./untangle";
+import { saveUntangleState, storeUntangleWrites } from "./untangle-store";
+
+const url = process.env.DEV_DATABASE_URL;
+const safe = Boolean(url) && url !== process.env.DATABASE_URL;
+const sql = safe ? postgres(url!, { max: 1, prepare: false, onnotice: () => {} }) : null;
+afterAll(async () => {
+  await sql?.end();
+});
+
+class Rollback extends Error {}
+
+const fact = { slug: "positive", statement: "Softmax makes every weight positive.", premises: [], hunch: "?" };
+const stop = { key: "softmax", label: "Softmax", definition: "d", why: "It shares attention out.", role: "core" as const, facts: [fact] };
+
+describe.skipIf(!safe)("storing an Untangle step", () => {
+  it("joins the confirmed stops to the region, keeps the Fact with its evidence, and saves only on the revision it read", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "keep-fact", stopKey: "softmax", fact },
+          {
+            kind: "write-evidence",
+            evidence: { factSlug: "positive", stopKey: "softmax", outcomeId, mode: "recall", verdict: "partly", gut: "sure", hintRung: 0, recent: true, cameToMindUnprompted: false, misconception: null },
+          },
+        ]);
+        const next = { ...state, status: "lesson" as const };
+        const first = await saveUntangleState(tx as MapDb, learnerId, { id: state.id, rev: 0 }, next);
+        const stale = await saveUntangleState(tx as MapDb, learnerId, { id: state.id, rev: 0 }, next);
+
+        const links = await tx
+          .select({ key: schema.learnerConcepts.key, role: schema.outcomeConcepts.role })
+          .from(schema.outcomeConcepts)
+          .innerJoin(schema.learnerConcepts, eq(schema.learnerConcepts.id, schema.outcomeConcepts.conceptId))
+          .where(eq(schema.outcomeConcepts.outcomeId, outcomeId));
+        const evidence = await tx
+          .select({ statement: schema.learnerFacts.statement, verdict: schema.factEvidence.verdict, gut: schema.factEvidence.gut, sessionId: schema.factEvidence.sessionId })
+          .from(schema.factEvidence)
+          .innerJoin(schema.learnerFacts, eq(schema.learnerFacts.id, schema.factEvidence.factId))
+          .where(eq(schema.factEvidence.learnerId, learnerId));
+        const progress = await tx.select().from(schema.progressStates).where(eq(schema.progressStates.learnerId, learnerId));
+        const [row] = await tx.select().from(schema.untangles).where(eq(schema.untangles.id, state.id));
+        seen = { links, evidence: evidence.map((e) => ({ ...e, sessionId: e.sessionId === state.id })), progress: progress.length, first, stale, rev: row!.rev, status: row!.status };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual({
+      links: [{ key: "softmax", role: "core" }],
+      evidence: [{ statement: "Softmax makes every weight positive.", verdict: "partly", gut: "sure", sessionId: true }],
+      // A check writes evidence; it never moves Progress State.
+      progress: 0,
+      first: true,
+      stale: false,
+      rev: 1,
+      status: "lesson",
+    });
+  }, 60_000);
+});

@@ -5,14 +5,18 @@ import { route } from "@/lib/http";
 import { calibration, outcomeCandidate } from "@/lib/learning/schemas";
 import { openOutcome } from "@/lib/learning/service";
 
-/** Open a Learning Outcome from a resource: the learner's words + calibration. */
+/**
+ * Open a Learning Outcome: the learner's words + calibration, from a
+ * resource, or goal-first with no resource (built against today's Outcome
+ * Statement shape until goal-first statements land, #136).
+ */
 export const POST = route(async (req: Request) => {
   const learner = await requireLearner();
   const input = z
     .object({
-      resourceId: z.string(),
+      resourceId: z.string().nullable().default(null),
       label: z.string().min(3).max(200),
-      origin: outcomeCandidate.nullable(),
+      origin: outcomeCandidate.nullable().default(null),
       calibration,
     })
     .parse(await req.json());
