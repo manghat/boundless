@@ -1,6 +1,6 @@
 {
-  "id": "8a8eebfc-2bd6-4eb2-8145-85823a89123e",
-  "prevId": "aff1c04c-01c0-403e-aecf-2ca33309a0cd",
+  "id": "8cfc33c4-70cb-42f6-b441-5dca8748ad72",
+  "prevId": "2a375129-91ef-4fd7-a78c-021e3a2c7b83",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2416,6 +2416,137 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "broadly.practice_sessions": {
+      "name": "practice_sessions",
+      "schema": "broadly",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "learner_id": {
+          "name": "learner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome_id": {
+          "name": "outcome_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rev": {
+          "name": "rev",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_activity_at": {
+          "name": "last_activity_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "practice_sessions_learner": {
+          "name": "practice_sessions_learner",
+          "columns": [
+            {
+              "expression": "learner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "practice_sessions_outcome": {
+          "name": "practice_sessions_outcome",
+          "columns": [
+            {
+              "expression": "outcome_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "practice_sessions_learner_id_user_id_fk": {
+          "name": "practice_sessions_learner_id_user_id_fk",
+          "tableFrom": "practice_sessions",
+          "tableTo": "user",
+          "schemaTo": "broadly",
+          "columnsFrom": [
+            "learner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "practice_sessions_outcome_id_outcomes_id_fk": {
+          "name": "practice_sessions_outcome_id_outcomes_id_fk",
+          "tableFrom": "practice_sessions",
+          "tableTo": "outcomes",
+          "schemaTo": "broadly",
+          "columnsFrom": [
+            "outcome_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "broadly.progress_states": {
       "name": "progress_states",
       "schema": "broadly",
@@ -3106,13 +3237,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "vocabulary": {
-          "name": "vocabulary",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "seconds": {
           "name": "seconds",

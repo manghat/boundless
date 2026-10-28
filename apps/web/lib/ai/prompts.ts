@@ -10,6 +10,7 @@ import type {
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
 import type { UntangleContext } from "@/lib/learning/untangle";
+import type { PracticeContext } from "@/lib/learning/practice";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
@@ -598,4 +599,71 @@ export function untangleMomentPrompt(ctx: UntangleContext) {
 Close the session with one teachable moment: the one thing these answers revealed, and how the next piece starts right there. No recap, no list, no count.
 
 ${untangleSession(ctx)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Practice Session: recall on Facts the learner has met. Fixed guidance first
+// for implicit caching; the session's context follows, from the stored state
+// alone (see `practiceContext`).
+// ---------------------------------------------------------------------------
+
+export const PRACTICE_PROMPT_VERSION = "1.0.0";
+
+const PRACTICE_GUIDANCE = `
+You are running a short practice session for one learner. Each problem brings back one Fact they have already met, in a setting unlike the one they learned it in, so it has to come to mind on its own.
+- A recall problem asks the learner to use or explain the Fact in a fresh, concrete situation, answered in a sentence or two. It never names the Fact, its concept, or the answer.
+- The hint ladder has three rungs: a nudge, a narrower nudge, then a worked step that walks the reasoning. Hints are help, never a penalty.
+- Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
+- Quote the learner's own words back when it helps.
+${VOICE}
+`.trim();
+
+function practiceSession(ctx: PracticeContext) {
+  const lines = [`The learner's outcome: ${ctx.goal}`];
+  if (ctx.openWrongIdeas.length) lines.push(`Wrong ideas the answers showed: ${ctx.openWrongIdeas.join("; ")}`);
+  if (ctx.recent.length) {
+    lines.push("Problems answered so far, word for word:");
+    for (const r of ctx.recent)
+      lines.push(
+        `- Fact: ${r.facts.join(" | ")}\n  Problem: ${r.question}\n  Hints asked: ${r.rung}\n  Answer: ${r.answer || "(none)"}\n  Thinking: ${r.thinking ?? "(none)"}\n  Gut check: ${r.gut ?? "(not given)"}\n  Verdict: ${r.verdict}`,
+      );
+  }
+  return lines.join("\n");
+}
+
+function practiceCurrent(ctx: PracticeContext) {
+  const c = ctx.current;
+  if (!c) return "";
+  const lines = [`Mode: ${c.mode}`, ...c.targets.map((t) => `Target Fact (${t.concept}): ${t.statement}`)];
+  if (c.problem) lines.push(`Problem set: ${c.problem.question}`, `Hints the learner asked for: ${c.rung} of 3${c.rung ? ` (${c.problem.hints.slice(0, c.rung).join(" | ")})` : ""}`);
+  if (c.answer) lines.push(`Their answer: ${c.answer.answer}`, `Their thinking out loud: ${c.answer.thinking || "(none)"}`, `Their gut check: ${c.answer.gut ?? "(not given)"}`);
+  return lines.join("\n");
+}
+
+export function practiceProblemPrompt(ctx: PracticeContext) {
+  return `${PRACTICE_GUIDANCE}
+
+Set the next problem on the target Fact, with its three hints. Choose a setting unlike the ones already used.
+
+${practiceSession(ctx)}
+
+${practiceCurrent(ctx)}`;
+}
+
+export function practiceJudgePrompt(ctx: PracticeContext) {
+  return `${PRACTICE_GUIDANCE}
+
+Call the learner's answer. "it" when the target Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. A hint taken changes nothing about the call. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
+
+${practiceSession(ctx)}
+
+${practiceCurrent(ctx)}`;
+}
+
+export function practiceMomentPrompt(ctx: PracticeContext) {
+  return `${PRACTICE_GUIDANCE}
+
+Close the session with one teachable moment: the one thing these answers revealed, and how the next piece starts right there. No recap, no list, no count.
+
+${practiceSession(ctx)}`;
 }

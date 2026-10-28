@@ -504,6 +504,17 @@ export const teachableMoment = z.object({
 });
 export type TeachableMoment = z.infer<typeof teachableMoment>;
 
+/** A Practice Session problem: a fresh setting for one met Fact, with its hint ladder. Names neither the Fact nor its concept. */
+export const practiceProblem = z.object({
+  question: z.string().describe("A recall problem in a setting unlike the lesson, answered in a sentence or two. Never names the Fact, its concept or the answer."),
+  hints: z
+    .array(z.string())
+    .min(3)
+    .max(3)
+    .describe("The hint ladder: a nudge, a narrower nudge, then a worked step that walks the reasoning without stating the final answer outright."),
+});
+export type PracticeProblem = z.infer<typeof practiceProblem>;
+
 // ---------------------------------------------------------------------------
 // 6. The whole-map view — a per-learner view preference, never map data
 // ---------------------------------------------------------------------------
