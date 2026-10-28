@@ -7,6 +7,7 @@ import { loadLearnerMapView, storeAcceptance } from "./learner-map-store";
 import { acceptInRegion } from "./learner-map-read";
 import { offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
 import { readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { storeUntangleShakyDue } from "./due-store";
 import { heldCold, type PracticeState } from "./practice";
 import { readPracticeRow } from "./practice-store";
 import { LearningError, recordEvent, getOutcome } from "./service";
@@ -76,6 +77,7 @@ export async function createUntangle(learnerId: string, outcomeId: string, opts:
 export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id" | "rev">, next: UntangleState, stores: UntangleStore[]) {
   await db.transaction(async (tx) => {
     await storeUntangleWrites(tx, learnerId, next, stores);
+    await storeUntangleShakyDue(tx, learnerId, next, new Date());
     if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
     if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
   });
