@@ -36,6 +36,17 @@ export const embeddingModel = google.embedding(EMBEDDING_MODEL_ID);
 /** Gemini's Google Search grounding. The tool must be registered as `google_search`. */
 export const searchTools = { google_search: google.tools.googleSearch({}) };
 
+/**
+ * Thinking out loud. The browser streams to the live model directly, with a
+ * short-lived token minted per section; the file model is the fallback when
+ * the live socket fails.
+ */
+export const TRANSCRIBE_MODEL_IDS = {
+  live: process.env.BROADLY_MODEL_TRANSCRIBE_LIVE ?? "gemini-3.5-transcribe-live",
+  file: process.env.BROADLY_MODEL_TRANSCRIBE_FILE ?? "gemini-3.5-transcribe",
+} as const;
+export const fileTranscriptionModel = google.transcription(TRANSCRIBE_MODEL_IDS.file);
+
 export function googleOptions(options: GoogleLanguageModelOptions) {
   return { google: options };
 }

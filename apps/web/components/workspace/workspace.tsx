@@ -29,6 +29,8 @@ import { FitPanel } from "./fit-panel";
 import { FollowUpOpener, type OpeningFollowUp } from "./follow-up-opener";
 import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView, type QueueView } from "./derive";
 import type { UntangleContinue } from "@/components/untangle/view-model";
+import { untangleGap, type GapUntangle } from "@/lib/learning/gap-untangle";
+import type { UntangleGap } from "@/lib/learning/untangle";
 import type { AttachmentEntry, WorkspaceData } from "./types";
 
 type PanelTab = "plan" | "gaps" | "evidence" | "sources";
@@ -43,11 +45,17 @@ export function Workspace({
   data,
   followUp = null,
   untangle = null,
+  gapUntangles = {},
+  hasUntangle = false,
 }: {
   data: WorkspaceData;
   followUp?: OpeningFollowUp | null;
   /** The outcome's Untangle, while it's still open: one Continue in the queue, and its stop marked in progress. */
   untangle?: UntangleContinue | null;
+  /** How each gap the outcome's Untangle was opened for links to it (open or closed). */
+  gapUntangles?: Record<string, GapUntangle>;
+  /** The outcome already has its one Untangle, open or closed. */
+  hasUntangle?: boolean;
 }) {
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -239,9 +247,21 @@ export function Workspace({
       }),
     [gaps, liveMap.nodes, challenges, states, attachments],
   );
+  // The gaps an Untangle can teach, each with the moment in its video it unlocks.
+  const untangleable = useMemo<Record<string, UntangleGap>>(() => {
+    const out: Record<string, UntangleGap> = {};
+    for (const gap of gaps) {
+      const segments = entries.find((e) => e.attachment.id === gap.attachmentId)?.attachment.resource.segments ?? [];
+      const g = untangleGap(gap, { segments, edges: liveMap.edges });
+      if (g) out[gap.key] = g;
+    }
+    return out;
+  }, [gaps, entries, liveMap.edges]);
+  const untangled = (p: PocketEntry) => gapUntangles[p.gap.key]?.status === "untangled";
+
   const gapNodeIds = useMemo(
-    () => pockets.filter((p) => !p.shown && !p.coveredBy && p.gap.nodeId && liveMap.nodes.some((n) => n.id === p.gap.nodeId)).map((p) => p.gap.nodeId!),
-    [pockets, liveMap.nodes],
+    () => pockets.filter((p) => !p.shown && !p.coveredBy && gapUntangles[p.gap.key]?.status !== "untangled" && p.gap.nodeId && liveMap.nodes.some((n) => n.id === p.gap.nodeId)).map((p) => p.gap.nodeId!),
+    [pockets, liveMap.nodes, gapUntangles],
   );
 
   // Open repairs lead the queue: a look at the segment that best teaches the idea, then a re-check.
@@ -449,7 +469,7 @@ export function Workspace({
     return a ? [{ attachmentId: id, title: a.resource.title, run }] : [];
   });
 
-  const openGaps = pockets.filter((p) => !p.shown && !p.coveredBy).length;
+  const openGaps = pockets.filter((p) => !p.shown && !p.coveredBy && !untangled(p)).length;
   const tabs: { key: PanelTab; label: string; count?: number }[] = [
     { key: "plan", label: "Next up", count: queue.filter((q) => !q.done).length || undefined },
     { key: "gaps", label: "Gaps", count: openGaps || undefined },
@@ -611,6 +631,9 @@ export function Workspace({
                 onHighlight={setHover}
                 onSelectNode={selectFromElsewhere}
                 onOpenChallenge={openChallenge}
+                untangleable={untangleable}
+                untangles={gapUntangles}
+                hasUntangle={hasUntangle}
               />
             ) : tab === "evidence" ? (
               <EvidenceSection challenges={challenges} rows={evidenceRows} nodes={liveMap.nodes} working={busy} onOpenChallenge={openChallenge} />

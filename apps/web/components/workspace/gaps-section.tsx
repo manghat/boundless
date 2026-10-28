@@ -3,7 +3,9 @@
  * Gaps, kindly: Exploration Pockets. What the resources you've added won't
  * give you, what would close it, and a one-paste way to go and find it.
  * A pocket closed by an attached Resource Candidate says so, and points at
- * the window worth watching.
+ * the window worth watching. A Prerequisite or Coverage Gap can be untangled:
+ * taught in the outcome's one Untangle. Once taught it stays here, drawn
+ * untangled, with the way back to the moment in the video it unlocks.
  */
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -12,6 +14,9 @@ import { ArrowRight, Check, Compass, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { canFind, clock } from "@/lib/learning/finder";
+import { gapsToUntangle, type GapUntangle } from "@/lib/learning/gap-untangle";
+import type { UntangleGap } from "@/lib/learning/untangle";
+import { UntangleIt } from "@/components/untangle/untangle-it";
 import type { Challenge } from "@/lib/learning/schemas";
 import { AddResourceForm } from "./add-resource";
 import { CandidateFinder, gapFinderTarget } from "./candidate-finder";
@@ -44,6 +49,9 @@ export function GapsSection({
   onHighlight,
   onSelectNode,
   onOpenChallenge,
+  untangleable = {},
+  untangles = {},
+  hasUntangle = false,
 }: {
   pockets: PocketEntry[];
   finds: WorkspaceFind[];
@@ -56,12 +64,20 @@ export function GapsSection({
   onHighlight: (nodeIds: string[]) => void;
   onSelectNode: (nodeId: string) => void;
   onOpenChallenge: (challenge: Challenge, attachmentId: string) => void;
+  /** The gaps an Untangle can teach (Prerequisite and Coverage), by pocket key. */
+  untangleable?: Record<string, UntangleGap>;
+  /** How each gap the outcome's Untangle was opened for links to it. */
+  untangles?: Record<string, GapUntangle>;
+  /** The outcome already has its one Untangle. */
+  hasUntangle?: boolean;
 }) {
   const [adding, setAdding] = useState<string | null>(null);
   const reduce = useReducedMotion();
-  const open = pockets.filter((p) => !p.shown && !p.coveredBy);
-  const covered = pockets.filter((p) => !p.shown && p.coveredBy);
-  const closed = pockets.filter((p) => p.shown);
+  const isUntangled = (p: PocketEntry) => untangles[p.gap.key]?.status === "untangled";
+  const open = pockets.filter((p) => !p.shown && !p.coveredBy && !isUntangled(p));
+  const covered = pockets.filter((p) => !p.shown && p.coveredBy && !isUntangled(p));
+  const closed = pockets.filter((p) => p.shown || isUntangled(p));
+  const openUntangleable = open.flatMap((p) => (untangleable[p.gap.key] ? [untangleable[p.gap.key]!] : []));
 
   return (
     <section aria-labelledby="gaps-title" className="scroll-mt-24">
@@ -97,6 +113,9 @@ export function GapsSection({
               const g = p.gap;
               const isAdding = adding === g.key;
               const focused = focusedGapId === g.key;
+              const link = untangles[g.key] ?? null;
+              const untangled = !p.shown && link?.status === "untangled";
+              const back = untangleable[g.key]?.back;
               return (
                 <li
                   key={g.key}
@@ -108,14 +127,14 @@ export function GapsSection({
                   <div className="grid gap-3">
                     <div>
                       <p className="flex items-center gap-1.5 font-mono text-label uppercase tracking-[0.14em] text-dusk">
-                        {p.shown || p.coveredBy ? (
+                        {p.shown || p.coveredBy || untangled ? (
                           <Check className="size-3.5" aria-hidden />
                         ) : (
                           <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
                             <circle cx="8" cy="8" r="5.6" fill="none" strokeWidth="1.5" strokeDasharray="2.8 2.4" className="stroke-current" />
                           </svg>
                         )}
-                        {p.shown ? "You’ve shown this" : p.coveredBy ? "Something to close it" : g.type ? GAP_TYPE_WORDS[g.type] : "A gap"}
+                        {p.shown ? "You’ve shown this" : untangled ? "Untangled" : p.coveredBy ? "Something to close it" : g.type ? GAP_TYPE_WORDS[g.type] : "A gap"}
                       </p>
                       <h3 className="display mt-1 text-lead leading-snug">{g.title}</h3>
                       {g.description ? <p className="mt-1 text-ui leading-relaxed text-ink-soft">{g.description}</p> : null}
@@ -130,7 +149,21 @@ export function GapsSection({
                       ) : null}
                     </div>
 
-                    {!p.shown && p.coveredBy ? (
+                    {untangled ? (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        {back ? (
+                          <Link
+                            href={`/o/${outcomeId}/watch/${back.attachmentId}?t=${back.at}`}
+                            className="inline-flex items-center gap-1 rounded-md text-small font-medium text-living underline-offset-4 hover:underline"
+                          >
+                            Back to {clock(back.at)}, it’ll land now <ArrowRight className="size-3" aria-hidden />
+                          </Link>
+                        ) : null}
+                        <UntangleIt outcomeId={outcomeId} gaps={[]} link={link} />
+                      </div>
+                    ) : null}
+
+                    {!p.shown && !untangled && p.coveredBy ? (
                       <div className="rounded-md bg-paper-raised/60 px-3 py-2.5">
                         <p className="text-ui leading-relaxed text-ink">
                           You added <span className="font-medium">{p.coveredBy.title}</span> for this.{" "}
@@ -147,7 +180,7 @@ export function GapsSection({
                       </div>
                     ) : null}
 
-                    {!p.shown && !p.coveredBy ? (
+                    {!p.shown && !untangled && !p.coveredBy ? (
                       <div className="space-y-2.5">
                         {g.closureTarget ? (
                           <div>
@@ -169,6 +202,9 @@ export function GapsSection({
                           />
                         ) : null}
                         <div className="flex flex-wrap gap-1.5">
+                          {untangleable[g.key] && (link || !hasUntangle) ? (
+                            <UntangleIt outcomeId={outcomeId} gaps={gapsToUntangle(g.key, openUntangleable)} link={link} />
+                          ) : null}
                           {g.resourceCriteria ? (
                             <Button size="sm" variant={isAdding ? "ghost" : "secondary"} onClick={() => setAdding(isAdding ? null : g.key)} aria-expanded={isAdding}>
                               <Plus className={cn("size-3.5 transition-transform duration-300", isAdding && "rotate-45")} aria-hidden />

@@ -1,0 +1,1 @@
+ALTER TABLE "broadly"."speaking_usage" ADD COLUMN "vocabulary" jsonb DEFAULT '[]'::jsonb NOT NULL;
