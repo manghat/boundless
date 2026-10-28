@@ -28,7 +28,7 @@
 import { answerEdge, cleanEdgePlan, edgeDone, edgeEvidence, heldParts, locateParts, nextQuestion, startEdgeFinding, type EdgeFinding, type PartLocation } from "./edge-finding";
 import type { z } from "zod";
 import { untangleFactModels } from "./learner-model";
-import { nextMove, type LearnerAsk, type Move, type PolicyInput } from "./teaching-policy";
+import { GOAL_EXPLAINS, nextMove, type LearnerAsk, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
 import type {
   checkAnswer,
@@ -1031,19 +1031,32 @@ export async function runUntangle(
   return { state: next, stores };
 }
 
+/** Re-teaches expected per Fact still to settle, for estimating what a resume needs (each a teaching and a check). */
+const EXPECTED_RETEACHES = 1;
+/** One detour's model steps: planning its stop, fact-checking it, then a teaching and a check. */
+const DETOUR_STEPS = 4;
+
 /**
- * The model steps still ahead (a teaching and a check per Fact, then the
- * close), for admitting a later-day resume. Undefined before the Route is
- * planned: the whole session is still ahead.
+ * The model steps still ahead, for admitting a later-day resume: a teaching
+ * and a check per Fact, the re-teaches expected for the Facts not yet
+ * settled, one detour unless one was taken, the reads of the explained goal
+ * still allowed (with a reopened Fact taught between them), and the close.
+ * An upper estimate, so a resume is admitted for enough. Undefined before the
+ * Route is planned: the whole session is still ahead.
  */
 export function stepsLeft(state: UntangleState): number | undefined {
   if (state.status === "finding" || state.status === "planning") return undefined;
   if (state.status === "closed") return 0;
   const step = currentStep(state);
   const here = !step ? 0 : step.phase === "hunch" || step.phase === "teach" ? 2 : step.phase === "done" ? 0 : 1;
-  // Reading the explanation of the goal, once, until it has landed or been stopped.
-  const goal = state.goal?.some((g) => g.stopped || g.read?.landed) ? 0 : 1;
-  return schedule(state).length * 2 + here + goal + (state.moment ? 0 : 1);
+  const ahead = schedule(state).length;
+  const unsettled = ahead + (step && step.phase !== "done" ? 1 : 0);
+  const reteach = 2 * EXPECTED_RETEACHES * unsettled;
+  const detour = state.detours?.length ? 0 : DETOUR_STEPS;
+  const done = state.goal?.some((g) => g.stopped || g.read?.landed);
+  const reads = done ? 0 : Math.max(1, GOAL_EXPLAINS - (state.goal?.filter((g) => g.read).length ?? 0));
+  const goal = reads + 2 * Math.max(0, reads - 1);
+  return ahead * 2 + here + reteach + detour + goal + (state.moment ? 0 : 1);
 }
 
 /** A resume on a later (UTC) day than the session's last activity is admitted again, for its remaining steps. */

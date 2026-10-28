@@ -228,10 +228,12 @@ describe("Untangle", () => {
   it("counts the model steps a resume still needs, so a later day admits only those", async () => {
     scripted();
     let { state } = await drive(fresh(), [{ type: "start" }]);
-    // Three Facts to teach (a teaching and a check each), reading the explained goal, and the close.
-    expect(stepsLeft(state)).toBe(8);
+    // Three Facts to teach (a teaching and a check each, and one re-teach each expected), one detour (planning, its
+    // fact-check, a teaching and a check), up to three reads of the explained goal with a reopened Fact taught
+    // between them, and the close: the whole session's estimate.
+    expect(stepsLeft(state)).toBe(24);
     ({ state } = await drive(state, [{ type: "confirm-route" }, { type: "hunch", text: "" }, answer()]));
-    expect(stepsLeft(state)).toBe(6);
+    expect(stepsLeft(state)).toBe(20);
     expect(needsReadmission(new Date("2026-10-27T23:50:00Z"), new Date("2026-10-28T00:10:00Z"))).toBe(true);
     expect(needsReadmission(new Date("2026-10-28T00:10:00Z"), new Date("2026-10-28T23:00:00Z"))).toBe(false);
   });
