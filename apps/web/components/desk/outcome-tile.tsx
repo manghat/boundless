@@ -26,15 +26,7 @@ function describeProgress(states: Record<string, ProgressState>, nodeCount: numb
 }
 
 export function OutcomeTile({ outcome, index }: { outcome: OutcomeWithResources; index: number }) {
-  const states = deriveNodeStates({
-    nodes: outcome.mapNodes,
-    progress: outcome.progress,
-    attachments: outcome.attachments.map((a) => ({
-      plan: a.plan,
-      coverage: a.coverage,
-      segments: outcome.resources.find((r) => r.id === a.resourceId)?.understanding?.segments ?? [],
-    })),
-  });
+  const states = deriveNodeStates({ nodes: outcome.mapNodes, progress: outcome.progress });
   const gapNodeIds = outcome.mapNodes.filter((n) => n.role !== "goal" && n.coverage === "not-covered").map((n) => n.id);
   const hasMap = outcome.mapNodes.length > 0;
   const shown = outcome.resources.slice(0, 3);

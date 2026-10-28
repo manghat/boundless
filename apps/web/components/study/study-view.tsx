@@ -22,7 +22,8 @@ import { AppHeader } from "@/components/shell/app-header";
 import { CoachPanel } from "@/components/coach/coach-panel";
 import { cn } from "@/lib/cn";
 import { FitRibbon } from "./fit-ribbon";
-import { ChallengeNudge, ChallengeOffers, MapGlance, NowCard, SkipNotice, stateWords, UpNext } from "./guidance-rail";
+import type { EngagedOfferItem } from "@/lib/learning/watching";
+import { ChallengeNudge, ChallengeOffers, EngagedOffer, MapGlance, NowCard, SkipNotice, stateWords, UpNext } from "./guidance-rail";
 import {
   buildStudySegments,
   challengeReadiness,
@@ -62,8 +63,8 @@ export type StudyData = {
     segments: ResourceSegment[];
     concepts: ResourceConcept[];
   };
-  /** The outcome's other attachments, so node states reflect everything watched. */
-  siblings: { plan: OutcomePlan | null; segments: ResourceSegment[]; coverage: CoverageRanges }[];
+  /** What Broadly may offer to raise to engaged from what the learner has watched. */
+  engagedOffer: EngagedOfferItem[];
   start: { at: number; source: "link" | "resume" | "top" };
 };
 
@@ -84,7 +85,7 @@ const STAGE_WIDTH = "lg:mx-auto lg:w-full lg:max-w-[max(28rem,calc((100dvh-20rem
 export function StudyView({ data }: { data: StudyData }) {
   const router = useRouter();
   const reduce = useReducedMotion();
-  const { learner, outcome, attachment, resource, siblings } = data;
+  const { learner, outcome, attachment, resource } = data;
   const plan = attachment.plan;
 
   const segments = useMemo(() => buildStudySegments(resource.segments, plan), [resource.segments, plan]);
@@ -99,6 +100,9 @@ export function StudyView({ data }: { data: StudyData }) {
   const playing = state === "playing" || state === "buffering";
   const total = player.duration > 0 ? player.duration : Math.max(resource.durationSeconds ?? 0, lastEnd);
 
+  // Watching never moves Progress State: only the learner accepting an offer does.
+  const [progress, setProgress] = useState<MapProgress>(outcome.progress);
+  const [engaged, setEngaged] = useState<EngagedOfferItem[]>(data.engagedOffer);
   const { coverage } = usePlaybackTracker({
     attachmentId: attachment.id,
     initialCoverage: attachment.coverage,
@@ -106,7 +110,27 @@ export function StudyView({ data }: { data: StudyData }) {
     state,
     duration: player.duration,
     storedDuration: resource.durationSeconds,
+    onOffer: setEngaged,
   });
+  const [answering, setAnswering] = useState(false);
+  const answerEngaged = async (accept: boolean) => {
+    if (!engaged.length || answering) return;
+    setAnswering(true);
+    try {
+      const res = await fetch(`/api/outcomes/${outcome.id}/engaged-offer`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeIds: engaged.map((o) => o.nodeId), accept }),
+      });
+      if (!res.ok) return;
+      const reply = (await res.json()) as { progress: MapProgress; offer: EngagedOfferItem[] };
+      setProgress(reply.progress);
+      setEngaged(reply.offer);
+      router.refresh();
+    } finally {
+      setAnswering(false);
+    }
+  };
 
   const current = segmentAt(segments, time)!;
   const next = segments[current.index + 1] ?? null;
@@ -186,12 +210,8 @@ export function StudyView({ data }: { data: StudyData }) {
   // --- The map, alive while you watch ----------------------------------------
   const states = useMemo(
     () =>
-      deriveNodeStates({
-        nodes: outcome.nodes,
-        progress: outcome.progress,
-        attachments: [{ plan, segments: resource.segments, coverage }, ...siblings],
-      }),
-    [outcome.nodes, outcome.progress, plan, resource.segments, coverage, siblings],
+      deriveNodeStates({ nodes: outcome.nodes, progress }),
+    [outcome.nodes, progress],
   );
   const [celebrate, setCelebrate] = useState<string[]>([]);
   const celebrateTimer = useRef<number | undefined>(undefined);
@@ -383,6 +403,18 @@ export function StudyView({ data }: { data: StudyData }) {
                     offer={nudge}
                     onOpen={() => openChallenge(nudge)}
                     onDismiss={() => setDismissed((d) => new Set(d).add(nudge.challenge.id))}
+                  />
+                )}
+              </AnimatePresence>
+
+              <AnimatePresence initial={false}>
+                {!playing && !coachOpen && !nudge && engaged.length > 0 && (
+                  <EngagedOffer
+                    key="engaged"
+                    labels={engaged.map((o) => o.label)}
+                    busy={answering}
+                    onAccept={() => void answerEngaged(true)}
+                    onDecline={() => void answerEngaged(false)}
                   />
                 )}
               </AnimatePresence>

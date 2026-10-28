@@ -15,6 +15,10 @@ describe("priceOn", () => {
     expect(price).toMatchObject({ inputPerM: 1.5, outputPerM: 7.5, cacheReadPerM: 0.15, perSearchQuery: 0.014 });
   });
 
+  it("prices Same Idea embeddings at the embedding model's own input rate", () => {
+    expect(priceOn("gemini-embedding-2", new Date("2027-06-01T00:00:00Z"))).toMatchObject({ inputPerM: 0.2, outputPerM: 0 });
+  });
+
   it("keeps the 2027 prices in force long after", () => {
     expect(priceOn(FLASH, new Date("2028-06-01T00:00:00Z")).inputPerM).toBe(1.5);
   });

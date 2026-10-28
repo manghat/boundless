@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "./fixtures";
 import type { MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
-import { acceptInRegion, heldConcepts, neighboursOf, regionOf, type LearnerMapView } from "./learner-map-read";
+import { acceptInRegion, heldConcepts, neighboursOf, regionOf, withAliases, type LearnerMapView } from "./learner-map-read";
 import type { OutcomePlan } from "./schemas";
 
 const concept = (key: string, label = key): MapConcept => ({ id: `con_${key}`, key, label, definition: null, source: { kind: "migration", outcomeId: "out_a", nodeId: key } });
@@ -194,6 +194,76 @@ describe("acceptInRegion: accepting an offer sets the current Progress State", (
     expect(result.concepts).toEqual([]);
     expect(result.goal).toEqual({ nodeId: "forward-pass", state: "engaged", evidenceIds: ["evd_1"], updatedAt: at });
     expect(result.progress).toEqual({ "forward-pass": { state: "engaged", evidenceIds: ["evd_1"], updatedAt: at } });
+  });
+});
+
+describe("withAliases: Same Idea merges resolve on read", () => {
+  /** "logistic-fn" arrived later and was judged the Same Idea as "sigmoid". */
+  function twinned(): LearnerMapView {
+    const view = twoOutcomes();
+    return {
+      ...view,
+      concepts: [...view.concepts, concept("logistic-fn", "Logistic function")],
+      edges: [...view.edges, edge("logistic-fn", "neuron", "part-of"), edge("matrix", "logistic-fn", "prerequisite")],
+      links: [...view.links, link("out_c", "logistic-fn", { wording: "The S-curve" }), link("out_a", "logistic-fn")],
+      outcomes: [...view.outcomes, { id: "out_c", label: "Read a probability curve" }],
+    };
+  }
+  const merge = [{ aliasId: "con_logistic-fn", canonicalId: "con_sigmoid" }];
+  const outcomeC = { id: "out_c", label: "Read a probability curve", plans: [goalPlan("curve", "Read a probability curve")] };
+
+  it("reads the alias as its canonical concept: one concept, its links and edges following it", () => {
+    const view = withAliases(twinned(), merge);
+    expect(view.concepts.map((c) => c.key)).toEqual(["sigmoid", "neuron", "matrix", "elsewhere"]);
+    const region = regionOf(view, outcomeC);
+    expect(region.nodes.map((n) => [n.id, n.description])).toEqual([
+      ["curve", "Read a probability curve"],
+      ["sigmoid", "The S-curve"],
+    ]);
+    expect(region.alsoIn.sigmoid?.map((a) => a.outcomeId)).toEqual(["out_a", "out_b"]);
+    // An outcome that linked both keeps one node, framed by the canonical's own link.
+    expect(regionOf(view, outcomeA).nodes.map((n) => [n.id, n.description])).toEqual([
+      ["forward-pass", "Read a forward pass"],
+      ["sigmoid", "Squashes a neuron's sum"],
+      ["neuron", "neuron for out_a"],
+    ]);
+    // The alias's edges follow it, without duplicating the canonical's.
+    expect(view.edges.filter((e) => e.fromConceptId === "con_matrix").map((e) => e.toConceptId)).toEqual(["con_sigmoid"]);
+  });
+
+  it("still lands an acceptance addressed by the alias's old key on the canonical concept, and names where the alias's Facts now read", () => {
+    const view = withAliases(twinned(), merge);
+    expect(regionOf(view, outcomeC).conceptIds["logistic-fn"]).toBe("con_sigmoid");
+    expect(view.aliasOf).toEqual({ "con_logistic-fn": "con_sigmoid" });
+  });
+
+  it("keeps the canonical's Progress State, never mixing in the alias's", () => {
+    const at = "2026-10-01T00:00:00.000Z";
+    const view = withAliases(
+      {
+        ...twinned(),
+        progress: [
+          { conceptId: "con_sigmoid", state: "engaged", evidenceIds: ["ev_1"], updatedAt: at, outcomeId: "out_a" },
+          { conceptId: "con_logistic-fn", state: "engaged", evidenceIds: ["ev_2"], updatedAt: at, outcomeId: "out_c" },
+        ],
+      },
+      merge,
+    );
+    expect(view.progress).toEqual([{ conceptId: "con_sigmoid", state: "engaged", evidenceIds: ["ev_1"], updatedAt: at, outcomeId: "out_a" }]);
+  });
+
+  it("follows a chain of aliases to the end, and ignores a loop", () => {
+    const view = withAliases(twinned(), [
+      { aliasId: "con_logistic-fn", canonicalId: "con_matrix" },
+      { aliasId: "con_matrix", canonicalId: "con_sigmoid" },
+      { aliasId: "con_neuron", canonicalId: "con_elsewhere" },
+      { aliasId: "con_elsewhere", canonicalId: "con_neuron" },
+    ]);
+    expect(view.concepts.map((c) => c.key)).toEqual(["sigmoid", "neuron", "elsewhere"]);
+  });
+
+  it("is lossless: with the alias gone (undo), the map reads exactly as before the merge", () => {
+    expect(withAliases(twinned(), [])).toEqual(twinned());
   });
 });
 

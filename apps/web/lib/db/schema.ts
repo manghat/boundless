@@ -7,7 +7,7 @@
  * `lib/learning/schemas.ts`; learner-owned state (labels, progress, coverage)
  * is kept separate so regenerating a snapshot never erases learner meaning.
  */
-import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgSchema, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { ConceptEdgeType, ConceptSource, LinkCoverage, LinkRole, MapRecordSource } from "@/lib/learning/learner-map";
 import type {
   AttachmentFocus,
@@ -418,6 +418,12 @@ export const learnerConcepts = broadly.table(
     /** Neutral statement; null when only outcome-framed wording was known. */
     definition: text("definition"),
     source: jsonb("source").$type<ConceptSource>().notNull(),
+    /** Label and definition embedded for Same Idea checks; ranked per learner in code (no vector store). */
+    embedding: real("embedding").array(),
+    /** The model that made `embedding`; another model's embeddings don't compare. */
+    embeddingModel: text("embedding_model"),
+    /** When a checkpoint judged this concept's nearest matches. Null while provisional: the checkpoint's to-do list. */
+    identityCheckedAt: timestamp("identity_checked_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
