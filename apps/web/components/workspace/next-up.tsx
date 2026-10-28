@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Check, Compass, FastForward, PenLine, Play, RotateCcw, Sparkles, MessageCircle } from "lucide-react";
+import { ArrowRight, Check, Compass, FastForward, PenLine, Play, RotateCcw, Sparkles, MessageCircle, Route } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Challenge, ChallengeSource } from "@/lib/learning/schemas";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ const KIND_ICON = {
   create: Sparkles,
   explore: Compass,
   repair: RotateCcw,
+  continue: Route,
 } as const;
 
 const KIND_TONE: Record<QueueView["kind"], string> = {
@@ -53,6 +54,7 @@ const KIND_TONE: Record<QueueView["kind"], string> = {
   create: "bg-living text-paper",
   explore: "bg-dusk-wash text-dusk",
   repair: "bg-ember-wash text-ember-deep",
+  continue: "bg-living text-paper",
 };
 
 const VISIBLE = 4;

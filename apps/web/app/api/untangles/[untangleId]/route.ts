@@ -10,8 +10,10 @@ import { runAndSave, untangleView } from "../run";
 
 export const maxDuration = 60;
 
-/** The events a learner sends. The rest (a planned Route, a teaching, a verdict, the close) come only from the tutor. */
+/** The events a learner sends. The rest (Edge Finding's parts, a planned Route, a teaching, a verdict, the close) come only from the tutor. */
 const learnerEvent = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("edge-answer"), choice: z.number().int().min(0).max(5).nullable(), thinking: z.string().max(8000) }),
+  z.object({ type: z.literal("edge-skip") }),
   z.object({ type: z.literal("confirm-route"), dropped: z.array(z.string()).max(10).optional() }),
   z.object({ type: z.literal("hunch"), text: z.string().max(4000) }),
   z.object({
@@ -21,6 +23,8 @@ const learnerEvent = z.discriminatedUnion("type", [
     gut: gut.nullable(),
     dontKnow: z.boolean().optional(),
   }),
+  z.object({ type: z.literal("contrast-answer"), text: z.string().max(4000) }),
+  z.object({ type: z.literal("dispute") }),
   z.object({ type: z.literal("settle-offer"), accepted: z.boolean() }),
   z.object({ type: z.literal("resume") }),
 ]);

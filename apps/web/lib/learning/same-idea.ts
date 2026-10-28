@@ -96,19 +96,35 @@ export function sameIdeaCandidates(
   return out;
 }
 
-/** A possible match the learner may settle as a Stack: the model said same or unsure, nothing merged it, and the learner hasn't judged it. */
+/**
+ * A possible match the learner may settle as a Stack: the model said same or
+ * unsure, nothing merged it, and the learner hasn't settled it (or undid what
+ * they said, which leaves their latest word unsure). Judgements are oldest first.
+ */
 export type StackPair = { aId: string; bId: string; verdict: Exclude<SameIdeaVerdict, "different"> };
 
 export function stackPairs(state: { aliases: readonly ConceptAlias[]; judgements: readonly SameIdeaJudgement[] }): StackPair[] {
   const aliases = new Map(state.aliases.map((a) => [a.aliasId, a.canonicalId]));
-  const byLearner = new Set(state.judgements.filter((j) => j.by === "learner").map((j) => pairKey(j.aId, j.bId)));
-  const latest = new Map<string, SameIdeaJudgement>();
-  for (const j of state.judgements) if (j.by === "model") latest.set(pairKey(j.aId, j.bId), j);
+  const latest = { model: new Map<string, SameIdeaJudgement>(), learner: new Map<string, SameIdeaJudgement>() };
+  const keys = new Set<string>();
+  for (const j of state.judgements) {
+    const key = pairKey(j.aId, j.bId);
+    keys.add(key);
+    latest[j.by].set(key, j);
+  }
   const out: StackPair[] = [];
-  for (const [key, j] of latest) {
-    if (j.verdict === "different" || byLearner.has(key)) continue;
-    if (canonicalOf(aliases, j.aId) === canonicalOf(aliases, j.bId)) continue;
-    out.push({ aId: j.aId, bId: j.bId, verdict: j.verdict });
+  for (const key of keys) {
+    const learner = latest.learner.get(key);
+    const model = latest.model.get(key);
+    if (learner ? learner.verdict !== "unsure" : !model || model.verdict === "different") continue;
+    const j = (model ?? learner)!;
+    const a = canonicalOf(aliases, j.aId);
+    const b = canonicalOf(aliases, j.bId);
+    if (a === b) continue;
+    // The learner may have settled the pair as it reads now, under the ids it was merged into.
+    const settled = latest.learner.get(pairKey(a, b));
+    if (settled && settled !== learner && settled.verdict !== "unsure") continue;
+    out.push({ aId: j.aId, bId: j.bId, verdict: learner ? "unsure" : (model!.verdict as StackPair["verdict"]) });
   }
   return out;
 }

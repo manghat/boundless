@@ -28,6 +28,7 @@ export function NodeInspector({
   challenges,
   alsoIn,
   heldUp,
+  untangleHref,
   onOpenChallenge,
   onClear,
 }: {
@@ -41,6 +42,8 @@ export function NodeInspector({
   alsoIn: AlsoIn[];
   /** The latest Follow-up Challenge round this demonstrated idea held up in. */
   heldUp?: MapProgress[string]["heldUp"];
+  /** Set when the outcome's open Untangle is at this concept. */
+  untangleHref?: string;
   onOpenChallenge: (challenge: Challenge, attachmentId: string) => void;
   onClear: () => void;
 }) {
@@ -75,6 +78,11 @@ export function NodeInspector({
                   <StateMark state={state} />
                   <span className="text-ink-soft">{STATE_WORDS[state]}</span>
                   {node.coverage === "not-covered" ? <span>· not covered by anything you’ve added</span> : node.coverage === "partial" ? <span>· partly covered</span> : null}
+                  {untangleHref ? (
+                    <Link href={untangleHref} className="text-living underline-offset-2 hover:underline">
+                      · Untangle in progress
+                    </Link>
+                  ) : null}
                 </p>
                 <p className="display mt-1 text-lead">{node.label}</p>
                 {node.description ? <p className="mt-0.5 text-small leading-relaxed text-ink-soft">{node.description}</p> : null}

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
   ownerAlerts,
@@ -74,6 +74,7 @@ import { addCoverage } from "./map";
 import { loadGoalProgress, loadLearnerMapView, loadWholeMapSnapshot, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, wholeMapOf, type HeldConcept, type LearnerMapView, type OutcomeRegion, type WholeMap } from "./learner-map-read";
 import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
+import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { loadMapView, storeMapView } from "./map-view-store";
 import type { MapView } from "./schemas";
@@ -83,8 +84,8 @@ import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
-import { offerAtClose, startUntangle, type UntangleState, type UntangleStore } from "./untangle";
-import { saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { offerAtClose, startUntangle, type DraftField, type UntangleState, type UntangleStore } from "./untangle";
+import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { pickFacts, startPractice, type PracticeState, type PracticeStore } from "./practice";
 import { loadPracticeCandidates, savePracticeState, storePracticeWrites } from "./practice-store";
 import { practiceEligible } from "./learner-map-read";
@@ -796,6 +797,12 @@ export async function saveMapView(learnerId: string, view: MapView): Promise<Map
   return storeMapView(db, learnerId, view);
 }
 
+/** The learner's Same idea / Not the same on a Stack, or undoing a merge (unsure). Their word overrides the model's. */
+export async function settleSameIdea(learnerId: string, input: LearnerSameIdea): Promise<void> {
+  const write = await judgeSameIdea(db, learnerId, input);
+  if (!write) throw new LearningError("Those ideas aren't on your map any more.", 404);
+}
+
 /** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
 export async function listHeldConcepts(learnerId: string): Promise<HeldConcept[]> {
   return heldConcepts(await loadLearnerMapView(db, learnerId));
@@ -849,7 +856,7 @@ export async function getOutcomeUntangle(learnerId: string, outcomeId: string): 
 }
 
 /** A fresh Untangle for the outcome, knowing what the learner already holds. Admission is the caller's. */
-export async function createUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow> {
+export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean } = {}): Promise<UntangleRow> {
   const outcome = await getOutcome(learnerId, outcomeId);
   const view = await loadLearnerMapView(db, learnerId);
   const keyOf = new Map(view.concepts.map((c) => [c.id, c.key]));
@@ -859,7 +866,7 @@ export async function createUntangle(learnerId: string, outcomeId: string): Prom
     if (key) held[key] = p.state;
   }
   const known = [...view.concepts].reverse().slice(0, KNOWN_CONCEPTS).map((c) => ({ key: c.key, label: c.label }));
-  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known });
+  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known }, opts);
   const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
   await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);
   return row!;
@@ -872,6 +879,17 @@ export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id
     if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
     if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
   });
+}
+
+/** Keep a typed draft for the step in hand, so a closed tab loses nothing. */
+export async function keepUntangleDraft(learnerId: string, untangleId: string, draft: { step: number; field: DraftField; text: string }) {
+  return saveUntangleDraft(db, learnerId, untangleId, draft);
+}
+
+/** Open Untangles by outcome, for the Desk's Continue tiles. */
+export async function listOpenUntangles(learnerId: string): Promise<UntangleState[]> {
+  const rows = await db.query.untangles.findMany({ where: and(eq(untangles.learnerId, learnerId), ne(untangles.status, "closed")), columns: { state: true } });
+  return rows.map((r) => r.state);
 }
 
 /**

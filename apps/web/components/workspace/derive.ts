@@ -43,7 +43,8 @@ export type SegmentCall = { index: number; fit: SegmentFit; guidance?: string };
 
 export type QueueView = {
   id: string;
-  kind: QueueItem["kind"];
+  /** "continue" is the outcome's one Untangle, never a planned item. */
+  kind: QueueItem["kind"] | "continue";
   title: string;
   why?: string;
   segmentIndex: number | null;
@@ -322,7 +323,8 @@ export const CHALLENGE_KIND_WORDS: Record<Challenge["kind"], string> = {
   critique: "Critique it",
 };
 
-export const QUEUE_KIND_WORDS: Record<QueueItem["kind"], string> = {
+export const QUEUE_KIND_WORDS: Record<QueueView["kind"], string> = {
+  continue: "Continue",
   watch: "Watch",
   "skip-ahead": "Skip ahead",
   reflect: "Reflect",

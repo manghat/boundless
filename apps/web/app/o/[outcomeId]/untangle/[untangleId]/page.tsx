@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { UntangleSession } from "@/components/untangle/untangle-session";
 import { untangleView } from "@/app/api/untangles/run";
+import { needsReadmission, whereWereWe } from "@/lib/learning/untangle";
 
 type Params = { params: Promise<{ outcomeId: string; untangleId: string }> };
 
@@ -30,6 +31,8 @@ export default async function UntanglePage({ params }: Params) {
         initial={untangleView(row.state)}
         region={{ nodes: outcome.mapNodes, edges: outcome.mapEdges, progress: outcome.progress }}
         outcomeHref={`/o/${outcome.id}`}
+        drafts={row.drafts}
+        welcomeBack={needsReadmission(row.lastActivityAt, new Date()) ? whereWereWe(row.state) : null}
       />
     </AppShell>
   );

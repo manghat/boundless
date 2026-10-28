@@ -30,7 +30,7 @@ export function FirstMoveCard({ outcomeId, card }: { outcomeId: string; card: Ca
     if (!option.ready || busy) return;
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/outcomes/${outcomeId}/untangles`, { method: "POST" }).catch(() => null);
+    const res = await fetch(`/api/outcomes/${outcomeId}/untangles`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ move: option.move }) }).catch(() => null);
     const body = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
     if (!res?.ok || !body?.id) {
       setBusy(false);
@@ -51,7 +51,7 @@ export function FirstMoveCard({ outcomeId, card }: { outcomeId: string; card: Ca
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button size="lg" disabled={busy || !card.suggested.ready} onClick={() => start(card.suggested)}>
             {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-            {busy ? "Planning a route…" : card.suggested.ready ? "Let's go" : "Coming soon"}
+            {busy ? "Getting ready…" : card.suggested.ready ? "Let's go" : "Coming soon"}
           </Button>
           {error && (
             <p role="alert" className="text-small text-ink-soft">
