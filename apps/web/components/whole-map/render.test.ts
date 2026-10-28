@@ -175,4 +175,22 @@ describe("Stacks on the whole map", () => {
     expect(card).toMatch(/Not the same<\/button>/);
     expect(card).toContain("different points");
   });
+
+  it("offers other learners' agreement as a Stack to confirm, with the same two choices", () => {
+    const whole = wholeMapOf({ ...snapshot(), stacks: [{ aId: "con_derivative", bId: "con_backprop", others: "same" }] });
+    const card = renderToString(
+      createElement(ConceptCard, {
+        concept: whole.concepts.find((c) => c.id === "con_derivative")!,
+        reasoning: conceptReasoning(whole, "con_derivative")!,
+        whole,
+        hues: outcomeHues(whole.outcomes),
+        onSelect: () => {},
+        onClose: () => {},
+      }),
+    );
+    expect(card).toContain("A Stack");
+    expect(card).toContain("Other learners found these are the same idea.");
+    expect(card).toMatch(/Same idea<\/button>/);
+    expect(card).toMatch(/Not the same<\/button>/);
+  });
 });
