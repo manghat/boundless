@@ -27,6 +27,8 @@ describe("grasp: how well a Fact has landed", () => {
     ["a re-teach after a miss stays shaky", [checked("f", "partly"), taught("f")], "shaky"],
     ["an Edge Finding answer right is never landed", [checked("f", "it", null, { diagnostic: true })], "met"],
     ["an Edge Finding miss alone is only met", [checked("f", "edge", null, { diagnostic: true })], "met"],
+    ["checked right but showing a wrong idea: not landed until it gives way", [taught("f"), checked("f", "it", "Seasons come from distance")], "shaky"],
+    ["checked right with a wrong idea, then its contrast broke it", [taught("f"), checked("f", "it", "Seasons come from distance"), { kind: "wrong-idea-broke", fact: "f", belief: "seasons come from distance", lands: true }], "landed"],
     ["an Edge Finding answer never overrides a real check", [checked("f", "it"), checked("f", "notquite", null, { diagnostic: true })], "landed"],
   ])("%s", (_, events, grasp) => {
     expect(factModel(factModels(events), "f").grasp).toBe(grasp);
@@ -66,6 +68,11 @@ describe("open wrong ideas", () => {
       "f",
     );
     expect(m.openWrongIdeas).toEqual(["B"]);
+  });
+
+  it("stays open on a check judged right that still shows it (#204 gate: seasons)", () => {
+    const m = factModel(factModels([taught("f"), checked("f", "it", "Seasons come from distance")]), "f");
+    expect(m).toMatchObject({ grasp: "shaky", openWrongIdeas: ["Seasons come from distance"] });
   });
 
   it("closes when the Fact lands", () => {
@@ -146,6 +153,21 @@ describe("an Untangle's own picture", () => {
       ]);
     expect(factModel(untangleFactModels(contrasted(true)), "rise-over-run").openWrongIdeas).toEqual([]);
     expect(factModel(untangleFactModels(contrasted(false)), "rise-over-run").openWrongIdeas).toEqual(["rise is the slope"]);
+  });
+
+  it("a check judged right that shows a wrong idea lands only once its contrast breaks it (#204 gate: seasons)", () => {
+    const contrasted = (broke: boolean) =>
+      run(lesson(), [
+        ...step("it", "seasons come from distance", "Why is it summer in Australia in January?"),
+        { type: "contrast-answer", text: "hmm" },
+        { type: "contrast-read", read: { broke, fix: "fix" } },
+      ]);
+    const held = contrasted(false);
+    expect(held.steps[0]!.judgement!.verdict).toBe("partly");
+    expect(factModel(untangleFactModels(held), "rise-over-run")).toMatchObject({ grasp: "shaky", openWrongIdeas: ["seasons come from distance"] });
+    const broke = contrasted(true);
+    expect(broke.steps[0]!.judgement!.verdict).toBe("it");
+    expect(factModel(untangleFactModels(broke), "rise-over-run")).toMatchObject({ grasp: "landed", openWrongIdeas: [] });
   });
 
   it("reads the angle taught, I'm lost and Move on anyway from the steps", () => {

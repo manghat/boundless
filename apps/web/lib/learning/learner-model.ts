@@ -11,7 +11,9 @@
  *
  * Grasp: unseen → met (taught, or put in front of the learner by Edge
  * Finding) → shaky or landed. The latest real check decides: That's it lands
- * it, anything else leaves it shaky. Move on anyway leaves it shaky. An Edge
+ * it, anything else leaves it shaky. A That's it that still shows a wrong idea
+ * lands only once its contrast breaks the idea; until then it is shaky with
+ * the idea open. Move on anyway leaves it shaky. An Edge
  * Finding answer locates the edge before any teaching, so it only ever makes
  * a Fact met: never landed, never shaky.
  */
@@ -27,8 +29,8 @@ export type FactEvent =
   | { kind: "taught"; fact: string; angle: TeachingAngle | null }
   /** `lost`: the judge read the answer as lost (the learner said so, or nothing in it engages the Fact). */
   | { kind: "checked"; fact: string; verdict: Verdict; misconception: string | null; missing?: string[]; diagnostic?: boolean; lost?: boolean }
-  /** A contrast question broke a wrong idea. */
-  | { kind: "wrong-idea-broke"; fact: string; belief: string }
+  /** A contrast question broke a wrong idea. `lands`: the check it came from was otherwise right, so the Fact lands once no wrong idea is left open. */
+  | { kind: "wrong-idea-broke"; fact: string; belief: string; lands?: boolean }
   | { kind: "lost"; fact: string }
   | { kind: "moved-on"; fact: string };
 
@@ -61,13 +63,15 @@ function apply(m: FactModel, e: FactEvent): FactModel {
       };
     case "checked": {
       if (e.diagnostic) return m.grasp === "unseen" ? { ...m, grasp: "met" } : m;
-      if (e.verdict === "it") return { ...m, grasp: "landed", openWrongIdeas: [], lost: false, missing: [], checks: m.checks + 1 };
+      if (e.verdict === "it" && !e.misconception?.trim()) return { ...m, grasp: "landed", openWrongIdeas: [], lost: false, missing: [], checks: m.checks + 1 };
       const idea = e.misconception?.trim();
       const open = idea && !m.openWrongIdeas.some((w) => sameWrongIdea(w, idea)) ? [...m.openWrongIdeas, idea] : m.openWrongIdeas;
       return { ...m, grasp: "shaky", openWrongIdeas: open, lost: m.lost || !!e.lost, missing: e.missing ?? [], checks: m.checks + 1 };
     }
-    case "wrong-idea-broke":
-      return { ...m, openWrongIdeas: m.openWrongIdeas.filter((w) => !sameWrongIdea(w, e.belief)) };
+    case "wrong-idea-broke": {
+      const open = m.openWrongIdeas.filter((w) => !sameWrongIdea(w, e.belief));
+      return e.lands && !open.length ? { ...m, grasp: "landed", openWrongIdeas: [], lost: false, missing: [] } : { ...m, openWrongIdeas: open };
+    }
     case "lost":
       return { ...m, lost: true };
     case "moved-on":
@@ -101,7 +105,7 @@ export function untangleFactEvents(state: UntangleState): FactEvent[] {
       const j = s.judgement;
       if (j) {
         out.push({ kind: "checked", fact, verdict: j.verdict, misconception: j.misconception, missing: j.missing, ...(j.lost ? { lost: true } : {}) });
-        if (j.misconception && s.contrast?.outcome === "broke") out.push({ kind: "wrong-idea-broke", fact, belief: j.misconception });
+        if (j.misconception && s.contrast?.outcome === "broke") out.push({ kind: "wrong-idea-broke", fact, belief: j.misconception, ...(j.verdict === "it" ? { lands: true } : {}) });
       }
       if (s.movedOn) out.push({ kind: "moved-on", fact });
       return out;

@@ -1,4 +1,4 @@
-import type { FactCheck, RouteStop } from "./schemas";
+import type { FactCheck, RouteStop, Teaching, TeachingCheck } from "./schemas";
 
 /**
  * A Route with its fact-check applied: corrected statements and hunches
@@ -23,4 +23,20 @@ export function applyFactCheck(stops: RouteStop[], check: FactCheck): RouteStop[
         }),
     }))
     .filter((stop) => stop.facts.length);
+}
+
+/**
+ * A teaching with its fact-check applied: when the check found a problem, the
+ * corrected resolution, because and steps it gave replace the taught ones.
+ * Nothing changes when it found none.
+ */
+export function applyTeachingCheck(t: Teaching, check: TeachingCheck): Teaching {
+  if (!check.problems.length) return t;
+  const steps = check.steps?.filter((s) => s.head.trim() || s.body.trim());
+  return {
+    ...t,
+    resolution: check.resolution?.trim() || t.resolution,
+    because: check.because?.trim() || t.because,
+    steps: steps?.length ? steps : t.steps,
+  };
 }

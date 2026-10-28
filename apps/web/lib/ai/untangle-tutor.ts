@@ -11,18 +11,20 @@ import {
   untangleMomentPrompt,
   untanglePlanPrompt,
   untangleRereadPrompt,
+  untangleTeachingCheckPrompt,
   untangleTeachPrompt,
 } from "@/lib/ai/prompts";
 import type { AiCallRecord } from "@/lib/learning/cost";
-import { applyFactCheck } from "@/lib/learning/fact-check";
-import { contrastRead, edgePlan, factCheck, goalRead, judgement, plannedFoundation, plannedRoute, teachableMoment, teaching, untangleJudgement } from "@/lib/learning/schemas";
+import { applyFactCheck, applyTeachingCheck } from "@/lib/learning/fact-check";
+import { contrastRead, edgePlan, factCheck, goalRead, judgement, plannedFoundation, plannedRoute, teachableMoment, teaching, teachingCheck, untangleJudgement } from "@/lib/learning/schemas";
 import type { UntangleTutor } from "@/lib/learning/untangle";
 
 /**
  * The model behind an Untangle: structured calls on the reason role. Each is
- * named (edge, route, foundation, factcheck, teaching, judgement, contrast, reread, goal, moment) and reported to `record`
+ * named (edge, route, foundation, factcheck, teaching, teachingcheck, judgement, contrast, reread, goal, moment) and reported to `record`
  * so the route can meter it against the session. A planned Route is fact-checked in a
  * second call before it is returned; if that check fails, the Route stands as planned.
+ * Every teaching, first or re-teach, is fact-checked the same way before it is shown.
  */
 export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}): UntangleTutor {
   const call = <T,>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> => structuredCall({ name, schema, prompt, record });
@@ -46,7 +48,15 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
         return stop;
       }
     },
-    teachStep: (ctx) => call("teaching", teaching, untangleTeachPrompt(ctx)),
+    teachStep: async (ctx) => {
+      const taught = await call("teaching", teaching, untangleTeachPrompt(ctx));
+      try {
+        return applyTeachingCheck(taught, await call("teachingcheck", teachingCheck, untangleTeachingCheckPrompt(ctx.goal, taught)));
+      } catch (err) {
+        console.warn("Teaching fact-check failed; keeping the teaching as taught", err);
+        return taught;
+      }
+    },
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),
     readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
     reread: (ctx) => call("reread", judgement, untangleRereadPrompt(ctx)),
