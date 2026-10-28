@@ -664,6 +664,16 @@ describe("Never moving on until a Fact lands", () => {
     expect(untangleFactModels(state).get("softmax-positive")?.grasp).toBe("shaky");
   });
 
+  it("starts from the learner model earlier sessions left: an angle tried before isn't tried again", async () => {
+    scripted([judged("partly")]);
+    const { factModels } = await import("./learner-model");
+    const prior = factModels([{ kind: "taught", fact: "softmax-positive", angle: "worked-example" }, { kind: "checked", fact: "softmax-positive", verdict: "notquite", misconception: null }]);
+    let state = fresh();
+    for (const e of [...toCheck, answer()]) state = (await runUntangle(state, e, { tutor: untangleTutor(), outside: { prior } })).state;
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "picture" });
+    expect(untangleContext(state, { prior }).current?.angle).toBe("picture");
+  });
+
   it("takes another way in only on a live check, but Move on anyway and I'm lost at the hunch too", async () => {
     scripted();
     const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);

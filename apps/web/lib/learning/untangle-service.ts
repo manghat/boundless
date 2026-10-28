@@ -5,8 +5,8 @@ import { newId } from "@/lib/id";
 import type { ProgressState } from "./schemas";
 import { loadLearnerMapView, storeAcceptance } from "./learner-map-store";
 import { acceptInRegion } from "./learner-map-read";
-import { landedConceptKeys } from "./learner-model-store";
-import { offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
+import { landedConceptKeys, loadUntangleFactModels } from "./learner-model-store";
+import { currentRoute, offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
 import { loadOpenRepairBeliefs, readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { storeUntangleShakyDue } from "./due-store";
 import { heldCold, type PracticeState } from "./practice";
@@ -87,6 +87,12 @@ export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id
 /** The beliefs of Repairs still open on these concepts, in any of the learner's outcomes: the Untangle's tutor sees them as open wrong ideas. */
 export async function openRepairBeliefs(learnerId: string, conceptKeys: string[]) {
   return loadOpenRepairBeliefs(db, learnerId, conceptKeys);
+}
+
+/** The learner model from before this session for the Route's Facts, by slug: what the teaching policy starts from. */
+export async function priorFactModels(learnerId: string, state: UntangleState) {
+  const slugs = currentRoute(state).flatMap((s) => s.facts.map((f) => f.slug));
+  return loadUntangleFactModels(db, learnerId, state.id, slugs);
 }
 
 /** The concepts the learner model shows landed, in any outcome: a foundation detour onto one is skipped. */

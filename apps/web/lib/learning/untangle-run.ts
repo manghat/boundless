@@ -1,7 +1,7 @@
 import "server-only";
 import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { recordAiCall, sessionMayContinue } from "@/lib/learning/service";
-import { landedConcepts, openRepairBeliefs, saveUntangle } from "@/lib/learning/untangle-service";
+import { landedConcepts, openRepairBeliefs, priorFactModels, saveUntangle } from "@/lib/learning/untangle-service";
 import { edgeForLearner } from "@/lib/learning/edge-finding";
 import { currentRoute, runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 
@@ -17,10 +17,13 @@ export async function runAndSave(
 ): Promise<UntangleState> {
   const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }));
   const openRepairs = await openRepairBeliefs(learner.id, currentRoute(row.state).map((s) => s.key));
+  // Once per request, and only once there is a Route to teach: the learner model from before this session.
+  const teaching = row.state.status === "context" || row.state.status === "lesson";
+  const prior = teaching ? await priorFactModels(learner.id, row.state) : undefined;
   const { state, stores } = await runUntangle(row.state, event, {
     tutor,
     mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
-    outside: { openRepairs, landed: (keys) => landedConcepts(learner.id, keys) },
+    outside: { openRepairs, landed: (keys) => landedConcepts(learner.id, keys), prior },
   });
   if (state !== row.state) await saveUntangle(learner.id, row, state, stores);
   return state;

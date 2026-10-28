@@ -197,7 +197,7 @@ Broadly teaching a goal-first outcome directly, with no video: it shows a route,
 _Avoid_: Lesson, tutorial, course, Scribble
 
 **Grasp**:
-How well one fact has landed for a learner, read from every check on it across all their outcomes: **unseen** (never met), **met** (taught, or put in front of them by Edge Finding, not yet checked), **shaky** (the latest check didn't land it, or they chose *Move on anyway*), or **landed** (the latest check was "that's it"). It is Broadly's working read for what to teach and practise next, never shown as a score and never a **Progress State**.
+How well one fact has landed for a learner, read from every check on it across all their outcomes and sessions (an Untangle starts from it, so an angle tried before isn't tried again and a fact landed elsewhere counts): **unseen** (never met), **met** (taught, or put in front of them by Edge Finding, not yet checked), **shaky** (the latest check didn't land it, or they chose *Move on anyway*, or every teaching angle ran out without a check), or **landed** (the latest check was "that's it"). It is Broadly's working read for what to teach and practise next, never shown as a score and never a **Progress State**.
 _Avoid_: Mastery, score, strength, level
 
 **Teaching angle**:

@@ -5,11 +5,12 @@
  * evidence counts there), and asking for a concept reads every Fact under it
  * and under the concepts merged into it. Nothing stored changes.
  */
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { factEvidence, learnerConcepts, learnerFacts, mapAliases } from "@/lib/db/schema";
 import { canonicalOf } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
-import { factModels, type FactEvent, type FactModel } from "./learner-model";
+import { taughtFactKey } from "./learner-map";
+import { factModels, type FactEvent, type FactModel, type FactModels } from "./learner-model";
 
 /** One Fact on the map, as the learner model reads it: by its (canonical) id, under its (canonical) concept. */
 export type MapFactModel = FactModel & { factId: string; conceptId: string };
@@ -19,7 +20,41 @@ export type MapFactModel = FactModel & { factId: string; conceptId: string };
  * asked-for concepts. A Fact on the map with nothing answered is met: it's
  * there because the learner met it.
  */
-export async function loadFactModels(db: MapDb, learnerId: string, ask: { factIds?: string[]; conceptIds?: string[] }): Promise<MapFactModel[]> {
+export async function loadFactModels(db: MapDb, learnerId: string, ask: { factIds?: string[]; conceptIds?: string[] }, opts: { exceptSession?: string } = {}): Promise<MapFactModel[]> {
+  return (await readFactModels(db, learnerId, ask, opts)).models;
+}
+
+/**
+ * An Untangle's Route Facts (by slug), as the learner model knew them before
+ * this session: every row on the Fact it kept (or the Fact it was merged
+ * into) except this session's own, which its state already holds. A slug
+ * with no Fact kept yet is left out.
+ */
+export async function loadUntangleFactModels(db: MapDb, learnerId: string, untangleId: string, slugs: string[]): Promise<FactModels> {
+  if (!slugs.length) return new Map();
+  const keyOf = (slug: string) => taughtFactKey(untangleId, slug);
+  const kept = await db
+    .select({ id: learnerFacts.id, key: learnerFacts.key })
+    .from(learnerFacts)
+    .where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.key, slugs.map(keyOf))));
+  if (!kept.length) return new Map();
+  const { models, factOf } = await readFactModels(db, learnerId, { factIds: kept.map((f) => f.id) }, { exceptSession: untangleId });
+  const byId = new Map(models.map((m) => [m.factId, m]));
+  const out = new Map<string, FactModel>();
+  for (const slug of slugs) {
+    const id = kept.find((f) => f.key === keyOf(slug))?.id;
+    const m = id && byId.get(factOf(id));
+    if (m) out.set(slug, { fact: slug, grasp: m.grasp, openWrongIdeas: m.openWrongIdeas, anglesTried: m.anglesTried, lost: m.lost, missing: m.missing, checks: m.checks });
+  }
+  return out;
+}
+
+async function readFactModels(
+  db: MapDb,
+  learnerId: string,
+  ask: { factIds?: string[]; conceptIds?: string[] },
+  opts: { exceptSession?: string },
+): Promise<{ models: MapFactModel[]; factOf: (id: string) => string }> {
   const [aliases, facts] = await Promise.all([
     db.select({ kind: mapAliases.kind, aliasId: mapAliases.aliasId, canonicalId: mapAliases.canonicalId }).from(mapAliases).where(eq(mapAliases.learnerId, learnerId)),
     db.select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId }).from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId)),
@@ -36,7 +71,7 @@ export async function loadFactModels(db: MapDb, learnerId: string, ask: { factId
   const wanted = new Set(facts.filter((f) => askedFacts.has(factOf(f.id)) || askedConcepts.has(conceptOf(f.conceptId))).map((f) => factOf(f.id)));
   // Only Facts this learner holds: a merge pointing elsewhere reads nothing.
   for (const id of wanted) if (!conceptById.has(id)) wanted.delete(id);
-  if (!wanted.size) return [];
+  if (!wanted.size) return { models: [], factOf };
 
   const reading = facts.filter((f) => wanted.has(factOf(f.id))).map((f) => f.id);
   const rows = await db
@@ -49,7 +84,13 @@ export async function loadFactModels(db: MapDb, learnerId: string, ask: { factId
       movedOn: factEvidence.movedOn,
     })
     .from(factEvidence)
-    .where(and(eq(factEvidence.learnerId, learnerId), inArray(factEvidence.factId, reading)))
+    .where(
+      and(
+        eq(factEvidence.learnerId, learnerId),
+        inArray(factEvidence.factId, reading),
+        opts.exceptSession ? or(isNull(factEvidence.sessionId), ne(factEvidence.sessionId, opts.exceptSession)) : undefined,
+      ),
+    )
     .orderBy(asc(factEvidence.createdAt), asc(factEvidence.id));
 
   const order = [...wanted];
@@ -64,7 +105,7 @@ export async function loadFactModels(db: MapDb, learnerId: string, ask: { factId
     }),
   ];
   const models = factModels(events);
-  return order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!) }));
+  return { models: order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!) })), factOf };
 }
 
 /**

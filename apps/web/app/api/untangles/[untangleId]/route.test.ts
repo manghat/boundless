@@ -17,6 +17,7 @@ const svc = vi.hoisted(() => ({
   recordAiCall: vi.fn(async () => {}),
   acceptUntangleOffer: vi.fn(async () => {}),
   openRepairBeliefs: vi.fn(async () => [] as string[]),
+  priorFactModels: vi.fn(async () => new Map()),
 }));
 
 vi.mock("@/lib/learning/service", () => {
