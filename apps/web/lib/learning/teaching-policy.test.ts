@@ -66,6 +66,13 @@ describe("the teaching policy's next move", () => {
     expect(nextMove(input(events, { stopKey: "gone", factSlug: "dropped-fact" }))).toMatchObject({ kind: "teach", factSlug: "difference-quotient", again: false });
   });
 
+  it("re-teaches a learner the judge read as lost from the most concrete angle left, leaving the derivation for last", () => {
+    const tried = (["worked-example", "picture", "analogy"] as const).flatMap((a) => [taught("difference-quotient", a), checked("difference-quotient", "notquite")]);
+    const lostCheck: FactEvent = { kind: "checked", fact: "difference-quotient", verdict: "notquite", misconception: null, lost: true };
+    expect(nextMove(input([taught("difference-quotient"), lostCheck, ...tried], {}))).toMatchObject({ kind: "teach", angle: "contrasting-case", again: true });
+    expect(nextMove(input([taught("difference-quotient"), checked("difference-quotient", "notquite"), ...tried], {}))).toMatchObject({ kind: "teach", angle: "derivation", again: true });
+  });
+
   it("reaches for angles in one fixed order", () => {
     expect(ANGLE_ORDER).toEqual(["worked-example", "picture", "analogy", "derivation", "contrasting-case"]);
   });

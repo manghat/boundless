@@ -4,7 +4,7 @@ import type { EdgePart, Judgement, RouteStop, TeachingAngle } from "./schemas";
 import { reduce, startUntangle, type UntangleEvent, type UntangleState } from "./untangle";
 
 const taught = (fact: string, angle: TeachingAngle | null = null): FactEvent => ({ kind: "taught", fact, angle });
-const checked = (fact: string, verdict: "it" | "partly" | "notquite" | "edge", misconception: string | null = null, extra: { missing?: string[]; diagnostic?: boolean } = {}): FactEvent => ({
+const checked = (fact: string, verdict: "it" | "partly" | "notquite" | "edge", misconception: string | null = null, extra: { missing?: string[]; diagnostic?: boolean; lost?: boolean } = {}): FactEvent => ({
   kind: "checked",
   fact,
   verdict,
@@ -79,6 +79,12 @@ describe("lost, and what was missing", () => {
     expect(factModel(factModels([taught("f"), lost]), "f").lost).toBe(true);
     expect(factModel(factModels([taught("f"), lost, checked("f", "partly")]), "f").lost).toBe(true);
     expect(factModel(factModels([taught("f"), lost, checked("f", "it")]), "f").lost).toBe(false);
+  });
+
+  it("a check the judge read as lost marks the learner lost, until the Fact lands", () => {
+    expect(factModel(factModels([taught("f"), checked("f", "notquite", null, { lost: true })]), "f").lost).toBe(true);
+    expect(factModel(factModels([taught("f"), checked("f", "notquite", null, { lost: true }), checked("f", "partly")]), "f").lost).toBe(true);
+    expect(factModel(factModels([taught("f"), checked("f", "notquite")]), "f").lost).toBe(false);
   });
 
   it("missing is what the latest real check found missing", () => {
