@@ -15,6 +15,7 @@ import {
   resourceCandidates,
   resources,
   untangles,
+  practiceSessions,
   user,
   type Attachment,
   type FollowUp,
@@ -85,8 +86,12 @@ import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
 import { offerAtClose, startUntangle, type DraftField, type UntangleState, type UntangleStore } from "./untangle";
 import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { pickFacts, startPractice, type PracticeState, type PracticeStore } from "./practice";
+import { loadPracticeCandidates, savePracticeState, storePracticeWrites } from "./practice-store";
+import { practiceEligible } from "./learner-map-read";
 
 export type UntangleRow = typeof untangles.$inferSelect;
+export type PracticeRow = typeof practiceSessions.$inferSelect;
 import { engagedOffer, type EngagedOfferItem } from "./watching";
 import { ENGAGED_OFFER_ACCEPTED, ENGAGED_OFFER_DECLINED, leaveWatchedMarks, loadEngagedOfferDeclines, loadMetFactIds, loadWatchedMarks } from "./watching-store";
 
@@ -904,6 +909,63 @@ export async function acceptUntangleOffer(learnerId: string, state: UntangleStat
     await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
   });
   await recordEvent(learnerId, "ProgressUpdateAccepted", { untangleId: state.id, updates }, outcome.id);
+}
+
+// ---------------------------------------------------------------------------
+// Practice Sessions (engine: ./practice.ts; stores: ./practice-store.ts)
+// ---------------------------------------------------------------------------
+
+export const NOTHING_TO_PRACTISE = "There's nothing here you've met yet. Watch a segment or untangle a stop first, then practise it.";
+
+/** The region's concepts that have Facts the learner has met, for choosing what to practise. */
+export async function listPracticeChoices(learnerId: string, outcomeId: string): Promise<{ key: string; label: string; facts: number }[]> {
+  const [outcome, candidates, view] = await Promise.all([getOutcome(learnerId, outcomeId), loadPracticeCandidates(db, learnerId), loadLearnerMapView(db, learnerId)]);
+  const met = practiceEligible(outcome.region, [], candidates.facts, candidates.marks, view.aliasOf);
+  const counts = new Map<string, { key: string; label: string; facts: number }>();
+  for (const f of met) {
+    const c = counts.get(f.conceptKey) ?? { key: f.conceptKey, label: f.conceptLabel, facts: 0 };
+    counts.set(f.conceptKey, { ...c, facts: c.facts + 1 });
+  }
+  return [...counts.values()];
+}
+
+export async function getPractice(learnerId: string, sessionId: string): Promise<PracticeRow> {
+  const row = await db.query.practiceSessions.findFirst({ where: and(eq(practiceSessions.id, sessionId), eq(practiceSessions.learnerId, learnerId)) });
+  if (!row) throw new LearningError("That practice session isn't here anymore.", 404);
+  return row;
+}
+
+/** The outcome's open Practice Session, if one is under way. */
+export async function getOpenPractice(learnerId: string, outcomeId: string): Promise<PracticeRow | null> {
+  const row = await db.query.practiceSessions.findFirst({
+    where: and(eq(practiceSessions.outcomeId, outcomeId), eq(practiceSessions.learnerId, learnerId), eq(practiceSessions.status, "open")),
+    orderBy: desc(practiceSessions.createdAt),
+  });
+  return row ?? null;
+}
+
+/**
+ * A fresh Practice Session on the concepts the learner chose (all the
+ * region's when none): Broadly picks about six met Facts. 400 when nothing
+ * there has been met. Admission is the caller's.
+ */
+export async function createPractice(learnerId: string, outcomeId: string, conceptKeys: string[]): Promise<PracticeRow> {
+  const [outcome, candidates, view] = await Promise.all([getOutcome(learnerId, outcomeId), loadPracticeCandidates(db, learnerId), loadLearnerMapView(db, learnerId)]);
+  const eligible = practiceEligible(outcome.region, conceptKeys, candidates.facts, candidates.marks, view.aliasOf);
+  const facts = pickFacts(eligible, candidates.evidence, new Date());
+  if (!facts.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
+  const state = startPractice({ id: newId("prc"), outcomeId, outcomeLabel: outcome.label, facts });
+  const [row] = await db.insert(practiceSessions).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
+  await recordEvent(learnerId, "PracticeStarted", { practiceId: state.id, conceptKeys, factIds: facts.map((f) => f.id) }, outcomeId);
+  return row!;
+}
+
+/** Store one step: the evidence it wrote and the next state. 409 if another tab moved it first. */
+export async function savePractice(learnerId: string, row: Pick<PracticeRow, "id" | "rev">, next: PracticeState, stores: PracticeStore[]) {
+  await db.transaction(async (tx) => {
+    await storePracticeWrites(tx, learnerId, next, stores);
+    if (!(await savePracticeState(tx, learnerId, row, next))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
+  });
 }
 
 // ---------------------------------------------------------------------------

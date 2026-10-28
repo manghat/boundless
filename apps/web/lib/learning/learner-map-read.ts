@@ -12,7 +12,7 @@
  * The goal is the outcome itself, not a concept: its node comes from the
  * outcome's plans, and its progress is the outcome's own history.
  */
-import type { ConceptEdgeType, MapConcept, MapConceptEdge, OutcomeConceptLink, SameIdeaJudge } from "./learner-map";
+import type { ConceptEdgeType, MapConcept, MapConceptEdge, MapRecordSource, OutcomeConceptLink, SameIdeaJudge } from "./learner-map";
 import type { LedgerState, MapConfidence, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
 
 /** One concept's current accepted state. A reopen lowers it. */
@@ -604,4 +604,46 @@ export function conceptReasoning(whole: WholeMap, conceptId: string): ConceptRea
     helpsExplain: helpsExplain.map(words),
     concepts: [...concepts],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Practice: which Facts a session may set
+// ---------------------------------------------------------------------------
+
+export type PracticeFactRecord = { id: string; conceptId: string; statement: string; source: MapRecordSource; createdAt: string | Date };
+export type PracticeWatchedMark = { resourceId: string; segmentIndex: number; watchedAt: string | Date };
+export type MetPracticeFact = { id: string; conceptKey: string; conceptLabel: string; statement: string; metAt: string };
+
+/**
+ * The Facts a Practice Session on this region may set: only Facts the learner
+ * has met (taught by an Untangle step, or in a segment they watched; the same
+ * rule as `metFactIds`), on the concepts they chose (all of the region's when
+ * none), each dated from when it was first met. A merged-away concept's Facts
+ * read under the concept it is the Same Idea as.
+ */
+export function practiceEligible(
+  region: Pick<OutcomeRegion, "nodes" | "conceptIds">,
+  chosenKeys: string[],
+  facts: PracticeFactRecord[],
+  marks: PracticeWatchedMark[],
+  aliasOf: Record<string, string> = {},
+): MetPracticeFact[] {
+  const iso = (d: string | Date) => new Date(d).toISOString();
+  const firstWatched = new Map<string, string>();
+  for (const m of marks) {
+    const k = `${m.resourceId} ${m.segmentIndex}`;
+    const at = iso(m.watchedAt);
+    if (!firstWatched.has(k) || at < firstWatched.get(k)!) firstWatched.set(k, at);
+  }
+  const keys = chosenKeys.length ? chosenKeys : Object.keys(region.conceptIds);
+  const keyOf = new Map(keys.flatMap((k) => (region.conceptIds[k] ? [[region.conceptIds[k]!, k] as const] : [])));
+  const labelOf = new Map(region.nodes.map((n) => [n.id, n.label]));
+  return facts.flatMap((f) => {
+    const key = keyOf.get(aliasOf[f.conceptId] ?? f.conceptId);
+    if (!key) return [];
+    const s = f.source;
+    const metAt =
+      s.kind === "untangle-step" ? iso(f.createdAt) : s.kind === "video-understanding" && "segmentIndex" in s ? firstWatched.get(`${s.resourceId} ${s.segmentIndex}`) : undefined;
+    return metAt ? [{ id: f.id, conceptKey: key, conceptLabel: labelOf.get(key) ?? key, statement: f.statement, metAt }] : [];
+  });
 }

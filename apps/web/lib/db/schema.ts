@@ -35,6 +35,7 @@ import type {
 } from "@/lib/learning/schemas";
 import type { AiCallKind } from "@/lib/learning/budget";
 import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
+import type { PracticeState } from "@/lib/learning/practice";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
@@ -673,6 +674,30 @@ export const untangles = broadly.table(
 );
 
 /**
+ * A Practice Session: the engine's state (see lib/learning/practice.ts), with
+ * the same `rev` guard as an Untangle. Its answers write `fact_evidence`.
+ */
+export const practiceSessions = broadly.table(
+  "practice_sessions",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    state: jsonb("state").$type<PracticeState>().notNull(),
+    status: text("status").$type<PracticeState["status"]>().notNull(),
+    rev: integer("rev").notNull().default(0),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("practice_sessions_learner").on(t.learnerId), index("practice_sessions_outcome").on(t.outcomeId)],
+);
+
+/**
  * Evidence per Fact, written by every check (and, later, every practice and
  * Edge Finding answer). Never moves Progress State by itself.
  */
@@ -687,7 +712,7 @@ export const factEvidence = broadly.table(
       .notNull()
       .references(() => learnerFacts.id, { onDelete: "cascade" }),
     outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
-    /** The session that wrote it (an Untangle's id). */
+    /** The session that wrote it (an Untangle's or a Practice Session's id). */
     sessionId: text("session_id"),
     mode: text("mode").$type<FactEvidence["mode"]>().notNull(),
     verdict: text("verdict").$type<Verdict>().notNull(),
