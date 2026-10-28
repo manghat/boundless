@@ -472,7 +472,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.1.0";
+export const UNTANGLE_PROMPT_VERSION = "1.2.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -486,6 +486,11 @@ ${VOICE}
 
 function untangleSession(ctx: UntangleContext) {
   const lines = [`Goal: ${ctx.goal}`];
+  if (ctx.gaps.length) {
+    lines.push("Gaps the learner's video left, to fill here (the first is the one they asked about):");
+    for (const g of ctx.gaps)
+      lines.push(`- ${g.title}${g.conceptKey ? ` [${g.conceptKey}]` : ""} (${g.kind === "prerequisite" ? "needed before the video lands" : "the video doesn't cover it"}): ${g.description} Closed when: ${g.closureTarget}`);
+  }
   if (ctx.known.length) lines.push(`Concepts already on the learner's map (reuse a key when it's the same idea): ${ctx.known.map((k) => `${k.key} "${k.label}" (${k.held})`).join("; ")}`);
   if (ctx.edge.length) {
     lines.push("Edge Finding (where the learner's understanding of each part ends; a starting point, never a result):");
@@ -528,7 +533,7 @@ function untangleCurrent(ctx: UntangleContext) {
 export function untanglePlanPrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Plan the Route: the shortest path of concept stops from what this learner needs first to the goal. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Keep it short: 2-4 stops is usual. When Edge Finding located the learner's edge, start the Route there: leave out parts they hold, reuse a part's key for its stop, and start with the part where their edge is.
+Plan the Route: the shortest path of concept stops from what this learner needs first to the goal. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Keep it short: 2-4 stops is usual. When Edge Finding located the learner's edge, start the Route there: leave out parts they hold, reuse a part's key for its stop, and start with the part where their edge is. When the learner's video left gaps, the Route fills them: a stop per gap, the first gap's stop as early as its own prerequisites allow, reusing a gap's key for its stop.
 
 ${untangleSession(ctx)}`;
 }
@@ -556,6 +561,8 @@ export function untangleJudgePrompt(ctx: UntangleContext) {
 
 Call the learner's answer to the check. "it" when the Fact is there in their words; "partly" when some of it holds (always split what held from what didn't, at least one sentence each); "notquite" when it doesn't. Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
 Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
+
+Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
 
 ${untangleSession(ctx)}
 

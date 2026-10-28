@@ -1,5 +1,5 @@
 {
-  "id": "10bd4e35-49fc-47a2-9596-8dea5628b2dd",
+  "id": "8cfc33c4-70cb-42f6-b441-5dca8748ad72",
   "prevId": "2a375129-91ef-4fd7-a78c-021e3a2c7b83",
   "version": "7",
   "dialect": "postgresql",
@@ -3210,8 +3210,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "broadly.shared_fixes": {
-      "name": "shared_fixes",
+    "broadly.speaking_usage": {
+      "name": "speaking_usage",
       "schema": "broadly",
       "columns": {
         "id": {
@@ -3220,46 +3220,32 @@
           "primaryKey": true,
           "notNull": true
         },
-        "external_id": {
-          "name": "external_id",
+        "learner_id": {
+          "name": "learner_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "a_slug": {
-          "name": "a_slug",
+        "mode": {
+          "name": "mode",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "b_slug": {
-          "name": "b_slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "same": {
-          "name": "same",
+        "grant_seconds": {
+          "name": "grant_seconds",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "notNull": true
         },
-        "different": {
-          "name": "different",
+        "seconds": {
+          "name": "seconds",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "fix": {
-          "name": "fix",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
-        "fixed_at": {
-          "name": "fixed_at",
+        "filed_at": {
+          "name": "filed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -3270,45 +3256,47 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {
-        "shared_fixes_pair": {
-          "name": "shared_fixes_pair",
+        "speaking_usage_learner_created": {
+          "name": "speaking_usage_learner_created",
           "columns": [
             {
-              "expression": "external_id",
+              "expression": "learner_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "a_slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "b_slug",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "speaking_usage_learner_id_user_id_fk": {
+          "name": "speaking_usage_learner_id_user_id_fk",
+          "tableFrom": "speaking_usage",
+          "tableTo": "user",
+          "schemaTo": "broadly",
+          "columnsFrom": [
+            "learner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

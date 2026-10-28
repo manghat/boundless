@@ -7,8 +7,21 @@ import { runAndSave } from "@/app/api/untangles/run";
 
 export const maxDuration = 60;
 
-/** How the Untangle opens: Start from the ground (the default) or Find your edge, which runs Edge Finding before the Route. */
-const body = z.object({ move: z.enum(["from-the-ground", "find-your-edge"]).optional() });
+const gap = z.object({
+  key: z.string().min(1),
+  kind: z.enum(["prerequisite", "coverage"]),
+  title: z.string().min(1),
+  description: z.string(),
+  closureTarget: z.string(),
+  conceptKey: z.string().nullable(),
+  back: z.object({ attachmentId: z.string().min(1), at: z.number().min(0) }).nullable(),
+});
+
+/**
+ * How the Untangle opens: Start from the ground (the default) or Find your edge, which runs Edge Finding before the Route.
+ * Untangle it on a video outcome's gaps sends them, the tapped one first, and the Route is pre-filled from them.
+ */
+const body = z.object({ move: z.enum(["from-the-ground", "find-your-edge"]).optional(), gaps: z.array(gap).max(12).optional() });
 
 /**
  * Start from the ground or Find your edge: one Untangle per outcome. A new one is admitted
@@ -24,7 +37,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ outcomeI
   const parsed = body.safeParse((await req.json().catch(() => null)) ?? {});
   if (!parsed.success) throw new LearningError("That isn't a way to start an Untangle.", 400);
   await admitAiSession(learner, "untangle");
-  const row = await createUntangle(learner.id, outcomeId, { findEdge: parsed.data.move === "find-your-edge" });
+  const row = await createUntangle(learner.id, outcomeId, { findEdge: parsed.data.move === "find-your-edge", gaps: parsed.data.gaps ?? [] });
   await runAndSave(learner, row, { type: "start" });
   return NextResponse.json({ id: row.id });
 });

@@ -384,6 +384,32 @@ export const aiUsage = broadly.table(
 );
 
 /**
+ * One section of thinking out loud: the seconds granted when listening began,
+ * and the seconds charged once it was filed. Speaking keeps its own daily
+ * allowance (`lib/learning/speaking.ts`), outside the dollar pool. Audio is
+ * never stored, here or anywhere.
+ */
+export const speakingUsage = broadly.table(
+  "speaking_usage",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** How the words came back: the live socket, or the file transcriber after live failed. */
+    mode: text("mode").$type<"live" | "file">().notNull(),
+    grantSeconds: integer("grant_seconds").notNull(),
+    /** The terms this section listens for, so the fallback transcriber hears the same words. */
+    vocabulary: jsonb("vocabulary").$type<string[]>().notNull().default([]),
+    /** Null until filed; an unfiled section is charged its time passed, up to its grant. */
+    seconds: integer("seconds"),
+    filedAt: timestamp("filed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("speaking_usage_learner_created").on(t.learnerId, t.createdAt)],
+);
+
+/**
  * Alerts for the owner, not tied to any learner (no learner ids). `key`
  * dedupes: one alert per kind per key, e.g. `spend` once per UTC day.
  */

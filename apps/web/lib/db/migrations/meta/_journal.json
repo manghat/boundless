@@ -150,10 +150,24 @@
       "breakpoints": true
     },
     {
-      "idx": 25,
+      "idx": 21,
       "version": "7",
-      "when": 1793166930802,
-      "tag": "0025_shared_fixes",
+      "when": 1793166890879,
+      "tag": "0021_speaking_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1793166891276,
+      "tag": "0022_speaking_vocabulary",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1793167137921,
+      "tag": "0023_shared_fixes",
       "breakpoints": true
     }
   ]

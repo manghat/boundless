@@ -181,7 +181,7 @@ A separate sitting, offered on any outcome, where facts the learner has already 
 _Avoid_: Quiz, drill, review, spaced repetition
 
 **Untangle**:
-Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on after each answer. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves.
+Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on after each answer. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves. On a video outcome the same Untangle fills its Prerequisite and Coverage Gaps ("Untangle it"): one per outcome, its route pre-filled from the gaps. A gap it has taught stays on the outcome, drawn **untangled**, with the way back to the moment in the video it unlocks.
 _Avoid_: Lesson, tutorial, course, Scribble
 
 **Teachable moment**:
