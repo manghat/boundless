@@ -8,7 +8,7 @@ import { admitAiSession, LearningError } from "@/lib/learning/service";
 import { getPractice } from "@/lib/learning/practice-service";
 import { needsReadmission } from "@/lib/learning/untangle";
 import { practiceView, stepsLeft, type PracticeEvent } from "@/lib/learning/practice";
-import { runAndSavePractice } from "../run";
+import { runAndSavePractice } from "@/lib/learning/practice-run";
 
 export const maxDuration = 60;
 

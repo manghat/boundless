@@ -7,7 +7,7 @@ import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
 import { admitAiSession, LearningError } from "@/lib/learning/service";
 import { acceptUntangleOffer, getUntangle } from "@/lib/learning/untangle-service";
 import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/untangle";
-import { runAndSave, untangleView } from "../run";
+import { runAndSave, untangleView } from "@/lib/learning/untangle-run";
 
 export const maxDuration = 60;
 

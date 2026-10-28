@@ -6,7 +6,7 @@ import { getUntangle } from "@/lib/learning/untangle-service";
 import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { UntangleSession } from "@/components/untangle/untangle-session";
-import { untangleView } from "@/app/api/untangles/run";
+import { untangleView } from "@/lib/learning/untangle-run";
 import { needsReadmission, whereWereWe } from "@/lib/learning/untangle";
 
 type Params = { params: Promise<{ outcomeId: string; untangleId: string }> };

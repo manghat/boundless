@@ -4,7 +4,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { admitAiSession, LearningError } from "@/lib/learning/service";
 import { createUntangle, getOutcomeUntangle } from "@/lib/learning/untangle-service";
-import { runAndSave } from "@/app/api/untangles/run";
+import { runAndSave } from "@/lib/learning/untangle-run";
 
 export const maxDuration = 60;
 

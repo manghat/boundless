@@ -3,7 +3,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { admitAiSession } from "@/lib/learning/service";
 import { createDeskPractice, getOpenPractice } from "@/lib/learning/practice-service";
-import { runAndSavePractice } from "./run";
+import { runAndSavePractice } from "@/lib/learning/practice-run";
 
 export const maxDuration = 60;
 
