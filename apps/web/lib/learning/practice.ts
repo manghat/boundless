@@ -16,8 +16,24 @@
  * Everything the model is shown is assembled from the state alone, so a cold
  * resume carries on exactly as an unbroken session would.
  */
-import type { Gut, Judgement, PracticeProblem, RouteStop, TeachableMoment, Verdict } from "./schemas";
-import type { CloseOffer } from "./demonstrated";
+import type { z } from "zod";
+import type {
+  checkAnswer,
+  Gut,
+  Judgement,
+  PracticeMode,
+  PracticeProblem,
+  PracticeWayIn,
+  Rung,
+  RouteStop,
+  TeachableMoment,
+  Verdict,
+  practiceEntry,
+  practiceFact,
+  practiceItem,
+  practiceState,
+  storedJudgement,
+} from "./schemas";
 
 /** About six problems: practice fits a short sitting. */
 export const PROBLEM_COUNT = 6;
@@ -25,18 +41,9 @@ export const PROBLEM_COUNT = 6;
 export const RECENT_MS = 24 * 60 * 60 * 1000;
 const RECENT_ITEMS = 3;
 
-export type Rung = 0 | 1 | 2 | 3;
-export type PracticeMode = "recall" | "discrimination" | "composition";
+export type { PracticeMode, Rung };
 
-type MetFact = {
-  id: string;
-  conceptKey: string;
-  conceptLabel: string;
-  statement: string;
-  recent: boolean;
-  /** The outcome the Fact is practised under, when it isn't the session's own (a Desk session crosses outcomes). */
-  outcomeId?: string;
-};
+type MetFact = Omit<PracticeFact, "mode" | "contrast" | "with">;
 
 /** A Practice Session idle this long closes quietly: every answer already wrote its evidence. */
 export const IDLE_CLOSE_MS = 2 * 60 * 60 * 1000;
@@ -45,27 +52,16 @@ export const IDLE_CLOSE_MS = 2 * 60 * 60 * 1000;
  * Where the learner came in: the Desk's "Worth revisiting" band, a video right
  * after watching, a goal-first outcome right after teaching, concepts tapped
  * on the map, or Straight to practice. Absent on a session from the
- * workspace's practice card.
+ * workspace's practice card. Each kind is one of `practiceWayIn`.
  */
-export type PracticeEntry =
-  | { kind: "desk" }
-  | { kind: "video"; title: string }
-  | { kind: "taught" }
-  | { kind: "map"; concepts: string[] }
-  | { kind: "straight" };
+export type PracticeEntry = z.infer<typeof practiceEntry>;
 
 /**
  * A met Fact picked for this session, with the mode the learner map chose for
  * it (`practiceModes`; recall when absent). Only the server sees it until the
  * problem's verdict.
  */
-export type PracticeFact = MetFact & {
-  mode?: PracticeMode;
-  /** The concept a tell-apart problem sets it beside. */
-  contrast?: { label: string; definition: string | null } | null;
-  /** The met Facts a chain problem joins it with; each gets evidence too. */
-  with?: MetFact[];
-};
+export type PracticeFact = z.infer<typeof practiceFact>;
 
 /**
  * The hidden difficulty band: an internal dial that holds the learner near
@@ -77,52 +73,14 @@ export const START_BAND = 3;
 const BAND = { min: 1, max: 5, up: 0.3 } as const;
 const BAND_DOWN = (BAND.up * TARGET_SUCCESS) / (1 - TARGET_SUCCESS);
 
-export type PracticeAnswer = { answer: string; thinking: string; gut: Gut | null; dontKnow: boolean };
-export type PracticeJudgement = Omit<Judgement, "verdict"> & { verdict: Verdict };
-
-export type PracticeItem = {
-  /** The target Facts. One per recall problem; later modes may target several. */
-  factIds: string[];
-  mode: PracticeMode;
-  problem: PracticeProblem | null;
-  /** Highest hint rung asked for; 3 is the worked step. */
-  rung: Rung;
-  answer: PracticeAnswer | null;
-  judgement: PracticeJudgement | null;
-};
+export type PracticeAnswer = z.infer<typeof checkAnswer>;
+export type PracticeJudgement = z.infer<typeof storedJudgement>;
+export type PracticeItem = z.infer<typeof practiceItem>;
 
 export type ItemPhase = "setting" | "answer" | "judging" | "done";
 
-export type PracticeState = {
-  id: string;
-  /** Null on a Desk session, which crosses outcomes: each Fact names its own. */
-  outcomeId: string | null;
-  outcomeLabel: string;
-  status: "open" | "closed";
-  /** The Facts Broadly picked, in the order they'll be set. */
-  facts: PracticeFact[];
-  items: PracticeItem[];
-  moment: TeachableMoment | null;
-  /** Set when the session's ceiling stopped it between steps; any event clears it. */
-  stoppedFor: "ceiling" | null;
-  /** The hidden difficulty band (START_BAND when absent). Server-side only. */
-  band?: number;
-  entry?: PracticeEntry;
-  /**
-   * Straight to practice: the Facts were planned, never shown, so none is
-   * "recent" and each piece of evidence is marked a cold start. What held
-   * cold tells an Untangle where to begin.
-   */
-  coldStart?: boolean;
-  /** Straight to practice: the Route planned before the first problem, kept for the Untangle that follows. */
-  plan?: RouteStop[];
-  /** Set when the session closed itself after about two hours idle. */
-  closedIdle?: boolean;
-  /** The close's offer (see ./demonstrated), set as the session closes; null when there was nothing to offer. */
-  offer?: CloseOffer | null;
-  /** The learner's answer to the offer: the concept keys they took up. Only this moves Progress State. */
-  offerAnswer?: { demonstrated: string[]; anotherPass: string[] } | null;
-};
+/** A Practice Session as stored (`practiceState` in ./schemas). What held cold on Straight to practice tells an Untangle where to begin. */
+export type PracticeState = z.infer<typeof practiceState>;
 
 export type PracticeEvent =
   | { type: "start" }
@@ -480,7 +438,7 @@ export type PracticeView = {
   /** The strip above the stack: where the learner came from. */
   origin: { eyebrow: string; line: string };
   /** The way in, for what the close offers next. */
-  from: PracticeEntry["kind"] | "workspace";
+  from: PracticeWayIn;
   /** Closed by itself after about two hours idle. */
   closedIdle: boolean;
   status: PracticeState["status"];

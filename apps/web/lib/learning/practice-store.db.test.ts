@@ -118,8 +118,8 @@ describe.skipIf(!safe)("storing a Practice Session", () => {
       });
 
     expect(seen).toEqual([
-      { mode: "composition", verdict: "it", gut: "think-so", hintRung: 2, recent: false, misconception: null, sessionId: expect.stringMatching(/^prc_/), ownConcept: true, ownFact: true, dated: true },
-      { mode: "recall", verdict: "notquite", gut: null, hintRung: 0, recent: false, misconception: "Weights can go negative", sessionId: "evd_1", ownConcept: true, ownFact: true, dated: true },
+      { mode: "composition", verdict: "it", gut: "think-so", hintRung: 2, recent: false, misconception: null, sessionId: expect.stringMatching(/^prc_/), ownConcept: true, ownFact: true, dated: true, diagnostic: false },
+      { mode: "recall", verdict: "notquite", gut: null, hintRung: 0, recent: false, misconception: "Weights can go negative", sessionId: "evd_1", ownConcept: true, ownFact: true, dated: true, diagnostic: false },
     ]);
   }, 60_000);
 });

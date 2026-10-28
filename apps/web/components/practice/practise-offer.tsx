@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { postForId } from "@/lib/post-for-id";
 
 /**
  * A way into practice offered in passing: right after watching a video, or
@@ -36,11 +37,10 @@ export function PractiseOffer({
     if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/outcomes/${outcomeId}/practice`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    const out = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
-    if (!res?.ok || !out?.id) {
+    const out = await postForId(`/api/outcomes/${outcomeId}/practice`, body);
+    if ("error" in out) {
       setBusy(false);
-      setError(out?.error ?? "Something went sideways on our side. Try again in a moment.");
+      setError(out.error);
       return;
     }
     router.push(`/o/${outcomeId}/practice/${out.id}`);

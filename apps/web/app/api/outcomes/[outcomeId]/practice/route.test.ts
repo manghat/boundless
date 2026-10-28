@@ -70,8 +70,14 @@ describe("POST /api/outcomes/:id/practice", () => {
 
   it("starts on the due Facts when it comes from Worth revisiting", async () => {
     structuredTutor({ problem });
-    await call({ due: true });
+    await call({ from: "due" });
     expect(svc.createPractice).toHaveBeenCalledWith("learner-1", "out_1", [], { kind: "due" });
+  });
+
+  it("turns away a body it doesn't understand before looking for an open session", async () => {
+    expect((await call({ from: "somewhere" })).status).toBe(400);
+    expect((await call({ due: true })).status).toBe(400);
+    expect(svc.getOpenPractice).not.toHaveBeenCalled();
   });
 
   it("scopes each way in: concepts tapped on the map, a video after watching, after teaching", async () => {
@@ -85,18 +91,14 @@ describe("POST /api/outcomes/:id/practice", () => {
     expect((await call({ from: "video" })).status).toBe(400);
   });
 
-  it("Straight to practice plans the outcome first, metered against the new session, then sets the first problem", async () => {
-    const stops = [{ key: "softmax", label: "Softmax", definition: "d", why: "w", role: "core", facts: [{ slug: "s", statement: "S.", premises: [], hunch: "h" }] }];
-    const { calls } = structuredTutor({ route: () => ({ stops }), problem });
-    svc.createStraightPractice.mockImplementation(async (_l: string, _o: string, id: string, plan: (c: unknown) => Promise<unknown>) => {
-      expect(await plan({ goal: "g", gaps: [], known: [], route: [], edge: [], current: null, disputed: null, factsKept: [], evidence: [], openWrongIdeas: [], recent: [] })).toEqual(stops);
-      return { ...row(), id };
-    });
+  it("Straight to practice plans the outcome first (in the service), then sets the first problem", async () => {
+    const { calls } = structuredTutor({ problem });
+    svc.createStraightPractice.mockImplementation(async () => row());
     const res = await call({ from: "straight" });
     expect(res.status).toBe(200);
-    expect(calls.map((c) => c.name)).toEqual(["route", "problem"]);
-    const id = ((await res.json()) as { id: string }).id;
-    expect(svc.recordAiCall).toHaveBeenCalledWith("learner-1", "practice", expect.anything(), { sessionId: id });
+    expect(svc.admitAiSession.mock.invocationCallOrder[0]).toBeLessThan(svc.createStraightPractice.mock.invocationCallOrder[0]!);
+    expect(svc.createStraightPractice).toHaveBeenCalledWith("learner-1", "out_1");
+    expect(calls.map((c) => c.name)).toEqual(["problem"]);
     expect(svc.createPractice).not.toHaveBeenCalled();
   });
 

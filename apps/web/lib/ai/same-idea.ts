@@ -32,7 +32,7 @@ const sameIdeaJudgements = z.object({
     z.object({
       pair: z.number().describe("The pair's number, as listed."),
       verdict: z.enum(["same", "different", "unsure"]),
-      sameGrain: z.boolean().describe("False when one idea is narrower or broader than the other."),
+      grain: z.enum(["same", "a-narrower", "b-narrower"]).describe("Whether A and B sit at the same grain, or which of them is the narrower idea."),
     }),
   ),
 });
@@ -49,7 +49,7 @@ export async function judgeSameIdeas(pairs: { a: Idea; b: Idea }[]): Promise<{ v
   const byPair = new Map(output.judgements.map((j) => [j.pair, j]));
   const verdicts = pairs.map(({ a, b }, i): SameIdeaInput => {
     const j = byPair.get(i + 1);
-    return { aId: a.id, bId: b.id, by: "model", verdict: j?.verdict ?? "unsure", sameGrain: j?.sameGrain ?? true };
+    return { aId: a.id, bId: b.id, by: "model", verdict: j?.verdict ?? "unsure", grain: j?.grain ?? "same" };
   });
   return { verdicts, call: { model: response.modelId ?? tutor().modelId("reason"), ...usageFromCall({ usage, providerMetadata }) } };
 }

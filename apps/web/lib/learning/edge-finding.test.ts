@@ -117,7 +117,9 @@ describe("Edge Finding (Find your edge)", () => {
       ["edge", "charted"],
       [null, "foggy"],
     ]);
-    expect(overallConfidence(located)).toBe("mostly charted");
+    // Three words only: charted needs every part charted; short of that, sketched.
+    expect(overallConfidence(located)).toBe("sketched");
+    expect(overallConfidence(located.slice(0, 2))).toBe("charted");
     expect(overallConfidence(locateParts({ parts, answers: [], skipped: false }))).toBe("foggy");
   });
 
@@ -132,11 +134,12 @@ describe("Edge Finding (Find your edge)", () => {
     expect(stopStatus(state, "softmax")).toBe("found");
     expect(currentStep(state)?.stopKey).toBe("queries-keys");
     expect(stores[0]!.kind).toBe("join-region");
-    const evidence = stores.flatMap((s) => (s.kind === "write-evidence" ? [[s.evidence.stopKey, s.evidence.factSlug, s.evidence.verdict]] : []));
+    const evidence = stores.flatMap((s) => (s.kind === "write-evidence" ? [[s.evidence.stopKey, s.evidence.factSlug, s.evidence.verdict, s.evidence.diagnostic]] : []));
+    // Marked as Edge Finding's, so they never count toward the Demonstrated bar.
     expect(evidence).toEqual([
-      ["softmax", "edge-softmax-base", "it"],
-      ["softmax", "edge-softmax-hard", "it"],
-      ["queries-keys", "edge-queries-keys-base", "edge"],
+      ["softmax", "edge-softmax-base", "it", true],
+      ["softmax", "edge-softmax-hard", "it", true],
+      ["queries-keys", "edge-queries-keys-base", "edge", true],
     ]);
   });
 

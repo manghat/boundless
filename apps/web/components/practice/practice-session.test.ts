@@ -56,6 +56,8 @@ describe("The Practice Session stack", () => {
     expect(rail).toContain("Tell apart");
     expect(rail).toContain("Chain");
     expect(rail).toMatch(/aria-current="step"[^>]*>[^]*?Recall/);
+    // No counts anywhere: the rail says where practice is going, not how much was done.
+    expect(rail.slice(rail.indexOf(">") + 1).replace(/<[^>]*>/g, "")).toBe("RecallTell apartChain");
   });
 
   it("keeps a map in view that lights each concept as it is met, unnamed until then", () => {

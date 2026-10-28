@@ -11,6 +11,7 @@ import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import { startUntangle } from "./untangle";
 import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { loadBarEvidence } from "./practice-store";
 
 const url = process.env.DEV_DATABASE_URL;
 const safe = Boolean(url) && url !== process.env.DATABASE_URL;
@@ -138,5 +139,36 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
       drafts: { step: 1, fields: { answer: "They become shares", thinking: "I tried 2, 1, 0" } },
       rev: 0,
     });
+  }, 60_000);
+
+  it("keeps an Edge Finding answer marked as such, so the Demonstrated bar can leave it out", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+        const evidence = { factSlug: "positive", stopKey: "softmax", outcomeId, mode: "discrimination" as const, verdict: "it" as const, gut: null, hintRung: 0 as const, recent: false, cameToMindUnprompted: false, misconception: null };
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "keep-fact", stopKey: "softmax", fact },
+          { kind: "write-evidence", evidence: { ...evidence, diagnostic: true } },
+          { kind: "write-evidence", evidence: { ...evidence, mode: "recall" } },
+        ]);
+        seen = (await loadBarEvidence(tx as MapDb, learnerId)).map((e) => [e.mode, !!e.diagnostic]).sort();
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual([
+      ["discrimination", true],
+      ["recall", false],
+    ]);
   }, 60_000);
 });

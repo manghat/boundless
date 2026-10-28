@@ -7,6 +7,7 @@ import { followUpLine } from "@/lib/learning/follow-ups";
 import type { RevisitGroup } from "@/lib/learning/learner-map-read";
 import { SectionHead } from "@/components/ui/section-head";
 import { Button, buttonClass } from "@/components/ui/button";
+import { postForId } from "@/lib/post-for-id";
 
 const listed = (labels: string[]) => (labels.length <= 1 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`);
 
@@ -27,18 +28,13 @@ export function WorthRevisiting({ groups, openHref = null }: { groups: RevisitGr
     if (busy) return;
     setBusy(outcomeId ?? "desk");
     setError(null);
-    const res = await fetch(outcomeId ? `/api/outcomes/${outcomeId}/practice` : "/api/practice", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(outcomeId ? { from: "due" } : {}),
-    }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
-    if (!res?.ok || !body?.id) {
+    const out = await postForId(outcomeId ? `/api/outcomes/${outcomeId}/practice` : "/api/practice", outcomeId ? { from: "due" } : {});
+    if ("error" in out) {
       setBusy(null);
-      setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+      setError(out.error);
       return;
     }
-    router.push(outcomeId ? `/o/${outcomeId}/practice/${body.id}` : `/practice/${body.id}`);
+    router.push(outcomeId ? `/o/${outcomeId}/practice/${out.id}` : `/practice/${out.id}`);
   };
 
   return (

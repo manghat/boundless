@@ -6,7 +6,7 @@
  * duplicates go when the guest is deleted.
  */
 import { and, eq, notExists, notInArray, sql } from "drizzle-orm";
-import { conceptLedger, followUps, learningEvents, mapViewPreferences, outcomes, practiceSessions, resources, untangles } from "@/lib/db/schema";
+import { aiUsage, conceptLedger, followUps, learningEvents, mapViewPreferences, outcomes, practiceSessions, resources, untangles } from "@/lib/db/schema";
 import type { MapDb } from "./learner-map-store";
 
 export async function reparentGuest(db: MapDb, from: string, to: string) {
@@ -15,6 +15,8 @@ export async function reparentGuest(db: MapDb, from: string, to: string) {
     await tx.update(outcomes).set({ learnerId: to }).where(eq(outcomes.learnerId, from));
     await tx.update(learningEvents).set({ learnerId: to }).where(eq(learningEvents.learnerId, from));
     await tx.update(followUps).set({ learnerId: to }).where(eq(followUps.learnerId, from));
+    // What the guest spent counts against the account's allowance: signing in doesn't reset it.
+    await tx.update(aiUsage).set({ learnerId: to }).where(eq(aiUsage.learnerId, from));
     // An Untangle's state names concepts by key, so it moves as it is.
     await tx.update(untangles).set({ learnerId: to }).where(eq(untangles.learnerId, from));
     // Guests can't practise (no guest mode for practice), but a session moves like an Untangle if one exists.
@@ -47,6 +49,8 @@ async function reparentLearnerMap(tx: MapDb, from: string, to: string) {
     join broadly.learner_facts a on a.learner_id = ${to} and a.key = g.key where g.learner_id = ${from})`;
   const concept = (col: string) => sql.raw(`coalesce((select m.aid from cm m where m.gid = ${col}), ${col})`);
   const fact = (col: string) => sql.raw(`coalesce((select m.aid from fm m where m.gid = ${col}), ${col})`);
+  /** An id in a row whose `kind` says whether it names a concept or a Fact. */
+  const either = (row: string, col: string) => sql`case ${sql.raw(`${row}.kind`)} when 'fact' then ${fact(`${row}.${col}`)} else ${concept(`${row}.${col}`)} end`;
   const run = (q: ReturnType<typeof sql>) => tx.execute(sql`with cm as ${concepts}, fm as ${facts} ${q}`);
 
   // Links from the guest's outcomes (already the account's) follow the concept.
@@ -72,15 +76,13 @@ async function reparentLearnerMap(tx: MapDb, from: string, to: string) {
       premise_fact_ids = coalesce((select jsonb_agg(coalesce((select m.aid from fm m where m.gid = p.id), p.id) order by p.n)
         from jsonb_array_elements_text(c.premise_fact_ids) with ordinality as p(id, n)), '[]'::jsonb)
     where c.learner_id = ${from}`);
-  await run(sql`update broadly.map_aliases a set learner_id = ${to},
-      alias_id = case a.kind when 'fact' then ${fact("a.alias_id")} else ${concept("a.alias_id")} end,
-      canonical_id = case a.kind when 'fact' then ${fact("a.canonical_id")} else ${concept("a.canonical_id")} end
+  await run(sql`update broadly.map_aliases a set learner_id = ${to}, alias_id = ${either("a", "alias_id")}, canonical_id = ${either("a", "canonical_id")}
     where a.learner_id = ${from} and not exists (select 1 from broadly.map_aliases x where x.learner_id = ${to} and x.kind = a.kind
-      and x.alias_id = case a.kind when 'fact' then ${fact("a.alias_id")} else ${concept("a.alias_id")} end)`);
-  await run(sql`update broadly.map_identity_verdicts v set learner_id = ${to},
-      a_id = case v.kind when 'fact' then ${fact("v.a_id")} else ${concept("v.a_id")} end,
-      b_id = case v.kind when 'fact' then ${fact("v.b_id")} else ${concept("v.b_id")} end
-    where v.learner_id = ${from}`);
+      and x.alias_id = ${either("a", "alias_id")})`);
+  // A pair the account already gave a verdict on keeps the account's; the guest's copy goes with the guest.
+  await run(sql`update broadly.map_identity_verdicts v set learner_id = ${to}, a_id = ${either("v", "a_id")}, b_id = ${either("v", "b_id")}
+    where v.learner_id = ${from} and not exists (select 1 from broadly.map_identity_verdicts x where x.learner_id = ${to} and x.kind = v.kind
+      and x.a_id = ${either("v", "a_id")} and x.b_id = ${either("v", "b_id")})`);
 
   // Last, the guest's own concepts and Facts; duplicates stay behind and go with the guest.
   await run(sql`update broadly.learner_facts f set learner_id = ${to} where f.learner_id = ${from} and f.id not in (select gid from fm)`);

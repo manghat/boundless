@@ -448,7 +448,7 @@ You keep one learner's map of ideas tidy. Each pair below is two ideas on that m
 - "same": one idea, worded differently or under another name (e.g. "sigmoid" and "logistic function").
 - "different": two ideas, even if closely related: one needed before the other, siblings under one parent, or one is part of the other.
 - "unsure": you can't tell from what's written.
-- sameGrain is false when one idea is narrower or broader than the other (e.g. "gradient descent" and "stochastic gradient descent"). A narrower or broader idea is never the same idea.
+- grain is "same" when the two ideas sit at the same grain; "a-narrower" when A is narrower than B (e.g. A "stochastic gradient descent", B "gradient descent"), "b-narrower" when B is narrower than A. A narrower or broader idea is never the same idea; it is linked as part of the broader one.
 
 A wrong "same" silently merges two ideas the learner holds separately and is costly; a missed one is cheap. Say "same" only when you are confident, and "unsure" over a guess.
 

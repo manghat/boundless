@@ -70,18 +70,19 @@ import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
 import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
 import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
 import { loadMapView, storeMapView } from "./map-view-store";
-import type { MapView } from "./schemas";
+import type { MapView, OutcomePracticeWayIn } from "./schemas";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
+import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
 import { offerAtClose, startUntangle, untangleContext, type DraftField, type UntangleContext, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
-import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 import { closeIfIdle, heldCold, pickFacts, startPractice, type PracticeEntry, type PracticeFact, type PracticeState, type PracticeStore } from "./practice";
 import type { RouteStop } from "./schemas";
-import { loadBarEvidence, loadPracticeCandidates, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";
+import { loadBarEvidence, loadPracticeCandidates, readPracticeRow, savePracticeState, storeConversationEvidence, storePracticeWrites } from "./practice-store";
 import { closeOffer, conversationEvidence, type CloseConcept, type CloseOffer } from "./demonstrated";
 import { practiceEligible, practiceModes, worthRevisiting, type PracticeFactRecord, type RevisitGroup } from "./learner-map-read";
 import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
@@ -837,7 +838,7 @@ const KNOWN_CONCEPTS = 40;
 export async function getUntangle(learnerId: string, untangleId: string): Promise<UntangleRow> {
   const row = await db.query.untangles.findFirst({ where: and(eq(untangles.id, untangleId), eq(untangles.learnerId, learnerId)) });
   if (!row) throw new LearningError("That Untangle isn't here anymore.", 404);
-  return row;
+  return readUntangleRow(row);
 }
 
 /** The outcome's Untangle, if it has one (one per outcome). */
@@ -846,7 +847,7 @@ export async function getOutcomeUntangle(learnerId: string, outcomeId: string): 
     where: and(eq(untangles.outcomeId, outcomeId), eq(untangles.learnerId, learnerId)),
     orderBy: desc(untangles.createdAt),
   });
-  return row ?? null;
+  return row ? readUntangleRow(row) : null;
 }
 
 /** What an Untangle (or Straight to practice's planning) starts from: the outcome, what the learner holds, and concepts the Route may reuse. */
@@ -869,7 +870,8 @@ async function latestStraightPractice(learnerId: string, outcomeId: string): Pro
     where: and(eq(practiceSessions.outcomeId, outcomeId), eq(practiceSessions.learnerId, learnerId), sql`${practiceSessions.state}->'entry'->>'kind' = 'straight'`),
     orderBy: desc(practiceSessions.createdAt),
   });
-  return row?.state.plan?.length ? row.state : null;
+  const state = row ? readPracticeRow(row).state : null;
+  return state?.plan?.length ? state : null;
 }
 
 /**
@@ -904,7 +906,7 @@ export async function keepUntangleDraft(learnerId: string, untangleId: string, d
 /** Open Untangles by outcome, for the Desk's Continue tiles. */
 export async function listOpenUntangles(learnerId: string): Promise<UntangleState[]> {
   const rows = await db.query.untangles.findMany({ where: and(eq(untangles.learnerId, learnerId), ne(untangles.status, "closed")), columns: { state: true } });
-  return rows.map((r) => r.state);
+  return rows.map((r) => readUntangleRow(r).state);
 }
 
 /**
@@ -945,7 +947,8 @@ export async function listPracticeChoices(learnerId: string, outcomeId: string):
 }
 
 /** An open session idle about two hours is closed quietly on its next read; every answer already wrote its evidence. */
-async function closedIfIdle(learnerId: string, row: PracticeRow): Promise<PracticeRow> {
+async function closedIfIdle(learnerId: string, stored: PracticeRow): Promise<PracticeRow> {
+  const row = readPracticeRow(stored);
   const next = closeIfIdle(row.state, row.lastActivityAt, new Date());
   if (next === row.state) return row;
   const [saved] = await db
@@ -953,7 +956,10 @@ async function closedIfIdle(learnerId: string, row: PracticeRow): Promise<Practi
     .set({ state: next, status: next.status, rev: sql`${practiceSessions.rev} + 1`, updatedAt: new Date() })
     .where(and(eq(practiceSessions.id, row.id), eq(practiceSessions.learnerId, learnerId), eq(practiceSessions.rev, row.rev)))
     .returning();
-  if (!saved) return (await db.query.practiceSessions.findFirst({ where: eq(practiceSessions.id, row.id) })) ?? row;
+  if (!saved) {
+    const moved = await db.query.practiceSessions.findFirst({ where: eq(practiceSessions.id, row.id) });
+    return moved ? readPracticeRow(moved) : row;
+  }
   await recordEvent(learnerId, "PracticeClosedIdle", { practiceId: row.id }, row.outcomeId ?? undefined);
   return saved;
 }
@@ -1032,15 +1038,10 @@ async function insertPractice(learnerId: string, state: PracticeState, payload: 
 
 /** The ways into practice on one outcome. A Desk session and Straight to practice have their own. */
 export type OutcomePracticeFrom =
-  | { kind: "workspace" }
-  /** Concepts tapped on the map. */
-  | { kind: "map" }
+  /** `map`: concepts tapped on the map; `taught`: the Facts an Untangle taught; `due`: the outcome's due Facts. */
+  | { kind: Exclude<OutcomePracticeWayIn, "video" | "straight"> }
   /** Right after watching: the Facts met in this video. */
-  | { kind: "video"; resourceId: string }
-  /** Right after teaching on a goal-first outcome: the Facts the Untangle taught. */
-  | { kind: "taught" }
-  /** "Worth revisiting" on one outcome: its due Facts. */
-  | { kind: "due" };
+  | { kind: "video"; resourceId: string };
 
 /**
  * A fresh Practice Session on the concepts the learner chose (all the
@@ -1109,12 +1110,14 @@ export async function createDeskPractice(learnerId: string): Promise<PracticeRow
  * Straight to practice: plan the outcome first (the Untangle's Route
  * planner, through `plan`), keep the planned stops and Facts on the map as met
  * by being planned, then start a cold-start session on them. Its answers set
- * where an Untangle would begin. Admission is the caller's; `id` is the
- * session's, chosen first so the planning call is metered against it.
+ * where an Untangle would begin. Admission is the caller's. The session's id
+ * is chosen first so the planning call is metered against it.
  */
-export async function createStraightPractice(learnerId: string, outcomeId: string, id: string, plan: (ctx: UntangleContext) => Promise<RouteStop[]>): Promise<PracticeRow> {
+export async function createStraightPractice(learnerId: string, outcomeId: string): Promise<PracticeRow> {
+  const id = newId("prc");
+  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: id }));
   const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
-  const stops = await plan(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, held, known })));
+  const stops = await planner.planRoute(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, held, known })));
   if (!stops.length) throw new LearningError("Broadly couldn't plan this one just now. Try again in a moment.", 502);
   await writeToLearnerMap(db, learnerId, { kind: "straight-to-practice", outcomeId, practiceId: id, stops });
   const planned = await getOutcome(learnerId, outcomeId);

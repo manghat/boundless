@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { postForId } from "@/lib/post-for-id";
 
 export type PracticeChoice = { key: string; label: string; facts: number };
 
@@ -34,18 +35,13 @@ export function PracticeCard({ outcomeId, choices, openHref }: { outcomeId: stri
     if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/outcomes/${outcomeId}/practice`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(picked.length ? { conceptKeys: picked, from: "map" } : {}),
-    }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
-    if (!res?.ok || !body?.id) {
+    const out = await postForId(`/api/outcomes/${outcomeId}/practice`, picked.length ? { conceptKeys: picked, from: "map" } : {});
+    if ("error" in out) {
       setBusy(false);
-      setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+      setError(out.error);
       return;
     }
-    router.push(`/o/${outcomeId}/practice/${body.id}`);
+    router.push(`/o/${outcomeId}/practice/${out.id}`);
   };
 
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));

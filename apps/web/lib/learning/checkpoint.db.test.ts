@@ -28,7 +28,7 @@ function fakeOps(vectors: Record<string, number[]>, calls: string[] = []): Check
   return {
     embeddingModel: "mock-embedding",
     embed: async (ideas) => ({ embeddings: ideas.map((i) => vectors[i.label] ?? [0, 0, 1]), model: "mock-embedding", call }),
-    judge: async (pairs) => ({ verdicts: pairs.map((p) => ({ aId: p.a.id, bId: p.b.id, by: "model" as const, verdict: "same" as const, sameGrain: true })), call }),
+    judge: async (pairs) => ({ verdicts: pairs.map((p) => ({ aId: p.a.id, bId: p.b.id, by: "model" as const, verdict: "same" as const, grain: "same" })), call }),
     record: async (_learnerId, kind) => {
       calls.push(kind);
     },

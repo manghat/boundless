@@ -210,7 +210,7 @@ function ModeRail({ modes, current }: { modes: PracticeMode[]; current: Practice
   return (
     <ol aria-label="Modes" className="flex items-center gap-1.5 text-small">
       {MODES.map((m, i) => {
-        const count = modes.filter((x) => x === m).length;
+        const inSession = modes.includes(m);
         return (
           <li key={m} className="flex items-center gap-1.5">
             {i > 0 && <span aria-hidden className="h-px w-4 bg-rule" />}
@@ -218,11 +218,10 @@ function ModeRail({ modes, current }: { modes: PracticeMode[]; current: Practice
               aria-current={m === current ? "step" : undefined}
               className={cn(
                 "rounded-full border px-2.5 py-0.5 transition-colors",
-                m === current ? "border-ink bg-paper-sunk text-ink" : count ? "border-rule text-ink-soft" : "border-rule-soft text-ink-faint",
+                m === current ? "border-ink bg-paper-sunk text-ink" : inSession ? "border-rule text-ink-soft" : "border-rule-soft text-ink-faint",
               )}
             >
               {MODE_LABEL[m]}
-              {count > 0 && <span className="ml-1 text-caption text-ink-faint">{count}</span>}
             </span>
           </li>
         );
