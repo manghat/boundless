@@ -17,8 +17,9 @@ const present = <T>(value: T | null | undefined): value is T => value != null;
 /**
  * Keep an assessment honest against the learner's map:
  * - evidence and proposals about unknown nodes are dropped
- * - a node is only proposed as 'demonstrated' when the evidence was solid or strong
- *   (otherwise it is gently proposed as 'engaged')
+ * - a conversation never proposes 'demonstrated': it is evidence, not a shortcut
+ *   (Demonstrated is offered only by the bar, at a Practice Session's close), so
+ *   such a proposal is gently made 'engaged' instead
  * - one proposal per node, and nothing proposes moving a node back to 'not-yet'
  *
  * Tolerates partial (in-flight) assessments, so the same function can be applied
@@ -37,11 +38,6 @@ export function normalizeAssessment<T extends PartialAssessment>(input: T, known
   }
 
   if (input.proposedUpdates) {
-    const solid = new Set(
-      (demonstrated ?? [])
-        .filter((d) => d.nodeId && (d.strength === "solid" || d.strength === "strong"))
-        .map((d) => d.nodeId as string),
-    );
     const seen = new Set<string>();
     const proposals: NonNullable<PartialAssessment["proposedUpdates"]> = [];
     for (const update of input.proposedUpdates.filter(present)) {
@@ -51,7 +47,7 @@ export function normalizeAssessment<T extends PartialAssessment>(input: T, known
       }
       if (!known.has(update.nodeId) || seen.has(update.nodeId) || update.to === "not-yet") continue;
       seen.add(update.nodeId);
-      proposals.push(update.to === "demonstrated" && !solid.has(update.nodeId) ? { ...update, to: "engaged" } : update);
+      proposals.push(update.to === "demonstrated" ? { ...update, to: "engaged" } : update);
     }
     out.proposedUpdates = proposals;
   }
