@@ -37,6 +37,11 @@ describe("Which Facts a Practice Session may set", () => {
     expect(practiceEligible(region, [], [migrated], [])).toEqual([]);
   });
 
+  it("a migrated statement carrying a converted Follow-up's due date counts as met", () => {
+    const migrated: PracticeFactRecord = { id: "m1", conceptId: "con_softmax", statement: "s", source: { kind: "migration", outcomeId: "out_1", nodeId: "softmax" }, createdAt: "2026-10-01T00:00:00Z" };
+    expect(practiceEligible(region, [], [migrated], [], {}, { m1: "2026-10-01T00:00:00.000Z" }).map((f) => [f.id, f.metAt])).toEqual([["m1", "2026-10-01T00:00:00.000Z"]]);
+  });
+
   it("dates a Fact from when it was met: taught, or first watched", () => {
     const out = practiceEligible(region, [], [taught("t1", "con_softmax"), fromVideo("v1", "con_qk", 2)], [
       { resourceId: "res_1", segmentIndex: 2, watchedAt: "2026-10-26T09:00:00Z" },

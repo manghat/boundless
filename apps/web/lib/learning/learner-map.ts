@@ -60,8 +60,17 @@ export type FactSource =
   /** A Fact taught by an Untangle step. */
   | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string };
 
-/** Where a stored map record came from, at the finest grain known. A migrated due date names its Follow-up round. */
-export type MapRecordSource = ConceptSource | FactSource | { kind: "migration"; followUpId: string };
+/**
+ * Where a stored map record came from, at the finest grain known. A due date
+ * names what last set it: a migrated Follow-up round, the practice session
+ * whose answer moved it, or the read that newly Demonstrated its concept.
+ */
+export type MapRecordSource =
+  | ConceptSource
+  | FactSource
+  | { kind: "migration"; followUpId: string }
+  | { kind: "practice"; sessionId: string }
+  | { kind: "demonstrated"; evidenceId: string };
 
 export type MapConcept = {
   id: string;

@@ -10,6 +10,8 @@ import { writeSameIdeaVerdicts, type IdentityState, type IdentityWrite, type Sam
 import type { ConceptAlias } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
 import { stackPairs } from "./same-idea";
+import { sharedFixSuggestions, withSharedFixes } from "./shared-fixes";
+import { loadSharedFixesFor } from "./shared-fixes-store";
 
 const pairKey = (a: string, b: string) => (a < b ? `${a} ${b}` : `${b} ${a}`);
 
@@ -36,8 +38,10 @@ export async function loadIdentityState(db: MapDb, learnerId: string): Promise<I
 
 /** The aliases to resolve on read, and the possible matches still waiting as Stacks. */
 export async function loadSameIdea(db: MapDb, learnerId: string) {
-  const state = await loadIdentityState(db, learnerId);
-  return { aliases: state.aliases, stacks: stackPairs(state).map(({ aId, bId }) => ({ aId, bId })) };
+  const [state, shared] = await Promise.all([loadIdentityState(db, learnerId), loadSharedFixesFor(db, learnerId)]);
+  const suggestions = sharedFixSuggestions({ ...shared, judgements: state.judgements });
+  // Other learners' agreement is only ever offered: as a Stack, or marked on a merge the learner may undo.
+  return withSharedFixes({ aliases: state.aliases, stacks: stackPairs(state).map(({ aId, bId }) => ({ aId, bId })) }, suggestions);
 }
 
 export type LearnerSameIdea = { aId: string; bId: string; verdict: SameIdeaVerdict };
