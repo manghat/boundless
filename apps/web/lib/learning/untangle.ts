@@ -246,10 +246,10 @@ export function currentRoute(state: UntangleState): RouteStop[] {
 }
 
 export function phaseOf(step: UntangleStep): StepPhase {
+  // Set aside: the learner asked for another way in, said they're lost, or moved on (at the hunch, the check or a contrast question).
+  if (step.asked || step.lost || step.movedOn) return "done";
   if (step.hunch.answer === null) return "hunch";
   if (!step.teaching) return "teach";
-  // Set aside before its check: the learner asked for another way in, or moved on.
-  if (!step.check && (step.asked || step.lost || step.movedOn)) return "done";
   if (!step.check) return "check";
   if (!step.judgement) return "judging";
   if (step.contrast && step.contrast.answer === null) return "contrast";
@@ -292,7 +292,7 @@ export function anotherGo(state: UntangleState, i: number): boolean {
 }
 
 /** What the learner asked for instead of answering, on a step they set aside. */
-const askedOn = (s: UntangleStep): LearnerAsk | null => s.asked ?? (s.lost && !s.check ? "lost" : null);
+const askedOn = (s: UntangleStep): LearnerAsk | null => s.asked ?? (s.lost ? "lost" : null);
 
 /** The detour has been left behind: the Fact it stepped down from has a step since it began. */
 const resumed = (state: UntangleState, d: UntangleDetour) => state.steps.slice(d.at).some((s) => s.stopKey === d.stopKey && s.factSlug === d.factSlug);
@@ -630,6 +630,8 @@ export function disputable(state: UntangleState): number | null {
 /** The learner set the live check aside: another way in (a re-teach follows), or Move on anyway. */
 function controlled(state: UntangleState, control: LearnerControl): { state: UntangleState; stores: UntangleStore[] } {
   const step = state.steps.at(-1)!;
+  // During a contrast question the check is already judged: it is written, with its wrong idea still open, and the step set aside.
+  if (phaseOf(step) === "contrast") return finishStep(withCurrent(state, control === "move-on" ? { movedOn: true } : { lost: true }), step.judgement!.misconception);
   if (control !== "move-on") return openNext(withCurrent(state, control === "lost" ? { lost: true } : { asked: control }));
   const moved = withCurrent(state, { movedOn: true });
   return withStores(openNext(moved), movedOnStores(moved, step));
@@ -713,9 +715,13 @@ export function reduce(state: UntangleState, event: UntangleEvent): { state: Unt
     case "judged":
       if (step?.phase !== "judging") return unchanged(state);
       return judgedStep(state, event.judgement);
-    case "control":
-      if (state.status !== "lesson" || step?.phase !== "check") return unchanged(state);
-      return controlled(state, event.control);
+    case "control": {
+      if (state.status !== "lesson" || !step) return unchanged(state);
+      // Another way in only on a live check; Move on anyway and I'm lost wherever the step waits on the learner (or on a stalled teaching).
+      const anywhere = event.control === "move-on" || event.control === "lost";
+      const open = step.phase === "check" || (anywhere && (step.phase === "hunch" || step.phase === "teach" || step.phase === "contrast"));
+      return open ? controlled(state, event.control) : unchanged(state);
+    }
     case "contrast-answer":
       if (step?.phase !== "contrast" || !event.text.trim()) return unchanged(state);
       return unchanged(withCurrent(state, { contrast: { ...step.contrast!, answer: event.text.trim() } }));

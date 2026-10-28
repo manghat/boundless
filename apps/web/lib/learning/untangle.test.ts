@@ -662,10 +662,40 @@ describe("Never moving on until a Fact lands", () => {
     expect(untangleFactModels(state).get("softmax-positive")?.grasp).toBe("shaky");
   });
 
-  it("takes the learner's controls only on a live check", async () => {
+  it("takes another way in only on a live check, but Move on anyway and I'm lost at the hunch too", async () => {
     scripted();
     const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
-    expect(reduce(state, { type: "control", control: "move-on" }).state).toBe(state);
+    expect(reduce(state, { type: "control", control: "differently" }).state).toBe(state);
+    expect(reduce(state, { type: "control", control: "example" }).state).toBe(state);
+    const moved = reduce(state, { type: "control", control: "move-on" });
+    expect(moved.state.steps[0]).toMatchObject({ factSlug: "softmax-positive", movedOn: true });
+    expect(currentStep(moved.state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    expect(moved.stores).toContainEqual({ kind: "write-evidence", evidence: expect.objectContaining({ factSlug: "softmax-positive", movedOn: true }) });
+    const lost = reduce(state, { type: "control", control: "lost" });
+    expect(lost.state.steps[0]).toMatchObject({ lost: true });
+    expect(lost.state.detours).toEqual([expect.objectContaining({ factSlug: "softmax-positive", status: "planning" })]);
+  });
+
+  it("takes Move on anyway during a contrast question: the check is written with its wrong idea still open", async () => {
+    scripted([{ ...judged("partly", "softmax picks a winner"), contrast: "What if every score is the same?" }]);
+    const asked = await drive(fresh(), [...toCheck, answer()]);
+    expect(currentStep(asked.state)?.phase).toBe("contrast");
+    const { state, stores } = reduce(asked.state, { type: "control", control: "move-on" });
+    expect(state.steps[0]).toMatchObject({ movedOn: true });
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
+    expect(stores).toEqual([
+      { kind: "keep-fact", stopKey: "softmax", fact: STOPS[0]!.facts[0] },
+      { kind: "write-evidence", evidence: expect.objectContaining({ factSlug: "softmax-positive", verdict: "partly", misconception: "softmax picks a winner" }) },
+    ]);
+  });
+
+  it("takes I'm lost during a contrast question: the check is written, and it steps down", async () => {
+    scripted([{ ...judged("partly", "softmax picks a winner"), contrast: "What if every score is the same?" }]);
+    const asked = await drive(fresh(), [...toCheck, answer()]);
+    const { state, stores } = reduce(asked.state, { type: "control", control: "lost" });
+    expect(state.steps[0]).toMatchObject({ lost: true });
+    expect(stores).toContainEqual({ kind: "write-evidence", evidence: expect.objectContaining({ verdict: "partly", misconception: "softmax picks a winner" }) });
+    expect(state.detours).toEqual([expect.objectContaining({ factSlug: "softmax-positive", status: "planning" })]);
   });
 
   it("closes when the learner already holds every stop on the Route, with nothing left to teach", async () => {
