@@ -675,6 +675,8 @@ export const untangleStep = z.object({
   lost: z.boolean().optional(),
   /** The learner chose Move on anyway: the Fact stays shaky. */
   movedOn: z.boolean().optional(),
+  /** Instead of answering, the learner asked for Explain it differently or Show me an example: a re-teach follows. */
+  asked: z.enum(["differently", "example"]).optional(),
 });
 
 export const untangleGap = z.object({
@@ -730,6 +732,10 @@ export const factEvidence = z.object({
   misconception: z.string().nullable(),
   /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar. */
   diagnostic: z.boolean().optional(),
+  /** The angle the Untangle taught the Fact from before this check. */
+  angle: teachingAngle.optional(),
+  /** The learner chose Move on anyway before the Fact landed: written as "edge", read as shaky, never as a check. */
+  movedOn: z.boolean().optional(),
 });
 
 // ---------------------------------------------------------------------------

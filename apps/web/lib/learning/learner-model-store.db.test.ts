@@ -10,7 +10,7 @@ import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import { loadFactModels } from "./learner-model-store";
-import type { Verdict } from "./schemas";
+import type { TeachingAngle, Verdict } from "./schemas";
 
 const url = process.env.DEV_DATABASE_URL;
 const safe = Boolean(url) && url !== process.env.DATABASE_URL;
@@ -53,7 +53,7 @@ async function fact(tx: MapDb, learnerId: string, conceptId: string, key: string
 }
 
 let clock = Date.parse("2026-10-01T00:00:00Z");
-async function evidence(tx: MapDb, learnerId: string, factId: string, verdict: Verdict, extra: { misconception?: string; diagnostic?: boolean } = {}) {
+async function evidence(tx: MapDb, learnerId: string, factId: string, verdict: Verdict, extra: { misconception?: string; diagnostic?: boolean; angle?: TeachingAngle; movedOn?: boolean } = {}) {
   clock += 60_000;
   await tx.insert(schema.factEvidence).values({
     id: newId("fev"),
@@ -67,6 +67,8 @@ async function evidence(tx: MapDb, learnerId: string, factId: string, verdict: V
     cameToMindUnprompted: false,
     diagnostic: !!extra.diagnostic,
     misconception: extra.misconception ?? null,
+    angle: extra.angle ?? null,
+    movedOn: !!extra.movedOn,
     createdAt: new Date(clock),
   });
 }
@@ -93,6 +95,23 @@ describe.skipIf(!safe)("the learner model, loaded from the Learning Map", { time
       // On the map with nothing answered yet: met. An Edge Finding answer alone never lands it.
       expect(by.get(quiet!)?.grasp).toBe("met");
       expect(by.get(edgeOnly!)?.grasp).toBe("met");
+    });
+  });
+
+  it("carries the angles already tried, and Move on anyway as shaky, across sessions", async () => {
+    await rolledBack(async (tx) => {
+      const me = await learner(tx);
+      const slope = await concept(tx, me, "slope");
+      const [retaught, passed] = await Promise.all(["a", "b"].map((k) => fact(tx, me, slope, k)));
+      await evidence(tx, me, retaught!, "partly");
+      await evidence(tx, me, retaught!, "notquite", { angle: "worked-example" });
+      await evidence(tx, me, retaught!, "partly", { angle: "picture" });
+      await evidence(tx, me, passed!, "edge", { movedOn: true });
+
+      const by = new Map((await loadFactModels(tx, me, { factIds: [retaught!, passed!] })).map((m) => [m.factId, m]));
+      expect(by.get(retaught!)).toMatchObject({ grasp: "shaky", anglesTried: ["worked-example", "picture"], checks: 3 });
+      // Moving on is no check: shaky, with nothing answered.
+      expect(by.get(passed!)).toMatchObject({ grasp: "shaky", checks: 0 });
     });
   });
 

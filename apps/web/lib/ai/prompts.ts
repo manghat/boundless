@@ -8,7 +8,9 @@ import type {
   MapNode,
   OutcomePlan,
   ResourceUnderstanding,
+  TeachingAngle,
 } from "@/lib/learning/schemas";
+import type { LearnerAsk } from "@/lib/learning/teaching-policy";
 import type { UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 
@@ -471,7 +473,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.2.0";
+export const UNTANGLE_PROMPT_VERSION = "1.3.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -515,15 +517,39 @@ function untangleSession(ctx: UntangleContext) {
   return lines.join("\n");
 }
 
+/** How each teaching angle teaches, for a re-teach (the closed set in schemas.ts, reached for in the teaching policy's order). */
+const ANGLE_GUIDE: Record<TeachingAngle, string> = {
+  "worked-example": "a worked example with real numbers, carried through step by step",
+  picture: "a picture in words: something the learner can see in their mind's eye",
+  analogy: "an analogy from everyday life, saying plainly where it stops holding",
+  derivation: "a step-by-step derivation in small moves, none skipped",
+  "contrasting-case": "a contrasting case: a near miss where the Fact fails, set beside one where it holds",
+};
+
+const ASKED: Record<LearnerAsk, string> = {
+  differently: "asked for it explained differently",
+  example: "asked to be shown an example",
+  lost: "said they were lost",
+};
+
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
   if (!c) return "";
-  const lines = [
-    `Current stop: ${c.stop.label}: ${c.stop.definition}`,
-    `Fact to teach: ${c.fact.statement}`,
-    `Hunch asked: ${c.fact.hunch}`,
-    `Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`,
-  ];
+  const lines = [`Current stop: ${c.stop.label}: ${c.stop.definition}`, `Fact to teach: ${c.fact.statement}`];
+  if (!c.earlier.length) lines.push(`Hunch asked: ${c.fact.hunch}`, `Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`);
+  else {
+    lines.push("This is another go at this Fact. Earlier goes, oldest first:");
+    for (const e of c.earlier) {
+      if (e.asked) lines.push(`- Before answering, the learner ${ASKED[e.asked]}.${e.question ? ` (Check was: ${e.question})` : ""}`);
+      else
+        lines.push(
+          `- Check: ${e.question ?? "(none)"}\n  Their answer: ${e.answer ?? "(none)"}\n  Their thinking: ${e.thinking ?? "(none)"}\n  Verdict: ${e.verdict ?? "(none)"}${e.missing.length ? `\n  Missing: ${e.missing.join(" ")}` : ""}`,
+        );
+    }
+    if (c.wrongIdeas.length) lines.push(`Wrong ideas still open on this Fact: ${c.wrongIdeas.join("; ")}`);
+    if (c.lost) lines.push("The learner said they were lost.");
+  }
+  if (c.angle) lines.push(`Teach it this time through ${ANGLE_GUIDE[c.angle]}.`);
   if (c.teaching) lines.push(`You taught: ${c.teaching.fact} ${c.teaching.because}`, `Check: ${c.teaching.check.question}`);
   if (c.check) lines.push(`Their answer: ${c.check.answer}`, `Their thinking out loud: ${c.check.thinking || "(none)"}`, `Their gut check: ${c.check.gut ?? "(not given)"}`);
   return lines.join("\n");
@@ -546,9 +572,12 @@ ${untangleSession(ctx)}`;
 }
 
 export function untangleTeachPrompt(ctx: UntangleContext) {
+  const task = ctx.current?.earlier.length
+    ? "Teach the current Fact again: it hasn't landed yet. Start from what the learner actually said and what was missing, and meet that, never repeating an earlier teaching. Use the angle given. In `resolution`, one or two sentences picking up from their own words, never judging them. End with one check question different from every earlier one."
+    : "Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check question.";
   return `${UNTANGLE_GUIDANCE}
 
-Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check question.
+${task}
 
 ${untangleSession(ctx)}
 

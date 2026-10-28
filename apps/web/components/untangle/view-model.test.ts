@@ -10,6 +10,15 @@ describe("what an Untangle waits on", () => {
     expect(untangleWait({ type: "answer", answer: "a", thinking: "", gut: null }, lesson())).toBe("judging");
     expect(untangleWait({ type: "dispute" }, lesson())).toBe("reread");
     expect(untangleWait({ type: "edge-skip" }, context())).toBe("route");
+    expect(untangleWait({ type: "control", control: "differently" }, lesson())).toBe("reteach");
+    expect(untangleWait({ type: "control", control: "example" }, lesson())).toBe("reteach");
+    expect(untangleWait({ type: "control", control: "lost" }, lesson())).toBe("reteach");
+  });
+
+  it("on Carry on with a re-teach waiting, says it's finding another way in", () => {
+    const state = lesson();
+    state.steps.push({ ...state.steps[0]!, hunch: { prompt: "?", answer: "" }, judgement: null, angle: "picture" });
+    expect(untangleWait({ type: "resume" }, state)).toBe("reteach");
   });
 
   it("on Carry on, picks up where the state is waiting", () => {
@@ -74,10 +83,26 @@ describe("the context screen's map", () => {
 describe("the Route rail", () => {
   it("works out the current stop from the latest step, keeps Facts kept under their stop, and marks stops off the route", () => {
     expect(routeRail(lesson())).toEqual([
-      { key: "dot-product", label: "dot-product", why: "why dot-product", status: "taught", factsKept: ["dot-product-1 statement."] },
-      { key: "softmax", label: "softmax", why: "why softmax", status: "here", factsKept: [] },
-      { key: "queries-keys", label: "queries-keys", why: "why queries-keys", status: "off", factsKept: [] },
+      { key: "dot-product", label: "dot-product", why: "why dot-product", status: "taught", factsKept: ["dot-product-1 statement."], again: false },
+      { key: "softmax", label: "softmax", why: "why softmax", status: "here", factsKept: [], again: false },
+      { key: "queries-keys", label: "queries-keys", why: "why queries-keys", status: "off", factsKept: [], again: false },
     ]);
+  });
+
+  it("shows another go on the current stop, with no count, and each Fact kept once", () => {
+    const state = lesson();
+    const miss = { ...judged, verdict: "partly" as const };
+    const teaching = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [] } };
+    const check = { answer: "a", thinking: "", gut: null, dontKnow: false };
+    state.steps = [
+      { ...state.steps[0]!, teaching, check, judgement: miss },
+      { ...state.steps[0]!, teaching, judgement: null, angle: "worked-example" },
+    ];
+    const rail = routeRail(state);
+    expect(rail[0]).toMatchObject({ status: "here", again: true, factsKept: ["dot-product-1 statement."] });
+    expect(rail[1]).toMatchObject({ again: false });
+    state.steps[1] = { ...state.steps[1]!, check, judgement: judged };
+    expect(routeRail(state)[0]).toMatchObject({ status: "taught", again: false, factsKept: ["dot-product-1 statement."] });
   });
 
   it("says a stop is already held when the learner demonstrated it", () => {

@@ -16,6 +16,7 @@ const svc = vi.hoisted(() => ({
   saveUntangle: vi.fn(async () => {}),
   sessionMayContinue: vi.fn(async () => true),
   recordAiCall: vi.fn(async () => {}),
+  openRepairBeliefs: vi.fn(async () => [] as string[]),
 }));
 
 vi.mock("@/lib/learning/service", () => {
