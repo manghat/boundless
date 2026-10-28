@@ -54,7 +54,7 @@ export type PlayedSession = {
   /** "stuck": the engine waits on nothing the harness can answer (a model step that made no progress). */
   endedBy: "closed" | "turn-cap" | "stuck";
   learnerTurns: number;
-  /** Tutor model calls, by kind. */
+  /** Tutor steps, by kind: a step may make more than one model call (planRoute and planFoundation are fact-checked, teachStep too). The report counts model calls from the metered records. */
   tutorCalls: Partial<Record<keyof UntangleTutor, number>>;
   /** Distinct Facts a check was judged on, and those whose first check wasn't "it". */
   facts: { taught: number; struggled: number };

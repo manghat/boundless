@@ -589,6 +589,67 @@ describe("Fact-checking the Route at planning", () => {
   });
 });
 
+describe("Fact-checking every teaching before it is shown (#204 gate: eˣ)", () => {
+  const toTeach = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "" }];
+  const wrongSum = {
+    resolution: "Close.",
+    fact: "Fact 1",
+    because: "Because.",
+    steps: [
+      { head: "Two routes", body: "Tripling 10 or halving 30 lands on the same value, 15." },
+      { head: "So", body: "The order doesn't matter." },
+    ],
+    check: { question: "Question 1?", vocab: [] },
+  };
+
+  it("corrects a worked example's own arithmetic before the step is shown, on the first teaching and on a re-teach", async () => {
+    const { calls } = structuredTutorWith({
+      teaching: () => wrongSum,
+      teachingcheck: () => ({
+        problems: ["Tripling 10 gives 30, not 15."],
+        resolution: null,
+        because: null,
+        steps: [
+          { head: "Two routes", body: "Halving 30 lands on 15, and so does tripling 5." },
+          { head: "So", body: "The order doesn't matter." },
+        ],
+      }),
+      judgement: () => judged("partly"),
+    });
+    let { state } = await drive(fresh(), toTeach);
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "teachingcheck"]);
+    expect(currentStep(state)?.teaching).toMatchObject({ resolution: "Close.", because: "Because.", steps: [{ body: "Halving 30 lands on 15, and so does tripling 5." }, { body: "The order doesn't matter." }] });
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("Tripling 10 or halving 30 lands on the same value, 15.");
+    ({ state } = await drive(state, [answer()]));
+    expect(calls.slice(-2).map((c) => c.name)).toEqual(["teaching", "teachingcheck"]);
+    expect(currentStep(state)?.teaching?.steps[0]!.body).toBe("Halving 30 lands on 15, and so does tripling 5.");
+  });
+
+  it("leaves a correct teaching as taught", async () => {
+    structuredTutorWith({ teaching: () => wrongSum, teachingcheck: () => ({ problems: [], resolution: "Rephrased.", because: null, steps: null }) });
+    const { state } = await drive(fresh(), toTeach);
+    expect(currentStep(state)?.teaching).toEqual(wrongSum);
+  });
+
+  it("keeps the teaching when the check itself fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { calls } = structuredTutorWith({ teaching: () => wrongSum, teachingcheck: () => "not a check" });
+    const { state } = await drive(fresh(), toTeach);
+    expect(currentStep(state)?.teaching).toEqual(wrongSum);
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "teachingcheck"]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("meters the check like every other call", async () => {
+    structuredTutorWith({ teaching: () => wrongSum, teachingcheck: () => ({ problems: [], resolution: null, because: null, steps: null }) });
+    const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
+    const recorded: unknown[] = [];
+    await untangleTutor((c) => void recorded.push(c)).teachStep(untangleContext(state));
+    expect(recorded).toHaveLength(2);
+  });
+});
+
 describe("Never moving on until a Fact lands", () => {
   const toCheck = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "biggest wins" }];
 

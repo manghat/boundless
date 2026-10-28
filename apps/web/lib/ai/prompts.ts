@@ -10,6 +10,7 @@ import type {
   OutcomePlan,
   ResourceUnderstanding,
   RouteStop,
+  Teaching,
   TeachingAngle,
 } from "@/lib/learning/schemas";
 import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
@@ -479,7 +480,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.9.0";
+export const UNTANGLE_PROMPT_VERSION = "1.10.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -593,6 +594,21 @@ Then read every hunch as a learner who hasn't been taught yet. A hunch invites a
 
 Facts:
 ${facts.join("\n")}`;
+}
+
+/** A fact-check of one teaching before it is shown: its reasoning, its answer to the hunch, and every number in it. */
+export function untangleTeachingCheckPrompt(goal: string, t: Teaching) {
+  return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
+
+Check the resolution, the because and every step for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked.
+
+List each error in \`problems\`, one sentence each. Then give back only what needs fixing: the resolution or because corrected (else null), and when any step has an error, every step in order with the error corrected (else null). Correct the smallest thing that makes it true, and keep the tutor's words, numbers and example wherever they are right. Don't rephrase anything that is already correct. When everything is correct, \`problems\` is empty and the rest is null.
+
+Fact: ${t.fact}
+Resolution: ${t.resolution}
+Because: ${t.because}
+Steps:
+${t.steps.map((s, i) => `${i + 1}. ${s.head}: ${s.body}`).join("\n") || "(none)"}`;
 }
 
 export function untanglePlanPrompt(ctx: UntangleContext) {

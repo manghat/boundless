@@ -525,6 +525,19 @@ export const teaching = z.object({
 });
 export type Teaching = z.infer<typeof teaching>;
 
+/** One fact-check pass over a teaching before it is shown: only the parts with an error come back, corrected. */
+export const teachingCheck = z.object({
+  problems: z.array(z.string()).describe("Each factual or arithmetic error in the teaching, one sentence each. Empty when everything in it is correct."),
+  resolution: z.string().nullable().describe("The resolution with its error corrected, in the same words otherwise; null when it is correct."),
+  because: z.string().nullable().describe("The because with its error corrected, in the same words otherwise; null when it is correct."),
+  steps: z
+    .array(z.object({ head: z.string(), body: z.string() }))
+    .max(4)
+    .nullable()
+    .describe("Every step, in order, with each error corrected and the rest word for word, when any step has an error; null when all are correct."),
+});
+export type TeachingCheck = z.infer<typeof teachingCheck>;
+
 export const judgement = z.object({
   verdict: z.enum(["it", "partly", "notquite"]),
   held: z.array(z.string()).describe("What held in the answer, one sentence per part."),
