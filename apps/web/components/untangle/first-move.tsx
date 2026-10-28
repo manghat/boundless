@@ -6,13 +6,16 @@ import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { postForId } from "@/lib/post-for-id";
+import { keepMyMaps } from "@/lib/auth-client";
 import type { FirstMoveCard as Card, FirstMoveOption } from "./view-model";
 
 /**
  * The opening card on a goal-first outcome: one suggested First Move, the
- * others a tap away. Once an Untangle exists, one Continue.
+ * others a tap away. Once an Untangle exists, one Continue. Teaching and
+ * practice need an account, so a guest's move starts Google sign-in instead,
+ * coming back to this outcome.
  */
-export function FirstMoveCard({ outcomeId, card }: { outcomeId: string; card: Card }) {
+export function FirstMoveCard({ outcomeId, card, isGuest = false }: { outcomeId: string; card: Card; isGuest?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,10 +33,19 @@ export function FirstMoveCard({ outcomeId, card }: { outcomeId: string; card: Ca
 
   const start = async (option: FirstMoveOption) => {
     if (!option.ready || busy) return;
+    setError(null);
+    if (isGuest) {
+      setBusy(true);
+      const res = await keepMyMaps(`/o/${outcomeId}`).catch(() => null);
+      if (!res || res.error) {
+        setBusy(false);
+        setError(res?.error?.message ?? "Couldn't reach Google just now. Try again in a moment.");
+      }
+      return;
+    }
     const straight = option.move === "straight-to-practice";
     setBusy(true);
     setPlanning(straight);
-    setError(null);
     // Straight to practice plans the outcome first, then sets the first problem.
     const out = await postForId(
       straight ? `/api/outcomes/${outcomeId}/practice` : `/api/outcomes/${outcomeId}/untangles`,
@@ -61,10 +73,11 @@ export function FirstMoveCard({ outcomeId, card }: { outcomeId: string; card: Ca
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button size="lg" disabled={busy || !card.suggested.ready} onClick={() => start(card.suggested)}>
             {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-            {busy ? "Getting ready…" : card.suggested.ready ? "Let's go" : "Coming soon"}
+            {busy ? "Getting ready…" : !card.suggested.ready ? "Coming soon" : isGuest ? "Sign in with Google to start" : "Let's go"}
           </Button>
+          {isGuest && !error && <p className="text-small text-ink-soft">Teaching and practice need an account. Everything you've started comes with you.</p>}
           {error && (
-            <p role="alert" className="text-small text-ink-soft">
+            <p role="alert" className="text-small text-ink">
               {error}
             </p>
           )}

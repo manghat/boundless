@@ -104,7 +104,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
         </nav>
       }
     >
-      {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
+      {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} isGuest={learner.isGuest} />}
       {practice && <PracticeCard outcomeId={data.outcome.id} choices={practice.choices} openHref={practice.openHref} />}
       <Workspace data={data} followUp={followUp} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} />
     </AppShell>
