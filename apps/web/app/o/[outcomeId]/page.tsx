@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
+import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
 import { getFollowUp, getOutcomeUntangle, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
 import { FirstMoveCard } from "@/components/untangle/first-move";
 import { firstMoveCard } from "@/components/untangle/view-model";
@@ -59,6 +60,8 @@ export default async function OutcomePage({ params, searchParams }: Params) {
   const { learner, data, firstMove } = await load(outcomeId);
   if (!learner) return <GuestGate />;
   if (!data) notFound();
+  // Map housekeeping on the learner's visit, after the page is sent.
+  scheduleCheckpoint(learner.id);
   const followUp = await openingFollowUp(learner.id, outcomeId, (await searchParams).followUp);
 
   return (

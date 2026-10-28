@@ -15,7 +15,7 @@ import { CoachPanel } from "@/components/coach/coach-panel";
 import { coveringAttachment, gapKey, withFocusedWindowsFirst } from "@/lib/learning/focus";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
 import { offersFinder, repairQueueItems, teachingSegment, withRepairsFirst } from "@/lib/learning/repairs";
-import type { Challenge, ChallengeSource, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
+import type { Challenge, ChallengeSource, MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
 import { GapsSection, type PocketEntry, type PocketGap } from "./gaps-section";
 import { MapPanel } from "./map-panel";
@@ -182,22 +182,9 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const liveMap = useMemo(() => rawMap, [mapSig]);
 
-  const segmentSig = entries.map((e) => e.view.segments.map((s) => `${s.index}${s.fit}`).join(",")).join("|");
-  const coverageSig = attachments.map((a) => JSON.stringify(a.coverage)).join("|");
   const states = useMemo<Record<string, ProgressState>>(
-    () =>
-      deriveNodeStates({
-        nodes: liveMap.nodes,
-        progress: outcome.progress,
-        attachments: entries.map((e) => ({
-          // Only `segments` is read by the derivation, so a streaming plan is safe to pass.
-          plan: { segments: e.view.segments.map((s) => ({ index: s.index, fit: s.fit, guidance: s.guidance ?? "" })) } as unknown as OutcomePlan,
-          segments: e.attachment.resource.segments,
-          coverage: e.attachment.coverage,
-        })),
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [liveMap, outcome.progress, segmentSig, coverageSig],
+    () => deriveNodeStates({ nodes: liveMap.nodes, progress: outcome.progress }),
+    [liveMap, outcome.progress],
   );
 
   // Demonstrated nodes that held up in a Follow-up Challenge.
@@ -512,6 +499,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               heldUpIds,
               selectedId,
               onSelect: setSelectedId,
+              neighbours: data.neighbours,
             }}
             working={busy}
             stageLabel={stageLabel}

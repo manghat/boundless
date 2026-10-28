@@ -47,6 +47,7 @@ export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = [], repairF
       createdAt: e.createdAt.toISOString(),
     })),
     alsoIn: outcome.region.alsoIn,
+    neighbours: outcome.region.neighbours,
     finds,
     repairs: ws.repairs.map((r) => {
       const node = outcome.mapNodes.find((n) => n.id === r.nodeId) ?? null;

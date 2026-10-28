@@ -1,5 +1,5 @@
 {
-  "id": "949f6fc2-6792-4967-8304-dc30d98cafc7",
+  "id": "6d5be360-285f-441a-ac65-08c57ef10cee",
   "prevId": "545d6197-55f5-4ebb-bd15-8fb671b20398",
   "version": "7",
   "dialect": "postgresql",
@@ -959,179 +959,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "broadly.fact_evidence": {
-      "name": "fact_evidence",
-      "schema": "broadly",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "learner_id": {
-          "name": "learner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fact_id": {
-          "name": "fact_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "outcome_id": {
-          "name": "outcome_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gut": {
-          "name": "gut",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hint_rung": {
-          "name": "hint_rung",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "recent": {
-          "name": "recent",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "came_to_mind_unprompted": {
-          "name": "came_to_mind_unprompted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "misconception": {
-          "name": "misconception",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "fact_evidence_learner_fact": {
-          "name": "fact_evidence_learner_fact",
-          "columns": [
-            {
-              "expression": "learner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "fact_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fact_evidence_session": {
-          "name": "fact_evidence_session",
-          "columns": [
-            {
-              "expression": "session_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fact_evidence_learner_id_user_id_fk": {
-          "name": "fact_evidence_learner_id_user_id_fk",
-          "tableFrom": "fact_evidence",
-          "tableTo": "user",
-          "schemaTo": "broadly",
-          "columnsFrom": [
-            "learner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fact_evidence_fact_id_learner_facts_id_fk": {
-          "name": "fact_evidence_fact_id_learner_facts_id_fk",
-          "tableFrom": "fact_evidence",
-          "tableTo": "learner_facts",
-          "schemaTo": "broadly",
-          "columnsFrom": [
-            "fact_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fact_evidence_outcome_id_outcomes_id_fk": {
-          "name": "fact_evidence_outcome_id_outcomes_id_fk",
-          "tableFrom": "fact_evidence",
-          "tableTo": "outcomes",
-          "schemaTo": "broadly",
-          "columnsFrom": [
-            "outcome_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "broadly.follow_ups": {
       "name": "follow_ups",
       "schema": "broadly",
@@ -1524,6 +1351,24 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "embedding": {
+          "name": "embedding",
+          "type": "real[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "embedding_model": {
+          "name": "embedding_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "identity_checked_at": {
+          "name": "identity_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -2996,137 +2841,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "broadly.untangles": {
-      "name": "untangles",
-      "schema": "broadly",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "learner_id": {
-          "name": "learner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "outcome_id": {
-          "name": "outcome_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rev": {
-          "name": "rev",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_activity_at": {
-          "name": "last_activity_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "untangles_learner": {
-          "name": "untangles_learner",
-          "columns": [
-            {
-              "expression": "learner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "untangles_outcome": {
-          "name": "untangles_outcome",
-          "columns": [
-            {
-              "expression": "outcome_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "untangles_learner_id_user_id_fk": {
-          "name": "untangles_learner_id_user_id_fk",
-          "tableFrom": "untangles",
-          "tableTo": "user",
-          "schemaTo": "broadly",
-          "columnsFrom": [
-            "learner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "untangles_outcome_id_outcomes_id_fk": {
-          "name": "untangles_outcome_id_outcomes_id_fk",
-          "tableFrom": "untangles",
-          "tableTo": "outcomes",
-          "schemaTo": "broadly",
-          "columnsFrom": [
-            "outcome_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCoverage, coveredFraction, mergeMaps } from "./map";
+import { addCoverage, coveredFraction, deriveNodeStates, mergeMaps } from "./map";
 import { parseYouTubeId } from "./youtube";
 import type { MapNode } from "./schemas";
 
@@ -53,4 +53,17 @@ describe("parseYouTubeId", () => {
     ["aircAruvnKk", "aircAruvnKk"],
     ["https://example.com/watch?v=aircAruvnKk", null],
   ])("%s", (input, id) => expect(parseYouTubeId(input)).toBe(id));
+});
+
+describe("deriveNodeStates", () => {
+  const nodes = [node("seen", { coverage: "covered" }), node("unseen"), node("held", { coverage: "partial" })];
+
+  it("puts a node a resource covers in view, and nothing further, however much was watched", () => {
+    expect(deriveNodeStates({ nodes, progress: {} })).toEqual({ seen: "in-view", unseen: "not-yet", held: "in-view" });
+  });
+
+  it("moves a node only to the state the learner accepted", () => {
+    const progress = { held: { state: "engaged" as const, evidenceIds: [], updatedAt: "2026-10-27T10:00:00.000Z" } };
+    expect(deriveNodeStates({ nodes, progress }).held).toBe("engaged");
+  });
 });

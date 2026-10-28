@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan } from "./fixtures";
 import type { MapConcept, MapConceptEdge, OutcomeConceptLink } from "./learner-map";
-import { acceptInRegion, heldConcepts, regionOf, type LearnerMapView } from "./learner-map-read";
+import { acceptInRegion, heldConcepts, neighboursOf, regionOf, withAliases, type LearnerMapView } from "./learner-map-read";
 import type { OutcomePlan } from "./schemas";
 
 const concept = (key: string, label = key): MapConcept => ({ id: `con_${key}`, key, label, definition: null, source: { kind: "migration", outcomeId: "out_a", nodeId: key } });
@@ -121,7 +121,7 @@ describe("regionOf: an outcome's region of the one Learning Map", () => {
   });
 
   it("is empty before anything links to the outcome and no plan drew it", () => {
-    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {} });
+    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [] });
   });
 
   it("still centres on the outcome when concepts are linked but no plan named a goal", () => {
@@ -194,5 +194,154 @@ describe("acceptInRegion: accepting an offer sets the current Progress State", (
     expect(result.concepts).toEqual([]);
     expect(result.goal).toEqual({ nodeId: "forward-pass", state: "engaged", evidenceIds: ["evd_1"], updatedAt: at });
     expect(result.progress).toEqual({ "forward-pass": { state: "engaged", evidenceIds: ["evd_1"], updatedAt: at } });
+  });
+});
+
+describe("withAliases: Same Idea merges resolve on read", () => {
+  /** "logistic-fn" arrived later and was judged the Same Idea as "sigmoid". */
+  function twinned(): LearnerMapView {
+    const view = twoOutcomes();
+    return {
+      ...view,
+      concepts: [...view.concepts, concept("logistic-fn", "Logistic function")],
+      edges: [...view.edges, edge("logistic-fn", "neuron", "part-of"), edge("matrix", "logistic-fn", "prerequisite")],
+      links: [...view.links, link("out_c", "logistic-fn", { wording: "The S-curve" }), link("out_a", "logistic-fn")],
+      outcomes: [...view.outcomes, { id: "out_c", label: "Read a probability curve" }],
+    };
+  }
+  const merge = [{ aliasId: "con_logistic-fn", canonicalId: "con_sigmoid" }];
+  const outcomeC = { id: "out_c", label: "Read a probability curve", plans: [goalPlan("curve", "Read a probability curve")] };
+
+  it("reads the alias as its canonical concept: one concept, its links and edges following it", () => {
+    const view = withAliases(twinned(), merge);
+    expect(view.concepts.map((c) => c.key)).toEqual(["sigmoid", "neuron", "matrix", "elsewhere"]);
+    const region = regionOf(view, outcomeC);
+    expect(region.nodes.map((n) => [n.id, n.description])).toEqual([
+      ["curve", "Read a probability curve"],
+      ["sigmoid", "The S-curve"],
+    ]);
+    expect(region.alsoIn.sigmoid?.map((a) => a.outcomeId)).toEqual(["out_a", "out_b"]);
+    // An outcome that linked both keeps one node, framed by the canonical's own link.
+    expect(regionOf(view, outcomeA).nodes.map((n) => [n.id, n.description])).toEqual([
+      ["forward-pass", "Read a forward pass"],
+      ["sigmoid", "Squashes a neuron's sum"],
+      ["neuron", "neuron for out_a"],
+    ]);
+    // The alias's edges follow it, without duplicating the canonical's.
+    expect(view.edges.filter((e) => e.fromConceptId === "con_matrix").map((e) => e.toConceptId)).toEqual(["con_sigmoid"]);
+  });
+
+  it("still lands an acceptance addressed by the alias's old key on the canonical concept, and names where the alias's Facts now read", () => {
+    const view = withAliases(twinned(), merge);
+    expect(regionOf(view, outcomeC).conceptIds["logistic-fn"]).toBe("con_sigmoid");
+    expect(view.aliasOf).toEqual({ "con_logistic-fn": "con_sigmoid" });
+  });
+
+  it("keeps the canonical's Progress State, never mixing in the alias's", () => {
+    const at = "2026-10-01T00:00:00.000Z";
+    const view = withAliases(
+      {
+        ...twinned(),
+        progress: [
+          { conceptId: "con_sigmoid", state: "engaged", evidenceIds: ["ev_1"], updatedAt: at, outcomeId: "out_a" },
+          { conceptId: "con_logistic-fn", state: "engaged", evidenceIds: ["ev_2"], updatedAt: at, outcomeId: "out_c" },
+        ],
+      },
+      merge,
+    );
+    expect(view.progress).toEqual([{ conceptId: "con_sigmoid", state: "engaged", evidenceIds: ["ev_1"], updatedAt: at, outcomeId: "out_a" }]);
+  });
+
+  it("follows a chain of aliases to the end, and ignores a loop", () => {
+    const view = withAliases(twinned(), [
+      { aliasId: "con_logistic-fn", canonicalId: "con_matrix" },
+      { aliasId: "con_matrix", canonicalId: "con_sigmoid" },
+      { aliasId: "con_neuron", canonicalId: "con_elsewhere" },
+      { aliasId: "con_elsewhere", canonicalId: "con_neuron" },
+    ]);
+    expect(view.concepts.map((c) => c.key)).toEqual(["sigmoid", "neuron", "elsewhere"]);
+  });
+
+  it("is lossless: with the alias gone (undo), the map reads exactly as before the merge", () => {
+    expect(withAliases(twinned(), [])).toEqual(twinned());
+  });
+});
+
+describe("neighboursOf: held ideas just past a region's edge", () => {
+  const held = (key: string, outcomeId = "out_b", state: "engaged" | "demonstrated" = "engaged") => ({
+    conceptId: `con_${key}`,
+    state,
+    evidenceIds: [],
+    updatedAt: "2026-10-01",
+    outcomeId,
+  });
+
+  it("is a held concept from another outcome, one link from a concept in the region", () => {
+    const view = { ...twoOutcomes(), progress: [held("matrix")] };
+    expect(neighboursOf(view, "out_a")).toEqual([
+      { nodeId: "matrix", label: "Matrix", state: "engaged", outcome: { outcomeId: "out_b", label: "Fit a logistic regression" }, linkedTo: "sigmoid", type: "prerequisite" },
+    ]);
+  });
+
+  it("leaves out ideas the learner doesn't hold yet", () => {
+    const notYet = { ...held("matrix"), state: "not-yet" as const };
+    expect(neighboursOf({ ...twoOutcomes(), progress: [notYet] }, "out_a")).toEqual([]);
+    expect(neighboursOf(twoOutcomes(), "out_a")).toEqual([]);
+  });
+
+  it("reaches only one link out, and never shows a concept already in the region", () => {
+    const view = twoOutcomes();
+    view.concepts.push(concept("far", "Far"));
+    view.edges.push(edge("far", "matrix", "prerequisite"));
+    view.links.push(link("out_b", "far"));
+    view.progress = [held("far"), held("sigmoid", "out_a")];
+    expect(neighboursOf(view, "out_a")).toEqual([]);
+  });
+
+  it("keeps about six, best-connected first, taking turns across the other outcomes", () => {
+    const view: LearnerMapView = {
+      concepts: [concept("hub", "Hub")],
+      edges: [],
+      links: [link("out_a", "hub")],
+      progress: [],
+      outcomes: [
+        { id: "out_a", label: "Here" },
+        { id: "out_b", label: "Busy" },
+        { id: "out_c", label: "Quiet" },
+      ],
+    };
+    const add = (key: string, outcomeId: string, links = 1) => {
+      view.concepts.push(concept(key, key));
+      view.links.push(link(outcomeId, key));
+      view.progress.push(held(key, outcomeId));
+      for (let i = 0; i < links; i++) view.edges.push({ ...edge(key, "hub", "part-of"), id: `edg_${key}_${i}` });
+    };
+    for (const k of ["b1", "b2", "b3", "b4", "b5", "b6", "b7"]) add(k, "out_b");
+    add("b8", "out_b", 3);
+    add("c1", "out_c");
+    add("c2", "out_c");
+
+    const got = neighboursOf(view, "out_a");
+    expect(got.map((n) => n.nodeId)).toEqual(["b8", "c1", "b1", "c2", "b2", "b3"]);
+    expect(got.length).toBe(6);
+  });
+
+  it("is empty for a learner with one outcome", () => {
+    const view: LearnerMapView = {
+      concepts: [concept("neuron"), concept("sigmoid")],
+      edges: [edge("neuron", "sigmoid", "part-of")],
+      links: [link("out_a", "neuron")],
+      progress: [held("sigmoid", "out_a")],
+      outcomes: [{ id: "out_a", label: "Only one" }],
+    };
+    expect(neighboursOf(view, "out_a")).toEqual([]);
+  });
+
+  it("shows a neighbour in another outcome even when it was accepted here, and as more in the outcome it was accepted in", () => {
+    const view = twoOutcomes();
+    view.outcomes.push({ id: "out_c", label: "Third" });
+    view.links.push(link("out_c", "matrix"));
+    expect(neighboursOf({ ...view, progress: [held("matrix", "out_c")] }, "out_a")[0]!.outcome).toEqual({ outcomeId: "out_c", label: "Third" });
+    expect(neighboursOf({ ...view, progress: [held("matrix", "out_a")] }, "out_a")[0]!.outcome).toEqual({ outcomeId: "out_b", label: "Fit a logistic regression" });
   });
 });

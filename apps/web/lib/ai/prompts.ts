@@ -430,6 +430,35 @@ export function planSummaryForCoach(plan: OutcomePlan, segmentIndex: number | nu
   return `${seg.title} (${fmt(seg.start)}–${fmt(seg.end)}): ${seg.summary}${fit ? ` Guidance given: ${fit.guidance}` : ""}`;
 }
 
+// v1.0.0: background Same Idea check over embedding-ranked nearest matches.
+export const SAME_IDEA_PROMPT_VERSION = "1.0.0";
+
+type IdeaText = { label: string; definition: string | null };
+const ideaLine = (i: IdeaText) => (i.definition ? `${i.label}: ${i.definition}` : i.label);
+
+/** The text an idea is embedded as. Neutral words only, so the same idea from two outcomes reads alike. */
+export function sameIdeaEmbeddingText(idea: IdeaText) {
+  return `task: sentence similarity | query: ${ideaLine(idea)}`;
+}
+
+export function sameIdeaPrompt(pairs: { a: IdeaText; b: IdeaText }[]) {
+  return `
+You keep one learner's map of ideas tidy. Each pair below is two ideas on that map that look alike. For each, decide whether they are the Same Idea: one idea at the same grain, said in different words.
+
+- "same": one idea, worded differently or under another name (e.g. "sigmoid" and "logistic function").
+- "different": two ideas, even if closely related: one needed before the other, siblings under one parent, or one is part of the other.
+- "unsure": you can't tell from what's written.
+- sameGrain is false when one idea is narrower or broader than the other (e.g. "gradient descent" and "stochastic gradient descent"). A narrower or broader idea is never the same idea.
+
+A wrong "same" silently merges two ideas the learner holds separately and is costly; a missed one is cheap. Say "same" only when you are confident, and "unsure" over a guess.
+
+Pairs:
+${pairs.map((p, i) => `${i + 1}. A: ${ideaLine(p.a)}\n   B: ${ideaLine(p.b)}`).join("\n")}
+
+Return one judgement per pair, by its number.
+`.trim();
+}
+
 function fmt(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);

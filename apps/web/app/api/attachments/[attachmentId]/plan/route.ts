@@ -5,9 +5,8 @@ import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
 import { tutor } from "@/lib/ai/tutor";
 import { planPrompt } from "@/lib/ai/prompts";
 import { outcomePlan } from "@/lib/learning/schemas";
-import { ledgerConceptsForPrompt } from "@/lib/learning/ledger";
 import { callRecordFromEnd } from "@/lib/learning/cost";
-import { getAttachment, LearningError, listHeldConcepts, recordAiCall, savePlan } from "@/lib/learning/service";
+import { getAttachment, LearningError, plannerHeldConcepts, recordAiCall, savePlan } from "@/lib/learning/service";
 
 export const maxDuration = 120;
 
@@ -30,7 +29,13 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
   }
   if (!resource.understanding) throw new LearningError("Broadly is still reading this resource.", 409);
   const understanding = resource.understanding;
-  const ledgerConcepts = ledgerConceptsForPrompt(await listHeldConcepts(learner.id), outcome.mapNodes.map((n) => n.id));
+  // The held concepts nearest this video's ideas, not the most recent.
+  const ledgerConcepts = await plannerHeldConcepts(
+    learner.id,
+    understanding.concepts.map((c) => c.id),
+    outcome.mapNodes.map((n) => n.id),
+    tutor().embeddingId,
+  );
 
   const stream = sharedTextStream(key, () => {
     const result = streamText({

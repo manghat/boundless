@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { afterCutover, cutoverLearner, noneExisting, type LegacyLearner } from "./cutover";
 import { samplePlan, sampleUnderstanding, sampleUnderstandingWithFacts, sampleVideoId } from "./fixtures";
-import { deriveNodeStates } from "./map";
 import type { MapProgress } from "./schemas";
 
 const ids = () => {
@@ -105,11 +104,6 @@ describe("cutover transform", () => {
       [866, 920],
     ];
     const input = legacy({ attachments: [{ id: "att_1", outcomeId: "out_1", resourceId: "res_1", coverage, updatedAt: T0 }] });
-    // The old rule called these engaged on watching alone.
-    const derived = deriveNodeStates({ nodes: samplePlan.map.nodes, progress: {}, attachments: [{ plan: samplePlan, segments: sampleUnderstanding.segments, coverage }] });
-    expect(derived["weights-and-weighted-sums"]).toBe("engaged");
-    expect(derived["activation-bias"]).toBe("engaged");
-
     const w = cutoverLearner(input, noneExisting(), ids());
     expect(w.progress).toEqual([]);
     expect(w.watched.map((m) => `${m.segmentIndex} ${keyOf(w, m.conceptId)}`).sort()).toEqual(

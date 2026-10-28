@@ -30,6 +30,9 @@ vi.mock("@/lib/learning/service", () => {
   return { LearningError, ...svc };
 });
 
+const checkpoint = vi.hoisted(() => ({ scheduleCheckpoint: vi.fn() }));
+vi.mock("@/lib/learning/checkpoint-schedule", () => checkpoint);
+
 const { POST } = await import("./route");
 
 const fact = (slug: string) => ({ slug, statement: `${slug}.`, premises: [], hunch: `${slug}?` });
@@ -82,6 +85,25 @@ describe("POST /api/untangles/:id", () => {
     await send({ type: "hunch", text: "" });
     // Two Facts (a teaching and a check each) and the close.
     expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 5 });
+  });
+
+  it("schedules the background checkpoint when the Untangle closes, and not before", async () => {
+    structuredTutor({ moment: () => ({ lean: "You leaned on the biggest score.", start: "Queries & keys starts there." }) });
+    const lastCheck = (): UntangleState => {
+      const s = lesson();
+      const stop = { ...s.routes[0]!.stops[0]!, facts: [fact("a")] };
+      return { ...s, routes: [{ version: 1, stops: [stop] }], steps: [{ ...s.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() }] };
+    };
+    svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 3, state: lastCheck(), lastActivityAt }));
+    const res = await send({ type: "answer", answer: "", thinking: "", gut: null, dontKnow: true });
+    expect(((await res.json()) as { state: UntangleState }).state.status).toBe("closed");
+    expect(checkpoint.scheduleCheckpoint).toHaveBeenCalledWith("learner-1");
+
+    vi.clearAllMocks();
+    svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 3, state: lesson(), lastActivityAt }));
+    structuredTutor({ teaching: teachingAnswer });
+    await send({ type: "hunch", text: "" });
+    expect(checkpoint.scheduleCheckpoint).not.toHaveBeenCalled();
   });
 
   it("stores the accepted offer, and keeps a suspected wrong idea off the page", async () => {

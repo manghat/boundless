@@ -200,6 +200,10 @@ _Avoid_: Completion, consumption
 A learner-facing label that describes movement through learning without implying pass or fail. A learner holds one progress state per concept, shared by every outcome the concept appears in, and it moves only when the learner accepts it.
 _Avoid_: Grade, mastery level, completion status
 
+**Watched Mark**:
+What watching a segment most of the way through leaves on each of its concepts. It makes the segment's facts met, so practice can draw on them, and it never moves a progress state: Broadly may offer engaged on a watched concept, and only the learner accepting it moves the state. A "not yet" quiets the offer until the concept is watched again.
+_Avoid_: Watched means engaged, auto-progress
+
 **Demonstrated Progress**:
 Learner progress on a concept supported by evidence that it comes to mind after a gap and can be built on, not only recalled: every fact the learner has met under the concept came back unprompted after time away, and the concept was used to rebuild a step, told apart from a neighbour, or recalled again in a later sitting. Broadly offers it when the evidence is there; the learner accepts it. Teaching alone never reaches it.
 _Avoid_: Mastered, completed

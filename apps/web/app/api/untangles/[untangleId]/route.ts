@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { gut } from "@/lib/learning/schemas";
+import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
 import { acceptUntangleOffer, admitAiSession, getUntangle, LearningError } from "@/lib/learning/service";
 import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/untangle";
 import { runAndSave, untangleView } from "../run";
@@ -37,6 +38,8 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ untangle
     await admitAiSession(learner, "untangle", { stepsLeft: stepsLeft(row.state) });
   }
   const state = await runAndSave(learner, row, event);
+  // Housekeeping (same-idea checks, due dates, offer readiness) runs after the session closes, never while the learner waits.
+  if (row.state.status !== "closed" && state.status === "closed") scheduleCheckpoint(learner.id);
   if (event.type === "settle-offer" && state.offerSettled === "accepted" && row.state.offerSettled === null) {
     await acceptUntangleOffer(learner.id, state);
   }
