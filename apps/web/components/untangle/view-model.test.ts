@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
 import type { MapNode } from "@/lib/learning/schemas";
-import { firstMoveCard, routeRail, untangleMap } from "./view-model";
+import { firstMoveCard, routeRail, untangleContinue, untangleMap } from "./view-model";
 
 const fact = (slug: string) => ({ slug, statement: `${slug} statement.`, premises: [], hunch: `${slug}?` });
 const stop = (key: string, facts = [fact(`${key}-1`)]) => ({ key, label: key, definition: "d", why: `why ${key}`, role: "core" as const, facts });
@@ -92,5 +92,21 @@ describe("the First Move card", () => {
       href: "/o/out_1/untangle/unt_1",
       label: "Continue · softmax",
     });
+  });
+});
+
+describe("Continue, wherever the Untangle is found again", () => {
+  it("names the stop in hand for the Desk tile, the queue item and the concept's card", () => {
+    expect(untangleContinue(lesson())).toEqual({
+      href: "/o/out_1/untangle/unt_1",
+      label: "Continue · softmax",
+      stopKey: "softmax",
+      why: "Your Untangle picks up at softmax.",
+    });
+  });
+
+  it("waits on the Route before naming a stop, and goes quiet once the Untangle has closed", () => {
+    expect(untangleContinue(context())).toEqual({ href: "/o/out_1/untangle/unt_1", label: "Continue your Untangle", stopKey: null, why: "Your route is waiting for a yes." });
+    expect(untangleContinue({ ...lesson(), status: "closed" })).toBeNull();
   });
 });

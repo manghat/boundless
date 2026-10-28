@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 
 const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
-const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission } = await import("./untangle");
+const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe } = await import("./untangle");
 type Judgement = import("./schemas").Judgement;
 type RouteStop = import("./schemas").RouteStop;
 type UntangleState = import("./untangle").UntangleState;
@@ -226,5 +226,46 @@ describe("Untangle", () => {
     state = JSON.parse(stored);
     await drive(state, [{ type: "hunch", text: "divide by the total" }]);
     expect(cold.calls.at(-1)!.prompt).toEqual(warmPrompt);
+  });
+  it("re-routes by adding only: new stops join the region, and stops left out stay as off the route", async () => {
+    scripted();
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, answer()]);
+    const linear: RouteStop = {
+      key: "linear-maps",
+      label: "Linear maps",
+      definition: "A map that keeps sums and scaling.",
+      why: "Queries come from one.",
+      role: "prerequisite",
+      facts: [{ slug: "linear-sum", statement: "A linear map keeps sums.", premises: [], hunch: "What does doubling do?" }],
+    };
+    // The new plan keeps softmax, adds linear maps, and leaves queries & keys out.
+    const r = reduce(state, { type: "route-planned", stops: [STOPS[0]!, linear] });
+    expect(r.state.routes).toHaveLength(2);
+    expect(currentRoute(r.state).map((s) => s.key)).toEqual(["softmax", "linear-maps", "queries-keys"]);
+    expect(stopStatus(r.state, "queries-keys")).toBe("off");
+    expect(stopStatus(r.state, "softmax")).toBe("here");
+    expect(r.stores).toEqual([{ kind: "join-region", stops: [linear] }]);
+    // The step in hand carries on; the next is the added stop, never the one off the route.
+    state = r.state;
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
+    expect(currentStep(state)).toMatchObject({ stopKey: "linear-maps" });
+  });
+
+  it("builds the same step context from a stored session as from the live one", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "biggest wins" }, answer(), { type: "hunch", text: "divide" }]);
+    const cold: UntangleState = JSON.parse(JSON.stringify(state));
+    expect(untangleContext(cold)).toEqual(untangleContext(state));
+    expect(untangleContext(cold).recent[0]).toMatchObject({ hunchAnswer: "biggest wins", answer: "They become positive shares." });
+  });
+
+  it("says where we were in code, from the Facts kept and the stop in hand", async () => {
+    scripted();
+    let { state } = await drive(fresh(), [{ type: "start" }]);
+    expect(whereWereWe(state)).toBeNull();
+    ({ state } = await drive(state, [{ type: "confirm-route" }, { type: "hunch", text: "" }, answer()]));
+    expect(whereWereWe(state)).toBe("Where were we: you kept “Softmax makes every weight positive.” Next, more on Softmax.");
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
+    expect(whereWereWe(state)).toBe("Where were we: you kept “Softmax weights add up to one.” Next, Queries & keys.");
   });
 });

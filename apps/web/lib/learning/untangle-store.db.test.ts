@@ -10,7 +10,7 @@ import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import { startUntangle } from "./untangle";
-import { saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
 
 const url = process.env.DEV_DATABASE_URL;
 const safe = Boolean(url) && url !== process.env.DATABASE_URL;
@@ -77,6 +77,42 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
       stale: false,
       rev: 1,
       status: "lesson",
+    });
+  }, 60_000);
+
+  it("keeps typed drafts for the step in hand server-side, without moving the session", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const step = { stopKey: "softmax", factSlug: "positive", hunch: { prompt: "?", answer: "" }, teaching: null, check: null, judgement: null };
+        const state = { ...startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] }), status: "lesson" as const, steps: [step, step] };
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+
+        const saved = [
+          await saveUntangleDraft(tx as MapDb, learnerId, state.id, { step: 1, field: "answer", text: "They become shares" }),
+          await saveUntangleDraft(tx as MapDb, learnerId, state.id, { step: 1, field: "thinking", text: "I tried 2, 1, 0" }),
+          // A step that isn't the one in hand keeps nothing.
+          await saveUntangleDraft(tx as MapDb, learnerId, state.id, { step: 0, field: "answer", text: "old" }),
+          // Nor does someone else's session.
+          await saveUntangleDraft(tx as MapDb, newId("usr"), state.id, { step: 1, field: "answer", text: "theirs" }),
+        ];
+        const [row] = await tx.select().from(schema.untangles).where(eq(schema.untangles.id, state.id));
+        seen = { saved, drafts: row!.drafts, rev: row!.rev };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual({
+      saved: [true, true, false, false],
+      drafts: { step: 1, fields: { answer: "They become shares", thinking: "I tried 2, 1, 0" } },
+      rev: 0,
     });
   }, 60_000);
 });

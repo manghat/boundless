@@ -8,13 +8,14 @@ import { DeskConstellation } from "@/components/desk/desk-constellation";
 import { HowItWorks } from "@/components/desk/how-it-works";
 import { ImportBar } from "@/components/desk/import-bar";
 import { OutcomeTile } from "@/components/desk/outcome-tile";
+import { untangleContinue } from "@/components/untangle/view-model";
 import { ResourceRow } from "@/components/desk/resource-row";
 import { SAMPLES } from "@/components/desk/samples";
 import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
 import { remainingAllowance } from "@/lib/learning/allowance";
 import { countHeldResources } from "@/lib/learning/held";
-import { getMapView, getWholeMap, listDueFollowUps, readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
+import { getMapView, getWholeMap, listDueFollowUps, listOpenUntangles, readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
 import { WholeMapGlimpse } from "@/components/whole-map/whole-map-glimpse";
 import { RoomLeft } from "@/components/desk/room-left";
 import { SectionHead } from "@/components/ui/section-head";
@@ -27,7 +28,7 @@ export default async function HomePage() {
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
 
-  const [{ outcomes, resources }, followUps, heldCount, readySamples, roomLeft, ownerAlerts, whole, mapView] = await Promise.all([
+  const [{ outcomes, resources }, followUps, heldCount, readySamples, roomLeft, ownerAlerts, whole, mapView, openUntangles] = await Promise.all([
     loadLibrary(learner.id),
     listDueFollowUps(learner.id),
     countHeldResources(learner.id),
@@ -37,10 +38,13 @@ export default async function HomePage() {
     learner.isOwner ? recentOwnerAlerts() : Promise.resolve([]),
     getWholeMap(learner.id),
     getMapView(learner.id),
+    learner.isGuest ? Promise.resolve([]) : listOpenUntangles(learner.id),
   ]);
   // Guests can only open what Broadly has already watched; signed-in learners see every sample as before.
   const lockedIds = learner.isGuest ? SAMPLES.filter((s) => !readySamples.includes(s.id)).map((s) => s.id) : [];
   const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
+  // One Continue per outcome with an Untangle still open.
+  const continues = new Map(openUntangles.flatMap((u) => { const c = untangleContinue(u); return c ? [[u.outcomeId, c] as const] : []; }));
   const returning = outcomes.length > 0 || resources.length > 0;
   const firstName = learner.isGuest ? null : learner.name.split(" ")[0];
 
@@ -102,7 +106,7 @@ export default async function HomePage() {
                   <SectionHead label="Your maps" meta={outcomes.length === 1 ? "1 map" : `${outcomes.length} maps`} className="mb-3" />
                   <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {outcomes.map((o, i) => (
-                      <OutcomeTile key={o.id} outcome={o} index={i} />
+                      <OutcomeTile key={o.id} outcome={o} index={i} untangle={continues.get(o.id) ?? null} />
                     ))}
                   </ul>
                 </section>

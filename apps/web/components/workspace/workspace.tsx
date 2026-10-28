@@ -27,7 +27,8 @@ import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
 import { FitPanel } from "./fit-panel";
 import { FollowUpOpener, type OpeningFollowUp } from "./follow-up-opener";
-import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView } from "./derive";
+import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView, type QueueView } from "./derive";
+import type { UntangleContinue } from "@/components/untangle/view-model";
 import type { AttachmentEntry, WorkspaceData } from "./types";
 
 type PanelTab = "plan" | "gaps" | "evidence" | "sources";
@@ -38,7 +39,16 @@ function omit<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
   return next;
 }
 
-export function Workspace({ data, followUp = null }: { data: WorkspaceData; followUp?: OpeningFollowUp | null }) {
+export function Workspace({
+  data,
+  followUp = null,
+  untangle = null,
+}: {
+  data: WorkspaceData;
+  followUp?: OpeningFollowUp | null;
+  /** The outcome's Untangle, while it's still open: one Continue in the queue, and its stop marked in progress. */
+  untangle?: UntangleContinue | null;
+}) {
   const router = useRouter();
   const reduce = useReducedMotion();
   const { outcome, evidence } = data;
@@ -318,7 +328,13 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
       ),
     [planQueue, attachments],
   );
-  const queue = useMemo(() => withRepairsFirst(repairQueue, focusedQueue), [repairQueue, focusedQueue]);
+  const queue = useMemo(() => {
+    const rest = withRepairsFirst(repairQueue, focusedQueue);
+    if (!untangle) return rest;
+    // The queue holds one Continue item for the Untangle, ahead of everything else.
+    const item: QueueView = { id: "untangle", kind: "continue", title: untangle.label, why: untangle.why, segmentIndex: null, nodeIds: untangle.stopKey ? [untangle.stopKey] : [], gapId: null, challengeId: null, minutes: 0 };
+    return [{ key: "untangle", item, attachmentId: null, resourceTitle: null, done: false, action: { type: "watch" as const, href: untangle.href } }, ...rest];
+  }, [repairQueue, focusedQueue, untangle]);
 
   const evidenceRows = useMemo<EvidenceRow[]>(
     () =>
@@ -435,7 +451,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
 
   const openGaps = pockets.filter((p) => !p.shown && !p.coveredBy).length;
   const tabs: { key: PanelTab; label: string; count?: number }[] = [
-    { key: "plan", label: "Plan", count: queue.filter((q) => !q.done).length || undefined },
+    { key: "plan", label: "Next up", count: queue.filter((q) => !q.done).length || undefined },
     { key: "gaps", label: "Gaps", count: openGaps || undefined },
     { key: "evidence", label: "Evidence", count: challenges.length || undefined },
     { key: "sources", label: "Sources", count: attachments.length || undefined },
@@ -497,6 +513,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               celebrate,
               gapNodeIds,
               heldUpIds,
+              inProgressIds: untangle?.stopKey ? [untangle.stopKey] : undefined,
               selectedId,
               onSelect: setSelectedId,
               neighbours: data.neighbours,
@@ -553,6 +570,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                 challenges={challenges}
                 alsoIn={data.alsoIn[selectedNode.id] ?? []}
                 heldUp={outcome.progress[selectedNode.id]?.state === "demonstrated" ? outcome.progress[selectedNode.id]?.heldUp : undefined}
+                untangleHref={untangle && untangle.stopKey === selectedNode.id ? untangle.href : undefined}
                 onOpenChallenge={openChallenge}
                 onClear={() => setSelectedId(null)}
               />

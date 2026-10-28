@@ -34,7 +34,7 @@ import type {
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
 import type { AiCallKind } from "@/lib/learning/budget";
-import type { FactEvidence, UntangleState } from "@/lib/learning/untangle";
+import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
@@ -639,6 +639,8 @@ export const untangles = broadly.table(
     state: jsonb("state").$type<UntangleState>().notNull(),
     status: text("status").$type<UntangleState["status"]>().notNull(),
     rev: integer("rev").notNull().default(0),
+    /** What the learner has typed but not sent, for the step in hand. Kept apart from `rev`, so a draft never races a step. */
+    drafts: jsonb("drafts").$type<UntangleDrafts>(),
     lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
