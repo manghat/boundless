@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getLearner } from "@/lib/learner";
-import { getAttachment, getEngagedOffer, LearningError } from "@/lib/learning/service";
+import { getAttachment, getEngagedOffer, getOutcomeUntangle, LearningError } from "@/lib/learning/service";
+import { gapKey } from "@/lib/learning/focus";
+import { gapUntangles, untangleGap } from "@/lib/learning/gap-untangle";
 import { resolveStart } from "@/components/study/model";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { StudyView, type StudyData } from "@/components/study/study-view";
@@ -37,7 +39,11 @@ export default async function StudyPage({
   const understanding = resource.understanding;
   if (!attachment.plan || !understanding || !understanding.segments.length) redirect(`/o/${outcome.id}`);
 
-  const engagedOffer = await getEngagedOffer(learner.id, outcome.id);
+  const [engagedOffer, untangle] = await Promise.all([getEngagedOffer(learner.id, outcome.id), getOutcomeUntangle(learner.id, outcome.id)]);
+  const gaps = attachment.plan.gaps.flatMap((g) => {
+    const ug = untangleGap({ ...g, key: gapKey(attachment.id, g.id), attachmentId: attachment.id }, { segments: understanding.segments, edges: outcome.mapEdges });
+    return ug ? [ug] : [];
+  });
 
   const duration = resource.durationSeconds ?? understanding.segments[understanding.segments.length - 1]!.end;
   const linkT = Number.parseFloat(Array.isArray(t) ? (t[0] ?? "") : (t ?? ""));
@@ -75,6 +81,7 @@ export default async function StudyPage({
       concepts: understanding.concepts,
     },
     engagedOffer,
+    gaps: { all: gaps, untangles: gapUntangles(untangle?.state ?? null), hasUntangle: Boolean(untangle) },
     start: { at: start.startAt, source: start.source },
   };
 

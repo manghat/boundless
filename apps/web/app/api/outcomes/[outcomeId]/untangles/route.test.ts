@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { structuredTutor, useTestTutor } from "@/lib/ai/testing";
-import { startUntangle } from "@/lib/learning/untangle";
+import { startUntangle, type UntangleGap } from "@/lib/learning/untangle";
 
 vi.mock("server-only", () => ({}));
 
@@ -81,7 +81,7 @@ describe("POST /api/outcomes/:id/untangles (Start from the ground)", () => {
       params: Promise.resolve({ outcomeId: "out_1" }),
     });
     expect(res.status).toBe(200);
-    expect(svc.createUntangle).toHaveBeenCalledWith("learner-1", "out_1", { findEdge: true });
+    expect(svc.createUntangle).toHaveBeenCalledWith("learner-1", "out_1", { findEdge: true, gaps: [] });
     const [, , next] = svc.saveUntangle.mock.calls[0] as unknown as [string, unknown, { status: string }];
     expect(next.status).toBe("finding");
     expect(calls.map((c) => c.name)).toEqual(["edge"]);
@@ -101,6 +101,36 @@ describe("POST /api/outcomes/:id/untangles (Start from the ground)", () => {
     const res = await call();
     expect(await res.json()).toEqual({ id: "unt_1" });
     expect(svc.admitAiSession).not.toHaveBeenCalled();
+    expect(svc.createUntangle).not.toHaveBeenCalled();
+  });
+
+  it("Untangle it on a gap: the Route is planned from the outcome's gaps, the tapped one first", async () => {
+    svc.createUntangle.mockImplementation(async (_l: string, _o: string, opts: { gaps?: UntangleGap[] }) => {
+      const state = startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, opts);
+      return { id: state.id, rev: 0, state, lastActivityAt: new Date() };
+    });
+    const { calls } = structuredTutor({ route: () => ({ stops }) });
+    const gaps: UntangleGap[] = [
+      { key: "att_1:gap-2", kind: "prerequisite", title: "Dot products", description: "Attention scores are dot products.", closureTarget: "Compute a dot product by hand.", conceptKey: "dot-product", back: { attachmentId: "att_1", at: 252 } },
+      { key: "att_1:gap-1", kind: "coverage", title: "Masking", description: "The video skips masking.", closureTarget: "Say why decoders mask.", conceptKey: null, back: null },
+    ];
+    const res = await POST(new Request("http://localhost/api/outcomes/out_1/untangles", { method: "POST", body: JSON.stringify({ gaps }) }), {
+      params: Promise.resolve({ outcomeId: "out_1" }),
+    });
+    expect(res.status).toBe(200);
+    expect(svc.createUntangle).toHaveBeenCalledWith("learner-1", "out_1", { findEdge: false, gaps });
+    const prompt = JSON.stringify(calls[0]!.prompt);
+    expect(prompt).toContain("Dot products");
+    expect(prompt.indexOf("Dot products")).toBeLessThan(prompt.indexOf("Masking"));
+    expect(prompt).toContain("dot-product");
+  });
+
+  it("refuses a gap that isn't a prerequisite or coverage gap", async () => {
+    const gaps = [{ key: "g", kind: "transfer", title: "x", description: "", closureTarget: "", conceptKey: null, back: null }];
+    const res = await POST(new Request("http://localhost/api/outcomes/out_1/untangles", { method: "POST", body: JSON.stringify({ gaps }) }), {
+      params: Promise.resolve({ outcomeId: "out_1" }),
+    });
+    expect(res.status).toBe(400);
     expect(svc.createUntangle).not.toHaveBeenCalled();
   });
 });
