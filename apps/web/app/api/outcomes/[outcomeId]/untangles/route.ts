@@ -1,23 +1,30 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { admitAiSession, createUntangle, getOutcomeUntangle } from "@/lib/learning/service";
+import { admitAiSession, createUntangle, getOutcomeUntangle, LearningError } from "@/lib/learning/service";
 import { runAndSave } from "@/app/api/untangles/run";
 
 export const maxDuration = 60;
 
+/** How the Untangle opens: Start from the ground (the default) or Find your edge, which runs Edge Finding before the Route. */
+const body = z.object({ move: z.enum(["from-the-ground", "find-your-edge"]).optional() });
+
 /**
- * Start from the ground: one Untangle per outcome. A new one is admitted
- * against the allowance before anything else, then Broadly plans the Route,
- * and the session waits for the learner to confirm it.
+ * Start from the ground or Find your edge: one Untangle per outcome. A new one is admitted
+ * against the allowance before anything else, then Broadly plans the Route
+ * (or, on Find your edge, the Edge Finding questions), and the session waits
+ * on the learner.
  */
-export const POST = route(async (_req: Request, ctx: { params: Promise<{ outcomeId: string }> }) => {
+export const POST = route(async (req: Request, ctx: { params: Promise<{ outcomeId: string }> }) => {
   const learner = await requireLearner();
   const { outcomeId } = await ctx.params;
   const existing = await getOutcomeUntangle(learner.id, outcomeId);
   if (existing) return NextResponse.json({ id: existing.id });
+  const parsed = body.safeParse((await req.json().catch(() => null)) ?? {});
+  if (!parsed.success) throw new LearningError("That isn't a way to start an Untangle.", 400);
   await admitAiSession(learner, "untangle");
-  const row = await createUntangle(learner.id, outcomeId);
+  const row = await createUntangle(learner.id, outcomeId, { findEdge: parsed.data.move === "find-your-edge" });
   await runAndSave(learner, row, { type: "start" });
   return NextResponse.json({ id: row.id });
 });
