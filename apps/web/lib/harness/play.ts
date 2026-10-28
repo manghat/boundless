@@ -4,8 +4,28 @@
  * that answers what the page would ask (a persona model in the evaluation
  * harness, a script in tests). Pure apart from the tutor and learner it is given.
  */
-import { currentRoute, currentStep, edgeQuestion, pendingWork, runUntangle, startUntangle, type UntangleEvent, type UntangleState, type UntangleTutor } from "@/lib/learning/untangle";
+import {
+  anotherGo,
+  currentRoute,
+  currentStep,
+  edgeQuestion,
+  pendingWork,
+  runUntangle,
+  startUntangle,
+  type LearnerControl,
+  type UntangleEvent,
+  type UntangleState,
+  type UntangleTutor,
+} from "@/lib/learning/untangle";
 import type { Teaching } from "@/lib/learning/schemas";
+
+/** The learner controls on a live check, as the page labels them. */
+export const CONTROL_LABEL: Record<LearnerControl, string> = {
+  differently: "Explain it differently",
+  example: "Show me an example",
+  lost: "I'm lost",
+  "move-on": "Move on anyway",
+};
 
 /** What the page asks the learner for. `soFar` is the session as the learner has seen it. */
 export type LearnerAsk = { soFar: string } & (
@@ -20,7 +40,8 @@ export type LearnerReply =
   /** `choice` null is "I don't know". */
   | { kind: "edge"; choice: number | null; thinking: string }
   | { kind: "hunch"; text: string }
-  | { kind: "check"; answer: string; thinking: string; dontKnow: boolean }
+  /** `control`: press one of the page's controls instead of answering (the answer is then ignored). */
+  | { kind: "check"; answer: string; thinking: string; dontKnow: boolean; control?: LearnerControl | null }
   | { kind: "contrast"; text: string };
 
 export type Learner = { respond(ask: LearnerAsk): Promise<LearnerReply> };
@@ -129,6 +150,7 @@ function eventFor(reply: LearnerReply): UntangleEvent {
     case "hunch":
       return { type: "hunch", text: reply.text };
     case "check":
+      if (reply.control) return { type: "control", control: reply.control };
       return { type: "answer", answer: reply.answer, thinking: reply.thinking, gut: null, dontKnow: reply.dontKnow };
     case "contrast":
       return { type: "contrast-answer", text: reply.text };
@@ -162,9 +184,13 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
   state.steps.forEach((s, i) => {
     const stop = route.find((r) => r.key === s.stopKey);
     const fact = stop?.facts.find((f) => f.slug === s.factSlug);
-    lines.push("", `## Step ${i + 1}: ${stop?.label ?? s.stopKey}${all ? ` (Fact: ${fact?.statement ?? s.factSlug})` : ""}`);
-    lines.push(`Broadly (hunch): ${s.hunch.prompt}`);
-    if (s.hunch.answer !== null) lines.push(`Learner: ${s.hunch.answer || "(skipped)"}`);
+    const again = anotherGo(state, i);
+    lines.push("", `## Step ${i + 1}: ${stop?.label ?? s.stopKey}${again ? " (another go at the same Fact)" : ""}${all ? ` (Fact: ${fact?.statement ?? s.factSlug})` : ""}`);
+    if (again) lines.push(`Broadly (re-teach${s.angle ? `, angle: ${s.angle}` : ""})`);
+    else {
+      lines.push(`Broadly (hunch): ${s.hunch.prompt}`);
+      if (s.hunch.answer !== null) lines.push(`Learner: ${s.hunch.answer || "(skipped)"}`);
+    }
     if (s.teaching) {
       const t = s.teaching;
       lines.push(`Broadly (teaching): ${t.resolution} ${t.fact} ${t.because}`);
@@ -172,6 +198,10 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
       lines.push(`Broadly (check): ${t.check.question}`);
     }
     if (s.check) lines.push(`Learner: ${s.check.dontKnow ? "I don't know" : s.check.answer}${s.check.thinking ? ` (thinking: ${s.check.thinking})` : ""}`);
+    else {
+      const pressed: LearnerControl | null = s.movedOn ? "move-on" : s.lost ? "lost" : (s.asked ?? null);
+      if (pressed) lines.push(`Learner pressed: ${CONTROL_LABEL[pressed]}`);
+    }
     const j = s.judgement;
     if (j) {
       lines.push(`Broadly (verdict ${j.verdict}): ${j.reply}`);

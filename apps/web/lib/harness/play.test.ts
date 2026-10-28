@@ -90,10 +90,36 @@ describe("playSession", () => {
     const learner = scriptedLearner();
     const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("notquite", "closer to the sun is summer"), said("it")]) });
 
-    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "contrast", "hunch", "check"]);
+    // The Fact that didn't land is taught again (a second check on it) before the next Fact's hunch.
+    expect(learner.asked.map((a) => a.kind)).toEqual(["edge", "hunch", "check", "contrast", "check", "hunch", "check"]);
     expect(run.transcript).toContain("closer to the sun is summer");
     expect(run.transcript).toContain("Then it would be winter there.");
+    expect(run.transcript).toContain("another go at the same Fact");
     expect(run.facts).toEqual({ taught: 2, struggled: 1 });
+  });
+
+  it("lets the learner press the page's controls, and shows them in the transcript", async () => {
+    const asked: LearnerAsk[] = [];
+    const presses = ["lost", "move-on"] as const;
+    const learner: Learner = {
+      respond: async (ask) => {
+        asked.push(ask);
+        if (ask.kind === "edge") return { kind: "edge", choice: null, thinking: "" };
+        if (ask.kind === "hunch") return { kind: "hunch", text: "No idea." };
+        if (ask.kind === "check") {
+          const control = presses[asked.filter((a) => a.kind === "check").length - 1] ?? null;
+          return { kind: "check", answer: "Because sunlight spreads out.", thinking: "", dontKnow: false, control };
+        }
+        return { kind: "contrast", text: "?" };
+      },
+    };
+    const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("it")]) });
+
+    expect(run.endedBy).toBe("closed");
+    expect(asked.flatMap((a) => (a.kind === "check" ? [a.attempt] : []))).toEqual([1, 2, 1]);
+    expect(run.transcript).toContain("Learner pressed: I'm lost");
+    expect(run.transcript).toContain("Learner pressed: Move on anyway");
+    expect(run.transcript).toContain("angle: worked-example");
   });
 
   it("tells the learner which go at a Fact each check is", async () => {
