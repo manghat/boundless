@@ -747,6 +747,8 @@ export const factEvidence = broadly.table(
     cameToMindUnprompted: boolean("came_to_mind_unprompted").notNull(),
     /** Answered on Straight to practice, before anything was taught. */
     coldStart: boolean("cold_start").notNull().default(false),
+    /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar or practice modes. */
+    diagnostic: boolean("diagnostic").notNull().default(false),
     misconception: text("misconception"),
     createdAt: createdAt(),
   },

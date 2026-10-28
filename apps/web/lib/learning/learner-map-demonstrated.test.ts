@@ -53,6 +53,23 @@ describe("The Demonstrated bar: every met Fact after a gap", () => {
     expect(heldLast).toEqual({ ready: true, path: "composition" });
   });
 
+  it("never counts an Edge Finding answer, as the Fact's answer or as the structural piece", () => {
+    const edge = (factId: string, days: number) => answer(factId, days, { mode: "discrimination", diagnostic: true });
+    expect(demonstratedReadiness({ metFactIds: ["f1"], evidence: [edge("f1", 2)], openWrongIdeas: [] })).toEqual({
+      ready: false,
+      holding: [{ kind: "fact", factId: "f1", why: "unanswered" }],
+    });
+    // A later Edge Finding answer doesn't become the latest answer, nor supply the tell-apart piece.
+    expect(demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 2), edge("f1", 3)], openWrongIdeas: [] })).toEqual({
+      ready: false,
+      holding: [{ kind: "structure" }],
+    });
+    expect(demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 2, { verdict: "notquite" }), edge("f1", 3)], openWrongIdeas: [] })).toEqual({
+      ready: false,
+      holding: [{ kind: "fact", factId: "f1", why: "missed" }],
+    });
+  });
+
   it("is never ready with nothing met", () => {
     expect(demonstratedReadiness({ metFactIds: [], evidence: [], openWrongIdeas: [] }).ready).toBe(false);
   });

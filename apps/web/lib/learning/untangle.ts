@@ -126,6 +126,8 @@ export type FactEvidence = {
   recent: boolean;
   cameToMindUnprompted: boolean;
   misconception: string | null;
+  /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar. */
+  diagnostic?: boolean;
 };
 
 /** What the route handler stores, in order. */
@@ -340,6 +342,7 @@ function edgeStores(state: UntangleState, joined: RouteStop[]): UntangleStore[] 
           recent: false,
           cameToMindUnprompted: false,
           misconception: null,
+          diagnostic: true,
         },
       },
     ]);

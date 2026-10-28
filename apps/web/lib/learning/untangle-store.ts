@@ -43,6 +43,7 @@ export async function storeUntangleWrites(db: MapDb, learnerId: string, state: U
         hintRung: e.hintRung,
         recent: e.recent,
         cameToMindUnprompted: e.cameToMindUnprompted,
+        diagnostic: !!e.diagnostic,
         misconception: e.misconception,
       });
     }

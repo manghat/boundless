@@ -132,11 +132,12 @@ describe("Edge Finding (Find your edge)", () => {
     expect(stopStatus(state, "softmax")).toBe("found");
     expect(currentStep(state)?.stopKey).toBe("queries-keys");
     expect(stores[0]!.kind).toBe("join-region");
-    const evidence = stores.flatMap((s) => (s.kind === "write-evidence" ? [[s.evidence.stopKey, s.evidence.factSlug, s.evidence.verdict]] : []));
+    const evidence = stores.flatMap((s) => (s.kind === "write-evidence" ? [[s.evidence.stopKey, s.evidence.factSlug, s.evidence.verdict, s.evidence.diagnostic]] : []));
+    // Marked as Edge Finding's, so they never count toward the Demonstrated bar.
     expect(evidence).toEqual([
-      ["softmax", "edge-softmax-base", "it"],
-      ["softmax", "edge-softmax-hard", "it"],
-      ["queries-keys", "edge-queries-keys-base", "edge"],
+      ["softmax", "edge-softmax-base", "it", true],
+      ["softmax", "edge-softmax-hard", "it", true],
+      ["queries-keys", "edge-queries-keys-base", "edge", true],
     ]);
   });
 

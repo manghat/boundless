@@ -6,7 +6,8 @@
  * has met under it came back after a gap — its latest answer right, not
  * recent, short of the worked step, and not a guess — and (b) it has one
  * structural piece: a chain that used it, else telling it apart, else two
- * recalls in separate sittings a gap apart. An open wrong idea holds the
+ * recalls in separate sittings a gap apart. Edge Finding answers locate the
+ * edge and never count, either way. An open wrong idea holds the
  * offer, and says so. Existing Demonstrated states are never re-judged.
  *
  * A Demonstrated concept missed with confidence, or more than once, earns
@@ -31,6 +32,8 @@ export type BarEvidence = {
   /** The sitting that wrote it (a session's or conversation's id). */
   sessionId: string | null;
   at: string;
+  /** An Edge Finding answer: it locates the edge, before any teaching, and never counts toward the bar. */
+  diagnostic?: boolean;
 };
 
 /** Which structural piece earned the offer, recorded for tuning the bar after launch. */
@@ -72,7 +75,7 @@ function structuralPath(evidence: BarEvidence[]): EarnedPath | null {
  * Repair Activities' beliefs.
  */
 export function demonstratedReadiness(input: { metFactIds: string[]; evidence: BarEvidence[]; openWrongIdeas: string[] }): Readiness {
-  const evidence = byTime(input.evidence);
+  const evidence = byTime(input.evidence.filter((e) => !e.diagnostic));
   const latest = new Map<string, BarEvidence>();
   for (const e of evidence) latest.set(e.factId, e);
 

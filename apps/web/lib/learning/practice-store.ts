@@ -61,7 +61,8 @@ export async function loadPracticeCandidates(db: MapDb, learnerId: string) {
     db
       .select({ factId: factEvidence.factId, mode: factEvidence.mode, verdict: factEvidence.verdict, cameToMindUnprompted: factEvidence.cameToMindUnprompted })
       .from(factEvidence)
-      .where(eq(factEvidence.learnerId, learnerId))
+      // Edge Finding answers locate the edge; they don't move a Fact through the practice modes.
+      .where(and(eq(factEvidence.learnerId, learnerId), eq(factEvidence.diagnostic, false)))
       .orderBy(asc(factEvidence.createdAt), asc(factEvidence.id)),
     db
       .select({ premiseFactIds: factChains.premiseFactIds, conclusionFactId: factChains.conclusionFactId })
@@ -93,6 +94,7 @@ export async function loadBarEvidence(db: MapDb, learnerId: string): Promise<(Ba
       misconception: factEvidence.misconception,
       sessionId: factEvidence.sessionId,
       at: factEvidence.createdAt,
+      diagnostic: factEvidence.diagnostic,
     })
     .from(factEvidence)
     .innerJoin(learnerFacts, eq(learnerFacts.id, factEvidence.factId))
