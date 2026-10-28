@@ -55,6 +55,7 @@ function scripted(verdicts: Judgement[] = [judged("it"), judged("it"), judged("i
     }),
     judgement: (n) => verdicts[n] ?? judged("it"),
     moment: () => ({ lean: "You leaned on picking the biggest.", start: "Queries & keys starts right there." }),
+    goal: () => landedGoal,
   });
 }
 
@@ -70,6 +71,7 @@ function structuredTutorWith(answers: Record<string, (n: number) => unknown>) {
       check: { question: `Question ${n + 1}?`, vocab: [] },
     }),
     moment: () => ({ lean: "l", start: "s" }),
+    goal: () => landedGoal,
     ...answers,
   });
 }
@@ -88,6 +90,11 @@ async function drive(state: UntangleState, events: Parameters<typeof runUntangle
 }
 
 const answer = (text = "They become positive shares.") => ({ type: "answer" as const, answer: text, thinking: "I tried another case", gut: "think-so" as const });
+
+const landedGoal = { landed: true, missed: [], reply: "That holds together." };
+const explain = (text = "Scores become positive shares that add to one.") => ({ type: "explain-goal" as const, text });
+/** Every Fact taught and landed, then the goal explained: the close. */
+const throughClose = [...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]), explain()];
 
 describe("Untangle", () => {
   it("plans a Route and waits at the context screen with nothing joining the region", async () => {
@@ -176,11 +183,7 @@ describe("Untangle", () => {
 
   it("closes with one teachable moment, and offers at most engaged for the stops taught", async () => {
     const { calls } = scripted();
-    const { state } = await drive(fresh({ "queries-keys": "in-view" }), [
-      { type: "start" },
-      { type: "confirm-route" },
-      ...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]),
-    ]);
+    const { state } = await drive(fresh({ "queries-keys": "in-view" }), [{ type: "start" }, { type: "confirm-route" }, ...throughClose]);
     expect(state.status).toBe("closed");
     expect(state.moment).toEqual({ lean: "You leaned on picking the biggest.", start: "Queries & keys starts right there." });
     expect(calls.filter((c) => c.name === "moment")).toHaveLength(1);
@@ -189,11 +192,7 @@ describe("Untangle", () => {
 
   it("never offers a stop the learner already holds at engaged or beyond", async () => {
     scripted();
-    const { state } = await drive(fresh({ softmax: "engaged" }), [
-      { type: "start" },
-      { type: "confirm-route" },
-      ...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]),
-    ]);
+    const { state } = await drive(fresh({ softmax: "engaged" }), [{ type: "start" }, { type: "confirm-route" }, ...throughClose]);
     expect(offerAtClose(state)).toEqual({ to: "engaged", stopKeys: ["queries-keys"] });
   });
 
@@ -202,7 +201,7 @@ describe("Untangle", () => {
     let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
     const early = await drive(state, [{ type: "settle-offer", accepted: true }]);
     expect(early.state.offerSettled).toBeNull();
-    ({ state } = await drive(state, [...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]), { type: "settle-offer", accepted: true }]));
+    ({ state } = await drive(state, [...throughClose, { type: "settle-offer", accepted: true }]));
     expect(state.offerSettled).toBe("accepted");
     const again = await drive(state, [{ type: "settle-offer", accepted: false }]);
     expect(again.state.offerSettled).toBe("accepted");
@@ -211,10 +210,10 @@ describe("Untangle", () => {
   it("counts the model steps a resume still needs, so a later day admits only those", async () => {
     scripted();
     let { state } = await drive(fresh(), [{ type: "start" }]);
-    // Three Facts to teach (a teaching and a check each) and the close.
-    expect(stepsLeft(state)).toBe(7);
+    // Three Facts to teach (a teaching and a check each), reading the explained goal, and the close.
+    expect(stepsLeft(state)).toBe(8);
     ({ state } = await drive(state, [{ type: "confirm-route" }, { type: "hunch", text: "" }, answer()]));
-    expect(stepsLeft(state)).toBe(5);
+    expect(stepsLeft(state)).toBe(6);
     expect(needsReadmission(new Date("2026-10-27T23:50:00Z"), new Date("2026-10-28T00:10:00Z"))).toBe(true);
     expect(needsReadmission(new Date("2026-10-28T00:10:00Z"), new Date("2026-10-28T23:00:00Z"))).toBe(false);
   });
@@ -403,6 +402,69 @@ describe("Untangle", () => {
   });
 });
 
+describe("Explaining the goal before the close", () => {
+  const allLanded = [{ type: "start" as const }, { type: "confirm-route" as const }, ...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()])];
+
+  it("asks the learner to explain the goal once every Fact is settled, and waits on them with no model call", async () => {
+    const { calls } = scripted();
+    const { state } = await drive(fresh(), allLanded);
+    expect(state.status).toBe("lesson");
+    expect(state.goal).toEqual([{ afterStep: 3, answer: null, read: null }]);
+    expect(calls.map((c) => c.name)).not.toContain("moment");
+    expect(reduce(state, explain("   ")).state).toBe(state);
+  });
+
+  it("reopens a Fact the explanation missed from a new angle, then asks again, and closes when it lands", async () => {
+    const reads = [{ landed: false, missed: ["softmax-sums-to-one", "not-on-the-route"], reply: "You've got the positive part; let's go back over the sharing out." }, landedGoal];
+    const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
+    let { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain("They all turn positive.")]);
+
+    // Reopened: taught again (no hunch) from the first angle, starting from what they said.
+    expect(state.status).toBe("lesson");
+    expect(state.goal![0]!.read).toEqual({ landed: false, missed: ["softmax-sums-to-one"], reply: reads[0]!.reply });
+    expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-sums-to-one", angle: "worked-example", phase: "check" });
+    expect(untangleContext(state).current?.reopened).toBe("They all turn positive.");
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("Reopened");
+
+    // Once it lands, the learner is asked to explain the goal again; this time it lands and the Untangle closes.
+    ({ state } = await drive(state, [answer()]));
+    expect(state.goal).toHaveLength(2);
+    expect(state.goal![1]).toEqual({ afterStep: 4, answer: null, read: null });
+    ({ state } = await drive(state, [explain()]));
+    expect(state.status).toBe("closed");
+    expect(calls.map((c) => c.name).slice(-5)).toEqual(["goal", "teaching", "judgement", "goal", "moment"]);
+    // The close and the offer are as they were.
+    expect(offerAtClose(state)).toEqual({ to: "engaged", stopKeys: ["softmax", "queries-keys"] });
+  });
+
+  it("closes when the learner chooses to stop instead of explaining", async () => {
+    const { calls } = scripted();
+    let { state } = await drive(fresh(), allLanded);
+    ({ state } = await drive(state, [{ type: "goal-stop" }]));
+    expect(state.status).toBe("closed");
+    expect(state.goal).toEqual([{ afterStep: 3, answer: null, read: null, stopped: true }]);
+    expect(calls.map((c) => c.name)).not.toContain("goal");
+    expect(offerAtClose(state)).toEqual({ to: "engaged", stopKeys: ["softmax", "queries-keys"] });
+  });
+
+  it("stops asking after three goes: the last missed Fact is still taught again, then it closes", async () => {
+    structuredTutorWith({ judgement: () => judged("it"), goal: () => ({ landed: false, missed: ["softmax-positive"], reply: "Not yet." }) });
+    let { state } = await drive(fresh(), allLanded);
+    for (let i = 0; i < 3; i++) ({ state } = await drive(state, [explain(), answer()]));
+    expect(state.goal).toHaveLength(3);
+    expect(state.steps).toHaveLength(6);
+    expect(state.status).toBe("closed");
+  });
+
+  it("closes without asking when nothing was taught", async () => {
+    const { calls } = scripted();
+    const start = startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, { planned: { stops: STOPS, heldCold: ["softmax", "queries-keys"] } });
+    const { state } = await drive(start, [{ type: "confirm-route" }]);
+    expect(state.goal).toBeUndefined();
+    expect(calls.map((c) => c.name)).toEqual(["moment"]);
+  });
+});
+
 describe("An Untangle after Straight to practice", () => {
   it("begins from the Route practice planned, past the stops that held cold, with no planning call", async () => {
     const { calls } = scripted();
@@ -577,14 +639,16 @@ describe("Never moving on until a Fact lands", () => {
     expect(calls.map((c) => c.name)).toEqual(["moment"]);
   });
 
-  it("closes once the last Fact is moved past", async () => {
+  it("asks for the goal once the last Fact is moved past, then closes", async () => {
     scripted([judged("it"), judged("it"), judged("notquite")]);
-    const { state } = await drive(fresh(), [
+    let { state } = await drive(fresh(), [
       { type: "start" },
       { type: "confirm-route" },
       ...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]),
       { type: "control", control: "move-on" },
     ]);
+    expect(state.goal).toEqual([{ afterStep: 4, answer: null, read: null }]);
+    ({ state } = await drive(state, [explain()]));
     expect(state.status).toBe("closed");
   });
 
@@ -633,6 +697,7 @@ describe("The real eˣ session, replayed (#204)", async () => {
       judgement: (n) => verdicts[n],
       contrast: () => ({ broke: false, fix: "The fix." }),
       moment: () => ({ lean: "l", start: "s" }),
+      goal: () => landedGoal,
     });
     const begin = startUntangle({ id: "unt_ex", outcomeId: "out_ex", outcomeLabel: real.outcomeLabel, held: {}, known: [] });
     const said = (s: UntangleState["steps"][number]) => ({ type: "answer" as const, answer: s.check!.answer, thinking: s.check!.thinking, gut: s.check!.gut });

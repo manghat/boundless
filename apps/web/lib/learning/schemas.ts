@@ -548,6 +548,17 @@ export const contrastRead = z.object({
 });
 export type ContrastRead = z.infer<typeof contrastRead>;
 
+/**
+ * The learner's explanation of the goal in their own words, read against the
+ * Route's chain of Facts before the close. Every Fact missed or wrong is reopened.
+ */
+export const goalRead = z.object({
+  landed: z.boolean().describe("True when their explanation carries the goal: every Fact the goal rests on is there in their own words, and nothing in it is wrong. A slip of wording is fine."),
+  missed: z.array(z.string()).describe("The slugs (in brackets) of the Facts their explanation leaves out or gets wrong, in Route order. Empty when it lands."),
+  reply: z.string().describe("Two sentences at most: what their explanation got hold of, in their own words, and, when a piece is missing, that you'll go back over it together. Never judging them."),
+});
+export type GoalRead = z.infer<typeof goalRead>;
+
 export const teachableMoment = z.object({
   lean: z.string().describe("The one thing the answers revealed, in one sentence. No recap, list or count."),
   start: z.string().describe("How the next stop starts right there, in one sentence."),
@@ -732,6 +743,15 @@ export const untangleGap = z.object({
   back: z.object({ attachmentId: z.string(), at: z.number() }).nullable(),
 });
 
+/** One go at explaining the goal before the close: opened after `afterStep` steps, the learner's words, and the read. */
+export const goalExplain = z.object({
+  afterStep: z.number().int(),
+  answer: z.string().nullable(),
+  read: goalRead.nullable(),
+  /** The learner chose to stop instead of explaining: the Untangle closes. */
+  stopped: z.boolean().optional(),
+});
+
 export const untangleState = z.object({
   id: z.string(),
   outcomeId: z.string(),
@@ -758,6 +778,8 @@ export const untangleState = z.object({
   offerSettled: z.enum(["accepted", "declined"]).nullable(),
   /** After Straight to practice: the stops whose every Fact came to mind cold. The Route starts past them. */
   heldCold: z.array(z.string()).optional(),
+  /** Explaining the goal before the close, oldest first. Absent on sessions from before it. */
+  goal: z.array(goalExplain).optional(),
 });
 
 /** Evidence an Untangle writes for one Fact, in the shape practice shares. */

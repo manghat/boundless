@@ -6,7 +6,7 @@ import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
 import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
-import { anotherGo, currentRoute, edgeQuestion, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import { anotherGo, currentRoute, edgeQuestion, goalInHand, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 
 export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
@@ -159,6 +159,10 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
       return "judging";
     case "dispute":
       return "reread";
+    case "explain-goal":
+      return "goal";
+    case "goal-stop":
+      return "moment";
     case "control":
       return event.control === "move-on" ? null : "reteach";
     case "resume": {
@@ -166,6 +170,8 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
       if (state.status === "planning") return "route";
       if (state.status === "closed") return "moment";
       if (state.steps.some((s) => s.dispute?.status === "asked")) return "reread";
+      const goal = goalInHand(state);
+      if (goal) return goal.answer === null ? null : "goal";
       const step = state.steps.at(-1);
       if (!step) return "teaching";
       const phase = phaseOf(step);

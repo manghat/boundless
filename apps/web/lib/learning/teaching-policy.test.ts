@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { factModels, type FactEvent } from "./learner-model";
-import { ANGLE_ORDER, nextMove, type PolicyInput } from "./teaching-policy";
+import { ANGLE_ORDER, GOAL_EXPLAINS, nextMove, type PolicyInput } from "./teaching-policy";
 import type { TeachingAngle } from "./schemas";
 
 const ROUTE = [
@@ -71,6 +71,38 @@ describe("the teaching policy's next move", () => {
     const lostCheck: FactEvent = { kind: "checked", fact: "difference-quotient", verdict: "notquite", misconception: null, lost: true };
     expect(nextMove(input([taught("difference-quotient"), lostCheck, ...tried], {}))).toMatchObject({ kind: "teach", angle: "contrasting-case", again: true });
     expect(nextMove(input([taught("difference-quotient"), checked("difference-quotient", "notquite"), ...tried], {}))).toMatchObject({ kind: "teach", angle: "derivation", again: true });
+  });
+
+  describe("explaining the goal before the close", () => {
+    const allLanded = ROUTE.flatMap((f) => [taught(f.factSlug), checked(f.factSlug, "it")]);
+    const lastStep = { stopKey: "base-e", factSlug: "e-slope-one" };
+    const goal = (g: Partial<NonNullable<PolicyInput["goal"]>>): PolicyInput["goal"] => ({ asked: 0, waiting: false, landed: false, stopped: false, reopen: [], ...g });
+    const withGoal = (g: Partial<NonNullable<PolicyInput["goal"]>>, events = allLanded) => ({ ...input(events, lastStep), goal: goal(g) });
+
+    it.each<[string, Partial<NonNullable<PolicyInput["goal"]>>, unknown]>([
+      ["asks for the goal once every Fact is settled", {}, { kind: "explain-goal" }],
+      ["keeps the explanation in hand while it waits", { asked: 1, waiting: true }, { kind: "explain-goal" }],
+      ["closes once the explanation lands", { asked: 1, landed: true }, { kind: "close" }],
+      ["closes when the learner chooses to stop", { asked: 1, stopped: true }, { kind: "close" }],
+      ["reopens the first Fact the read missed, from an angle not yet tried", { asked: 1, reopen: [ROUTE[1]!, ROUTE[2]!] }, { kind: "teach", factSlug: "proportional-slope", angle: "worked-example", again: true }],
+      ["asks again once the missed Facts are taught again", { asked: 1 }, { kind: "explain-goal" }],
+      [`closes after ${GOAL_EXPLAINS} goes`, { asked: GOAL_EXPLAINS }, { kind: "close" }],
+    ])("%s", (_, g, expected) => {
+      expect(nextMove(withGoal(g))).toMatchObject(expected as object);
+    });
+
+    it("waits for every Fact to settle before asking", () => {
+      expect(nextMove({ ...input([taught("difference-quotient"), checked("difference-quotient", "partly")], {}), goal: goal({}) })).toMatchObject({ kind: "teach", factSlug: "difference-quotient", again: true });
+    });
+
+    it("never asks when nothing was taught", () => {
+      expect(nextMove({ route: [], models: factModels([]), taught: new Set(), last: null, goal: goal({}) })).toEqual({ kind: "close" });
+    });
+
+    it("re-teaches a reopened Fact its own way once every angle has been tried", () => {
+      const tried = ANGLE_ORDER.flatMap((a) => [taught("proportional-slope", a), checked("proportional-slope", "it")]);
+      expect(nextMove(withGoal({ asked: 1, reopen: [ROUTE[1]!] }, [...allLanded, ...tried]))).toMatchObject({ kind: "teach", factSlug: "proportional-slope", angle: null, again: true });
+    });
   });
 
   it("reaches for angles in one fixed order", () => {
