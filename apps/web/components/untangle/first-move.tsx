@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { postForId } from "@/lib/post-for-id";
 import type { FirstMoveCard as Card, FirstMoveOption } from "./view-model";
 
 /**
@@ -34,19 +35,17 @@ export function FirstMoveCard({ outcomeId, card }: { outcomeId: string; card: Ca
     setPlanning(straight);
     setError(null);
     // Straight to practice plans the outcome first, then sets the first problem.
-    const res = await fetch(straight ? `/api/outcomes/${outcomeId}/practice` : `/api/outcomes/${outcomeId}/untangles`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(straight ? { from: "straight" } : { move: option.move }),
-    }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
-    if (!res?.ok || !body?.id) {
+    const out = await postForId(
+      straight ? `/api/outcomes/${outcomeId}/practice` : `/api/outcomes/${outcomeId}/untangles`,
+      straight ? { from: "straight" } : { move: option.move },
+    );
+    if ("error" in out) {
       setBusy(false);
       setPlanning(false);
-      setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+      setError(out.error);
       return;
     }
-    router.push(straight ? `/o/${outcomeId}/practice/${body.id}` : `/o/${outcomeId}/untangle/${body.id}`);
+    router.push(straight ? `/o/${outcomeId}/practice/${out.id}` : `/o/${outcomeId}/untangle/${out.id}`);
   };
 
   if (planning) return <PlanningFrame />;
