@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
+import type { MapNode } from "@/lib/learning/schemas";
+import { edgeView, firstMoveCard, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
+
+describe("what an Untangle waits on", () => {
+  it("names the model work each move sets off", () => {
+    expect(untangleWait({ type: "confirm-route" }, context())).toBe("teaching");
+    expect(untangleWait({ type: "hunch", text: "" }, lesson())).toBe("teaching");
+    expect(untangleWait({ type: "answer", answer: "a", thinking: "", gut: null }, lesson())).toBe("judging");
+    expect(untangleWait({ type: "dispute" }, lesson())).toBe("reread");
+    expect(untangleWait({ type: "edge-skip" }, context())).toBe("route");
+    expect(untangleWait({ type: "control", control: "differently" }, lesson())).toBe("reteach");
+    expect(untangleWait({ type: "control", control: "example" }, lesson())).toBe("reteach");
+    expect(untangleWait({ type: "control", control: "lost" }, lesson())).toBe("reteach");
+    expect(untangleWait({ type: "explain-goal", text: "It fits." }, lesson())).toBe("goal");
+    expect(untangleWait({ type: "goal-stop" }, lesson())).toBe("moment");
+  });
+
+  it("on Carry on with the goal explained, says it's reading the explanation; with it unexplained, waits on no one", () => {
+    expect(untangleWait({ type: "resume" }, { ...lesson(), goal: [{ afterStep: 2, answer: "It fits.", read: null }] })).toBe("goal");
+    expect(untangleWait({ type: "resume" }, { ...lesson(), goal: [{ afterStep: 2, answer: null, read: null }] })).toBeNull();
+  });
+
+  it("on Carry on with a re-teach waiting, says it's finding another way in", () => {
+    const state = lesson();
+    state.steps.push({ ...state.steps[0]!, hunch: { prompt: "?", answer: "" }, judgement: null, angle: "picture" });
+    expect(untangleWait({ type: "resume" }, state)).toBe("reteach");
+  });
+
+  it("on Carry on, picks up where the state is waiting", () => {
+    expect(untangleWait({ type: "resume" }, { ...context(), status: "planning" })).toBe("route");
+    expect(untangleWait({ type: "resume" }, { ...context(), status: "finding" })).toBe("edge");
+    const teach = lesson();
+    teach.steps[1]!.hunch.answer = "a guess";
+    expect(untangleWait({ type: "resume" }, teach)).toBe("teaching");
+  });
+});
+
+const fact = (slug: string) => ({ slug, statement: `${slug} statement.`, premises: [], hunch: `${slug}?` });
+const stop = (key: string, facts = [fact(`${key}-1`)]) => ({ key, label: key, definition: "d", why: `why ${key}`, role: "core" as const, facts });
+
+const context = (held: UntangleState["held"] = {}): UntangleState => ({
+  ...startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held, known: [] }),
+  status: "context",
+  routes: [{ version: 1, stops: [stop("dot-product"), stop("softmax", [fact("s-1"), fact("s-2")]), stop("queries-keys")] }],
+});
+
+const judged = { verdict: "it" as const, held: [], missing: [], creditedMove: null, misconception: null, reply: "" };
+const lesson = (): UntangleState => ({
+  ...context(),
+  status: "lesson",
+  confirmed: true,
+  dropped: ["queries-keys"],
+  steps: [
+    { stopKey: "dot-product", factSlug: "dot-product-1", hunch: { prompt: "?", answer: "" }, teaching: null, check: null, judgement: judged },
+    { stopKey: "softmax", factSlug: "s-1", hunch: { prompt: "?", answer: null }, teaching: null, check: null, judgement: null },
+  ],
+});
+
+const goal: MapNode = { id: "goal", label: "Explain attention", description: "Explain attention", role: "goal", bloom: "apply", coverage: "covered" };
+const held: MapNode = { id: "dot-product", label: "Dot product", description: "w", role: "prerequisite", bloom: "apply", coverage: "covered" };
+
+describe("the context screen's map", () => {
+  it("previews the Route as ghost nodes beside what's already on the map, joining nothing", () => {
+    const m = untangleMap(context(), { nodes: [goal, held], edges: [], progress: { "dot-product": { state: "demonstrated", evidenceIds: [], updatedAt: "" } } });
+    expect(m.nodes.map((n) => n.id)).toEqual(["goal", "dot-product", "softmax", "queries-keys"]);
+    expect(m.ghostIds).toEqual(["softmax", "queries-keys"]);
+    expect(m.states["dot-product"]).toBe("demonstrated");
+    expect(m.edges).toEqual([
+      { from: "dot-product", to: "softmax", type: "prerequisite" },
+      { from: "softmax", to: "queries-keys", type: "prerequisite" },
+      { from: "queries-keys", to: "goal", type: "part-of" },
+    ]);
+  });
+
+  it("with no map yet, stands the goal up from the outcome itself", () => {
+    const m = untangleMap(context(), { nodes: [], edges: [], progress: {} });
+    expect(m.nodes[0]).toMatchObject({ id: "goal", role: "goal", label: "Explain attention" });
+  });
+
+  it("once confirmed, draws the region as stored, with stops off the route set aside", () => {
+    const m = untangleMap(lesson(), { nodes: [goal, held], edges: [], progress: {} });
+    expect(m.ghostIds).toEqual([]);
+    expect(m.nodes.map((n) => n.id)).toEqual(["goal", "dot-product"]);
+    expect(m.fadedIds).toEqual(["queries-keys"]);
+  });
+});
+
+describe("the Route rail", () => {
+  it("works out the current stop from the latest step, keeps Facts kept under their stop, and marks stops off the route", () => {
+    expect(routeRail(lesson())).toEqual([
+      { key: "dot-product", label: "dot-product", why: "why dot-product", status: "taught", factsKept: ["dot-product-1 statement."], again: false, detour: false },
+      { key: "softmax", label: "softmax", why: "why softmax", status: "here", factsKept: [], again: false, detour: false },
+      { key: "queries-keys", label: "queries-keys", why: "why queries-keys", status: "off", factsKept: [], again: false, detour: false },
+    ]);
+  });
+
+  it("shows another go on the current stop, with no count, and each Fact kept once", () => {
+    const state = lesson();
+    const miss = { ...judged, verdict: "partly" as const };
+    const teaching = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [] } };
+    const check = { answer: "a", thinking: "", gut: null, dontKnow: false };
+    state.steps = [
+      { ...state.steps[0]!, teaching, check, judgement: miss },
+      { ...state.steps[0]!, teaching, judgement: null, angle: "worked-example" },
+    ];
+    const rail = routeRail(state);
+    expect(rail[0]).toMatchObject({ status: "here", again: true, factsKept: ["dot-product-1 statement."] });
+    expect(rail[1]).toMatchObject({ again: false });
+    state.steps[1] = { ...state.steps[1]!, check, judgement: judged };
+    expect(routeRail(state)[0]).toMatchObject({ status: "taught", again: false, factsKept: ["dot-product-1 statement."] });
+  });
+
+  it("says a stop is already held when the learner demonstrated it", () => {
+    expect(routeRail(context({ softmax: "demonstrated" })).map((s) => s.status)).toEqual(["ahead", "held", "ahead"]);
+  });
+
+  it("marks a foundation stop a detour put in, and only while it was put in", () => {
+    const state = lesson();
+    state.detours = [{ stopKey: "softmax", factSlug: "softmax-1", need: null, at: 1, status: "inserted", stop: "dot-product" }];
+    expect(routeRail(state).map((s) => s.detour)).toEqual([true, false, false]);
+    state.detours = [{ ...state.detours[0]!, status: "skipped" }];
+    expect(routeRail(state).map((s) => s.detour)).toEqual([false, false, false]);
+  });
+});
+
+describe("the First Move card", () => {
+  const calibration = { familiarity: "new" as const, intent: "curious" as const, path: "thorough" as const };
+
+  it("suggests one move on a goal-first outcome, with the others a tap away", () => {
+    expect(firstMoveCard({ outcomeId: "out_1", calibration, goalFirst: true }, null)).toMatchObject({
+      kind: "choose",
+      suggested: { move: "from-the-ground", label: "Start from the ground", ready: true },
+      others: [
+        { move: "find-your-edge", ready: true },
+        { move: "straight-to-practice", ready: true },
+        { move: "find-something-to-watch", ready: true },
+      ],
+    });
+  });
+
+  it("offers nothing on a video outcome that hasn't started an Untangle", () => {
+    expect(firstMoveCard({ outcomeId: "out_1", calibration, goalFirst: false }, null)).toBeNull();
+  });
+
+  it("names Edge Finding on Continue while it's still finding the edge", () => {
+    const finding = startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, { findEdge: true });
+    expect(firstMoveCard({ outcomeId: "out_1", calibration, goalFirst: true }, finding)).toMatchObject({ label: "Continue · finding your edge" });
+  });
+
+  it("turns into one Continue for an Untangle in progress, naming its stop", () => {
+    expect(firstMoveCard({ outcomeId: "out_1", calibration, goalFirst: true }, lesson())).toEqual({
+      kind: "continue",
+      href: "/o/out_1/untangle/unt_1",
+      label: "Continue · softmax",
+    });
+  });
+});
+
+describe("Continue, wherever the Untangle is found again", () => {
+  it("names the stop in hand for the Desk tile, the queue item and the concept's card", () => {
+    expect(untangleContinue(lesson())).toEqual({
+      href: "/o/out_1/untangle/unt_1",
+      label: "Continue · softmax",
+      stopKey: "softmax",
+      why: "Your Untangle picks up at softmax.",
+    });
+  });
+
+  it("waits on the Route before naming a stop, and goes quiet once the Untangle has closed", () => {
+    expect(untangleContinue(context())).toEqual({ href: "/o/out_1/untangle/unt_1", label: "Continue your Untangle", stopKey: null, why: "Your route is waiting for a yes." });
+    expect(untangleContinue({ ...lesson(), status: "closed" })).toBeNull();
+  });
+});
+
+describe("Edge Finding's view", () => {
+  const q = (slug: string) => ({ factSlug: slug, fact: "f", question: `${slug}?`, options: ["a", "b"], answer: 0 });
+  const part = (key: string) => ({ key, label: key, definition: "d", why: "w", role: "core" as const, questions: [q(`edge-${key}-1`), q(`edge-${key}-2`)] });
+  const finding = (): UntangleState => ({
+    ...startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, { findEdge: true }),
+    edge: { parts: [part("softmax"), part("scaling")], skipped: false, answers: [{ partKey: "softmax", factSlug: "edge-softmax-1", choice: null, thinking: "" }] },
+  });
+
+  it("shows progress as parts of the goal located, Broadly's confidence in words, and the question being asked", () => {
+    expect(edgeView(finding())).toEqual({
+      located: 1,
+      total: 2,
+      overall: "sketched",
+      parts: [
+        { key: "softmax", label: "softmax", located: "edge", confidence: "sketched" },
+        { key: "scaling", label: "scaling", located: null, confidence: "foggy" },
+      ],
+      question: { partLabel: "scaling", question: "edge-scaling-1?", options: ["a", "b"] },
+    });
+  });
+
+  it("is nothing on an Untangle that didn't find its edge", () => {
+    expect(edgeView(context())).toBeNull();
+  });
+});

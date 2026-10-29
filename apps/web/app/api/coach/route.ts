@@ -2,8 +2,9 @@ import { createUIMessageStreamResponse, streamText, toUIMessageStream } from "ai
 import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
-import { googleOptions, models } from "@/lib/ai/models";
+import { googleOptions, tutor } from "@/lib/ai/tutor";
 import { coachSystemPrompt, planSummaryForCoach } from "@/lib/ai/prompts";
+import { callRecordFromEnd } from "@/lib/learning/cost";
 import { challengeSource } from "@/lib/learning/schemas";
 import { LearningError, spendAiBudget } from "@/lib/learning/service";
 import { loadChallengeContext } from "./context";
@@ -37,14 +38,14 @@ export const POST = route(async (req: Request) => {
     throw new LearningError("We've covered a lot of ground. Tap “See what I showed” and I'll read it all back to you.");
   }
 
-  await spendAiBudget(learner, "coach");
+  const meter = await spendAiBudget(learner, "coach");
   const ctx = await loadChallengeContext(learner.id, { outcomeId, attachmentId, challengeId, source });
   const plan = ctx.attachment?.plan;
   const segmentContext =
     plan && segmentIndex != null ? planSummaryForCoach(plan, segmentIndex, ctx.resource?.understanding ?? null) : null;
 
   const result = streamText({
-    model: models.coach,
+    model: tutor().model("coach"),
     instructions: coachSystemPrompt({
       outcomeLabel: ctx.outcome.label,
       challenge: ctx.challenge,
@@ -55,6 +56,7 @@ export const POST = route(async (req: Request) => {
     }),
     messages: turns,
     providerOptions: googleOptions({ thinkingConfig: { thinkingLevel: "low" } }),
+    onEnd: (e) => meter(callRecordFromEnd(e)),
   });
 
   return createUIMessageStreamResponse({

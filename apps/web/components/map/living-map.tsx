@@ -25,7 +25,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { cn } from "@/lib/cn";
 import { cleanMap } from "./map-data";
-import { computeLayout, fitLayout, layoutFrame, settleDelay, type Layout } from "./layout";
+import { computeLayout, contentBounds, fitLayout, fitViewBox, layoutFrame, settleDelay, type Layout } from "./layout";
 import { MapMotion, type EdgeEls } from "./motion-engine";
 import { round1 } from "./geometry";
 import { NodeVisual } from "./node-visual";
@@ -34,6 +34,9 @@ import { MapDetailCard, connectionsFor } from "./map-detail-card";
 import { MapLegend } from "./map-legend";
 import { MiniMap } from "./mini-map";
 import { EDGE_STYLE, nodeAriaLabel, ROLE_COPY, STATE_COPY } from "./visual-language";
+import { placeNeighbours } from "./neighbours";
+import { outcomeColor } from "./outcome-color";
+import type { RegionNeighbour } from "@/lib/learning/learner-map-read";
 
 export type LivingMapProps = {
   nodes: MapNode[];
@@ -50,6 +53,10 @@ export type LivingMapProps = {
   gapNodeIds?: string[];
   /** Demonstrated node ids that held up in a Follow-up Challenge (a small seal, named in the legend). */
   heldUpIds?: string[];
+  /** Concepts an open Untangle is teaching right now: the node and its card say "Untangle in progress". */
+  inProgressIds?: string[];
+  /** Full variant only: held ideas from other outcomes, drawn as soft glows just past the region's edge. */
+  neighbours?: RegionNeighbour[];
   selectedId?: string | null;
   onSelect?: (nodeId: string | null) => void;
   className?: string;
@@ -61,6 +68,11 @@ export type LivingMapProps = {
   ariaLabel?: string;
   /** Full variant only: take the height of the container instead of deriving it from the width. */
   fill?: boolean;
+  /**
+   * Full variant only, with `fill`: frame the drawing to its nodes and their
+   * captions, so a small box shows the whole map instead of cropping it.
+   */
+  fit?: boolean;
   /** Full variant only: show the node card over the map. Off when the host shows details elsewhere. */
   details?: boolean;
   /**
@@ -69,6 +81,10 @@ export type LivingMapProps = {
    * canonical layout. Without it, the map settles after a quiet spell.
    */
   growing?: boolean;
+  /** Full variant only: a preview, such as an unconfirmed Route. These nodes draw dashed and empty until they join the map. */
+  ghostIds?: string[];
+  /** Full variant only: nodes kept on the map but set aside, such as stops off the route. Drawn very quietly. */
+  fadedIds?: string[];
 };
 
 export function LivingMap(props: LivingMapProps) {
@@ -95,6 +111,8 @@ function FullMap({
   celebrate,
   gapNodeIds,
   heldUpIds,
+  inProgressIds,
+  neighbours,
   selectedId,
   onSelect,
   className,
@@ -102,8 +120,11 @@ function FullMap({
   legend = true,
   ariaLabel,
   fill = false,
+  fit = false,
   details = true,
   growing,
+  ghostIds,
+  fadedIds,
 }: LivingMapProps) {
   const reduced = useReducedMotion() ?? false;
   const gid = useId().replace(/:/g, "");
@@ -113,9 +134,12 @@ function FullMap({
   const [engine] = useState(() => new MapMotion());
 
   const map = useMemo(() => cleanMap(nodes, edges), [nodes, edges]);
+  const preview = useMemo(() => new Set(ghostIds ?? []), [ghostIds]);
+  const faded = useMemo(() => new Set(fadedIds ?? []), [fadedIds]);
   const lit = useMemo(() => new Set(highlight ?? []), [highlight]);
   const burst = useMemo(() => new Set(celebrate ?? []), [celebrate]);
   const gaps = useMemo(() => new Set(gapNodeIds ?? []), [gapNodeIds]);
+  const untangling = useMemo(() => new Set(inProgressIds ?? []), [inProgressIds]);
   const held = useMemo(() => new Set((heldUpIds ?? []).filter((id) => states[id] === "demonstrated")), [heldUpIds, states]);
   const isGap = useCallback((n: MapNode) => gaps.has(n.id) || n.coverage === "not-covered", [gaps]);
 
@@ -141,6 +165,8 @@ function FullMap({
     return () => ro.disconnect();
   }, [hasNodes, fill]);
   const height = fill && fillHeight ? Math.max(320, fillHeight) : width ? heightFor(width) : 440;
+  // A fitted map is laid out at `height` but drawn into the box it actually has.
+  const boxH = fit && fill && fillHeight ? fillHeight : height;
   // A filled map sits in a fixed-height pane: a card docked beneath it would squeeze the map and re-lay it out.
   const docked = !fill && (width ?? 1000) < DOCK_BREAKPOINT;
 
@@ -178,6 +204,23 @@ function FullMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [laid, growing]);
   const layout = useMemo(() => (base && width ? fitLayout(base, width, height) : null), [base, width, height]);
+  const viewBox = useMemo(() => {
+    if (!layout || !width || !fit) return `0 0 ${width} ${height}`;
+    const b = fitViewBox(contentBounds(layout), width, boxH);
+    return `${b.x} ${b.y} ${b.width} ${b.height}`;
+  }, [layout, width, height, boxH, fit]);
+  const ghosts = useMemo(() => (layout && neighbours?.length ? placeNeighbours(layout, neighbours) : []), [layout, neighbours]);
+  const rimCaptions = useMemo(() => {
+    const groups = new Map<string, { label: string; xs: number[]; ys: number[] }>();
+    for (const g of ghosts) {
+      const e = groups.get(g.outcome.outcomeId) ?? { label: g.outcome.label, xs: [], ys: [] };
+      e.xs.push(g.at.x);
+      e.ys.push(g.at.y);
+      groups.set(g.outcome.outcomeId, e);
+    }
+    const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+    return [...groups].map(([id, e]) => ({ id, label: e.label, x: mean(e.xs), y: mean(e.ys) }));
+  }, [ghosts]);
 
   // --- motion -------------------------------------------------------------
   // Glide only when the picture really changed (new nodes, a new frame); a stretch or the first paint jumps.
@@ -322,6 +365,7 @@ function FullMap({
       state={states[detailNode.id] ?? "not-yet"}
       isGap={isGap(detailNode)}
       heldUp={held.has(detailNode.id)}
+      inProgress={untangling.has(detailNode.id)}
       connections={connectionsFor(detailNode.id, map.edges, map.byId)}
       pinned={pinned}
       states={states}
@@ -368,7 +412,7 @@ function FullMap({
     <div className={cn(className, fill && "flex flex-col")} data-variant="full" onKeyDown={onRootKey}>
       <div
         ref={wrapRef}
-        className={cn("relative w-full touch-manipulation select-none", fill && "min-h-[20rem] flex-1 overflow-hidden")}
+        className={cn("relative w-full touch-manipulation select-none", fill && "flex-1 overflow-hidden", fill && !fit && "min-h-[20rem]")}
         style={fill ? undefined : { height }}
       >
         {!layout || !width ? (
@@ -376,8 +420,8 @@ function FullMap({
         ) : (
           <svg
             width={width}
-            height={height}
-            viewBox={`0 0 ${width} ${height}`}
+            height={boxH}
+            viewBox={viewBox}
             role="group"
             aria-label={ariaLabel ?? `Your learning map. ${summary}. Tab through the ideas, or use the arrow keys.`}
             className="block overflow-visible"
@@ -431,6 +475,32 @@ function FullMap({
               )}
             </g>
 
+            {/* neighbours from other outcomes: a soft glow in that outcome's colour, a whisker back to the idea it links */}
+            {ghosts.length > 0 && (
+              <g aria-hidden pointerEvents="none">
+                <filter id={`${gid}-nb-blur`} x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation={layout.compact ? 6 : 9} />
+                </filter>
+                {ghosts.map((g) => (
+                  <circle key={`glow-${g.nodeId}`} cx={g.at.x} cy={g.at.y} r={layout.compact ? 11 : 16} fill={outcomeColor(g.outcome.outcomeId)} opacity={0.2} filter={`url(#${gid}-nb-blur)`} />
+                ))}
+                {ghosts.map((g) => (
+                  <line
+                    key={`whisker-${g.nodeId}`}
+                    x1={g.from.x}
+                    y1={g.from.y}
+                    x2={g.at.x}
+                    y2={g.at.y}
+                    stroke={outcomeColor(g.outcome.outcomeId)}
+                    strokeWidth={1}
+                    strokeDasharray="1.5 4"
+                    strokeLinecap="round"
+                    opacity={0.35}
+                  />
+                ))}
+              </g>
+            )}
+
             {/* edges */}
             <g fill="none" aria-hidden>
               {map.edges.map((e) => {
@@ -446,6 +516,7 @@ function FullMap({
                     dimmed={!!activeId && !touches}
                     emphasised={touches}
                     sparks={sparks && !reduced}
+                    soft={faded.has(e.from) || faded.has(e.to) ? "faded" : preview.has(e.from) || preview.has(e.to) ? "ghost" : null}
                   />
                 );
               })}
@@ -474,11 +545,11 @@ function FullMap({
                   data-node={n.id}
                   role="button"
                   tabIndex={0}
-                  aria-label={nodeAriaLabel(n, state, gap, held.has(n.id))}
+                  aria-label={`${nodeAriaLabel(n, state, gap, held.has(n.id))}${untangling.has(n.id) ? ", Untangle in progress" : ""}`}
                   aria-pressed={selected === n.id}
                   aria-describedby={isActive && detailNode ? cardId : undefined}
                   className="cursor-pointer outline-none transition-opacity duration-300"
-                  style={{ opacity: related ? 1 : 0.42 }}
+                  style={{ opacity: faded.has(n.id) ? 0.2 : related ? 1 : 0.42 }}
                   onPointerEnter={(e) => {
                     if (e.pointerType !== "mouse") return;
                     clearLeave();
@@ -517,6 +588,7 @@ function FullMap({
                     animated={!reduced}
                     glowId={glowId(gid)}
                     delay={delay}
+                    ghost={preview.has(n.id)}
                   />
                   <motion.g
                     initial={reduced ? false : { opacity: 0 }}
@@ -542,11 +614,51 @@ function FullMap({
                           {line}
                         </tspan>
                       ))}
+                      {untangling.has(n.id) && (
+                        <tspan x={0} dy={p.lineHeight} className="fill-living" style={{ fontSize: p.fontSize * 0.8 }}>
+                          Untangle in progress
+                        </tspan>
+                      )}
                     </text>
                   </motion.g>
                 </g>
               );
             })}
+
+            {/* the neighbours themselves, and a quiet caption at the rim for each outcome they're from */}
+            {ghosts.length > 0 && (
+              <g aria-hidden>
+                {ghosts.map((g) => (
+                  <g key={`ghost-${g.nodeId}`}>
+                    <title>{`${g.label}, from ${g.outcome.label}`}</title>
+                    <circle
+                      cx={g.at.x}
+                      cy={g.at.y}
+                      r={layout.compact ? 4.5 : 6.5}
+                      className="fill-paper-raised"
+                      stroke={outcomeColor(g.outcome.outcomeId)}
+                      strokeWidth={1.2}
+                      strokeDasharray="2 2"
+                      opacity={0.75}
+                    />
+                  </g>
+                ))}
+                {rimCaptions.map((c) => (
+                  <text
+                    key={`more-${c.id}`}
+                    x={Math.min(width - 12, Math.max(12, c.x))}
+                    y={Math.min(height - 6, c.y + (layout.compact ? 18 : 24))}
+                    textAnchor={c.x < width * 0.2 ? "start" : c.x > width * 0.8 ? "end" : "middle"}
+                    className="font-display italic"
+                    fill={outcomeColor(c.id)}
+                    pointerEvents="none"
+                    style={{ fontSize: layout.compact ? 9.5 : 11, paintOrder: "stroke", stroke: "var(--color-paper)", strokeWidth: 3, strokeLinejoin: "round" }}
+                  >
+                    more in {shortLabel(c.label)}
+                  </text>
+                ))}
+              </g>
+            )}
           </svg>
         )}
 
@@ -601,6 +713,13 @@ function FullMap({
 
 // ---------------------------------------------------------------------------
 
+/** An outcome's label, short enough for a caption at the map's rim. */
+function shortLabel(label: string, max = 28) {
+  if (label.length <= max) return label;
+  const cut = label.slice(0, max);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 12 ? cut.lastIndexOf(" ") : max).trimEnd()}…`;
+}
+
 function EdgeView({
   engine,
   edgeKey,
@@ -609,6 +728,7 @@ function EdgeView({
   dimmed,
   emphasised,
   sparks,
+  soft = null,
 }: {
   engine: MapMotion;
   edgeKey: string;
@@ -617,6 +737,8 @@ function EdgeView({
   dimmed: boolean;
   emphasised: boolean;
   sparks: boolean;
+  /** A preview edge draws dashed and light; an edge to a set-aside node nearly vanishes. */
+  soft?: "ghost" | "faded" | null;
 }) {
   const style = EDGE_STYLE[type];
   const path = useRef<SVGPathElement>(null);
@@ -630,12 +752,12 @@ function EdgeView({
   }, [engine, edgeKey, sparks, emphasised]);
 
   return (
-    <g className="transition-opacity duration-300" style={{ opacity: dimmed ? 0.22 : 1 }}>
+    <g className="transition-opacity duration-300" style={{ opacity: soft === "faded" ? 0.08 : dimmed ? 0.22 : soft === "ghost" ? 0.55 : 1 }}>
       <path
         ref={path}
         className={style.stroke}
         strokeWidth={emphasised ? style.width + 0.7 : style.width}
-        strokeDasharray={style.dash}
+        strokeDasharray={style.dash ?? (soft === "ghost" ? "4 5" : undefined)}
         strokeLinecap={style.cap}
         markerEnd={style.arrow ? `url(#${arrowId(gid, type)})` : undefined}
         style={{ transition: "stroke-width 0.3s" }}

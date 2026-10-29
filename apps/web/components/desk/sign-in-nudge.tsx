@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { authClient } from "@/lib/auth-client";
+import { keepMyMaps } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 
 /** Guests meet this where Broadly would need to watch a video for them. Signing in links the guest account, so their work comes along. */
@@ -14,7 +14,7 @@ export function SignInNudge({ message }: { message: string }) {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
-          await authClient.signIn.social({ provider: "google", callbackURL: window.location.pathname });
+          await keepMyMaps();
         }}
       >
         Sign in with Google

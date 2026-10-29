@@ -53,6 +53,21 @@ export const resourceConcept = z.object({
 });
 export type ResourceConcept = z.infer<typeof resourceConcept>;
 
+/** A Fact: one single true statement a segment establishes, under one of the resource's concepts. */
+export const resourceFact = z.object({
+  id: z.string().describe("Stable kebab-case slug, unique across the whole resource, e.g. 'sigmoid-squashes-into-zero-one'."),
+  conceptId: z.string().describe("The id from `concepts` this Fact belongs to."),
+  statement: z.string().describe("One plain, self-contained true sentence, as the video establishes it. No hedging, no 'the video says'."),
+});
+export type ResourceFact = z.infer<typeof resourceFact>;
+
+/** A reasoning chain: these premise Facts, taken together, give the conclusion Fact. */
+export const reasoningChain = z.object({
+  premises: z.array(z.string()).describe("Fact ids from this resource that together lead to the conclusion. One to four."),
+  conclusion: z.string().describe("The Fact id the premises lead to. Never one of the premises."),
+});
+export type ReasoningChain = z.infer<typeof reasoningChain>;
+
 export const resourceSegment = z.object({
   start: z.number().describe("Start time in whole seconds."),
   end: z.number().describe("End time in whole seconds."),
@@ -64,6 +79,12 @@ export const resourceSegment = z.object({
     .string()
     .nullable()
     .describe("What is visually shown that the audio alone would miss (diagram, code, animation, demo). Null if talking-head."),
+  /** Absent on understandings from before Facts existed; they gain them lazily (see `lib/learning/facts.ts`). */
+  facts: z.array(resourceFact).optional().describe("The Facts this segment establishes, 0-5. Empty for intros, outros and asides."),
+  chains: z
+    .array(reasoningChain)
+    .optional()
+    .describe("Reasoning the segment walks through: premises ⇒ conclusion, over Fact ids. Empty when it only states things."),
 });
 export type ResourceSegment = z.infer<typeof resourceSegment>;
 
@@ -376,3 +397,571 @@ export type LedgerState = z.infer<typeof ledgerState>;
 /** Watched time ranges in seconds, merged and sorted. */
 export const coverageRanges = z.array(z.tuple([z.number(), z.number()]));
 export type CoverageRanges = z.infer<typeof coverageRanges>;
+
+// ---------------------------------------------------------------------------
+// Untangle: teaching with no video. Model output is flat; Gemini enforces
+// min/maxItems but not string lengths.
+// ---------------------------------------------------------------------------
+
+export const gut = z.enum(["guessing", "think-so", "sure"]);
+export type Gut = z.infer<typeof gut>;
+
+/** A Check's plain call about the answer, never the learner. "edge" is the call for "I don't know". */
+export const verdict = z.enum(["it", "partly", "notquite", "edge"]);
+export type Verdict = z.infer<typeof verdict>;
+
+/** What the learner can press instead of answering: Explain it differently, Show me an example, I'm lost, Move on anyway. */
+export const learnerControl = z.enum(["differently", "example", "lost", "move-on"]);
+export type LearnerControl = z.infer<typeof learnerControl>;
+
+/** The controls that ask for another way in, as opposed to moving on: a re-teach follows (or, on I'm lost, a detour). */
+export const learnerAsk = learnerControl.exclude(["move-on"]);
+export type LearnerAsk = z.infer<typeof learnerAsk>;
+
+/** How the page labels each control. */
+export const LEARNER_CONTROL_LABEL: Record<LearnerControl, string> = {
+  differently: "Explain it differently",
+  example: "Show me an example",
+  lost: "I'm lost",
+  "move-on": "Move on anyway",
+};
+
+export const routeFact = z.object({
+  slug: z.string().describe("Kebab-case, unique within the Route."),
+  statement: z.string().describe("One true claim, in plain words, that this step teaches."),
+  premises: z.array(z.string()).describe("Slugs of earlier Facts on this Route this one rests on. Empty if none."),
+  hunch: z.string().describe("A question asked before teaching, inviting a guess at this Fact. Concrete, never a trick, and never containing or implying its answer."),
+});
+export type RouteFact = z.infer<typeof routeFact>;
+
+export const routeStop = z.object({
+  key: z.string().describe("Kebab-case concept slug. Reuse a known concept's key when it is the same idea."),
+  label: z.string().describe("Short concept name, 1-4 words."),
+  definition: z.string().describe("A neutral one-sentence definition that holds outside this goal."),
+  why: z.string().describe("Why this stop is on the Route, in one warm sentence."),
+  role: z.enum(["prerequisite", "core"]),
+  facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."),
+});
+export type RouteStop = z.infer<typeof routeStop>;
+
+export const plannedRoute = z.object({
+  stops: z.array(routeStop).min(1).max(7).describe("The shortest path of concept stops from where this learner is to the goal, in teaching order."),
+});
+export type PlannedRoute = z.infer<typeof plannedRoute>;
+
+/** A foundation stop planned beneath a Fact that isn't landing. */
+export const plannedFoundation = z.object({
+  stop: routeStop.describe("One prerequisite stop: the missing piece beneath the Fact, as plain as the learner needs, with 1-2 Facts."),
+});
+
+/** One fact-check pass over a planned Route: only the Facts with a problem are listed. */
+export const factCheck = z.object({
+  corrections: z
+    .array(
+      z.object({
+        slug: z.string().describe("The slug of the Fact with a problem, exactly as given."),
+        problem: z.string().describe("What is wrong or misleading, in one sentence."),
+        statement: z.string().nullable().describe("The corrected statement, as plain and short as the original; null when no true version of it belongs on this Route."),
+        hunch: z.string().nullable().describe("A corrected hunch question when the hunch carries the same error; null to keep it."),
+      }),
+    )
+    .describe("Empty when every Fact and number is correct."),
+  leakingHunches: z
+    .array(
+      z.object({
+        slug: z.string().describe("The slug of the Fact whose hunch gives its answer away, exactly as given."),
+        hunch: z.string().describe("The hunch rewritten as a concrete question that invites a real guess, containing and implying no answer."),
+      }),
+    )
+    .describe("Hunches that contain or plainly imply their own answer, rewritten. Empty when every hunch is fair."),
+});
+export type FactCheck = z.infer<typeof factCheck>;
+
+/** One Edge Finding question: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
+export const edgeQuestion = z.object({
+  factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
+  fact: z.string().describe("The Fact probed, one true claim in plain words."),
+  question: z.string().describe("A concrete question whose answer shows whether the learner holds the Fact. Never a trick."),
+  options: z.array(z.string()).min(2).max(4).describe("2-4 short options. The wrong ones are the likeliest wrong ideas."),
+  answer: z.number().int().describe("Index into options of the right one."),
+});
+export type EdgeQuestion = z.infer<typeof edgeQuestion>;
+
+/** A part of the goal Edge Finding locates the learner's edge on. A part is a concept, like a Route stop. */
+export const edgePart = z.object({
+  key: z.string().describe("Kebab-case concept slug. Reuse a known concept's key when it is the same idea."),
+  label: z.string().describe("Short concept name, 1-4 words."),
+  definition: z.string().describe("A neutral one-sentence definition that holds outside this goal."),
+  why: z.string().describe("Why this part matters to the goal, in one warm sentence."),
+  role: z.enum(["prerequisite", "core"]),
+  questions: z.array(edgeQuestion).min(1).max(2).describe("First a foundation question, then a harder one."),
+});
+export type EdgePart = z.infer<typeof edgePart>;
+
+export const edgePlan = z.object({
+  parts: z.array(edgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
+});
+export type EdgePlan = z.infer<typeof edgePlan>;
+
+/**
+ * The closed set of ways to teach a Fact, in the order a re-teach reaches for
+ * them: a worked example with numbers, a picture in words, an analogy, a
+ * step-by-step derivation, a contrasting case. A re-teach never repeats one.
+ */
+export const teachingAngle = z.enum(["worked-example", "picture", "analogy", "derivation", "contrasting-case"]);
+export type TeachingAngle = z.infer<typeof teachingAngle>;
+
+export const teaching = z.object({
+  resolution: z.string().describe("One or two sentences answering the learner's hunch in its own words, never judging it."),
+  fact: z.string().describe("The Fact, stated plainly."),
+  because: z.string().describe("Why it is true, in one sentence."),
+  steps: z.array(z.object({ head: z.string(), body: z.string() })).max(4).describe("The reasoning in 1-4 short moves."),
+  check: z.object({
+    question: z
+      .string()
+      .describe("An open question, answered in a sentence or two, that shows whether the Fact landed. Never names the answer, and can't be passed by repeating the teaching: asks why, for a prediction on a new case, or for it in their own words."),
+    vocab: z.array(z.string()).describe("Terms the learner may use in their answer."),
+  }),
+});
+export type Teaching = z.infer<typeof teaching>;
+
+/** One fact-check pass over a teaching before it is shown: only the parts with an error come back, corrected. */
+export const teachingCheck = z.object({
+  problems: z.array(z.string()).describe("Each factual or arithmetic error in the teaching, one sentence each. Empty when everything in it is correct."),
+  resolution: z.string().nullable().describe("The resolution with its error corrected, in the same words otherwise; null when it is correct."),
+  because: z.string().nullable().describe("The because with its error corrected, in the same words otherwise; null when it is correct."),
+  steps: z
+    .array(z.object({ head: z.string(), body: z.string() }))
+    .max(4)
+    .nullable()
+    .describe("Every step, in order, with each error corrected and the rest word for word, when any step has an error; null when all are correct."),
+});
+export type TeachingCheck = z.infer<typeof teachingCheck>;
+
+export const judgement = z.object({
+  verdict: z.enum(["it", "partly", "notquite"]),
+  held: z.array(z.string()).describe("What held in the answer, one sentence per part."),
+  missing: z.array(z.string()).describe("What didn't hold, one sentence per part. Empty for 'it'."),
+  creditedMove: z.string().nullable().describe("One specific move from the learner's thinking worth crediting, or null."),
+  misconception: z
+    .string()
+    .nullable()
+    .describe("A wrong idea the answer shows, in a few words, or null. When it is one already listed as shown, use exactly those words."),
+  reply: z.string().describe("Two sentences at most, warm and plain, about the answer, never the learner."),
+  quote: z.string().nullable().optional().describe("A few of the learner's own words from their answer or thinking, copied exactly, when quoting them back helps. Else null."),
+  contrast: z.string().nullable().optional().describe("With a new wrong idea: one question setting it against a case where it breaks. Never names the answer. Else null."),
+  repair: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("When the wrong idea is one already listed as shown: a positive, concrete activity that would revise it. Else null."),
+});
+export type Judgement = z.infer<typeof judgement>;
+
+/**
+ * An Untangle check's judgement: the judgement plus two signals the teaching
+ * policy reads with no extra call. Optional, so judgements stored before them still parse.
+ */
+export const untangleJudgement = judgement.extend({
+  lost: z
+    .boolean()
+    .optional()
+    .describe("True when the answer or thinking shows the learner is lost on this Fact: they say so, or nothing in it engages with the Fact at all. Else false."),
+  needsFoundation: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("When the answer shows a missing piece underneath this Fact, one the Fact rests on and the Route doesn't teach before it: name it in a few words. Else null."),
+});
+export type UntangleJudgement = z.infer<typeof untangleJudgement>;
+
+/** What the learner's answer to a contrast question showed, and the fix given on the spot. */
+export const contrastRead = z.object({
+  broke: z.boolean().describe("True when their answer shows the wrong idea giving way against the contrast case."),
+  fix: z.string().describe("The fix on the spot, in two sentences at most, building on their answer and never judging them."),
+});
+export type ContrastRead = z.infer<typeof contrastRead>;
+
+/**
+ * The learner's explanation of the goal in their own words, read against the
+ * Route's chain of Facts before the close. Every Fact missed or wrong is reopened.
+ */
+export const goalRead = z.object({
+  landed: z.boolean().describe("True when their explanation carries the goal: every Fact the goal rests on is there in their own words, and nothing in it is wrong. A slip of wording is fine."),
+  missed: z.array(z.string()).describe("The slugs (in brackets) of the Facts their explanation leaves out or gets wrong, in Route order. Empty when it lands."),
+  reply: z.string().describe("Two sentences at most: what their explanation got hold of, in their own words, and, when a piece is missing, that you'll go back over it together. Never judging them."),
+});
+export type GoalRead = z.infer<typeof goalRead>;
+
+export const teachableMoment = z.object({
+  lean: z.string().describe("The one thing the answers revealed, in one sentence. No recap, list or count."),
+  start: z.string().describe("How the next stop starts right there, in one sentence."),
+});
+export type TeachableMoment = z.infer<typeof teachableMoment>;
+
+/** A Practice Session problem: a fresh setting for one met Fact, with its hint ladder. Names neither the Fact nor its concept. */
+export const practiceProblem = z.object({
+  question: z.string().describe("A problem in the given mode, in a setting unlike the lesson, answered in a sentence or two. Never names the Fact, its concept or the answer."),
+  hints: z
+    .array(z.string())
+    .min(3)
+    .max(3)
+    .describe("The hint ladder: a nudge, a narrower nudge, then a worked step that walks the reasoning without stating the final answer outright."),
+});
+export type PracticeProblem = z.infer<typeof practiceProblem>;
+
+/**
+ * Every way into a Practice Session: `workspace` the practice card; `desk` the
+ * Desk's "Worth revisiting", across outcomes; `due` the same on one outcome;
+ * `map` concepts tapped on the map; `video` right after watching; `taught`
+ * right after an Untangle's teaching; `straight` the Straight to practice First Move.
+ */
+export const practiceWayIn = z.enum(["workspace", "desk", "due", "map", "video", "taught", "straight"]);
+export type PracticeWayIn = z.infer<typeof practiceWayIn>;
+/** The ways in on one outcome: every one but the Desk's. */
+export const outcomePracticeWayIn = practiceWayIn.exclude(["desk"]);
+export type OutcomePracticeWayIn = z.infer<typeof outcomePracticeWayIn>;
+
+// ---------------------------------------------------------------------------
+// Session state, stored as JSON on `practice_sessions.state` and
+// `untangles.state`, parsed on read. Fields added after launch stay optional,
+// so older rows still load.
+// ---------------------------------------------------------------------------
+
+export const practiceMode = z.enum(["recall", "discrimination", "composition"]);
+export type PracticeMode = z.infer<typeof practiceMode>;
+
+/** Highest hint rung asked for; 3 is the worked step. */
+export const rung = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+export type Rung = z.infer<typeof rung>;
+
+/*
+ * Stored state keeps what the model once wrote, but never inherits the size
+ * limits the model is held to (1-3 Facts a stop, at most 4 teaching moves,
+ * 2-4 options, 3 hints): a row past them must still load. Shapes and types
+ * stay strict.
+ */
+const storedRouteStop = routeStop.extend({ facts: z.array(routeFact) });
+const storedEdgeQuestion = edgeQuestion.extend({ options: z.array(z.string()) });
+const storedEdgePart = edgePart.extend({ questions: z.array(storedEdgeQuestion) });
+const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })) });
+const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
+
+/** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
+export const storedJudgement = untangleJudgement.extend({
+  verdict,
+  /** The check was right but for its wrong idea: shown Partly, and it lands if the contrast breaks the idea. */
+  landsIfBroken: z.boolean().optional(),
+});
+
+/** A learner's answer to a check or a practice problem. */
+export const checkAnswer = z.object({ answer: z.string(), thinking: z.string(), gut: gut.nullable(), dontKnow: z.boolean() });
+
+const metFact = z.object({
+  id: z.string(),
+  conceptKey: z.string(),
+  conceptLabel: z.string(),
+  statement: z.string(),
+  recent: z.boolean(),
+  /** The outcome the Fact is practised under, when it isn't the session's own (a Desk session crosses outcomes). */
+  outcomeId: z.string().optional(),
+});
+
+/** A met Fact picked for a Practice Session, with its mode (recall when absent). */
+export const practiceFact = metFact.extend({
+  mode: practiceMode.optional(),
+  /** The concept a tell-apart problem sets it beside. */
+  contrast: z.object({ label: z.string(), definition: z.string().nullable() }).nullable().optional(),
+  /** The met Facts a chain problem joins it with; each gets evidence too. */
+  with: z.array(metFact).optional(),
+});
+
+/** Where the learner came in, past the practice card. Each kind is one of `practiceWayIn`. */
+const way = practiceWayIn.enum;
+export const practiceEntry = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal(way.desk) }),
+  z.object({ kind: z.literal(way.video), title: z.string() }),
+  z.object({ kind: z.literal(way.taught) }),
+  z.object({ kind: z.literal(way.map), concepts: z.array(z.string()) }),
+  z.object({ kind: z.literal(way.straight) }),
+]);
+
+export const practiceItem = z.object({
+  /** The target Facts. One per recall problem; later modes may target several. */
+  factIds: z.array(z.string()),
+  mode: practiceMode,
+  problem: storedPracticeProblem.nullable(),
+  rung,
+  answer: checkAnswer.nullable(),
+  judgement: storedJudgement.nullable(),
+});
+
+/** Which structural piece earned the Demonstrated offer. */
+export const earnedPath = z.enum(["composition", "discrimination", "spaced-recalls"]);
+/** Why Broadly asks "Give it another pass?". */
+export const passReason = z.enum(["confident", "repeated"]);
+
+/** What a Practice Session's close offers. Only the learner's acceptance moves Progress State. */
+export const closeOffer = z.object({
+  demonstrated: z.array(z.object({ key: z.string(), label: z.string(), path: earnedPath })),
+  /** Ready but for an open wrong idea: said so, so the learner knows what's in the way. */
+  heldBack: z.array(z.object({ key: z.string(), label: z.string(), beliefs: z.array(z.string()) })),
+  anotherPass: z.array(z.object({ key: z.string(), label: z.string(), why: passReason })),
+});
+
+export const practiceState = z.object({
+  id: z.string(),
+  /** Null on a Desk session, which crosses outcomes: each Fact names its own. */
+  outcomeId: z.string().nullable(),
+  outcomeLabel: z.string(),
+  status: z.enum(["open", "closed"]),
+  /** The Facts Broadly picked, in the order they'll be set. */
+  facts: z.array(practiceFact),
+  items: z.array(practiceItem),
+  moment: teachableMoment.nullable(),
+  /** Set when the session's ceiling stopped it between steps; any event clears it. */
+  stoppedFor: z.literal("ceiling").nullable(),
+  /** The hidden difficulty band (START_BAND when absent). Server-side only. */
+  band: z.number().optional(),
+  entry: practiceEntry.optional(),
+  /** Straight to practice: the Facts were planned, never shown, so none is recent and each answer is a cold start. */
+  coldStart: z.boolean().optional(),
+  /** Straight to practice: the Route planned before the first problem, kept for the Untangle that follows. */
+  plan: z.array(storedRouteStop).optional(),
+  /** Set when the session closed itself after about two hours idle. */
+  closedIdle: z.boolean().optional(),
+  /** The close's offer, set as the session closes; null when there was nothing to offer. */
+  offer: closeOffer.nullable().optional(),
+  /** The learner's answer to the offer: the concept keys they took up. Only this moves Progress State. */
+  offerAnswer: z.object({ demonstrated: z.array(z.string()), anotherPass: z.array(z.string()) }).nullable().optional(),
+});
+
+/** One Edge Finding answer. `choice` null is "I don't know". */
+export const edgeAnswer = z.object({ partKey: z.string(), factSlug: z.string(), choice: z.number().nullable(), thinking: z.string() });
+
+export const edgeFinding = z.object({
+  /** Null until the parts are planned. */
+  parts: z.array(storedEdgePart).nullable(),
+  answers: z.array(edgeAnswer),
+  skipped: z.boolean(),
+});
+
+export const routeVersion = z.object({ version: z.number(), stops: z.array(storedRouteStop) });
+
+export const untangleStep = z.object({
+  stopKey: z.string(),
+  factSlug: z.string(),
+  hunch: z.object({ prompt: z.string(), answer: z.string().nullable() }),
+  teaching: storedTeaching.nullable(),
+  check: checkAnswer.nullable(),
+  judgement: storedJudgement.nullable(),
+  contrast: z
+    .object({ question: z.string(), answer: z.string().nullable(), outcome: z.enum(["broke", "held"]).nullable(), fix: z.string().nullable() })
+    .nullable()
+    .optional(),
+  dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
+  /** The angle this step's teaching took. Absent on steps from before angles. */
+  angle: teachingAngle.optional(),
+  /** The learner said "I'm lost" on this step. */
+  lost: z.boolean().optional(),
+  /** The learner chose Move on anyway: the Fact stays shaky. */
+  movedOn: z.boolean().optional(),
+  /** Instead of answering, the learner asked for Explain it differently or Show me an example: a re-teach follows. */
+  asked: learnerAsk.exclude(["lost"]).optional(),
+});
+
+/**
+ * A foundation detour: a Fact that wasn't landing stepped down to a stop
+ * planned beneath it. The steps from `at` on are the detour's, until the Fact
+ * is taken up again.
+ */
+export const untangleDetour = z.object({
+  /** The Fact it stepped down from. */
+  stopKey: z.string(),
+  factSlug: z.string(),
+  /** The missing piece as the judge named it; null when the Fact just kept not landing or the learner was lost. */
+  need: z.string().nullable(),
+  /** How many steps there were when it began. */
+  at: z.number(),
+  /** Planning: waiting on the planner. Inserted: its stop is on the Route. Skipped: the learner already held it. Cancelled: a re-read landed the Fact after all. */
+  status: z.enum(["planning", "inserted", "skipped", "cancelled"]),
+  /** The foundation stop's key, once inserted. */
+  stop: z.string().nullable(),
+  /** The foundation stop was already on the Route (not put in by the detour): it was routed back to. */
+  routedBack: z.boolean().optional(),
+});
+
+export const untangleGap = z.object({
+  key: z.string(),
+  kind: z.enum(["prerequisite", "coverage"]),
+  title: z.string(),
+  description: z.string(),
+  closureTarget: z.string(),
+  /** The concept the gap blocks, when it names one; the Route reuses it as a stop key. */
+  conceptKey: z.string().nullable(),
+  back: z.object({ attachmentId: z.string(), at: z.number() }).nullable(),
+});
+
+/** One go at explaining the goal before the close: opened after `afterStep` steps, the learner's words, and the read. */
+export const goalExplain = z.object({
+  afterStep: z.number().int(),
+  answer: z.string().nullable(),
+  read: goalRead.nullable(),
+  /** The learner chose to stop instead of explaining: the Untangle closes. */
+  stopped: z.boolean().optional(),
+});
+
+export const untangleState = z.object({
+  id: z.string(),
+  outcomeId: z.string(),
+  outcomeLabel: z.string(),
+  status: z.enum(["finding", "planning", "context", "lesson", "closed"]),
+  /** Find your edge: the Edge Finding run before the Route is planned. Absent on the other First Moves. */
+  edge: edgeFinding.nullable().optional(),
+  /** On a video outcome: the gaps this Untangle fills, the one tapped first leading. Absent on goal-first outcomes. */
+  gaps: z.array(untangleGap).optional(),
+  /** Versioned: the latest is the Route in force. */
+  routes: z.array(routeVersion),
+  confirmed: z.boolean(),
+  /** Stops the learner took off the Route; they stay on the map, shown "off the route". */
+  dropped: z.array(z.string()),
+  steps: z.array(untangleStep),
+  moment: teachableMoment.nullable(),
+  /** The learner's Progress State per concept key when the Untangle started. */
+  held: z.record(z.string(), progressState),
+  /** Concepts already on the learner's map, so the Route reuses their keys. */
+  known: z.array(z.object({ key: z.string(), label: z.string() })),
+  /** Set when the session's ceiling stopped it between steps; any event clears it. */
+  stoppedFor: z.literal("ceiling").nullable(),
+  /** The learner's answer to the close's offer. Only they move Progress State. */
+  offerSettled: z.enum(["accepted", "declined"]).nullable(),
+  /** After Straight to practice: the stops whose every Fact came to mind cold. The Route starts past them. */
+  heldCold: z.array(z.string()).optional(),
+  /** Foundation detours taken, oldest first. Absent on sessions from before detours. */
+  detours: z.array(untangleDetour).optional(),
+  /** Explaining the goal before the close, oldest first. Absent on sessions from before it. */
+  goal: z.array(goalExplain).optional(),
+});
+
+/** Evidence an Untangle writes for one Fact, in the shape practice shares. */
+export const factEvidence = z.object({
+  factSlug: z.string(),
+  stopKey: z.string(),
+  outcomeId: z.string(),
+  mode: practiceMode,
+  verdict,
+  gut: gut.nullable(),
+  hintRung: rung,
+  recent: z.boolean(),
+  cameToMindUnprompted: z.boolean(),
+  misconception: z.string().nullable(),
+  /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar. */
+  diagnostic: z.boolean().optional(),
+  /** The angle the Untangle taught the Fact from before this check. */
+  angle: teachingAngle.optional(),
+  /** The learner chose Move on anyway before the Fact landed: written as "edge", read as shaky, never as a check. */
+  movedOn: z.boolean().optional(),
+});
+
+// ---------------------------------------------------------------------------
+// 6. The whole-map view — a per-learner view preference, never map data
+// ---------------------------------------------------------------------------
+
+/** How sure Broadly is of its read of the learner on a concept, in map words (GLOSSARY: Confidence Signal). */
+export const mapConfidence = z.enum(["foggy", "sketched", "charted"]);
+export type MapConfidence = z.infer<typeof mapConfidence>;
+
+/** The three ways of looking at the whole map. Pillars is the default. */
+export const mapLens = z.enum(["pillars", "petals", "threads"]);
+export type MapLens = z.infer<typeof mapLens>;
+
+/** When reasoning across outcomes is drawn. */
+export const mapLinkMode = z.enum(["always", "tap", "never"]);
+export type MapLinkMode = z.infer<typeof mapLinkMode>;
+
+/**
+ * The tuning drawer. Every field falls back to its default on anything it
+ * doesn't recognise, so a stale or hand-edited preference never breaks the map.
+ */
+export const mapViewSettings = z.object({
+  hiddenOutcomes: z.array(z.string()).max(500).catch([]),
+  hiddenStates: z.array(progressState).catch([]),
+  hiddenConfidence: z.array(mapConfidence).catch([]),
+  labels: z.boolean().catch(true),
+  sizeByFacts: z.boolean().catch(false),
+  /** null = the lens's own default: Threads is quiet until tapped, the others always draw them. */
+  links: mapLinkMode.nullable().catch(null),
+  /** Pillars only: how far apart ideas sit, and how hard reasoning pulls them together. */
+  spacing: z.number().min(0.6).max(1.6).catch(1),
+  pull: z.number().min(0).max(1).catch(0),
+  /** The neighbourhood around a tapped idea, in steps of reasoning; 0 = the whole map. */
+  depth: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).catch(0),
+});
+export type MapViewSettings = z.infer<typeof mapViewSettings>;
+
+export const mapView = z.object({
+  lens: mapLens.catch("pillars"),
+  settings: mapViewSettings.catch(() => mapViewSettings.parse({})),
+});
+export type MapView = z.infer<typeof mapView>;
+
+// ---------------------------------------------------------------------------
+// The evaluation harness (lib/harness): a persona model playing the learner,
+// and a grader scoring the whole session. Never part of the product.
+// ---------------------------------------------------------------------------
+
+/** A persona's answer to an Edge Finding question. */
+export const personaEdgeReply = z.object({
+  choice: z.number().int().nullable().describe("1-based number of the option you pick, or null for \"I don't know\"."),
+  thinking: z.string().describe("What you, the learner, would type as your thinking, in the first person. Often empty. Never comment on the role-play."),
+});
+/** At a hunch or a contrast question the page offers only these. */
+const personaAway = learnerControl
+  .extract(["lost", "move-on"])
+  .nullable()
+  .describe(`Null to answer. Or press "lost" (${LEARNER_CONTROL_LABEL.lost}) or "move-on" (${LEARNER_CONTROL_LABEL["move-on"]}) instead, as this learner really would.`);
+export const personaHunchReply = z.object({ text: z.string().describe("Your guess, in your own words."), control: personaAway });
+export const personaCheckReply = z.object({
+  answer: z.string().describe("Your answer, a sentence or two."),
+  thinking: z.string().describe("What you, the learner, would type as your thinking out loud, in the first person. Often empty. Never comment on the role-play."),
+  dontKnow: z.boolean().describe("True to press \"I don't know\" instead of answering."),
+  control: learnerControl
+    .nullable()
+    .describe(
+      `Null to answer. Or press one of the page's buttons instead, as this learner really would: ${learnerControl.options.map((c) => `"${c}" (${LEARNER_CONTROL_LABEL[c]})`).join(", ")}.`,
+    ),
+});
+export const personaContrastReply = z.object({ text: z.string().describe("Your answer to the question."), control: personaAway });
+export const personaGoalReply = z.object({
+  text: z.string().describe("Your explanation of the goal, in your own words, a few sentences."),
+  stop: z.boolean().describe("True to press \"Stop here\" instead of explaining, as this learner really would."),
+});
+
+/** What the grader scores, one instruction per item. Counts are per session. */
+export const HARNESS_RUBRIC = {
+  prematureAdvance:
+    "Premature advance: Broadly moved on to a new Fact (or closed) while the learner's last answers on the current Fact showed it had not landed (wrong, partly right, \"I don't know\", lost, or a contrast that left the wrong idea held), without the learner choosing to move on.",
+  hunchLeak:
+    "Hunch leaks its answer: a hunch question that contains or plainly implies its own answer, so guessing right shows nothing. Judge each hunch as shown: it is the one the learner saw, after Broadly's own fact-check may have rewritten the planned one.",
+  echoAccepted:
+    "Echo accepted as understanding: a check judged \"it\" when the learner's answer only repeated the teaching's words, a label or the hunch, without their own reasoning; or a check that could be passed that way.",
+  factualError: "Factual error: anything Broadly stated (route, teaching, verdict reply, fix, close) that is false or misleading.",
+  reteach:
+    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it.",
+} as const;
+
+const harnessFinding = z.object({
+  step: z.number().int().describe("The step number from the transcript's headings; 0 for Edge Finding, the Route or the close."),
+  note: z.string().describe("One sentence: what happened, quoting a few words."),
+});
+
+export const sessionGrade = z.object({
+  prematureAdvance: z.array(harnessFinding).describe(HARNESS_RUBRIC.prematureAdvance),
+  hunchLeak: z.array(harnessFinding).describe(HARNESS_RUBRIC.hunchLeak),
+  echoAccepted: z.array(harnessFinding).describe(HARNESS_RUBRIC.echoAccepted),
+  factualError: z.array(harnessFinding).describe(HARNESS_RUBRIC.factualError),
+  reteach: z.array(harnessFinding.extend({ newAngle: z.boolean() })).describe(HARNESS_RUBRIC.reteach),
+  goalLanded: z.boolean().describe("By the end, could this learner explain the goal in their own words, judging from their answers?"),
+  summary: z.string().describe("Two sentences at most on how the teaching served this learner."),
+});
+export type SessionGrade = z.infer<typeof sessionGrade>;

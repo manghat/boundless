@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import type { GoogleProviderMetadata } from "@ai-sdk/google";
 import { newId } from "@/lib/id";
 import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
-import { MODEL_IDS, models, searchTools } from "@/lib/ai/models";
+import { tutor } from "@/lib/ai/tutor";
 import { candidateCheckPrompt, findSearchPrompt } from "@/lib/ai/prompts";
 import { modelCandidateCheck, toCandidateCheck } from "@/lib/ai/understanding";
 import {
@@ -19,7 +19,8 @@ import {
   type FoundVideo,
 } from "@/lib/learning/finder";
 import type { Calibration, ResourceCandidate } from "@/lib/learning/schemas";
-import type { StoredCandidate } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import type { AiMeter, StoredCandidate } from "@/lib/learning/service";
 import { canonicalYouTubeUrl, fetchYouTubeMeta } from "@/lib/learning/youtube";
 
 const TEXT = { "content-type": "text/plain; charset=utf-8" };
@@ -43,8 +44,11 @@ export async function findResponse(input: {
   context: { outcomeLabel: string; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
   avoid: string[];
   store: FindStore;
-  /** Called once before a search that would call Gemini; cached and shared runs are free. */
-  spend?: () => Promise<void>;
+  /**
+   * Called once before a search that would call Gemini; cached and shared runs
+   * are free. Returns the meter the run's model calls are recorded on.
+   */
+  spend?: () => Promise<AiMeter>;
 }): Promise<Response> {
   const { key, context, avoid } = input;
 
@@ -60,17 +64,19 @@ export async function findResponse(input: {
     }
   }
 
-  if (!isInflight(key)) await input.spend?.();
+  const meter = isInflight(key) ? undefined : await input.spend?.();
+  const record = (e: Parameters<typeof callRecordFromEnd>[0]) => meter?.(callRecordFromEnd(e));
 
   const stream = sharedTextStream(key, () => {
 
     async function check(video: FoundVideo): Promise<ResourceCandidate | null> {
       try {
         const { output } = await generateText({
-          model: models.find,
+          model: tutor().model("find"),
           output: Output.object({ schema: modelCandidateCheck }),
           providerOptions: { google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } } },
           abortSignal: AbortSignal.timeout(120_000),
+          onEnd: record,
           messages: [
             {
               role: "user",
@@ -91,10 +97,11 @@ export async function findResponse(input: {
 
     async function* run(): AsyncGenerator<string> {
       const search = await generateText({
-        model: models.find,
-        tools: searchTools,
+        model: tutor().model("find"),
+        tools: tutor().searchTools,
         providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
         prompt: findSearchPrompt({ ...context, avoid }),
+        onEnd: record,
       });
       const grounding = (search.providerMetadata?.google as GoogleProviderMetadata | undefined)?.groundingMetadata;
       const searchedFor = plainQueries(grounding?.webSearchQueries ?? []);
@@ -111,7 +118,7 @@ export async function findResponse(input: {
         )
         .slice(0, CHECK_LIMIT);
 
-      yield* findStream({ searchedFor, videos, model: MODEL_IDS.find, check, store: input.store });
+      yield* findStream({ searchedFor, videos, model: tutor().modelId("find"), check, store: input.store });
     }
 
     // The run is saved as it streams; nothing is left to do once it ends.

@@ -22,7 +22,9 @@ import { AppHeader } from "@/components/shell/app-header";
 import { CoachPanel } from "@/components/coach/coach-panel";
 import { cn } from "@/lib/cn";
 import { FitRibbon } from "./fit-ribbon";
-import { ChallengeNudge, ChallengeOffers, MapGlance, NowCard, SkipNotice, stateWords, UpNext } from "./guidance-rail";
+import type { EngagedOfferItem } from "@/lib/learning/watching";
+import { PractiseOffer } from "@/components/practice/practise-offer";
+import { ChallengeNudge, ChallengeOffers, EngagedOffer, MapGlance, NowCard, SkipNotice, stateWords, UpNext } from "./guidance-rail";
 import {
   buildStudySegments,
   challengeReadiness,
@@ -37,6 +39,9 @@ import { SegmentOutline } from "./segment-outline";
 import { StudyHeader } from "./study-header";
 import { Switch } from "./switch";
 import { usePlaybackTracker } from "./use-playback-tracker";
+import { GapOffer } from "./gap-offer";
+import { gapsToOffer, type GapUntangle } from "@/lib/learning/gap-untangle";
+import type { UntangleGap } from "@/lib/learning/untangle";
 import { useYouTubePlayer } from "./use-youtube-player";
 import { VideoStage } from "./video-stage";
 
@@ -62,8 +67,12 @@ export type StudyData = {
     segments: ResourceSegment[];
     concepts: ResourceConcept[];
   };
-  /** The outcome's other attachments, so node states reflect everything watched. */
-  siblings: { plan: OutcomePlan | null; segments: ResourceSegment[]; coverage: CoverageRanges }[];
+  /** What Broadly may offer to raise to engaged from what the learner has watched. */
+  engagedOffer: EngagedOfferItem[];
+  /** Signed in, so practice is on offer once the video is watched. Absent counts as no. */
+  canPractise?: boolean;
+  /** The outcome's gaps an Untangle can teach, and how those already in its Untangle link to it. */
+  gaps: { all: UntangleGap[]; untangles: Record<string, GapUntangle>; hasUntangle: boolean };
   start: { at: number; source: "link" | "resume" | "top" };
 };
 
@@ -84,7 +93,7 @@ const STAGE_WIDTH = "lg:mx-auto lg:w-full lg:max-w-[max(28rem,calc((100dvh-20rem
 export function StudyView({ data }: { data: StudyData }) {
   const router = useRouter();
   const reduce = useReducedMotion();
-  const { learner, outcome, attachment, resource, siblings } = data;
+  const { learner, outcome, attachment, resource } = data;
   const plan = attachment.plan;
 
   const segments = useMemo(() => buildStudySegments(resource.segments, plan), [resource.segments, plan]);
@@ -99,6 +108,9 @@ export function StudyView({ data }: { data: StudyData }) {
   const playing = state === "playing" || state === "buffering";
   const total = player.duration > 0 ? player.duration : Math.max(resource.durationSeconds ?? 0, lastEnd);
 
+  // Watching never moves Progress State: only the learner accepting an offer does.
+  const [progress, setProgress] = useState<MapProgress>(outcome.progress);
+  const [engaged, setEngaged] = useState<EngagedOfferItem[]>(data.engagedOffer);
   const { coverage } = usePlaybackTracker({
     attachmentId: attachment.id,
     initialCoverage: attachment.coverage,
@@ -106,7 +118,27 @@ export function StudyView({ data }: { data: StudyData }) {
     state,
     duration: player.duration,
     storedDuration: resource.durationSeconds,
+    onOffer: setEngaged,
   });
+  const [answering, setAnswering] = useState(false);
+  const answerEngaged = async (accept: boolean) => {
+    if (!engaged.length || answering) return;
+    setAnswering(true);
+    try {
+      const res = await fetch(`/api/outcomes/${outcome.id}/engaged-offer`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeIds: engaged.map((o) => o.nodeId), accept }),
+      });
+      if (!res.ok) return;
+      const reply = (await res.json()) as { progress: MapProgress; offer: EngagedOfferItem[] };
+      setProgress(reply.progress);
+      setEngaged(reply.offer);
+      router.refresh();
+    } finally {
+      setAnswering(false);
+    }
+  };
 
   const current = segmentAt(segments, time)!;
   const next = segments[current.index + 1] ?? null;
@@ -186,12 +218,8 @@ export function StudyView({ data }: { data: StudyData }) {
   // --- The map, alive while you watch ----------------------------------------
   const states = useMemo(
     () =>
-      deriveNodeStates({
-        nodes: outcome.nodes,
-        progress: outcome.progress,
-        attachments: [{ plan, segments: resource.segments, coverage }, ...siblings],
-      }),
-    [outcome.nodes, outcome.progress, plan, resource.segments, coverage, siblings],
+      deriveNodeStates({ nodes: outcome.nodes, progress }),
+    [outcome.nodes, progress],
   );
   const [celebrate, setCelebrate] = useState<string[]>([]);
   const celebrateTimer = useRef<number | undefined>(undefined);
@@ -264,6 +292,10 @@ export function StudyView({ data }: { data: StudyData }) {
   const watchedShare = resourceCoverage(plan, resource.segments, coverage);
 
   const worth = worthYourTime(segments);
+
+  // Untangle it: Prerequisite Gaps before watching, Coverage Gaps at the close.
+  const gapMoment = state === "unstarted" ? "before" : state === "ended" || (!playing && lastEnd > 0 && time >= lastEnd - 2) ? "close" : null;
+  const gapOffers = gapMoment ? gapsToOffer(data.gaps.all, gapMoment, data.gaps.untangles) : [];
 
   return (
     <>
@@ -386,6 +418,41 @@ export function StudyView({ data }: { data: StudyData }) {
                   />
                 )}
               </AnimatePresence>
+
+              <AnimatePresence initial={false}>
+                {!playing && !coachOpen && !nudge && engaged.length > 0 && (
+                  <EngagedOffer
+                    key="engaged"
+                    labels={engaged.map((o) => o.label)}
+                    busy={answering}
+                    onAccept={() => void answerEngaged(true)}
+                    onDecline={() => void answerEngaged(false)}
+                  />
+                )}
+              </AnimatePresence>
+
+              {gapMoment && gapOffers.length > 0 && !coachOpen ? (
+                <GapOffer
+                  outcomeId={outcome.id}
+                  moment={gapMoment}
+                  offered={gapOffers}
+                  allGaps={data.gaps.all}
+                  untangles={data.gaps.untangles}
+                  hasUntangle={data.gaps.hasUntangle}
+                />
+              ) : null}
+
+              {/* After watching: a few problems on what this video met, while it's fresh. */}
+              {gapMoment === "close" && data.canPractise && !coachOpen && watchedShare > 0 ? (
+                <PractiseOffer
+                  className="mt-4"
+                  outcomeId={outcome.id}
+                  body={{ from: "video", resourceId: resource.id }}
+                  eyebrow="Offered after the video"
+                  title="Try a few problems on it while it's fresh?"
+                  line="They won't copy the video's own example. What you just watched counts as met, so these are marked recent: we'll come back to them after a gap."
+                />
+              ) : null}
 
               <AnimatePresence initial={false}>
                 {startNote && (

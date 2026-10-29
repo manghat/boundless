@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireLearner } from "@/lib/learner";
+import { route } from "@/lib/http";
+import { gut, learnerControl } from "@/lib/learning/schemas";
+import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
+import { admitAiSession, LearningError } from "@/lib/learning/service";
+import { acceptUntangleOffer, getUntangle } from "@/lib/learning/untangle-service";
+import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/untangle";
+import { runAndSave, untangleView } from "@/lib/learning/untangle-run";
+
+export const maxDuration = 60;
+
+/** The events a learner sends. The rest (Edge Finding's parts, a planned Route, a teaching, a verdict, the close) come only from the tutor. */
+const learnerEvent = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("edge-answer"), choice: z.number().int().min(0).max(5).nullable(), thinking: z.string().max(8000) }),
+  z.object({ type: z.literal("edge-skip") }),
+  z.object({ type: z.literal("confirm-route"), dropped: z.array(z.string()).max(10).optional() }),
+  z.object({ type: z.literal("hunch"), text: z.string().max(4000) }),
+  z.object({
+    type: z.literal("answer"),
+    answer: z.string().max(4000),
+    thinking: z.string().max(8000),
+    gut: gut.nullable(),
+    dontKnow: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal("contrast-answer"), text: z.string().max(4000) }),
+  /** Explain it differently, Show me an example, I'm lost, Move on anyway. */
+  z.object({ type: z.literal("control"), control: learnerControl }),
+  z.object({ type: z.literal("dispute") }),
+  z.object({ type: z.literal("explain-goal"), text: z.string().max(8000) }),
+  z.object({ type: z.literal("goal-stop") }),
+  z.object({ type: z.literal("settle-offer"), accepted: z.boolean() }),
+  z.object({ type: z.literal("resume") }),
+]);
+
+/** Move an Untangle on by one learner event; Broadly's steps follow until it's the learner's turn again. */
+export const POST = route(async (req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {
+  const learner = await requireLearner();
+  const { untangleId } = await ctx.params;
+  const body = z.object({ event: learnerEvent }).safeParse(await req.json().catch(() => null));
+  if (!body.success) throw new LearningError("That isn't something an Untangle can take.", 400);
+  const event: UntangleEvent = body.data.event;
+  const row = await getUntangle(learner.id, untangleId);
+  // A session started on an earlier day is admitted again, for its remaining steps only.
+  if (row.state.status !== "closed" && needsReadmission(row.lastActivityAt, new Date())) {
+    await admitAiSession(learner, "untangle", { stepsLeft: stepsLeft(row.state) });
+  }
+  const state = await runAndSave(learner, row, event);
+  // Housekeeping (same-idea checks, due dates, offer readiness) runs after the session closes, never while the learner waits.
+  if (row.state.status !== "closed" && state.status === "closed") scheduleCheckpoint(learner.id);
+  if (event.type === "settle-offer" && state.offerSettled === "accepted" && row.state.offerSettled === null) {
+    await acceptUntangleOffer(learner.id, state);
+  }
+  return NextResponse.json({ state: untangleView(state) });
+});

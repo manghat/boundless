@@ -12,11 +12,10 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CoachPanel } from "@/components/coach/coach-panel";
-import { carryOverOffer } from "@/lib/learning/ledger";
 import { coveringAttachment, gapKey, withFocusedWindowsFirst } from "@/lib/learning/focus";
 import { deriveNodeStates, resourceCoverage, mergeMaps } from "@/lib/learning/map";
 import { offersFinder, repairQueueItems, teachingSegment, withRepairsFirst } from "@/lib/learning/repairs";
-import type { Challenge, ChallengeSource, MapEdge, MapNode, OutcomePlan, ProgressState } from "@/lib/learning/schemas";
+import type { Challenge, ChallengeSource, MapEdge, MapNode, ProgressState } from "@/lib/learning/schemas";
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
 import { GapsSection, type PocketEntry, type PocketGap } from "./gaps-section";
 import { MapPanel } from "./map-panel";
@@ -26,9 +25,13 @@ import { OutcomeHero } from "./outcome-hero";
 import { PipelineStrip, type StripRun } from "./pipeline-strip";
 import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
+import { FIND_TO_WATCH_EVENT } from "./find-to-watch";
 import { FitPanel } from "./fit-panel";
 import { FollowUpOpener, type OpeningFollowUp } from "./follow-up-opener";
-import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView } from "./derive";
+import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView, type QueueView } from "./derive";
+import type { UntangleContinue } from "@/components/untangle/view-model";
+import { untangleGap, type GapUntangle } from "@/lib/learning/gap-untangle";
+import type { UntangleGap } from "@/lib/learning/untangle";
 import type { AttachmentEntry, WorkspaceData } from "./types";
 
 type PanelTab = "plan" | "gaps" | "evidence" | "sources";
@@ -39,7 +42,22 @@ function omit<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
   return next;
 }
 
-export function Workspace({ data, followUp = null }: { data: WorkspaceData; followUp?: OpeningFollowUp | null }) {
+export function Workspace({
+  data,
+  followUp = null,
+  untangle = null,
+  gapUntangles = {},
+  hasUntangle = false,
+}: {
+  data: WorkspaceData;
+  followUp?: OpeningFollowUp | null;
+  /** The outcome's Untangle, while it's still open: one Continue in the queue, and its stop marked in progress. */
+  untangle?: UntangleContinue | null;
+  /** How each gap the outcome's Untangle was opened for links to it (open or closed). */
+  gapUntangles?: Record<string, GapUntangle>;
+  /** The outcome already has its one Untangle, open or closed. */
+  hasUntangle?: boolean;
+}) {
   const router = useRouter();
   const reduce = useReducedMotion();
   const { outcome, evidence } = data;
@@ -183,22 +201,9 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const liveMap = useMemo(() => rawMap, [mapSig]);
 
-  const segmentSig = entries.map((e) => e.view.segments.map((s) => `${s.index}${s.fit}`).join(",")).join("|");
-  const coverageSig = attachments.map((a) => JSON.stringify(a.coverage)).join("|");
   const states = useMemo<Record<string, ProgressState>>(
-    () =>
-      deriveNodeStates({
-        nodes: liveMap.nodes,
-        progress: outcome.progress,
-        attachments: entries.map((e) => ({
-          // Only `segments` is read by the derivation, so a streaming plan is safe to pass.
-          plan: { segments: e.view.segments.map((s) => ({ index: s.index, fit: s.fit, guidance: s.guidance ?? "" })) } as unknown as OutcomePlan,
-          segments: e.attachment.resource.segments,
-          coverage: e.attachment.coverage,
-        })),
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [liveMap, outcome.progress, segmentSig, coverageSig],
+    () => deriveNodeStates({ nodes: liveMap.nodes, progress: outcome.progress }),
+    [liveMap, outcome.progress],
   );
 
   // Demonstrated nodes that held up in a Follow-up Challenge.
@@ -243,9 +248,21 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
       }),
     [gaps, liveMap.nodes, challenges, states, attachments],
   );
+  // The gaps an Untangle can teach, each with the moment in its video it unlocks.
+  const untangleable = useMemo<Record<string, UntangleGap>>(() => {
+    const out: Record<string, UntangleGap> = {};
+    for (const gap of gaps) {
+      const segments = entries.find((e) => e.attachment.id === gap.attachmentId)?.attachment.resource.segments ?? [];
+      const g = untangleGap(gap, { segments, edges: liveMap.edges });
+      if (g) out[gap.key] = g;
+    }
+    return out;
+  }, [gaps, entries, liveMap.edges]);
+  const untangled = (p: PocketEntry) => gapUntangles[p.gap.key]?.status === "untangled";
+
   const gapNodeIds = useMemo(
-    () => pockets.filter((p) => !p.shown && !p.coveredBy && p.gap.nodeId && liveMap.nodes.some((n) => n.id === p.gap.nodeId)).map((p) => p.gap.nodeId!),
-    [pockets, liveMap.nodes],
+    () => pockets.filter((p) => !p.shown && !p.coveredBy && gapUntangles[p.gap.key]?.status !== "untangled" && p.gap.nodeId && liveMap.nodes.some((n) => n.id === p.gap.nodeId)).map((p) => p.gap.nodeId!),
+    [pockets, liveMap.nodes, gapUntangles],
   );
 
   // Open repairs lead the queue: a look at the segment that best teaches the idea, then a re-check.
@@ -332,7 +349,13 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
       ),
     [planQueue, attachments],
   );
-  const queue = useMemo(() => withRepairsFirst(repairQueue, focusedQueue), [repairQueue, focusedQueue]);
+  const queue = useMemo(() => {
+    const rest = withRepairsFirst(repairQueue, focusedQueue);
+    if (!untangle) return rest;
+    // The queue holds one Continue item for the Untangle, ahead of everything else.
+    const item: QueueView = { id: "untangle", kind: "continue", title: untangle.label, why: untangle.why, segmentIndex: null, nodeIds: untangle.stopKey ? [untangle.stopKey] : [], gapId: null, challengeId: null, minutes: 0 };
+    return [{ key: "untangle", item, attachmentId: null, resourceTitle: null, done: false, action: { type: "watch" as const, href: untangle.href } }, ...rest];
+  }, [repairQueue, focusedQueue, untangle]);
 
   const evidenceRows = useMemo<EvidenceRow[]>(
     () =>
@@ -417,6 +440,21 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
   // With nothing attached, adding a resource is the only useful move, so start there.
   const [tab, setTab] = useState<PanelTab>(() => (data.attachments.length ? "plan" : "sources"));
   const [focusedGap, setFocusedGap] = useState<string | null>(null);
+  // Find something to watch, from the First Move card: Sources, with the link box ready.
+  const [findingToWatch, setFindingToWatch] = useState(false);
+  useEffect(() => {
+    const open = () => {
+      setTab("sources");
+      setFindingToWatch(true);
+      setTimeout(() => {
+        const input = document.querySelector<HTMLInputElement>("#resources input");
+        input?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        input?.focus({ preventScroll: true });
+      }, 60);
+    };
+    window.addEventListener(FIND_TO_WATCH_EVENT, open);
+    return () => window.removeEventListener(FIND_TO_WATCH_EVENT, open);
+  }, [reduce]);
   const focusGap = useCallback(
     (gapId: string) => {
       setTab("gaps");
@@ -431,22 +469,6 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
     [reduce],
   );
 
-  // Carry-over: only the learner's tap counts progress from another outcome here.
-  const carryOver = selectedNode
-    ? carryOverOffer({ node: selectedNode, state: states[selectedNode.id] ?? "not-yet", outcomeId: outcome.id, ledger: data.ledger })
-    : null;
-  const acceptCarryOver = useCallback(
-    async (nodeId: string) => {
-      const res = await fetch(`/api/outcomes/${outcome.id}/carry-over`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ nodeId }),
-      });
-      if (!res.ok) throw new Error(`carry-over failed: ${res.status}`);
-      router.refresh();
-    },
-    [outcome.id, router],
-  );
 
   const selectFromElsewhere = useCallback(
     (nodeId: string) => {
@@ -463,9 +485,9 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
     return a ? [{ attachmentId: id, title: a.resource.title, run }] : [];
   });
 
-  const openGaps = pockets.filter((p) => !p.shown && !p.coveredBy).length;
+  const openGaps = pockets.filter((p) => !p.shown && !p.coveredBy && !untangled(p)).length;
   const tabs: { key: PanelTab; label: string; count?: number }[] = [
-    { key: "plan", label: "Plan", count: queue.filter((q) => !q.done).length || undefined },
+    { key: "plan", label: "Next up", count: queue.filter((q) => !q.done).length || undefined },
     { key: "gaps", label: "Gaps", count: openGaps || undefined },
     { key: "evidence", label: "Evidence", count: challenges.length || undefined },
     { key: "sources", label: "Sources", count: attachments.length || undefined },
@@ -527,8 +549,10 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               celebrate,
               gapNodeIds,
               heldUpIds,
+              inProgressIds: untangle?.stopKey ? [untangle.stopKey] : undefined,
               selectedId,
               onSelect: setSelectedId,
+              neighbours: data.neighbours,
             }}
             working={busy}
             stageLabel={stageLabel}
@@ -580,10 +604,9 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                 outcomeId={outcome.id}
                 gap={gaps.find((g) => g.nodeId === selectedNode.id)}
                 challenges={challenges}
-                carryOver={carryOver}
-                carriedFrom={outcome.progress[selectedNode.id]?.carriedFrom}
+                alsoIn={data.alsoIn[selectedNode.id] ?? []}
                 heldUp={outcome.progress[selectedNode.id]?.state === "demonstrated" ? outcome.progress[selectedNode.id]?.heldUp : undefined}
-                onCarryOver={acceptCarryOver}
+                untangleHref={untangle && untangle.stopKey === selectedNode.id ? untangle.href : undefined}
                 onOpenChallenge={openChallenge}
                 onClear={() => setSelectedId(null)}
               />
@@ -624,6 +647,9 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
                 onHighlight={setHover}
                 onSelectNode={selectFromElsewhere}
                 onOpenChallenge={openChallenge}
+                untangleable={untangleable}
+                untangles={gapUntangles}
+                hasUntangle={hasUntangle}
               />
             ) : tab === "evidence" ? (
               <EvidenceSection challenges={challenges} rows={evidenceRows} nodes={liveMap.nodes} working={busy} onOpenChallenge={openChallenge} />
@@ -631,6 +657,7 @@ export function Workspace({ data, followUp = null }: { data: WorkspaceData; foll
               <ResourcesSection
                 entries={entries}
                 outcomeId={outcome.id}
+                searchFor={findingToWatch ? outcome.label : null}
                 onAttached={() => router.refresh()}
                 onDetached={(id) => {
                   setDetached((d) => [...d, id]);

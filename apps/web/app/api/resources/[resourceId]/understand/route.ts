@@ -2,11 +2,19 @@ import { Output, streamText } from "ai";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { sharedTextStream } from "@/lib/ai/inflight";
-import { MODEL_IDS, models } from "@/lib/ai/models";
+import { tutor } from "@/lib/ai/tutor";
 import { understandPrompt } from "@/lib/ai/prompts";
 import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
 import { GUEST_UNPROCESSED_MESSAGE } from "@/lib/learning/allowance";
-import { getResource, LearningError, markUnderstanding, reuseUnderstanding, saveUnderstanding } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import {
+  getResource,
+  LearningError,
+  markUnderstanding,
+  recordAiCall,
+  reuseUnderstanding,
+  saveUnderstanding,
+} from "@/lib/learning/service";
 
 export const maxDuration = 300;
 
@@ -37,11 +45,12 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
   const stream = sharedTextStream(`understand:${resource.id}`, () => {
     void markUnderstanding(resource.id, "understanding");
     const result = streamText({
-      model: models.understand,
+      model: tutor().model("understand"),
       output: Output.object({ schema: modelUnderstanding }),
       providerOptions: {
         google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } },
       },
+      onEnd: (e) => recordAiCall(learner.id, "understand", callRecordFromEnd(e)),
       messages: [
         {
           role: "user",
@@ -56,7 +65,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
       // The model writes clock strings; learners' clients receive seconds.
       textStream: result.textStream.pipeThrough(clockToSecondsText()) as unknown as AsyncIterable<string>,
       finish: async () =>
-        saveUnderstanding(learner.id, resource.id, toCanonicalUnderstanding(await result.output), MODEL_IDS.understand),
+        saveUnderstanding(learner.id, resource.id, toCanonicalUnderstanding(await result.output), tutor().modelId("understand")),
       fail: async (err) =>
         markUnderstanding(resource.id, "failed", { error: err instanceof Error ? err.message : String(err) }),
     };

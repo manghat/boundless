@@ -7,9 +7,11 @@
  * `lib/learning/schemas.ts`; learner-owned state (labels, progress, coverage)
  * is kept separate so regenerating a snapshot never erases learner meaning.
  */
-import { boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgSchema, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import type { ConceptEdgeType, ConceptSource, LinkCoverage, LinkRole, MapRecordSource } from "@/lib/learning/learner-map";
 import type {
   AttachmentFocus,
+  BloomLevel,
   CandidateStatus,
   Calibration,
   Challenge,
@@ -19,15 +21,22 @@ import type {
   FollowUpStatus,
   LedgerState,
   MapEdge,
+  MapLens,
+  MapViewSettings,
   MapNode,
   MapProgress,
   OutcomeCandidate,
   OutcomePlan,
+  ProgressState,
   ResourceCandidate,
   RepairClearedBy,
   RepairStatus,
   ResourceUnderstanding,
 } from "@/lib/learning/schemas";
+import type { AiCallKind } from "@/lib/learning/budget";
+import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
+import type { PracticeState } from "@/lib/learning/practice";
+import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
 
@@ -344,7 +353,12 @@ export const learningEvents = broadly.table(
   (t) => [index("learning_events_learner").on(t.learnerId, t.createdAt)],
 );
 
-/** One metered Gemini call (a coach turn or a finder search), for the daily AI budget. */
+/**
+ * One Gemini request and what it used. Owners' calls are recorded too. Cost is
+ * never stored: `estimatedCostUsd` in `lib/learning/cost.ts` derives it from
+ * the dated price table and `createdAt`. Only the metered kinds
+ * (`METERED_KINDS` in `lib/learning/budget.ts`) draw from the daily dollar pool.
+ */
 export const aiUsage = broadly.table(
   "ai_usage",
   {
@@ -352,11 +366,413 @@ export const aiUsage = broadly.table(
     learnerId: text("learner_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    kind: text("kind").$type<"coach" | "find">().notNull(),
+    kind: text("kind").$type<AiCallKind>().notNull(),
+    /** The Gemini model id; null on rows from before usage was recorded. */
+    model: text("model"),
+    /** All input tokens, cached ones included. */
+    inputTokens: integer("input_tokens").notNull().default(0),
+    /** The part of `inputTokens` read from the implicit cache. */
+    cachedInputTokens: integer("cached_input_tokens").notNull().default(0),
+    /** Output tokens, thinking included. */
+    outputTokens: integer("output_tokens").notNull().default(0),
+    searchQueries: integer("search_queries").notNull().default(0),
+    /** The Untangle or Practice Session the call belongs to, when there is one. */
+    sessionId: text("session_id"),
     createdAt: createdAt(),
   },
   (t) => [index("ai_usage_learner_created").on(t.learnerId, t.createdAt)],
 );
+
+/**
+ * One section of thinking out loud: the seconds granted when listening began,
+ * and the seconds charged once it was filed. Speaking keeps its own daily
+ * allowance (`lib/learning/speaking.ts`), outside the dollar pool. Audio is
+ * never stored, here or anywhere.
+ */
+export const speakingUsage = broadly.table(
+  "speaking_usage",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** How the words came back: the live socket, or the file transcriber after live failed. */
+    mode: text("mode").$type<"live" | "file">().notNull(),
+    grantSeconds: integer("grant_seconds").notNull(),
+    /** The terms this section listens for, so the fallback transcriber hears the same words. */
+    vocabulary: jsonb("vocabulary").$type<string[]>().notNull().default([]),
+    /** Null until filed; an unfiled section is charged its time passed, up to its grant. */
+    seconds: integer("seconds"),
+    filedAt: timestamp("filed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("speaking_usage_learner_created").on(t.learnerId, t.createdAt)],
+);
+
+/**
+ * Alerts for the owner, not tied to any learner (no learner ids). `key`
+ * dedupes: one alert per kind per key, e.g. `spend` once per UTC day.
+ */
+export const ownerAlerts = broadly.table(
+  "owner_alerts",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").$type<"spend" | (string & {})>().notNull(),
+    key: text("key").notNull(),
+    message: text("message").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("owner_alerts_kind_key").on(t.kind, t.key)],
+);
+
+// ---------------------------------------------------------------------------
+// The one Learning Map per learner (written by `lib/learning/learner-map.ts`)
+// ---------------------------------------------------------------------------
+
+/**
+ * A Concept on the learner's one map. Holds only what is true everywhere;
+ * how it matters to an outcome lives on `outcome_concepts`. `key` is the
+ * learner-scoped arrival key (the slug it arrived with); never rewritten.
+ */
+export const learnerConcepts = broadly.table(
+  "learner_concepts",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    label: text("label").notNull(),
+    /** Neutral statement; null when only outcome-framed wording was known. */
+    definition: text("definition"),
+    source: jsonb("source").$type<ConceptSource>().notNull(),
+    /** Label and definition embedded for Same Idea checks; ranked per learner in code (no vector store). */
+    embedding: real("embedding").array(),
+    /** The model that made `embedding`; another model's embeddings don't compare. */
+    embeddingModel: text("embedding_model"),
+    /** When a checkpoint judged this concept's nearest matches. Null while provisional: the checkpoint's to-do list. */
+    identityCheckedAt: timestamp("identity_checked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("learner_concepts_learner_key").on(t.learnerId, t.key)],
+);
+
+/** A Fact: one true statement under a concept. */
+export const learnerFacts = broadly.table(
+  "learner_facts",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    statement: text("statement").notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("learner_facts_learner_key").on(t.learnerId, t.key), index("learner_facts_concept").on(t.conceptId)],
+);
+
+/** A reasoning chain: premises ⇒ conclusion, over Facts. */
+export const factChains = broadly.table(
+  "fact_chains",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conclusionFactId: text("conclusion_fact_id")
+      .notNull()
+      .references(() => learnerFacts.id, { onDelete: "cascade" }),
+    premiseFactIds: jsonb("premise_fact_ids").$type<string[]>().notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fact_chains_learner").on(t.learnerId)],
+);
+
+/** Prerequisite and part-of edges between concepts. `supports` is not stored. */
+export const conceptEdges = broadly.table(
+  "concept_edges",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fromConceptId: text("from_concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    toConceptId: text("to_concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    type: text("type").$type<ConceptEdgeType>().notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("concept_edges_learner_from_to_type").on(t.learnerId, t.fromConceptId, t.toConceptId, t.type)],
+);
+
+/** Same Idea aliases, resolved on read: `aliasId` reads as `canonicalId`. Deleting the row undoes the merge. */
+export const mapAliases = broadly.table(
+  "map_aliases",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"concept" | "fact">().notNull(),
+    aliasId: text("alias_id").notNull(),
+    canonicalId: text("canonical_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("map_aliases_learner_alias").on(t.learnerId, t.kind, t.aliasId)],
+);
+
+/** Append-only log of Same Idea verdicts. The learner's verdict overrides the model's. */
+export const mapIdentityVerdicts = broadly.table(
+  "map_identity_verdicts",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"concept" | "fact">().notNull(),
+    aId: text("a_id").notNull(),
+    bId: text("b_id").notNull(),
+    verdict: text("verdict").$type<"same" | "different" | "unsure">().notNull(),
+    by: text("by").$type<"model" | "learner">().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("map_identity_verdicts_pair").on(t.learnerId, t.aId, t.bId)],
+);
+
+/**
+ * Shared fixes: the overlay beside a video's shared understanding. One row
+ * per pair of the video's shared concept ids (slugs, sorted), counting the
+ * learners whose latest word on the pair was Same idea or Not the same.
+ * Holds no learner ids. `fix` is set while enough learners agree (see
+ * `lib/learning/shared-fixes.ts`); later learners are offered it to confirm.
+ */
+export const sharedFixes = broadly.table(
+  "shared_fixes",
+  {
+    id: text("id").primaryKey(),
+    externalId: text("external_id").notNull(),
+    aSlug: text("a_slug").notNull(),
+    bSlug: text("b_slug").notNull(),
+    same: integer("same").notNull().default(0),
+    different: integer("different").notNull().default(0),
+    fix: text("fix").$type<"same" | "different">(),
+    fixedAt: timestamp("fixed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("shared_fixes_pair").on(t.externalId, t.aSlug, t.bSlug)],
+);
+
+/** An outcome's region of the map: the link carries role, coverage and outcome-framed wording. */
+export const outcomeConcepts = broadly.table(
+  "outcome_concepts",
+  {
+    id: text("id").primaryKey(),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    role: text("role").$type<LinkRole>().notNull(),
+    coverage: text("coverage").$type<LinkCoverage>().notNull(),
+    wording: text("wording").notNull(),
+    bloom: text("bloom").$type<BloomLevel>().notNull(),
+    /** The attachment whose plan last shaped this link. */
+    attachmentId: text("attachment_id").references(() => attachments.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("outcome_concepts_outcome_concept").on(t.outcomeId, t.conceptId), index("outcome_concepts_concept").on(t.conceptId)],
+);
+
+/** Watching a segment marks its concepts watched. It never sets Progress State. */
+export const watchedMarks = broadly.table(
+  "watched_marks",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    resourceId: text("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    segmentIndex: integer("segment_index").notNull(),
+    watchedAt: timestamp("watched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("watched_marks_learner_concept_segment").on(t.learnerId, t.conceptId, t.resourceId, t.segmentIndex)],
+);
+
+/**
+ * Progress State, per concept per learner: the current accepted state (so a
+ * reopen lowers it). Moved only by the learner accepting an offer. Replaces
+ * the Concept Ledger once the cutover runs.
+ */
+export const progressStates = broadly.table(
+  "progress_states",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    state: text("state").$type<ProgressState>().notNull(),
+    evidenceIds: jsonb("evidence_ids").$type<string[]>().notNull().default([]),
+    /** The outcome the learner accepted this state in, if any. */
+    outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
+    /** The latest Follow-up round a demonstrated concept held up at. */
+    heldUp: jsonb("held_up").$type<{ round: number; at: string }>(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("progress_states_learner_concept").on(t.learnerId, t.conceptId)],
+);
+
+/**
+ * When a Fact next comes back for practice: one per Fact. `round` is the
+ * spacing step it is waiting on. The cutover fills it from Follow-up rounds.
+ */
+export const factDueDates = broadly.table(
+  "fact_due_dates",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    factId: text("fact_id")
+      .notNull()
+      .references(() => learnerFacts.id, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    source: jsonb("source").$type<MapRecordSource>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("fact_due_dates_learner_fact").on(t.learnerId, t.factId), index("fact_due_dates_due").on(t.learnerId, t.dueAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Untangle: teaching with no video (engine: `lib/learning/untangle.ts`)
+// ---------------------------------------------------------------------------
+
+/**
+ * One Untangle per outcome: the engine's state as one typed document, so a
+ * cold resume reads exactly what a warm session held. `rev` guards against two
+ * tabs moving the same session at once.
+ */
+export const untangles = broadly.table(
+  "untangles",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    state: jsonb("state").$type<UntangleState>().notNull(),
+    status: text("status").$type<UntangleState["status"]>().notNull(),
+    rev: integer("rev").notNull().default(0),
+    /** What the learner has typed but not sent, for the step in hand. Kept apart from `rev`, so a draft never races a step. */
+    drafts: jsonb("drafts").$type<UntangleDrafts>(),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("untangles_learner").on(t.learnerId), index("untangles_outcome").on(t.outcomeId)],
+);
+
+/**
+ * A Practice Session: the engine's state (see lib/learning/practice.ts), with
+ * the same `rev` guard as an Untangle. Its answers write `fact_evidence`.
+ */
+export const practiceSessions = broadly.table(
+  "practice_sessions",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null on a Desk session, which crosses outcomes. */
+    outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "cascade" }),
+    state: jsonb("state").$type<PracticeState>().notNull(),
+    status: text("status").$type<PracticeState["status"]>().notNull(),
+    rev: integer("rev").notNull().default(0),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("practice_sessions_learner").on(t.learnerId), index("practice_sessions_outcome").on(t.outcomeId)],
+);
+
+/**
+ * Evidence per Fact, written by every check (and, later, every practice and
+ * Edge Finding answer). Never moves Progress State by itself.
+ */
+export const factEvidence = broadly.table(
+  "fact_evidence",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    factId: text("fact_id")
+      .notNull()
+      .references(() => learnerFacts.id, { onDelete: "cascade" }),
+    outcomeId: text("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
+    /** The session that wrote it (an Untangle's or a Practice Session's id). */
+    sessionId: text("session_id"),
+    mode: text("mode").$type<FactEvidence["mode"]>().notNull(),
+    verdict: text("verdict").$type<Verdict>().notNull(),
+    gut: text("gut").$type<Gut>(),
+    hintRung: integer("hint_rung").notNull().default(0),
+    recent: boolean("recent").notNull(),
+    cameToMindUnprompted: boolean("came_to_mind_unprompted").notNull(),
+    /** Answered on Straight to practice, before anything was taught. */
+    coldStart: boolean("cold_start").notNull().default(false),
+    /** An Edge Finding answer: it locates the edge and never counts toward the Demonstrated bar or practice modes. */
+    diagnostic: boolean("diagnostic").notNull().default(false),
+    misconception: text("misconception"),
+    /** The angle an Untangle taught the Fact from before this check (null on a first teaching and outside Untangles), so a re-teach never repeats one, across sessions. */
+    angle: text("angle").$type<TeachingAngle>(),
+    /** The learner chose Move on anyway before the Fact landed. Written with verdict "edge"; the learner model reads it as shaky, never as a check. */
+    movedOn: boolean("moved_on").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fact_evidence_learner_fact").on(t.learnerId, t.factId), index("fact_evidence_session").on(t.sessionId)],
+);
+
+/**
+ * How the learner likes to look at their whole map: the lens and the tuning
+ * drawer. A view preference, one row per learner; it never touches map data.
+ * Read through `readMapView`, so a stale shape falls back to defaults.
+ */
+export const mapViewPreferences = broadly.table("map_view_preferences", {
+  learnerId: text("learner_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  lens: text("lens").$type<MapLens>().notNull().default("pillars"),
+  settings: jsonb("settings").$type<MapViewSettings>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 export type Resource = typeof resources.$inferSelect;
 export type Outcome = typeof outcomes.$inferSelect;

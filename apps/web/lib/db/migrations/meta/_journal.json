@@ -78,6 +78,118 @@
       "when": 1792591833021,
       "tag": "0010_unknown_cyclops",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793100574489,
+      "tag": "0011_wise_titanium_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793101033296,
+      "tag": "0012_public_pete_wisdom",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1793101525958,
+      "tag": "0013_owner_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793102840367,
+      "tag": "0014_fact_due_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1793117996346,
+      "tag": "0015_progress_held_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1793136065954,
+      "tag": "0016_same_idea_embeddings",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793163992171,
+      "tag": "0017_map_view_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793164234384,
+      "tag": "0018_untangles",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793165796339,
+      "tag": "0019_untangle_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1793166683871,
+      "tag": "0020_practice_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1793166890879,
+      "tag": "0021_speaking_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1793166891276,
+      "tag": "0022_speaking_vocabulary",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1793167137921,
+      "tag": "0023_shared_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793167970198,
+      "tag": "0024_practice_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793184541771,
+      "tag": "0025_edge_finding_diagnostic",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793189334453,
+      "tag": "0026_fact_evidence_angle_moved_on",
+      "breakpoints": true
     }
   ]
 }

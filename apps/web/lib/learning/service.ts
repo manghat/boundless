@@ -1,9 +1,9 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
+  ownerAlerts,
   attachments,
-  conceptLedger,
   db,
   evidence,
   followUps,
@@ -15,7 +15,6 @@ import {
   resources,
   user,
   type Attachment,
-  type ConceptLedgerRow,
   type FollowUp,
   type GapFind,
   type Outcome,
@@ -24,7 +23,22 @@ import {
   type ResourceCandidateRow,
 } from "@/lib/db";
 import { newId } from "@/lib/id";
-import { AI_DAILY_LIMIT, AI_WINDOW_MS, budgetMessage, withinBudget, type AiUsageKind } from "@/lib/learning/budget";
+import {
+  AI_WINDOW_MS,
+  admitCall,
+  admitSession,
+  budgetMessage,
+  GUEST_SESSION_MESSAGE,
+  mayTakeNextStep,
+  METERED_KINDS,
+  roomLeftWords,
+  spendFromTotals,
+  systemAlertLineUsd,
+  type AiCallKind,
+  type AiUsageKind,
+  type SessionKind,
+} from "@/lib/learning/budget";
+import type { AiCallRecord } from "@/lib/learning/cost";
 import type {
   AttachmentFocus,
   Calibration,
@@ -42,27 +56,30 @@ import type {
   ResourceUnderstanding,
 } from "./schemas";
 import { canFind, gapTargetHash, savedCandidates, type FindStore } from "./finder";
-import { carryOverOffer, ledgerEntriesFor, mergeLedgerEntry, withoutKnownGaps, type LedgerEntry, type LedgerOffer } from "./ledger";
+import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
-import {
-  deskFollowUps,
-  followUpsToRevive,
-  followUpsToSchedule,
-  laterDueAt,
-  markHeldUp,
-  newlyDemonstrated,
-  nextRound,
-  type FollowUpResult,
-} from "./follow-ups";
-import { addCoverage, mergeMaps } from "./map";
-import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
+import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups";
+import { addCoverage } from "./map";
+import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
+import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerMapView, type OutcomeRegion } from "./learner-map-read";
+import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
+import { ensureFacts, type ExtractFacts } from "./facts-store";
+import { extractFacts } from "@/lib/ai/facts";
 import { pickReusable } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
+import { loadPracticeCandidates, storeConversationEvidence } from "./practice-store";
+import { conversationEvidence } from "./demonstrated";
+import { practiceEligible } from "./learner-map-practice";
+import { loadDueDates, storeFirstDueDates } from "./due-store";
+import { engagedOffer, type EngagedOfferItem } from "./watching";
+import { ENGAGED_OFFER_ACCEPTED, ENGAGED_OFFER_DECLINED, leaveWatchedMarks, loadEngagedOfferDeclines, loadMetFactIds, loadWatchedMarks } from "./watching-store";
 
 /**
- * All learner data access goes through here, always scoped by learnerId.
+ * Learner data access, always scoped by learnerId. Untangle, practice and the
+ * whole map have their own siblings: untangle-service.ts, practice-service.ts,
+ * map-service.ts.
  */
 
 export class LearningError extends Error {
@@ -114,6 +131,7 @@ export async function reuseUnderstanding(learnerId: string, resource: Resource) 
   if (!reusable) return null;
   const durationSeconds = resource.durationSeconds ?? reusable.durationSeconds;
   await markUnderstanding(resource.id, "ready", { understanding: reusable.understanding, model: reusable.model, durationSeconds, error: null });
+  await writeUnderstandingToMap(db, learnerId, resource, reusable.understanding);
   return reusable.understanding;
 }
 
@@ -156,6 +174,7 @@ export async function importResource(learnerId: string, input: string): Promise<
       ...(reusable && { status: "ready" as const, understanding: reusable.understanding, model: reusable.model }),
     })
     .returning();
+  if (reusable) await writeUnderstandingToMap(db, learnerId, row!, reusable.understanding);
   await recordEvent(learnerId, "LearningResourceImported", {
     resourceId: row!.id,
     provider: "youtube",
@@ -188,7 +207,38 @@ export async function saveUnderstanding(learnerId: string, resourceId: string, r
     .update(resources)
     .set({ status: "ready", understanding, model, error: null, durationSeconds: resource.durationSeconds ?? (last ? Math.round(last.end) : null) })
     .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
+  await writeUnderstandingToMap(db, learnerId, resource, understanding);
   await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
+}
+
+/**
+ * The learner's understanding of a resource with its Facts, extracting them
+ * once per video if it was understood before Facts existed. Call it where
+ * Facts are first needed (watched marks, practice, an Untangle step). Null
+ * when the resource isn't understood yet. Guests never start an extraction.
+ */
+export async function understandingWithFacts(learner: { id: string; isGuest: boolean }, resourceId: string) {
+  const extract: ExtractFacts = async (resource, understanding) => {
+    if (learner.isGuest) throw new LearningError(GUEST_UNPROCESSED_MESSAGE, 403, "guest-unprocessed");
+    const result = await extractFacts(resource, understanding);
+    await recordAiCall(learner.id, "facts", result.call);
+    return result;
+  };
+  return ensureFacts(db, learner.id, resourceId, extract);
+}
+
+/**
+ * A video's concepts, neutral definitions and Facts join the learner's one
+ * map. A failed write never fails reading the video: planning links the
+ * concepts it needs anyway, and a later read retries. It runs in its own
+ * savepoint, so a failure rolls back only itself.
+ */
+async function writeUnderstandingToMap(dbOrTx: MapDb, learnerId: string, resource: Pick<Resource, "id" | "externalId">, understanding: ResourceUnderstanding) {
+  try {
+    await writeToLearnerMap(dbOrTx, learnerId, { kind: "video-understanding", resourceId: resource.id, externalId: resource.externalId, understanding });
+  } catch (error) {
+    console.error("[learner-map] video understanding write failed", error);
+  }
 }
 
 export async function setResourceDuration(learnerId: string, resourceId: string, durationSeconds: number) {
@@ -202,13 +252,14 @@ export async function setResourceDuration(learnerId: string, resourceId: string,
 // Outcomes & attachments
 // ---------------------------------------------------------------------------
 
+/** Open a Learning Outcome: from a resource, or goal-first with no resource (`resourceId` null). */
 export async function openOutcome(
   learnerId: string,
-  input: { resourceId: string; label: string; origin: OutcomeCandidate | null; calibration: Calibration },
+  input: { resourceId: string | null; label: string; origin: OutcomeCandidate | null; calibration: Calibration },
 ) {
-  await getResource(learnerId, input.resourceId);
+  if (input.resourceId) await getResource(learnerId, input.resourceId);
   const outcomeId = newId("out");
-  const attachmentId = newId("att");
+  const attachmentId = input.resourceId ? newId("att") : null;
   await db.transaction(async (tx) => {
     await tx.insert(outcomes).values({
       id: outcomeId,
@@ -217,21 +268,65 @@ export async function openOutcome(
       origin: input.origin,
       calibration: input.calibration,
     });
-    await tx.insert(attachments).values({ id: attachmentId, outcomeId, resourceId: input.resourceId });
+    if (attachmentId && input.resourceId) await tx.insert(attachments).values({ id: attachmentId, outcomeId, resourceId: input.resourceId });
   });
-  await recordEvent(learnerId, "PrimaryOutcomeSelected", { label: input.label, fromCandidate: input.origin?.id ?? null, calibration: input.calibration }, outcomeId);
+  await recordEvent(
+    learnerId,
+    "PrimaryOutcomeSelected",
+    { label: input.label, fromCandidate: input.origin?.id ?? null, calibration: input.calibration, goalFirst: !input.resourceId },
+    outcomeId,
+  );
   return { outcomeId, attachmentId };
 }
 
-export async function getOutcome(learnerId: string, outcomeId: string): Promise<Outcome> {
+/**
+ * An outcome as the learner sees it: its map, edges and progress are its
+ * region of the one Learning Map, read fresh every time. The old per-outcome
+ * columns stay in the row only until they retire, and nothing reads them.
+ */
+export type RegionalOutcome = Omit<Outcome, "mapNodes" | "mapEdges" | "progress"> & {
+  mapNodes: OutcomeRegion["nodes"];
+  mapEdges: OutcomeRegion["edges"];
+  progress: OutcomeRegion["progress"];
+  region: OutcomeRegion;
+};
+
+async function regionalOutcomes(learnerId: string, rows: Outcome[], view?: LearnerMapView): Promise<RegionalOutcome[]> {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const [map, plans, goals] = await Promise.all([
+    view ?? loadLearnerMapView(db, learnerId),
+    db
+      .select({ outcomeId: attachments.outcomeId, plan: attachments.plan })
+      .from(attachments)
+      .where(and(inArray(attachments.outcomeId, ids), isNotNull(attachments.plan)))
+      .orderBy(asc(attachments.createdAt), asc(attachments.id)),
+    loadGoalProgress(db, learnerId, ids),
+  ]);
+  return rows.map(({ mapNodes: _n, mapEdges: _e, progress: _p, ...o }) => {
+    const region = regionOf(map, {
+      id: o.id,
+      label: o.label,
+      plans: plans.flatMap((p) => (p.outcomeId === o.id && p.plan ? [p.plan] : [])),
+      goalProgress: goals.get(o.id) ?? null,
+    });
+    return { ...o, mapNodes: region.nodes, mapEdges: region.edges, progress: region.progress, region };
+  });
+}
+
+async function regionalOutcome(learnerId: string, row: Outcome): Promise<RegionalOutcome> {
+  return (await regionalOutcomes(learnerId, [row]))[0]!;
+}
+
+export async function getOutcome(learnerId: string, outcomeId: string): Promise<RegionalOutcome> {
   const row = await db.query.outcomes.findFirst({ where: and(eq(outcomes.id, outcomeId), eq(outcomes.learnerId, learnerId)) });
   if (!row) throw new LearningError("Outcome not found", 404);
-  return row;
+  return regionalOutcome(learnerId, row);
 }
 
 export type AttachmentWithResource = Attachment & { resource: Resource };
 
-/** The full Outcome Workspace: outcome, its attachments with resources, evidence, and the learner's Concept Ledger. */
+/** The full Outcome Workspace: outcome (with its region of the map), its attachments with resources, evidence and open repairs. */
 export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) {
   const outcome = await getOutcome(learnerId, outcomeId);
   const atts = await db
@@ -240,22 +335,20 @@ export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) 
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(eq(attachments.outcomeId, outcomeId))
     .orderBy(attachments.createdAt);
-  const [ev, ledger, openRepairs] = await Promise.all([
+  const [ev, openRepairs] = await Promise.all([
     db.query.evidence.findMany({ where: eq(evidence.outcomeId, outcomeId), orderBy: desc(evidence.createdAt) }),
-    listLedger(learnerId),
     listOpenRepairs(outcomeId),
   ]);
   return {
     outcome,
     attachments: atts.map((r) => ({ ...r.attachments, resource: r.resources })) as AttachmentWithResource[],
     evidence: ev,
-    ledger,
     repairs: openRepairs,
   };
 }
 
 export async function listOutcomes(learnerId: string) {
-  const rows = await db.query.outcomes.findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) });
+  const rows = await regionalOutcomes(learnerId, await db.query.outcomes.findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) }));
   if (!rows.length) return [];
   const atts = await db
     .select({ attachment: attachments, resource: resources })
@@ -271,16 +364,17 @@ export async function listOutcomes(learnerId: string) {
 /** Just enough to list the learner's library in the sidebar — no maps, plans or understandings. */
 export async function listLibraryNav(learnerId: string) {
   const [outcomeRows, resourceRows] = await Promise.all([
-    db
-      .select({
-        id: outcomes.id,
-        label: outcomes.label,
-        nodeCount: sql<number>`jsonb_array_length(${outcomes.mapNodes})`.mapWith(Number),
-        demonstrated: sql<boolean>`exists (select 1 from jsonb_each(${outcomes.progress}) as p where p.value->>'state' = 'demonstrated')`,
-      })
-      .from(outcomes)
-      .where(eq(outcomes.learnerId, learnerId))
-      .orderBy(desc(outcomes.updatedAt)),
+    db.query.outcomes
+      .findMany({ where: eq(outcomes.learnerId, learnerId), orderBy: desc(outcomes.updatedAt) })
+      .then((rows) => regionalOutcomes(learnerId, rows))
+      .then((rows) =>
+        rows.map((o) => ({
+          id: o.id,
+          label: o.label,
+          nodeCount: o.mapNodes.length,
+          demonstrated: Object.values(o.progress).some((p) => p.state === "demonstrated"),
+        })),
+      ),
     db
       .select({ id: resources.id, title: resources.title, thumbnailUrl: resources.thumbnailUrl, externalId: resources.externalId })
       .from(resources)
@@ -299,7 +393,7 @@ export async function getAttachment(learnerId: string, attachmentId: string) {
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(and(eq(attachments.id, attachmentId), eq(outcomes.learnerId, learnerId)));
   if (!row) throw new LearningError("Attachment not found", 404);
-  return { attachment: row.attachments, outcome: row.outcomes, resource: row.resources };
+  return { attachment: row.attachments, outcome: await regionalOutcome(learnerId, row.outcomes), resource: row.resources };
 }
 
 export async function attachResource(learnerId: string, outcomeId: string, resourceId: string) {
@@ -320,17 +414,19 @@ export async function detachResource(learnerId: string, attachmentId: string) {
   await recordEvent(learnerId, "ResourceDetached", { attachmentId }, outcome.id);
 }
 
-/** Persist a generated plan and evolve the outcome's map with it. */
+/** Persist a generated plan and link its concepts into the outcome's region of the map. */
 export async function savePlan(learnerId: string, attachmentId: string, generated: OutcomePlan) {
-  const [{ attachment, outcome, resource }, ledger] = await Promise.all([getAttachment(learnerId, attachmentId), listLedger(learnerId)]);
+  const [{ attachment, outcome, resource }, held] = await Promise.all([getAttachment(learnerId, attachmentId), listHeldConcepts(learnerId)]);
   const focused = attachment.focus ? focusPlan(generated, resource.understanding?.segments ?? [], attachment.focus) : generated;
-  const plan = withoutKnownGaps(focused, ledger);
-  const merged = mergeMaps({ nodes: outcome.mapNodes, edges: outcome.mapEdges }, plan.map);
+  const plan = withoutKnownGaps(focused, held);
   await db.transaction(async (tx) => {
     await tx.update(attachments).set({ plan, planForLabel: outcome.label }).where(eq(attachments.id, attachmentId));
-    await tx.update(outcomes).set({ mapNodes: merged.nodes, mapEdges: merged.edges }).where(eq(outcomes.id, outcome.id));
+    await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
+    if (resource.understanding) await writeUnderstandingToMap(tx, learnerId, resource, resource.understanding);
+    // The region is what the learner sees, so linking the plan's concepts fails the save if it fails.
+    await writeToLearnerMap(tx, learnerId, { kind: "planner-link", outcomeId: outcome.id, attachmentId, plan });
   });
-  await recordEvent(learnerId, "ResourceFitComputed", { attachmentId, verdict: plan.fit.verdict, nodes: merged.nodes.length }, outcome.id);
+  await recordEvent(learnerId, "ResourceFitComputed", { attachmentId, verdict: plan.fit.verdict, nodes: plan.map.nodes.length }, outcome.id);
 }
 
 export async function refineOutcome(learnerId: string, outcomeId: string, label: string) {
@@ -339,15 +435,64 @@ export async function refineOutcome(learnerId: string, outcomeId: string, label:
   await recordEvent(learnerId, "OutcomeRefined", { from: prev.label, to: label.trim() }, outcomeId);
 }
 
-/** Fold watched ranges (and the resume position) into an attachment in one write. */
+/**
+ * Fold watched ranges (and the resume position) into an attachment, and leave
+ * a watched mark on the concepts of each segment now watched. Never moves
+ * Progress State: the outcome's engaged offer comes back for the learner to
+ * answer.
+ */
 export async function recordPlayback(learnerId: string, attachmentId: string, ranges: [number, number][], position?: number) {
-  const { attachment } = await getAttachment(learnerId, attachmentId);
+  const { attachment, outcome, resource } = await getAttachment(learnerId, attachmentId);
   const coverage = ranges.reduce(addCoverage, attachment.coverage);
   await db
     .update(attachments)
     .set({ coverage, ...(position !== undefined ? { lastPositionSeconds: Math.round(position) } : {}) })
     .where(eq(attachments.id, attachmentId));
-  return coverage;
+  const segments = resource.understanding?.segments ?? [];
+  const marks = ranges.length ? await leaveWatchedMarks(db, learnerId, { resourceId: resource.id, segments, coverage }) : [];
+  if (marks.length) await recordEvent(learnerId, "SegmentsWatched", { resourceId: resource.id, segments: [...new Set(marks.map((m) => m.segmentIndex))] }, outcome.id);
+  return { coverage, offer: await engagedOfferIn(learnerId, outcome.region) };
+}
+
+async function engagedOfferIn(learnerId: string, region: OutcomeRegion): Promise<EngagedOfferItem[]> {
+  const [marks, declined] = await Promise.all([loadWatchedMarks(db, learnerId), loadEngagedOfferDeclines(db, learnerId)]);
+  return engagedOffer({ region, marks, declined });
+}
+
+/** What Broadly may offer to raise to engaged on this outcome, from what the learner watched. */
+export async function getEngagedOffer(learnerId: string, outcomeId: string): Promise<EngagedOfferItem[]> {
+  return engagedOfferIn(learnerId, (await getOutcome(learnerId, outcomeId)).region);
+}
+
+/**
+ * The learner answers the engaged offer for some of its concepts. Accepting
+ * raises each to engaged (no evidence; watching is the reason); "not yet"
+ * quiets the offer until they watch the concept again. Concepts no longer on
+ * offer are ignored, so this never lowers a state. Returns the region's
+ * progress and what is still on offer.
+ */
+export async function answerEngagedOffer(learnerId: string, outcomeId: string, nodeIds: string[], accept: boolean) {
+  const outcome = await getOutcome(learnerId, outcomeId);
+  const offered = new Set((await engagedOfferIn(learnerId, outcome.region)).map((o) => o.nodeId));
+  const chosen = [...new Set(nodeIds)].filter((id) => offered.has(id));
+  let progress = outcome.region.progress;
+  if (chosen.length && accept) {
+    const write = acceptInRegion(outcome.region, { outcomeId, at: new Date().toISOString(), updates: chosen.map((nodeId) => ({ nodeId, to: "engaged" as const })) });
+    await db.transaction(async (tx) => {
+      await storeAcceptance(tx, learnerId, outcomeId, write);
+      await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcomeId));
+    });
+    await recordEvent(learnerId, ENGAGED_OFFER_ACCEPTED, { conceptKeys: chosen }, outcomeId);
+    progress = write.progress;
+  } else if (chosen.length) {
+    await recordEvent(learnerId, ENGAGED_OFFER_DECLINED, { conceptKeys: chosen, at: new Date().toISOString() }, outcomeId);
+  }
+  return { progress, offer: await getEngagedOffer(learnerId, outcomeId) };
+}
+
+/** The ids of the learner's Facts met by watching, for practice to draw on. */
+export async function listMetFactIds(learnerId: string): Promise<Set<string>> {
+  return loadMetFactIds(db, learnerId);
 }
 
 // ---------------------------------------------------------------------------
@@ -587,124 +732,50 @@ export async function saveEvidence(
   learnerId: string,
   input: { id?: string; outcomeId: string; attachmentId: string | null; challengeId: string; challengeSource: ChallengeSource; messages: { role: "coach" | "learner"; text: string }[]; assessment: EvidenceAssessment },
 ) {
-  await getOutcome(learnerId, input.outcomeId);
+  const { region } = await getOutcome(learnerId, input.outcomeId);
   const { id: givenId, ...rest } = input;
   const id = givenId ?? newId("evd");
   await db.insert(evidence).values({ id, ...rest });
+  // The conversation is evidence: each met Fact of a concept it read gets an answer, like a practice answer.
+  const { met } = await regionMetFacts(db, learnerId, region);
+  const answers = conversationEvidence({ demonstrated: rest.assessment.demonstrated, misconceptions: rest.assessment.misconceptions }, met, new Date().toISOString());
+  await storeConversationEvidence(db, learnerId, { outcomeId: rest.outcomeId, evidenceId: id, answers });
   await recordEvent(learnerId, "EvidenceAssessed", { evidenceId: id, challengeId: rest.challengeId, challengeSource: rest.challengeSource, demonstrated: rest.assessment.demonstrated.length }, rest.outcomeId);
   return id;
 }
 
 /**
  * The learner accepts some proposed map updates. Only their choice moves the
- * map. A Follow-up Challenge whose node held up also records the round it held.
+ * map: each sets that concept's current Progress State, learner-wide (so a
+ * reopen lowers it). Returns the region's progress once accepted.
  */
-export async function acceptProgress(
-  learnerId: string,
-  evidenceId: string,
-  updates: { nodeId: string; to: ProgressState }[],
-  heldUp?: { nodeId: string; round: number },
-) {
+export async function acceptProgress(learnerId: string, evidenceId: string, updates: { nodeId: string; to: ProgressState }[]) {
   const ev = await db.query.evidence.findFirst({ where: eq(evidence.id, evidenceId) });
   if (!ev) throw new LearningError("Evidence not found", 404);
   const outcome = await getOutcome(learnerId, ev.outcomeId);
-  const now = new Date().toISOString();
-  let progress: MapProgress = { ...outcome.progress };
-  const moved: string[] = [];
-  for (const u of updates) {
-    if (!outcome.mapNodes.some((n) => n.id === u.nodeId)) continue;
-    const prev = progress[u.nodeId];
-    progress[u.nodeId] = { state: u.to, evidenceIds: [...new Set([...(prev?.evidenceIds ?? []), evidenceId])], updatedAt: now };
-    moved.push(u.nodeId);
-  }
-  if (heldUp) progress = markHeldUp(progress, heldUp.nodeId, heldUp.round, evidenceId, now);
+  const write = acceptInRegion(outcome.region, { outcomeId: outcome.id, evidenceId, at: new Date().toISOString(), updates });
   await db.transaction(async (tx) => {
-    await commitProgress(tx, learnerId, outcome, progress, moved);
+    await storeAcceptance(tx, learnerId, outcome.id, write);
+    await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
     await tx.update(evidence).set({ acceptedAt: new Date() }).where(eq(evidence.id, evidenceId));
   });
   await recordEvent(learnerId, "ProgressUpdateAccepted", { evidenceId, updates }, outcome.id);
-  return progress;
+  return write.progress;
 }
 
-/**
- * The learner counts a concept they demonstrated in another outcome here too.
- * It moves through the same commit as accepted evidence, citing the original
- * evidence and remembering where it came from.
- */
-export async function acceptCarryOver(learnerId: string, outcomeId: string, nodeId: string) {
-  const outcome = await getOutcome(learnerId, outcomeId);
-  const node = outcome.mapNodes.find((n) => n.id === nodeId);
-  if (!node) throw new LearningError("That idea isn't on this map.", 404);
-  const offer = carryOverOffer({
-    node,
-    state: outcome.progress[nodeId]?.state ?? "not-yet",
-    outcomeId,
-    ledger: await listLedger(learnerId, [nodeId]),
-  });
-  if (!offer) throw new LearningError("There's nothing to carry over for this one.", 409);
-
-  const progress: MapProgress = {
-    ...outcome.progress,
-    [nodeId]: {
-      state: "demonstrated",
-      evidenceIds: offer.evidenceIds,
-      updatedAt: new Date().toISOString(),
-      carriedFrom: { outcomeId: offer.outcomeId, outcomeLabel: offer.outcomeLabel },
-    },
-  };
-  await db.transaction((tx) => commitProgress(tx, learnerId, outcome, progress, [nodeId]));
-  await recordEvent(learnerId, "ProgressCarriedOver", { nodeId, fromOutcomeId: offer.outcomeId, evidenceIds: offer.evidenceIds }, outcome.id);
-  return progress;
+/** What the learner holds across their whole map, latest first. Replaces the Concept Ledger. */
+export async function listHeldConcepts(learnerId: string): Promise<HeldConcept[]> {
+  return heldConcepts(await loadLearnerMapView(db, learnerId));
 }
 
-// ---------------------------------------------------------------------------
-// Concept Ledger
-// ---------------------------------------------------------------------------
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** Save an outcome's progress and fold the nodes that moved into the ledger, atomically. */
-async function commitProgress(tx: Tx, learnerId: string, outcome: Outcome, progress: MapProgress, moved: string[]) {
-  await tx.update(outcomes).set({ progress }).where(eq(outcomes.id, outcome.id));
-  const entries = ledgerEntriesFor({ id: outcome.id, nodes: outcome.mapNodes, progress }, moved);
-  if (!entries.length) return;
-  const rows = await tx
-    .select()
-    .from(conceptLedger)
-    .where(and(eq(conceptLedger.learnerId, learnerId), inArray(conceptLedger.conceptId, entries.map((e) => e.conceptId))));
-  const held = new Map(rows.map((r) => [r.conceptId, toLedgerEntry(r)]));
-  for (const next of entries) {
-    const merged = mergeLedgerEntry(held.get(next.conceptId), next);
-    if (!merged) continue;
-    const values = { ...merged, reachedAt: new Date(merged.reachedAt) };
-    await tx
-      .insert(conceptLedger)
-      .values({ id: newId("led"), learnerId, ...values })
-      .onConflictDoUpdate({ target: [conceptLedger.learnerId, conceptLedger.conceptId], set: values });
-  }
-}
-
-function toLedgerEntry(row: ConceptLedgerRow): LedgerEntry {
-  return {
-    conceptId: row.conceptId,
-    label: row.label,
-    state: row.state,
-    evidenceIds: row.evidenceIds,
-    outcomeId: row.outcomeId,
-    reachedAt: row.reachedAt.toISOString(),
-  };
-}
-
-/** The learner's ledger, with the name of the outcome each concept was reached in. */
-export async function listLedger(learnerId: string, conceptIds?: string[]): Promise<LedgerOffer[]> {
-  const rows = await db
-    .select({ entry: conceptLedger, outcomeLabel: outcomes.label })
-    .from(conceptLedger)
-    .innerJoin(outcomes, eq(outcomes.id, conceptLedger.outcomeId))
-    .where(and(eq(conceptLedger.learnerId, learnerId), conceptIds ? inArray(conceptLedger.conceptId, conceptIds) : undefined))
-    .orderBy(desc(conceptLedger.reachedAt))
-    .limit(200);
-  return rows.map((r) => ({ ...toLedgerEntry(r.entry), outcomeLabel: r.outcomeLabel }));
+/** Every Fact the learner has met on the region's concepts (a Fact with a due date counts as met). */
+export async function regionMetFacts(dbx: MapDb, learnerId: string, region: OutcomeRegion) {
+  const candidates = await loadPracticeCandidates(dbx, learnerId);
+  const view = await loadLearnerMapView(dbx, learnerId);
+  const dated = await loadDueDates(dbx, learnerId);
+  const datedIds = new Set(dated.map((d) => d.factId));
+  const alsoMet = Object.fromEntries(candidates.facts.filter((f) => datedIds.has(f.id)).map((f) => [f.id, new Date(f.createdAt).toISOString()]));
+  return { met: practiceEligible(region, [], candidates.facts, candidates.marks, view.aliasOf, alsoMet), view };
 }
 
 // ---------------------------------------------------------------------------
@@ -716,14 +787,14 @@ async function listOpenRepairs(outcomeId: string) {
   return db.query.repairs.findMany({ where: and(eq(repairs.outcomeId, outcomeId), eq(repairs.status, "open")), orderBy: repairs.createdAt });
 }
 
-export async function getRepair(learnerId: string, repairId: string): Promise<{ repair: Repair; outcome: Outcome }> {
+export async function getRepair(learnerId: string, repairId: string): Promise<{ repair: Repair; outcome: RegionalOutcome }> {
   const [row] = await db
     .select()
     .from(repairs)
     .innerJoin(outcomes, eq(outcomes.id, repairs.outcomeId))
     .where(and(eq(repairs.id, repairId), eq(outcomes.learnerId, learnerId)));
   if (!row) throw new LearningError("We couldn't find that repair.", 404);
-  return { repair: row.repairs, outcome: row.outcomes };
+  return { repair: row.repairs, outcome: await regionalOutcome(learnerId, row.outcomes) };
 }
 
 async function clearRepairRow(learnerId: string, repair: Repair, by: RepairClearedBy, evidenceId?: string) {
@@ -779,45 +850,6 @@ export async function settleRepairs(
 // Follow-up Challenges
 // ---------------------------------------------------------------------------
 
-async function scheduleFollowUps(learnerId: string, outcomeId: string, nodeIds: string[], round: number, from: Date) {
-  if (!nodeIds.length) return [];
-  const existing = await db
-    .select({ nodeId: followUps.nodeId, round: followUps.round })
-    .from(followUps)
-    .where(and(eq(followUps.outcomeId, outcomeId), inArray(followUps.nodeId, nodeIds)));
-  const slots = followUpsToSchedule(nodeIds, round, existing, from);
-  if (!slots.length) return [];
-  // The unique (outcome, node, round) index settles any race between two accepts.
-  const rows = await db
-    .insert(followUps)
-    .values(slots.map((f) => ({ id: newId("fup"), learnerId, outcomeId, ...f })))
-    .onConflictDoNothing()
-    .returning({ id: followUps.id, nodeId: followUps.nodeId, round: followUps.round, dueAt: followUps.dueAt });
-  for (const r of rows) {
-    await recordEvent(learnerId, "FollowUpScheduled", { followUpId: r.id, nodeId: r.nodeId, round: r.round, dueAt: r.dueAt.toISOString() }, outcomeId);
-  }
-  return rows.map((r) => r.id);
-}
-
-/** A re-opened node shown again picks its round back up, with a fresh situation. */
-async function reviveFollowUps(learnerId: string, outcomeId: string, nodeIds: string[], from: Date) {
-  if (!nodeIds.length) return [];
-  const existing = await db.query.followUps.findMany({ where: and(eq(followUps.outcomeId, outcomeId), inArray(followUps.nodeId, nodeIds)) });
-  const revived: string[] = [];
-  for (const f of followUpsToRevive(nodeIds, existing)) {
-    const dueAt = laterDueAt(f.round, from);
-    const [row] = await db
-      .update(followUps)
-      .set({ status: "scheduled", dueAt, challenge: null, evidenceId: null, completedAt: null })
-      .where(and(eq(followUps.id, f.id), eq(followUps.status, "reopened")))
-      .returning({ id: followUps.id });
-    if (!row) continue;
-    revived.push(row.id);
-    await recordEvent(learnerId, "FollowUpScheduled", { followUpId: f.id, nodeId: f.nodeId, round: f.round, dueAt: dueAt.toISOString(), revived: true }, outcomeId);
-  }
-  return revived;
-}
-
 /** A follow-up the learner can still settle: theirs, on this outcome, and still scheduled. */
 export async function getOpenFollowUp(learnerId: string, outcomeId: string, followUpId: string | null): Promise<FollowUp | null> {
   if (!followUpId) return null;
@@ -828,10 +860,10 @@ export async function getOpenFollowUp(learnerId: string, outcomeId: string, foll
 export type SettledFollowUp = { id: string; nodeId: string; round: number; result: FollowUpResult; nextRound: number | null };
 
 /**
- * After the learner accepts a read: nodes it newly demonstrates get their
- * first follow-up (or pick a re-opened round back up). A follow-up's own read
- * settles its round — held up earns the next round, re-opened waits for the
- * node to be shown again, and anything else brings the same round back later.
+ * After the learner accepts a read: concepts it newly demonstrates get their
+ * Facts' first due dates (per-Fact due dates replace Follow-up rounds). A
+ * legacy follow-up's own read still settles its round, but schedules no more
+ * rounds: its Facts' due dates carry on from the cutover.
  */
 export async function settleFollowUps(
   learnerId: string,
@@ -845,10 +877,12 @@ export async function settleFollowUps(
 ) {
   const now = new Date();
   const fresh = newlyDemonstrated(input.before, input.accepted);
-  const scheduled = [
-    ...(await reviveFollowUps(learnerId, input.outcomeId, fresh, now)),
-    ...(await scheduleFollowUps(learnerId, input.outcomeId, fresh, 1, now)),
-  ];
+  const scheduled: string[] = [];
+  if (fresh.length) {
+    const { region } = await getOutcome(learnerId, input.outcomeId);
+    const conceptIds = fresh.flatMap((key) => (region.conceptIds[key] ? [region.conceptIds[key]!] : []));
+    await storeFirstDueDates(db, learnerId, conceptIds, now, input.evidenceId);
+  }
 
   let settled: SettledFollowUp | null = null;
   if (input.followUp) {
@@ -862,24 +896,22 @@ export async function settleFollowUps(
           : { dueAt: laterDueAt(f.round, now), challenge: null };
     const [row] = await db.update(followUps).set(patch).where(open).returning();
     if (row) {
-      const next = result === "held-up" ? nextRound(row.round) : null;
-      settled = { id: row.id, nodeId: row.nodeId, round: row.round, result, nextRound: next };
+      settled = { id: row.id, nodeId: row.nodeId, round: row.round, result, nextRound: null };
       const type = result === "held-up" ? "FollowUpHeldUp" : result === "reopened" ? "FollowUpReopened" : "FollowUpRescheduled";
       await recordEvent(learnerId, type, { followUpId: row.id, nodeId: row.nodeId, round: row.round, evidenceId: input.evidenceId, dueAt: row.dueAt.toISOString() }, row.outcomeId);
-      if (next) scheduled.push(...(await scheduleFollowUps(learnerId, row.outcomeId, [row.nodeId], next, now)));
     }
   }
   return { scheduled, settled };
 }
 
-export async function getFollowUp(learnerId: string, followUpId: string): Promise<{ followUp: FollowUp; outcome: Outcome }> {
+export async function getFollowUp(learnerId: string, followUpId: string): Promise<{ followUp: FollowUp; outcome: RegionalOutcome }> {
   const [row] = await db
     .select()
     .from(followUps)
     .innerJoin(outcomes, eq(outcomes.id, followUps.outcomeId))
     .where(and(eq(followUps.id, followUpId), eq(outcomes.learnerId, learnerId)));
   if (!row) throw new LearningError("We couldn't find that follow-up.", 404);
-  return { followUp: row.follow_ups, outcome: row.outcomes };
+  return { followUp: row.follow_ups, outcome: await regionalOutcome(learnerId, row.outcomes) };
 }
 
 /** Generate-once: the first finished transfer challenge sticks. */
@@ -891,7 +923,7 @@ export async function saveFollowUpChallenge(learnerId: string, followUpId: strin
 }
 
 /** What the learner showed about a node before, and earlier rounds' challenges, so a new one goes somewhere fresh. */
-export async function followUpBackground(followUp: FollowUp, outcome: Outcome) {
+export async function followUpBackground(followUp: FollowUp, outcome: RegionalOutcome) {
   const evidenceIds = outcome.progress[followUp.nodeId]?.evidenceIds ?? [];
   const [shown, earlier] = await Promise.all([
     evidenceIds.length ? db.query.evidence.findMany({ where: and(eq(evidence.outcomeId, outcome.id), inArray(evidence.id, evidenceIds)) }) : [],
@@ -903,50 +935,177 @@ export async function followUpBackground(followUp: FollowUp, outcome: Outcome) {
   };
 }
 
-export type DueFollowUp = { id: string; outcomeId: string; outcomeLabel: string; nodeId: string; nodeLabel: string; round: number };
+type LearnerSpend = { spentUsd: number; searchQueries: number; oldest: Date | null };
 
-/** The learner's due follow-ups for the Desk (a gentle few). */
-export async function listDueFollowUps(learnerId: string, now = new Date()): Promise<DueFollowUp[]> {
-  const rows = await db
-    .select({ followUp: followUps, outcomeLabel: outcomes.label, mapNodes: outcomes.mapNodes })
-    .from(followUps)
-    .innerJoin(outcomes, eq(outcomes.id, followUps.outcomeId))
-    .where(and(eq(followUps.learnerId, learnerId), eq(followUps.status, "scheduled"), lte(followUps.dueAt, now), eq(outcomes.learnerId, learnerId)))
-    .orderBy(asc(followUps.dueAt))
-    .limit(12);
-  const views = rows.map((r) => ({
-    ...r.followUp,
-    outcomeLabel: r.outcomeLabel,
-    nodeLabel: r.mapNodes.find((n) => n.id === r.followUp.nodeId)?.label ?? null,
-  }));
-  return deskFollowUps(views, now).map((f) => ({
-    id: f.id,
-    outcomeId: f.outcomeId,
-    outcomeLabel: f.outcomeLabel,
-    nodeId: f.nodeId,
-    nodeLabel: f.nodeLabel!,
-    round: f.round,
-  }));
+/** Usage grouped per model per UTC day, so it is costed exactly at each day's price. */
+function usageTotals(where: SQL | undefined) {
+  const day = sql<string>`to_char(${aiUsage.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+  return db
+    .select({
+      model: aiUsage.model,
+      day,
+      inputTokens: sql<number>`coalesce(sum(${aiUsage.inputTokens}), 0)::int`,
+      cachedInputTokens: sql<number>`coalesce(sum(${aiUsage.cachedInputTokens}), 0)::int`,
+      outputTokens: sql<number>`coalesce(sum(${aiUsage.outputTokens}), 0)::int`,
+      searchQueries: sql<number>`coalesce(sum(${aiUsage.searchQueries}), 0)::int`,
+      oldest: sql<Date | null>`min(${aiUsage.createdAt})`,
+    })
+    .from(aiUsage)
+    .where(where)
+    .groupBy(aiUsage.model, day);
+}
+
+/** A learner's estimated spend from the pool (and search queries) in the rolling window. */
+async function learnerSpend(learnerId: string, now: Date): Promise<LearnerSpend> {
+  const since = new Date(now.getTime() - AI_WINDOW_MS);
+  const rows = await usageTotals(
+    and(eq(aiUsage.learnerId, learnerId), gt(aiUsage.createdAt, since), inArray(aiUsage.kind, [...METERED_KINDS])),
+  );
+  let oldest: Date | null = null;
+  for (const r of rows) {
+    const d = r.oldest ? new Date(r.oldest) : null;
+    if (d && (!oldest || d < oldest)) oldest = d;
+  }
+  return { spentUsd: spendFromTotals(rows), searchQueries: rows.reduce((n, r) => n + r.searchQueries, 0), oldest };
+}
+
+/** The Desk's room-left line, in words. Null for the owner, who isn't capped. */
+export async function roomLeftFor(learner: { id: string; isOwner: boolean }): Promise<string | null> {
+  if (learner.isOwner) return null;
+  const now = new Date();
+  const { spentUsd } = await learnerSpend(learner.id, now);
+  return roomLeftWords({ isOwner: false, spentUsd, at: now });
+}
+
+async function refuse(learnerId: string, spend: LearnerSpend, now: Date, payload: Record<string, unknown>): Promise<never> {
+  await recordEvent(learnerId, "AiBudgetReached", { ...payload, spentUsd: spend.spentUsd, searchQueries: spend.searchQueries });
+  throw new LearningError(budgetMessage({ oldest: spend.oldest ?? now, now }), 429);
 }
 
 /**
- * Spend one unit of the daily AI budget. Counts this learner's calls in the
- * rolling window, applies `withinBudget`, and records the call when allowed.
- * Over the cap it throws a warm 429.
+ * Admit one coach turn or find against the learner's dollar pool (and, for a
+ * find, the search-query cap), record its `ai_usage` row, and return a meter.
+ * The owner is recorded and costed but never refused. Refusal is a warm 429.
+ *
+ * The meter: hand it each model call the request makes and its tokens and
+ * search queries are added to this request's usage row.
  */
-export async function spendAiBudget(learner: { id: string; isOwner: boolean }, kind: AiUsageKind): Promise<void> {
+export async function spendAiBudget(
+  learner: { id: string; isOwner: boolean },
+  kind: AiUsageKind,
+  opts: { sessionId?: string | null } = {},
+): Promise<AiMeter> {
   const now = new Date();
   if (!learner.isOwner) {
-    const since = new Date(now.getTime() - AI_WINDOW_MS);
-    const [row] = await db
-      .select({ used: sql<number>`count(*)::int`, oldest: sql<Date | null>`min(${aiUsage.createdAt})` })
-      .from(aiUsage)
-      .where(and(eq(aiUsage.learnerId, learner.id), gt(aiUsage.createdAt, since)));
-    const used = row?.used ?? 0;
-    if (!withinBudget({ isOwner: false, usedInWindow: used, limit: AI_DAILY_LIMIT })) {
-      await recordEvent(learner.id, "AiBudgetReached", { kind, used });
-      throw new LearningError(budgetMessage({ oldest: new Date(row?.oldest ?? now), now }), 429);
-    }
+    const spend = await learnerSpend(learner.id, now);
+    const admission = admitCall({ isOwner: false, kind, spentUsd: spend.spentUsd, searchQueriesUsed: spend.searchQueries, at: now });
+    if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason });
   }
-  await db.insert(aiUsage).values({ id: newId("use"), learnerId: learner.id, kind });
+  const id = newId("use");
+  await db.insert(aiUsage).values({ id, learnerId: learner.id, kind, sessionId: opts.sessionId ?? null });
+  return async (call) => {
+    await quietly(
+      db
+        .update(aiUsage)
+        .set({
+          model: call.model,
+          inputTokens: sql`${aiUsage.inputTokens} + ${call.inputTokens}`,
+          cachedInputTokens: sql`${aiUsage.cachedInputTokens} + ${call.cachedInputTokens}`,
+          outputTokens: sql`${aiUsage.outputTokens} + ${call.outputTokens}`,
+          searchQueries: sql`${aiUsage.searchQueries} + ${call.searchQueries}`,
+        })
+        .where(eq(aiUsage.id, id)),
+    );
+    await quietly(checkSystemSpend());
+  };
+}
+
+/**
+ * Admit an Untangle or Practice Session at its start, on estimated spend. A
+ * later-day resume passes `stepsLeft`, so only its remaining steps are
+ * admitted. There's no guest mode for teaching or practice. Throws a warm
+ * LearningError (429 over the pool, 403 for a guest). Each step is then
+ * recorded with `recordAiCall(learnerId, kind, call, { sessionId })`.
+ */
+export async function admitAiSession(
+  learner: { id: string; isOwner: boolean; isGuest: boolean },
+  kind: SessionKind,
+  opts: { stepsLeft?: number } = {},
+): Promise<void> {
+  if (learner.isOwner) return;
+  if (learner.isGuest) throw new LearningError(GUEST_SESSION_MESSAGE, 403);
+  const now = new Date();
+  const spend = await learnerSpend(learner.id, now);
+  const admission = admitSession({ isOwner: false, isGuest: false, kind, spentUsd: spend.spentUsd, at: now, stepsLeft: opts.stepsLeft });
+  if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason, stepsLeft: opts.stepsLeft ?? null });
+}
+
+/** Checked between steps, never mid-step: whether an admitted session may take another step. */
+export async function sessionMayContinue(
+  learner: { id: string; isOwner: boolean },
+  kind: SessionKind,
+  sessionId: string,
+): Promise<boolean> {
+  if (learner.isOwner) return true;
+  const rows = await usageTotals(and(eq(aiUsage.learnerId, learner.id), eq(aiUsage.sessionId, sessionId)));
+  return mayTakeNextStep({ isOwner: false, kind, spentInSessionUsd: spendFromTotals(rows), at: new Date() });
+}
+
+/**
+ * Raise the owner's spend alert, once per UTC day, when system-wide spend
+ * today (owner usage included) passes `BROADLY_SPEND_ALERT_USD`. The alert is
+ * a row on `owner_alerts`, shown on the owner's Desk, plus a server log line.
+ * Returns whether this call raised it.
+ */
+export async function checkSystemSpend(now = new Date()): Promise<boolean> {
+  const day = now.toISOString().slice(0, 10);
+  const line = systemAlertLineUsd(process.env.BROADLY_SPEND_ALERT_USD);
+  const spentUsd = spendFromTotals(await usageTotals(gte(aiUsage.createdAt, new Date(`${day}T00:00:00Z`))));
+  if (spentUsd < line) return false;
+  const message = `System-wide AI spend passed $${line.toFixed(2)} on ${day} (about $${spentUsd.toFixed(2)} so far).`;
+  const raised = await db
+    .insert(ownerAlerts)
+    .values({ id: newId("alr"), kind: "spend", key: day, message, payload: { day, lineUsd: line, spentUsd } })
+    .onConflictDoNothing()
+    .returning({ id: ownerAlerts.id });
+  if (raised.length > 0) console.error(`[owner-alert] ${message}`);
+  return raised.length > 0;
+}
+
+/** Owner alerts from the last two days, newest first, for the owner's Desk. */
+export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; message: string }[]> {
+  return db
+    .select({ id: ownerAlerts.id, message: ownerAlerts.message })
+    .from(ownerAlerts)
+    .where(gt(ownerAlerts.createdAt, new Date(now.getTime() - 2 * AI_WINDOW_MS)))
+    .orderBy(desc(ownerAlerts.createdAt))
+    .limit(3);
+}
+
+/** Adds one model call's usage to a request's `ai_usage` row. Never throws. */
+export type AiMeter = (call: AiCallRecord) => Promise<void>;
+
+/**
+ * Record an AI call that isn't metered against the daily allowance (watching
+ * a video, planning, assessing, writing a challenge), so its cost is still
+ * known. Never throws: recording must not break the learner's request.
+ */
+export async function recordAiCall(
+  learnerId: string,
+  kind: AiCallKind,
+  call: AiCallRecord,
+  opts: { sessionId?: string | null } = {},
+): Promise<void> {
+  await quietly(
+    db.insert(aiUsage).values({ id: newId("use"), learnerId, kind, sessionId: opts.sessionId ?? null, ...call }),
+  );
+  await quietly(checkSystemSpend());
+}
+
+async function quietly(write: PromiseLike<unknown>): Promise<void> {
+  try {
+    await write;
+  } catch (err) {
+    console.error("recording AI usage failed", err);
+  }
 }

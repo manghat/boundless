@@ -59,7 +59,8 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
       },
     ],
     evidence: [],
-    ledger: [],
+    alsoIn: {},
+    neighbours: [],
     finds: [],
     repairs: [],
     repairFinds: [],
@@ -72,9 +73,18 @@ describe("Workspace (server render)", () => {
     expect(html).toContain("Explain how a neural network reads a digit");
     expect(html).toContain(esc(samplePlan.fit.headline));
     expect(html).toContain(esc(samplePlan.queue[0]!.title));
-    for (const tab of ["Plan", "Gaps", "Evidence", "Sources"]) expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}<`));
-    expect(html).toMatch(/aria-selected="true"[^>]*>Plan</);
+    for (const tab of ["Next up", "Gaps", "Evidence", "Sources"]) expect(html).toMatch(new RegExp(`role="tab"[^>]*>${tab}<`));
+    expect(html).toMatch(/aria-selected="true"[^>]*>Next up</);
     expect(html).not.toContain("This plan was made for your earlier wording");
+  });
+
+  it("holds one Continue item for an open Untangle, ahead of the plan", () => {
+    const stopKey = samplePlan.map.nodes.find((n) => n.role !== "goal")!.id;
+    const untangle = { href: "/o/out_1/untangle/unt_1", label: "Continue · Softmax", stopKey, why: "Your Untangle picks up at Softmax." };
+    const html = renderToString(createElement(Workspace, { data: data(), untangle }));
+    expect(html.match(/Continue · Softmax/g)).toHaveLength(1);
+    expect(html.indexOf("Continue · Softmax")).toBeLessThan(html.indexOf(esc(samplePlan.queue[0]!.title)));
+    expect(html).toContain('href="/o/out_1/untangle/unt_1"');
   });
 
   it("leads the queue with an open repair: the best teaching segment, then a re-check the learner can settle", () => {
@@ -139,5 +149,26 @@ describe("Workspace (server render)", () => {
     // Opens on Sources: adding a resource is the only useful move.
     expect(html).toContain("Nothing attached");
     expect(html).toContain("Add another resource");
+  });
+
+  it("names the ideas nearby in the learner's other outcomes, each outcome a chip that opens the whole map", () => {
+    const d = data();
+    const nb = (nodeId: string, outcomeId: string, label: string) => ({
+      nodeId,
+      label: nodeId,
+      state: "engaged" as const,
+      outcome: { outcomeId, label },
+      linkedTo: "sigmoid-function",
+      type: "prerequisite" as const,
+    });
+    d.neighbours = [nb("matrices", "out_2", "Fit a logistic regression"), nb("dot-product", "out_2", "Fit a logistic regression"), nb("odds", "out_3", "Pass the stats exam")];
+    const html = renderToString(createElement(Workspace, { data: d }));
+    expect(html).toContain("3 ideas nearby in");
+    expect(html).toMatch(/href="\/map\?outcome=out_2"[^>]*>.*Fit a logistic regression.*2</);
+    expect(html).toMatch(/href="\/map\?outcome=out_3"[^>]*>.*Pass the stats exam.*1</);
+  });
+
+  it("says nothing about neighbours when there are none", () => {
+    expect(renderToString(createElement(Workspace, { data: data() }))).not.toContain("nearby in");
   });
 });

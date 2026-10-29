@@ -4,10 +4,11 @@ import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { newId } from "@/lib/id";
 import { route } from "@/lib/http";
-import { googleOptions, models } from "@/lib/ai/models";
+import { googleOptions, tutor } from "@/lib/ai/tutor";
 import { assessPrompt } from "@/lib/ai/prompts";
 import { challengeSource, evidenceAssessment } from "@/lib/learning/schemas";
-import { LearningError, saveEvidence } from "@/lib/learning/service";
+import { callRecordFromEnd } from "@/lib/learning/cost";
+import { LearningError, recordAiCall, saveEvidence } from "@/lib/learning/service";
 import { normalizeAssessment } from "@/components/coach/assessment";
 import { loadChallengeContext } from "@/app/api/coach/context";
 import { learnerCharCount, MIN_LEARNER_CHARS, toEvidenceTurns, transcriptFor } from "@/app/api/coach/messages";
@@ -45,7 +46,7 @@ export const POST = route(async (req: Request) => {
   const evidenceId = newId("evd");
 
   const result = streamText({
-    model: models.reason,
+    model: tutor().model("reason"),
     output: Output.object({ schema: evidenceAssessment }),
     providerOptions: googleOptions({ thinkingConfig: { thinkingLevel: "low" } }),
     prompt: assessPrompt({
@@ -56,6 +57,7 @@ export const POST = route(async (req: Request) => {
       guidance: ctx.guidance,
       followUp: ctx.followUp,
     }),
+    onEnd: (e) => recordAiCall(learner.id, "assess", callRecordFromEnd(e)),
   });
 
   after(async () => {

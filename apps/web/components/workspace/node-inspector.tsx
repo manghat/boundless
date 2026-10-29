@@ -2,16 +2,15 @@
 /**
  * Beneath the map: for the selected idea, where it's taught (as links into
  * the Study View) and a way to show it. The map's own card describes the
- * idea; this answers "so where do I go for it?" When the learner already
- * showed it in another outcome, it offers to count that here too.
+ * idea; this answers "so where do I go for it?" An idea this outcome shares
+ * with others is marked as also in them; what the learner holds there is held
+ * here too, with nothing to carry over.
  */
-import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import type { LedgerOffer } from "@/lib/learning/ledger";
+import type { AlsoIn } from "@/lib/learning/learner-map-read";
 import { heldUpLine } from "@/lib/learning/follow-ups";
 import { formatTime } from "@/lib/learning/map";
 import { HeldUpMark } from "@/components/map/state-glyph";
@@ -27,10 +26,9 @@ export function NodeInspector({
   outcomeId,
   gap,
   challenges,
-  carryOver,
-  carriedFrom,
+  alsoIn,
   heldUp,
-  onCarryOver,
+  untangleHref,
   onOpenChallenge,
   onClear,
 }: {
@@ -40,13 +38,12 @@ export function NodeInspector({
   outcomeId: string;
   gap: GapView | undefined;
   challenges: { challenge: Challenge; attachmentId: string }[];
-  /** This idea was demonstrated in another outcome and isn't yet here. */
-  carryOver: LedgerOffer | null;
-  /** Accepted progress that was carried over from another outcome. */
-  carriedFrom: MapProgress[string]["carriedFrom"];
+  /** Other outcomes that link this idea. */
+  alsoIn: AlsoIn[];
   /** The latest Follow-up Challenge round this demonstrated idea held up in. */
   heldUp?: MapProgress[string]["heldUp"];
-  onCarryOver: (nodeId: string) => Promise<void>;
+  /** Set when the outcome's open Untangle is at this concept. */
+  untangleHref?: string;
   onOpenChallenge: (challenge: Challenge, attachmentId: string) => void;
   onClear: () => void;
 }) {
@@ -81,6 +78,11 @@ export function NodeInspector({
                   <StateMark state={state} />
                   <span className="text-ink-soft">{STATE_WORDS[state]}</span>
                   {node.coverage === "not-covered" ? <span>· not covered by anything you’ve added</span> : node.coverage === "partial" ? <span>· partly covered</span> : null}
+                  {untangleHref ? (
+                    <Link href={untangleHref} className="text-living underline-offset-2 hover:underline">
+                      · Untangle in progress
+                    </Link>
+                  ) : null}
                 </p>
                 <p className="display mt-1 text-lead">{node.label}</p>
                 {node.description ? <p className="mt-0.5 text-small leading-relaxed text-ink-soft">{node.description}</p> : null}
@@ -95,15 +97,18 @@ export function NodeInspector({
               </button>
             </div>
 
-            {carryOver ? (
-              <CarryOverOffer key={carryOver.conceptId} offer={carryOver} onAccept={() => onCarryOver(carryOver.conceptId)} />
-            ) : carriedFrom ? (
+            {alsoIn.length > 0 ? (
               <p className="mt-2 text-small leading-relaxed text-ink-soft">
-                Counted from{" "}
-                <Link href={`/o/${carriedFrom.outcomeId}`} className="text-ink underline-offset-4 hover:text-living hover:underline">
-                  ‘{carriedFrom.outcomeLabel}’
-                </Link>
-                , where you showed it.
+                Also in{" "}
+                {alsoIn.map((o, i) => (
+                  <span key={o.outcomeId}>
+                    {i > 0 ? (i === alsoIn.length - 1 ? " and " : ", ") : null}
+                    <Link href={`/o/${o.outcomeId}`} className="text-ink underline-offset-4 hover:text-living hover:underline">
+                      ‘{o.label}’
+                    </Link>
+                  </span>
+                ))}
+                .
               </p>
             ) : null}
 
@@ -173,33 +178,6 @@ export function NodeInspector({
           </motion.p>
         )}
       </AnimatePresence>
-    </div>
-  );
-}
-
-function CarryOverOffer({ offer, onAccept }: { offer: LedgerOffer; onAccept: () => Promise<void> }) {
-  const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
-  return (
-    <div className="mt-2 rounded-md bg-living-wash px-2.5 py-2 text-small leading-relaxed text-ink">
-      <p>You showed this in ‘{offer.outcomeLabel}’. Count it here?</p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={status === "saving"}
-          onClick={async () => {
-            setStatus("saving");
-            try {
-              await onAccept();
-            } catch {
-              setStatus("error");
-            }
-          }}
-        >
-          {status === "saving" ? "Counting it…" : "Count it here"}
-        </Button>
-        {status === "error" ? <span className="text-ink-soft">That didn’t save. Try again in a moment.</span> : null}
-      </div>
     </div>
   );
 }

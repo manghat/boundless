@@ -13,6 +13,7 @@ The stack Broadly v2 is built on, and what counts as changing it. Read this befo
 - **Data:** Postgres (Neon) in the `broadly` schema, through Drizzle ORM and drizzle-kit migrations (`apps/web/lib/db/schema.ts`). AI snapshots are typed JSON; learner-owned state lives in its own tables; `learning_events` is the durable log.
 - **Auth:** Better Auth with Google and anonymous guests.
 - **Tests:** Vitest (`bun run test`); type checks with `bun run typecheck`.
+- **Live transcription (decided for #202):** for Thinking out loud, the browser opens a WebSocket directly to Gemini Live, authorised by a short-lived, single-use ephemeral token the server mints per section (`apps/web/lib/ai/models.ts`, through the tutor). No server relay; the API key never reaches the browser.
 
 ## What counts as a stack decision
 

@@ -136,6 +136,10 @@ _Avoid_: Stretch outcome
 The one evolving representation of everything a learner is learning, across all their outcomes, resources, gaps and evidence. Each learning outcome is a region of it, and an idea held in one region shows as held wherever it appears.
 _Avoid_: Course, playlist, curriculum, outcome map
 
+**Pillars**:
+The default lens on the whole learning map: each outcome is a pillar, an idea sits as high as the reasoning beneath it, and an idea in more than one outcome stands between their pillars. Petals and Threads are the other two lenses.
+_Avoid_: Tree view, graph view, layout
+
 **Concept**:
 A named idea in a learner's learning map, such as "Attention", defined in words that hold across every outcome it appears in. How it matters to a particular outcome belongs to that outcome, not to the concept.
 _Avoid_: Topic, skill, map node (in learner-facing copy)
@@ -151,6 +155,18 @@ _Avoid_: Duplicate, match, dedupe, merge (in learner-facing copy)
 **Stack**:
 Two ideas in a learning map that might be the same idea, drawn on top of each other until the learner says "same idea" or "not the same". The learner never has to act on a stack. "Twins" is the alternative name, still to be decided in the UI.
 _Avoid_: Conflict, duplicate warning
+
+**Shared Fix**:
+What enough learners who watched the same video agree about a pair of its ideas (about five or more, at about 80%): the same idea, or different. Only learners' own verdicts count, and the count holds no learner ids. A later learner is offered a shared fix as a stack to confirm ("Other learners found these are the same idea"), never as a change made for them. The owner is alerted each time one is applied.
+_Avoid_: Crowd verdict, global merge, correction
+
+**Checkpoint**:
+Background housekeeping on one learner's learning map, run after a session closes or on their next visit, never on their path: it checks new ideas for a same idea and recounts shared fixes. It never writes progress or any judgement about the learner.
+_Avoid_: Sync, cron job, batch
+
+**Cutover**:
+The one-time move of a learner's old per-outcome records (outcome maps, the concept ledger, follow-up rounds, watched coverage) onto their one learning map. Rerunning it adds nothing.
+_Avoid_: Migration (for learner data), import
 
 **Edge Finding**:
 A short, skippable run of questions that locates where a learner's understanding of each part of a goal ends, so that teaching starts at that edge. Its result is a route, never a score. "Edge hunt" is the alternative name, still to be decided in the UI.
@@ -177,8 +193,28 @@ A separate sitting, offered on any outcome, where facts the learner has already 
 _Avoid_: Quiz, drill, review, spaced repetition
 
 **Untangle**:
-Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on after each answer. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves.
+Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on only once a fact has **landed**: a check that doesn't land it is met with another go from a new **teaching angle**, until it lands or the learner chooses *Move on anyway* (the fact stays **shaky**). The learner can also ask to have it explained differently, to be shown an example, or say they're lost. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves. On a video outcome the same Untangle fills its Prerequisite and Coverage Gaps ("Untangle it"): one per outcome, its route pre-filled from the gaps. A gap it has taught stays on the outcome, drawn **untangled**, with the way back to the moment in the video it unlocks.
 _Avoid_: Lesson, tutorial, course, Scribble
+
+**Grasp**:
+How well one fact has landed for a learner, read from every check on it across all their outcomes and sessions (an Untangle starts from it, so an angle tried before isn't tried again and a fact landed elsewhere counts): **unseen** (never met), **met** (taught, or put in front of them by Edge Finding, not yet checked), **shaky** (the latest check didn't land it, or they chose *Move on anyway*, or every teaching angle ran out without a check), or **landed** (the latest check was "that's it"). It is Broadly's working read for what to teach and practise next, never shown as a score and never a **Progress State**.
+_Avoid_: Mastery, score, strength, level
+
+**Teaching angle**:
+One of a closed set of ways to teach a fact: a worked example with numbers, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for the next angle not yet tried, so a re-teach never repeats one.
+_Avoid_: Style, mode, approach (unqualified)
+
+**Lost**:
+The learner can't get a foothold on a fact: they said so (*I'm lost*, at a hunch, a check or a contrast question), or the judge read an answer that way because nothing in it engages the fact. A lost learner is taught from the most concrete angle left, and the first time also steps down a **detour**. It stays on the fact until it lands.
+_Avoid_: Confused, stuck, struggling (as a state)
+
+**Explaining the goal**:
+Before an Untangle closes, the learner explains the goal in their own words, start to finish. Broadly reads it against the route's facts: a fact it misses or gets wrong is taught again, then they're asked again, a few times at most; they can always choose to stop instead. It is how the session checks the pieces came together, never a test or a score.
+_Avoid_: Summary, final exam, recap
+
+**Thinking out loud**:
+The learner speaking their reasoning instead of typing it, while they work through a check or a practice question. Broadly transcribes it word for word into the thinking box and keeps no audio. Speaking has its own daily minutes, apart from the teaching allowance.
+_Avoid_: Voice mode, dictation, recording
 
 **Teachable moment**:
 The one thing a session's answers revealed, used to shape the next piece ("You leaned on picking the biggest score. Queries & keys starts right there."). It closes an Untangle by moving forward; there is no recap, list or count.
@@ -187,6 +223,10 @@ _Avoid_: Recap, summary, results, takeaways
 **Route**:
 The ordered stops one Untangle takes toward a goal, each stop a concept, which the learner sees and confirms before teaching starts. A route can change along the way; a stop it drops stays on the learning map. "Route" is a working name.
 _Avoid_: Plan, lesson plan, curriculum, path
+
+**Detour**:
+A foundation stop Broadly puts on the Route, before the current stop, when a Fact isn't landing because something beneath it is missing (the judge names it, the learner is **lost**, or it keeps not landing). It happens without asking (the learner is told in a line), is skipped when the learner has already landed that foundation anywhere on their map, routes back to it when it is already on the Route but hasn't landed, and ends by taking the original Fact up again. Detours nest only so deep. The stop and its Facts join the map tagged as a detour.
+_Avoid_: Prerequisite lesson, remedial step, side quest
 
 **Shared Learning Snapshot**:
 A learner-approved shareable view of part of a learning map.
@@ -199,6 +239,10 @@ _Avoid_: Completion, consumption
 **Progress State**:
 A learner-facing label that describes movement through learning without implying pass or fail. A learner holds one progress state per concept, shared by every outcome the concept appears in, and it moves only when the learner accepts it.
 _Avoid_: Grade, mastery level, completion status
+
+**Watched Mark**:
+What watching a segment most of the way through leaves on each of its concepts. It makes the segment's facts met, so practice can draw on them, and it never moves a progress state: Broadly may offer engaged on a watched concept, and only the learner accepting it moves the state. A "not yet" quiets the offer until the concept is watched again.
+_Avoid_: Watched means engaged, auto-progress
 
 **Demonstrated Progress**:
 Learner progress on a concept supported by evidence that it comes to mind after a gap and can be built on, not only recalled: every fact the learner has met under the concept came back unprompted after time away, and the concept was used to rebuild a step, told apart from a neighbour, or recalled again in a later sitting. Broadly offers it when the evidence is there; the learner accepts it. Teaching alone never reaches it.
@@ -269,7 +313,7 @@ A concise reason explaining an important generated claim or recommendation.
 _Avoid_: Chain of thought, hidden reasoning
 
 **Confidence Signal**:
-A learner-friendly expression of how certain the system is about a generated claim or recommendation. For the parts of a route it is said in map words: foggy, sketched or charted (overall, "mostly charted").
+A learner-friendly expression of how certain the system is about a generated claim or recommendation. For the parts of a route it is said in map words: foggy, sketched or charted, per part and overall (charted overall only when every part is).
 _Avoid_: Probability, confidence score
 
 **Challenge Tone**:
