@@ -185,7 +185,7 @@ The learner's own read of how sure they are of an answer, given in one optional 
 _Avoid_: Confidence (unqualified), confidence score, self-assessment, Sureness
 
 **Check**:
-A question after a teaching step, or a practice question, whose answer Broadly calls plainly: that's it, partly, not quite, or that's the edge (for "I don't know"). In an Untangle a check offers options, each wrong one a likely wrong idea, and the learner thinks out loud beside them; a practice question is answered in the learner's own words. The call is about the answer, never the learner, and is never counted up into a score.
+A question after a teaching step, or a practice question, whose answer Broadly calls plainly: that's it, partly, not quite, or that's the edge (for "I don't know"). In an Untangle a check offers options, each wrong one a likely wrong idea, and the learner thinks out loud beside them; after a miss it may now and then ask for the answer in the learner's own words instead. A practice question is answered in the learner's own words. The call is about the answer, never the learner, and is never counted up into a score.
 _Avoid_: Quiz, test question, grade
 
 **Practice Session**:
@@ -201,7 +201,7 @@ How well one fact has landed for a learner, read from every check on it across a
 _Avoid_: Mastery, score, strength, level
 
 **Teaching angle**:
-One of a closed set of ways to teach a fact: a worked example with numbers, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for the next angle not yet tried, so a re-teach never repeats one.
+One of a closed set of ways to teach a fact: a worked example with numbers, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for an angle not yet tried, picked from what the learner's thinking out loud shows when it shows something, so a re-teach never repeats one.
 _Avoid_: Style, mode, approach (unqualified)
 
 **Lost**:
