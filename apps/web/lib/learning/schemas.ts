@@ -644,7 +644,24 @@ export type Rung = z.infer<typeof rung>;
 const storedRouteStop = routeStop.extend({ facts: z.array(routeFact) });
 const storedEdgeQuestion = edgeQuestion.extend({ options: z.array(z.string()) });
 const storedEdgePart = edgePart.extend({ questions: z.array(storedEdgeQuestion) });
-const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })) });
+/**
+ * One option on a teaching's check: its text, the wrong idea it stands for
+ * (null on the right one), and the reply written in advance saying why it is
+ * right or wrong.
+ */
+export const checkOption = z.object({ text: z.string(), wrongIdea: z.string().nullable(), reply: z.string() });
+export type CheckOption = z.infer<typeof checkOption>;
+
+/**
+ * A teaching's check as stored. `options` and `right` (0-based) are absent on
+ * an open-answer check: every check from before options, an own-words check,
+ * and a teaching whose option set failed the code check twice.
+ */
+const storedCheck = teaching.shape.check.extend({
+  options: z.array(checkOption).optional(),
+  right: z.number().int().min(0).optional(),
+});
+const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })), check: storedCheck });
 const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
 
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
@@ -655,7 +672,14 @@ export const storedJudgement = untangleJudgement.extend({
 });
 
 /** A learner's answer to a check or a practice problem. */
-export const checkAnswer = z.object({ answer: z.string(), thinking: z.string(), gut: gut.nullable(), dontKnow: z.boolean() });
+export const checkAnswer = z.object({
+  answer: z.string(),
+  thinking: z.string(),
+  gut: gut.nullable(),
+  dontKnow: z.boolean(),
+  /** On an options check: the 0-based option picked, or null for "I don't know". Absent on an open answer. */
+  pick: z.number().int().min(0).nullable().optional(),
+});
 
 const metFact = z.object({
   id: z.string(),
@@ -751,14 +775,36 @@ export const routeVersion = z.object({ version: z.number(), stops: z.array(store
 export const untangleStep = z.object({
   stopKey: z.string(),
   factSlug: z.string(),
-  hunch: z.object({ prompt: z.string(), answer: z.string().nullable() }),
+  hunch: z.object({
+    prompt: z.string(),
+    answer: z.string().nullable(),
+    /** The options offered (never judged, none marked right). Absent on an open hunch. */
+    options: z.array(z.string()).optional(),
+    /** The 0-based option guessed, or null for "I don't know". */
+    pick: z.number().int().min(0).nullable().optional(),
+  }),
   teaching: storedTeaching.nullable(),
   check: checkAnswer.nullable(),
   judgement: storedJudgement.nullable(),
   contrast: z
-    .object({ question: z.string(), answer: z.string().nullable(), outcome: z.enum(["broke", "held"]).nullable(), fix: z.string().nullable() })
+    .object({
+      question: z.string(),
+      answer: z.string().nullable(),
+      outcome: z.enum(["broke", "held"]).nullable(),
+      fix: z.string().nullable(),
+      /** The options offered; absent on an open contrast question. */
+      options: z.array(z.string()).optional(),
+      /** The 0-based right option: picking it means the wrong idea broke. */
+      right: z.number().int().min(0).optional(),
+      /** The 0-based option picked, or null for "I don't know". */
+      pick: z.number().int().min(0).nullable().optional(),
+      /** What the learner said while answering it: their reflection on the miss. */
+      thinking: z.string().nullable().optional(),
+    })
     .nullable()
     .optional(),
+  /** The check asks for the answer in the learner's own words, not options. Absent (open answer) on steps from before options. */
+  ownWords: z.boolean().optional(),
   dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
   /** The angle this step's teaching took. Absent on steps from before angles. */
   angle: teachingAngle.optional(),
@@ -843,6 +889,10 @@ export const untangleState = z.object({
   goal: z.array(goalExplain).optional(),
 });
 
+/** How a check was answered: by picking from options, or in the learner's own words. */
+export const evidenceAnswered = z.enum(["options", "own-words"]);
+export type EvidenceAnswered = z.infer<typeof evidenceAnswered>;
+
 /** Evidence an Untangle writes for one Fact, in the shape practice shares. */
 export const factEvidence = z.object({
   factSlug: z.string(),
@@ -861,6 +911,12 @@ export const factEvidence = z.object({
   angle: teachingAngle.optional(),
   /** The learner chose Move on anyway before the Fact landed: written as "edge", read as shaky, never as a check. */
   movedOn: z.boolean().optional(),
+  /** The text of the option picked; null for "I don't know" or an own-words answer. Absent before options. */
+  pickedOption: z.string().nullable().optional(),
+  /** The wrong idea recorded by this answer (a picked option's tag, confirmed); null when none was recorded. */
+  wrongIdea: z.string().nullable().optional(),
+  /** How the check was answered. Absent on evidence from before options. */
+  answered: evidenceAnswered.optional(),
 });
 
 // ---------------------------------------------------------------------------

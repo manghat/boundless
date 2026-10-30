@@ -36,7 +36,7 @@ import type {
 import type { AiCallKind } from "@/lib/learning/budget";
 import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
 import type { PracticeState } from "@/lib/learning/practice";
-import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
+import type { EvidenceAnswered, Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
 
@@ -754,6 +754,12 @@ export const factEvidence = broadly.table(
     angle: text("angle").$type<TeachingAngle>(),
     /** The learner chose Move on anyway before the Fact landed. Written with verdict "edge"; the learner model reads it as shaky, never as a check. */
     movedOn: boolean("moved_on").notNull().default(false),
+    /** The text of the option picked; null for "I don't know", an own-words answer, and evidence from before options. */
+    pickedOption: text("picked_option"),
+    /** The wrong idea this answer recorded (a picked option's tag, confirmed); null when none was recorded. */
+    wrongIdea: text("wrong_idea"),
+    /** How the check was answered: "options" or "own-words"; null on evidence from before options. */
+    answered: text("answered").$type<EvidenceAnswered>(),
     createdAt: createdAt(),
   },
   (t) => [index("fact_evidence_learner_fact").on(t.learnerId, t.factId), index("fact_evidence_session").on(t.sessionId)],
