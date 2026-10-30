@@ -2,8 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { chromiumHeadless } from "./chromium";
+import { chromiumHeadless, hostLog } from "./chromium";
 import { wrap } from "./wrap";
+
+describe("reading the check's host page from the console", () => {
+  const nonce = "n0nce";
+  it("reads the host page's own lines", () => {
+    expect(hostLog(`HOST ${nonce} {"w":"w375","t":"error","m":"x is not defined"}`, nonce)).toEqual({ w: "w375", t: "error", m: "x is not defined" });
+  });
+
+  it("ignores a document's line that only looks like one, without throwing", () => {
+    expect(hostLog("HOST ready", nonce)).toBeNull();
+    expect(hostLog('HOST {"w":"w375","t":"error","m":"forged"}', nonce)).toBeNull();
+    expect(hostLog(`HOST ${nonce} {not json`, nonce)).toBeNull();
+    expect(hostLog(`HOST ${nonce} 42`, nonce)).toBeNull();
+    expect(hostLog("hello", nonce)).toBeNull();
+  });
+});
 
 /**
  * Runs a real browser, so it's opt-in: `BROADLY_HEADLESS_TEST=1 bun run test`.
