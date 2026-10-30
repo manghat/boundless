@@ -7,7 +7,8 @@ import { loadLearnerMapView, storeAcceptance } from "./learner-map-store";
 import { acceptInRegion } from "./learner-map-read";
 import { landedConceptKeys, loadUntangleFactModels } from "./learner-model-store";
 import { currentRoute, offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
-import { loadOpenRepairBeliefs, readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { loadOpenRepairBeliefs, readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleHtmlBuild, storeUntangleWrites } from "./untangle-store";
+import type { HtmlBuildResult } from "./untangle-html";
 import { storeUntangleShakyDue } from "./due-store";
 import { heldCold, type PracticeState } from "./practice";
 import { readPracticeRow } from "./practice-store";
@@ -99,6 +100,11 @@ export async function priorFactModels(learnerId: string, state: UntangleState) {
 /** The concepts the learner model shows landed, in any outcome: a foundation detour onto one is skipped. */
 export async function landedConcepts(learnerId: string, conceptKeys: string[]) {
   return landedConceptKeys(db, learnerId, conceptKeys);
+}
+
+/** Store a background generated-HTML build on its step (#247), without moving the session. */
+export async function storeHtmlBuild(learnerId: string, untangleId: string, step: number, result: HtmlBuildResult) {
+  return storeUntangleHtmlBuild(db, learnerId, untangleId, step, result);
 }
 
 /** Keep a typed draft for the step in hand, so a closed tab loses nothing. */
