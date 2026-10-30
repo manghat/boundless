@@ -1288,6 +1288,13 @@ describe("After a miss: contrast with options, the next move and the thinking th
     expect(stores).toContainEqual(expect.objectContaining({ kind: "open-repair", stopKey: "softmax", belief: "softmax picks a single winner" }));
   });
 
+  it("a repeat the judge names that no earlier step showed still settles, with a Repair Activity of its own (found by the eval gate, #236)", async () => {
+    tutorWith({ pickjudgement: () => readOf({ repeats: "softmax picks a single winner" }) });
+    const { state, stores } = await drive(fresh(), [...toCheck, pick(0, "the biggest gets most of it", "sure")]);
+    expect(state.steps[0]!.judgement).toMatchObject({ verdict: "partly", misconception: "softmax picks a single winner" });
+    expect(stores).toContainEqual(expect.objectContaining({ kind: "open-repair", belief: "softmax picks a single winner" }));
+  });
+
   it("the contrast question doesn't count toward the 3 misses that step down to a foundation", async () => {
     tutorWith({ foundation: () => ({ stop: FOUNDATION }) });
     // Miss 1 (with its contrast), miss 2 and miss 3 on the same Fact: only then does it step down.

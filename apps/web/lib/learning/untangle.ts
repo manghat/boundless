@@ -826,7 +826,7 @@ function settledStep(state: UntangleState, judgement: StepJudgement, prior: Fact
   if (!before.length && !comingBack && step.check?.pick != null && judgement.verdict === "notquite")
     return unchanged(withCurrent(judged, { judgement: { ...judgement, contrastDue: true } }));
   if (before.length !== 1 && !(comingBack && !before.length)) return finishStep(judged, prior, idea);
-  const activity = judgement.repair?.trim() || before[0]!.contrast?.fix || `Set "${idea}" against a few cases of your own and see where it gives way.`;
+  const activity = judgement.repair?.trim() || before[0]?.contrast?.fix || `Set "${idea}" against a few cases of your own and see where it gives way.`;
   return finishStep(judged, prior, idea, [{ kind: "open-repair", stopKey: step.stopKey, belief: idea, activity }]);
 }
 
