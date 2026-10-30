@@ -55,6 +55,7 @@ export function wrap(html: string): string {
  * The one static page a separate sandbox origin serves (see README.md). The
  * frame loads it, then posts the wrapped document, which replaces it. Nothing
  * else lives on that origin, so a document that escaped its sandbox would
- * reach nothing of Broadly's.
+ * reach nothing of Broadly's. Anything but the document (the frame's "ping",
+ * say) is ignored, and the document is taken whenever it arrives, once.
  */
-export const SANDBOX_HOST_PAGE = `<!doctype html><meta charset="utf-8"><script>addEventListener("message",function(e){if(e.source!==parent||!e.data||e.data.t!=="doc"||typeof e.data.html!=="string")return;document.open();document.write(e.data.html);document.close()},{once:true});parent.postMessage({t:"ready"},"*")</script>`;
+export const SANDBOX_HOST_PAGE = `<!doctype html><meta charset="utf-8"><script>var done=false;addEventListener("message",function(e){if(done||e.source!==parent||!e.data||e.data.t!=="doc"||typeof e.data.html!=="string")return;done=true;document.open();document.write(e.data.html);document.close()});parent.postMessage({t:"ready"},"*")</script>`;
