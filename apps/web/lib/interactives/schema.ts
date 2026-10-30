@@ -20,7 +20,7 @@ export const MIN_STEPPER_STATES = 3;
 export const tone = z.enum(["living", "ember", "dusk", "clay", "ink"]).describe("A Broadly colour: living (green), ember (orange), dusk (violet), clay (grey), ink (text)");
 export type Tone = z.infer<typeof tone>;
 
-const value = z
+export const value = z
   .union([z.number(), z.string()])
   .describe("A number, or an expression in the params: + - * / ^, comparisons, pi, e, and sin cos tan asin acos atan atan2 sqrt abs exp ln log10 log2 min max floor ceil round pow sign if clamp");
 export type Value = z.infer<typeof value>;
