@@ -1,6 +1,9 @@
 /** The evaluation harness's Markdown report. Pure. */
 import type { SessionGrade } from "@/lib/learning/schemas";
+import { gateChecks, totalsComment, type GateTotals } from "./gate";
 import type { PlayedSession } from "./play";
+import { judgeFails, type SessionChecks, type WordingField } from "./steps";
+import type { WordingFlag } from "./wording";
 
 export type SessionResult = {
   persona: string;
@@ -19,8 +22,68 @@ export type SessionResult = {
   detours?: number;
   /** Null when the session failed before it could be graded. */
   grade: SessionGrade | null;
+  /** The gate's reads of the session: wording items, option faults, wrong idea caught. Absent when it failed before them. */
+  checks?: SessionChecks;
   error?: string;
 };
+
+/** The run's totals, as the gate compares them and the report embeds them. */
+export function runTotals(results: SessionResult[]): GateTotals {
+  const all = results.flatMap((r) => (r.checks ? [r.checks] : []));
+  const judged = all.flatMap((c) => c.judged);
+  return {
+    sessions: results.length,
+    tutorCostUsd: Number(results.reduce((n, r) => n + r.tutorCostUsd, 0).toFixed(4)),
+    wording: {
+      items: all.reduce((n, c) => n + c.items.length, 0),
+      flagged: all.reduce((n, c) => n + c.items.filter((i) => i.measure.flags.length).length, 0),
+      judged: judged.length,
+      judgeFailing: judged.filter((j) => judgeFails(j.read)).length,
+      untaught: judged.filter((j) => j.item.asks && j.read.untaughtTerm?.trim()).length,
+    },
+    optionFaults: all.reduce((n, c) => n + c.optionFaults.length, 0),
+    wrongIdea: { offered: all.reduce((n, c) => n + c.wrongIdea.offered, 0), caught: all.reduce((n, c) => n + c.wrongIdea.caught, 0) },
+  };
+}
+
+const FIELDS: WordingField[] = ["edge question", "edge option", "hunch", "hunch option", "teaching", "check", "option", "reply", "contrast", "contrast option", "fix"];
+const FLAGS: WordingFlag[] = ["long-sentence", "long-field", "negation", "option-ratio", "rare-words"];
+
+/** The plain-wording counts per field type, the untaught terms, and a sample of the judge's hardest phrases. */
+function wordingSection(results: SessionResult[]): string[] {
+  const all = results.flatMap((r) => (r.checks ? [r.checks] : []));
+  const items = all.flatMap((c) => c.items);
+  const judged = all.flatMap((c) => c.judged);
+  const lines = [
+    "## Plain wording",
+    "",
+    "Script measures on every item (flagged: any cap broken), then the judge on every item but the teaching and Edge Finding (fails: any of questions 1-4). Ease is the judge's 1-5 first-pass score, recorded, not gated. Nested clauses are reported only.",
+    "",
+    `| Field | Items | Flagged | ${FLAGS.join(" | ")} | Nested | Judged | Judge fails | Not readable | Untaught term | More than one | Renamed | Implausible option | Ease |`,
+    `|---|---|---|${FLAGS.map(() => "---|").join("")}---|---|---|---|---|---|---|---|---|`,
+  ];
+  const row = (label: string, its: typeof items, js: typeof judged) => {
+    const n = (f: (j: (typeof judged)[number]) => boolean) => js.filter(f).length;
+    const ease = js.length ? (js.reduce((a, j) => a + j.read.ease, 0) / js.length).toFixed(1) : "–";
+    return `| ${label} | ${its.length} | ${its.filter((i) => i.measure.flags.length).length} | ${FLAGS.map((f) => its.filter((i) => i.measure.flags.includes(f)).length).join(" | ")} | ${its.reduce((a, i) => a + i.measure.nested, 0)} | ${js.length} | ${n((j) => judgeFails(j.read))} | ${n((j) => !j.read.readable)} | ${n((j) => !!j.read.untaughtTerm?.trim())} | ${n((j) => j.read.moreThanOne)} | ${n((j) => j.read.renamed)} | ${n((j) => j.read.implausibleOption)} | ${ease} |`;
+  };
+  for (const f of FIELDS) {
+    const its = items.filter((i) => i.field === f);
+    if (its.length) lines.push(row(f, its, judged.filter((j) => j.item.field === f)));
+  }
+  lines.push(row("**All**", items, judged));
+  const untaught = results.flatMap((r) => (r.checks?.judged ?? []).filter((j) => j.item.asks && j.read.untaughtTerm?.trim()).map((j) => ({ r, j })));
+  lines.push("", "### Untaught terms in checks and options", "");
+  if (!untaught.length) lines.push("- None.");
+  for (const { r, j } of untaught) lines.push(`- ${r.persona} · ${r.outcome}, step ${j.item.step}, ${j.item.field}: "${j.read.untaughtTerm}" in "${j.item.text}"`);
+  const hardest = judged.filter((j) => judgeFails(j.read)).slice(0, 12);
+  lines.push("", "### Judge fails, first few", "");
+  if (!hardest.length) lines.push("- None.");
+  for (const j of hardest) lines.push(`- Step ${j.item.step}, ${j.item.field}: "${j.item.text}" · hardest: "${j.read.hardest}" → "${j.read.rewrite}"`);
+  const rare = [...new Set(items.flatMap((i) => i.measure.rare))].slice(0, 40);
+  lines.push("", `Rare words seen (Zipf < 3, not taught): ${rare.length ? rare.join(", ") : "none"}.`);
+  return lines;
+}
 
 const usd = (n: number) => `$${n.toFixed(3)}`;
 
@@ -31,7 +94,10 @@ const FINDINGS: { key: keyof Omit<SessionGrade, "goalLanded" | "summary" | "rete
   { key: "factualError", name: "Factual error" },
 ];
 
-export function renderReport(results: SessionResult[], meta: { title: string; date: string; model: string; promptVersion: string; harnessVersion?: string; note?: string }): string {
+export function renderReport(
+  results: SessionResult[],
+  meta: { title: string; date: string; model: string; promptVersion: string; harnessVersion?: string; note?: string; baseline?: { label: string; totals: Partial<GateTotals> | null } },
+): string {
   const sum = (f: (r: SessionResult) => number) => results.reduce((n, r) => n + f(r), 0);
   const count = (r: SessionResult, key: (typeof FINDINGS)[number]["key"]) => r.grade?.[key].length ?? 0;
   const reteach = (r: SessionResult) => `${r.grade?.reteach.filter((t) => t.newAngle).length ?? 0}/${r.grade?.reteach.length ?? 0}`;
@@ -56,8 +122,29 @@ export function renderReport(results: SessionResult[], meta: { title: string; da
     "",
     `Harness overhead (persona and grader): ${usd(sum((r) => r.harnessCostUsd))}. Whole run: ${usd(sum((r) => r.tutorCostUsd + r.harnessCostUsd))}.`,
     "",
-    "## Sessions",
   ];
+  if (results.some((r) => r.checks)) {
+    const totals = runTotals(results);
+    lines.push(
+      "## Gate",
+      "",
+      `Against ${meta.baseline?.totals ? meta.baseline.label : "no baseline"}. Fail: any option fault or untaught term, a rise in flagged or judge-failing items, or spend per session up more than 20%. The 10% wording floors are reported until calibration (#239).`,
+      "",
+      "| Check | Result | Detail |",
+      "|---|---|---|",
+      ...gateChecks(totals, meta.baseline?.totals ?? null).map((c) => `| ${c.name} | ${c.status} | ${c.detail} |`),
+      "",
+      "| Persona | Outcome | Spend | Wrong idea caught | Option faults |",
+      "|---|---|---|---|---|",
+      ...results.map((r) => `| ${r.persona} | ${r.outcome} | ${usd(r.tutorCostUsd)} | ${r.checks ? `${r.checks.wrongIdea.caught}/${r.checks.wrongIdea.offered}` : "–"} | ${r.checks?.optionFaults.length ?? "–"} |`),
+      "",
+      "### Option faults",
+      "",
+    );
+    const faults = results.flatMap((r) => (r.checks?.optionFaults ?? []).map((f) => `- ${r.persona} · ${r.outcome}, step ${f.step}: ${f.what}`));
+    lines.push(...(faults.length ? faults : ["- None."]), "", ...wordingSection(results), "", totalsComment(totals), "");
+  }
+  lines.push("## Sessions");
   for (const r of results) {
     lines.push("", `### ${r.persona} · ${r.outcome}`, "");
     if (!r.grade) {

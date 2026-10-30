@@ -1129,18 +1129,35 @@ const personaAway = learnerControl
   .extract(["lost", "move-on"])
   .nullable()
   .describe(`Null to answer. Or press "lost" (${LEARNER_CONTROL_LABEL.lost}) or "move-on" (${LEARNER_CONTROL_LABEL["move-on"]}) instead, as this learner really would.`);
-export const personaHunchReply = z.object({ text: z.string().describe("Your guess, in your own words."), control: personaAway });
+/** The pick on a question with options: Edge Finding's reply shape, plus the Gut Check. */
+const personaPick = {
+  choice: z.number().int().nullable().describe("1-based number of the option you pick, or null for \"I don't know\"."),
+  thinking: z.string().describe("What you, the learner, would say thinking out loud beside the options, in the first person. Often empty. Never comment on the role-play."),
+  gut: gut.nullable().describe("Your Gut Check: how sure you are of your pick (\"guessing\", \"think-so\" or \"sure\"), or null to leave it unset."),
+};
+/** A hunch with options: a guess, never judged. */
+export const personaHunchReply = z.object({ ...personaPick, control: personaAway });
+/** A check with options. */
 export const personaCheckReply = z.object({
-  answer: z.string().describe("Your answer, a sentence or two."),
-  thinking: z.string().describe("What you, the learner, would type as your thinking out loud, in the first person. Often empty. Never comment on the role-play."),
-  dontKnow: z.boolean().describe("True to press \"I don't know\" instead of answering."),
+  ...personaPick,
   control: learnerControl
     .nullable()
     .describe(
       `Null to answer. Or press one of the page's buttons instead, as this learner really would: ${learnerControl.options.map((c) => `"${c}" (${LEARNER_CONTROL_LABEL[c]})`).join(", ")}.`,
     ),
 });
-export const personaContrastReply = z.object({ text: z.string().describe("Your answer to the question."), control: personaAway });
+/** A contrast question with options. */
+export const personaContrastReply = z.object({ ...personaPick, control: personaAway });
+/** A check answered in the learner's own words (an own-words check, or a check whose options fell back to free text). */
+export const personaOwnWordsReply = z.object({
+  answer: z.string().describe("Your answer, a sentence or two."),
+  thinking: z.string().describe("What you, the learner, would type as your thinking out loud, in the first person. Often empty. Never comment on the role-play."),
+  dontKnow: z.boolean().describe("True to press \"I don't know\" instead of answering."),
+  gut: personaPick.gut,
+  control: personaCheckReply.shape.control,
+});
+/** A hunch or contrast question with no options (from before options): a typed answer. */
+export const personaOpenReply = z.object({ text: z.string().describe("Your answer, in your own words."), control: personaAway });
 export const personaGoalReply = z.object({
   text: z.string().describe("Your explanation of the goal, in your own words, a few sentences."),
   stop: z.boolean().describe("True to press \"Stop here\" instead of explaining, as this learner really would."),
@@ -1174,3 +1191,37 @@ export const sessionGrade = z.object({
   summary: z.string().describe("Two sentences at most on how the teaching served this learner."),
 });
 export type SessionGrade = z.infer<typeof sessionGrade>;
+
+/**
+ * The wording judge's read of one step (decision #220), item by item, with
+ * the teaching as context; and its read of the step's option sets (decision
+ * #228): which options are right, which wrong ones stand for no real wrong
+ * idea, and which stands for the persona's own wrong idea.
+ */
+export const stepReview = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().describe("The item's id, exactly as given."),
+        readable: z.boolean().describe("1. Could a newcomer to this topic understand it on the first read, without re-reading?"),
+        untaughtTerm: z.string().nullable().describe("2. A term it uses that the teaching shown before it hadn't explained, named; null when there is none. Everyday words are never untaught terms."),
+        moreThanOne: z.boolean().describe("3. Does it ask more than one thing, or make the learner hold more than one condition in mind?"),
+        renamed: z.boolean().describe("4. Does it call an idea by a different name from the teaching?"),
+        implausibleOption: z.boolean().describe("5. Only on a question with options: is any wrong option one no reasonable learner would pick? False on other items."),
+        hardest: z.string().describe("6. The hardest phrase in it to read, quoted exactly."),
+        rewrite: z.string().describe("6. A plainer rewrite of that phrase, 15 words or fewer."),
+        ease: z.number().int().min(1).max(5).describe("First-pass ease, 1 (hard) to 5 (effortless)."),
+      }),
+    )
+    .describe("One entry per item given, in order."),
+  checkOptions: z
+    .object({
+      rightOptions: z.array(z.number().int()).describe("1-based numbers of every option of the check that is right as written. Exactly one, if the check is fair."),
+      untagged: z.array(z.number().int()).describe("1-based numbers of wrong options whose tag doesn't name a real wrong idea that option stands for. Empty when every wrong option stands for its tag."),
+      heldIdea: z.number().int().nullable().describe("The 1-based number of the option that stands for the learner's wrong idea given, or null when none does."),
+    })
+    .nullable()
+    .describe("Null when the step's check has no options."),
+  contrastRight: z.array(z.number().int()).nullable().describe("1-based numbers of every contrast option that is right as written; null when there is no contrast question with options."),
+});
+export type StepReview = z.infer<typeof stepReview>;

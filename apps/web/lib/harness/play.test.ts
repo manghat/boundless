@@ -195,6 +195,38 @@ describe("playSession", () => {
     expect(run.learnerTurns).toBe(2);
   });
 
+  it("plays a check with options as a pick: the ask lists them, the call comes from the pick, and only the grader sees the tags", async () => {
+    const asked: LearnerAsk[] = [];
+    const learner: Learner = {
+      respond: async (ask) => {
+        asked.push(ask);
+        if (ask.kind === "edge") return { kind: "edge", choice: null, thinking: "" };
+        if (ask.kind === "hunch") return { kind: "hunch", text: "", pick: null };
+        if (ask.kind === "check") return { kind: "check", answer: "", thinking: "", dontKnow: false, gut: "sure", pick: 0 };
+        if (ask.kind === "goal") return { kind: "goal", text: "The tilt." };
+        return { kind: "contrast", text: "", pick: 0, thinking: "" };
+      },
+    };
+    const options = [
+      { text: "It slants the light", wrongIdea: null, reply: "Yes: slanted light spreads out." },
+      { text: "It brings us nearer", wrongIdea: "nearer is warmer", reply: "Distance barely changes." },
+    ];
+    const tutor = fakeTutor([]);
+    const withOptions: UntangleTutor = {
+      ...tutor,
+      teachStep: async (ctx) => ({ ...(await tutor.teachStep(ctx)), check: { question: "What does the tilt do?", vocab: [], options, right: 0 } }),
+    };
+    const run = await playSession({ outcome: OUTCOME, learner, tutor: withOptions });
+
+    expect(run.endedBy).toBe("closed");
+    expect(asked.find((a) => a.kind === "check")).toMatchObject({ options: ["It slants the light", "It brings us nearer"] });
+    expect(run.tutorCalls.judge).toBeUndefined();
+    expect(run.tutorCalls.judgePick).toBeUndefined();
+    expect(run.transcript).toContain("Learner picked: (1) It slants the light, gut: sure");
+    expect(run.transcript).toContain("(2) It brings us nearer [wrong idea: nearer is warmer]");
+    expect(asked.at(-1)!.soFar).not.toContain("nearer is warmer");
+  });
+
   it("shows the learner only what the page would show: no wrong idea Broadly suspects", async () => {
     const learner = scriptedLearner();
     await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("notquite", "closer to the sun is summer"), said("it")]) });

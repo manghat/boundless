@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { baselineTotals, gateChecks, type GateTotals } from "./gate";
+
+const totals = (over: Partial<GateTotals> = {}): GateTotals => ({
+  sessions: 8,
+  tutorCostUsd: 0.8,
+  wording: { items: 100, flagged: 5, judged: 50, judgeFailing: 4, untaught: 0 },
+  optionFaults: 0,
+  wrongIdea: { offered: 6, caught: 4 },
+  ...over,
+});
+
+const status = (checks: ReturnType<typeof gateChecks>, name: string) => checks.find((c) => c.name === name)?.status;
+
+describe("the gate", () => {
+  it("passes a run like its baseline", () => {
+    const checks = gateChecks(totals(), totals());
+    expect(checks.filter((c) => c.status === "fail")).toEqual([]);
+  });
+
+  it("fails on any option fault", () => {
+    expect(status(gateChecks(totals({ optionFaults: 1 }), totals()), "Option faults")).toBe("fail");
+  });
+
+  it("fails on any untaught term", () => {
+    const run = totals({ wording: { ...totals().wording, untaught: 1 } });
+    expect(status(gateChecks(run, totals()), "Untaught terms")).toBe("fail");
+  });
+
+  it("fails when spend per session rises more than 20%", () => {
+    expect(status(gateChecks(totals({ tutorCostUsd: 0.97 }), totals()), "Spend per session")).toBe("fail");
+    expect(status(gateChecks(totals({ tutorCostUsd: 0.95 }), totals()), "Spend per session")).toBe("pass");
+    expect(status(gateChecks(totals({ sessions: 10, tutorCostUsd: 1.2 }), totals()), "Spend per session")).toBe("pass");
+  });
+
+  it("fails when flagged or judge-failing items rise against the baseline", () => {
+    const run = totals({ wording: { ...totals().wording, flagged: 6 } });
+    expect(status(gateChecks(run, totals()), "Wording no-regress")).toBe("fail");
+    const judged = totals({ wording: { ...totals().wording, judgeFailing: 5 } });
+    expect(status(gateChecks(judged, totals()), "Wording no-regress")).toBe("fail");
+  });
+
+  it("only reports the 10% wording floors until calibration", () => {
+    const run = totals({ wording: { items: 100, flagged: 30, judged: 50, judgeFailing: 20, untaught: 0 } });
+    const checks = gateChecks(run, null);
+    expect(status(checks, "Script-flagged items")).toBe("report");
+    expect(status(checks, "Judge-failing items")).toBe("report");
+    expect(checks.find((c) => c.name === "Script-flagged items")?.detail).toMatch(/30%.*over the 10% floor/);
+  });
+
+  it("reports wrong idea caught, never failing on it", () => {
+    expect(status(gateChecks(totals({ wrongIdea: { offered: 5, caught: 0 } }), totals()), "Wrong idea caught")).toBe("report");
+  });
+
+  it("can't compare without a baseline", () => {
+    const checks = gateChecks(totals(), null);
+    expect(status(checks, "Spend per session")).toBe("report");
+    expect(status(checks, "Wording no-regress")).toBe("report");
+  });
+});
+
+describe("reading a baseline report", () => {
+  it("reads the totals a report embeds", () => {
+    const md = `# Run\n\n<!-- gate-totals: ${JSON.stringify(totals())} -->\n`;
+    expect(baselineTotals(md)).toEqual(totals());
+  });
+
+  it("reads sessions and tutor cost from an older report's totals row", () => {
+    const md = "| Persona |\n| **All (8)** | | | 91 | 75 | $0.177 | 5 | 3 |\n";
+    expect(baselineTotals(md)).toEqual({ sessions: 8, tutorCostUsd: 0.177 });
+  });
+});
