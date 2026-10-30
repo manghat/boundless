@@ -9,6 +9,9 @@ vi.mock("@/lib/learner", () => {
   return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1", isGuest: false, isOwner: false })) };
 });
 
+/** The build's meter: records each call, then is closed once. */
+const meter = vi.hoisted(() => ({ record: vi.fn(), close: vi.fn(async () => {}) }));
+
 const svc = vi.hoisted(() => ({
   admitAiSession: vi.fn(async () => {}),
   getUntangle: vi.fn(),
@@ -19,7 +22,7 @@ const svc = vi.hoisted(() => ({
   acceptUntangleOffer: vi.fn(async () => {}),
   openRepairBeliefs: vi.fn(async () => [] as string[]),
   priorFactModels: vi.fn(async () => new Map()),
-  tryAiBudget: vi.fn(async (): Promise<((call: unknown) => Promise<void>) | null> => async () => {}),
+  tryAiBudget: vi.fn(async (): Promise<{ record: (call: unknown) => void; close: () => Promise<void> } | null> => meter),
   storeHtmlBuild: vi.fn(async () => true),
 }));
 
@@ -44,7 +47,7 @@ vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<typ
 const html = vi.hoisted(() => ({ buildHtmlInteractive: vi.fn(async (): Promise<unknown> => ({ html: "<!doctype html><html></html>" })) }));
 vi.mock("@/lib/interactives/html/build", () => html);
 
-const { GET, POST } = await import("./route");
+const { GET, POST, maxDuration } = await import("./route");
 
 const fact = (slug: string) => ({ slug, statement: `${slug}.`, premises: [], hunch: `${slug}?` });
 const lesson = (): UntangleState => ({
@@ -208,6 +211,44 @@ describe("the generated-HTML fallback (#247)", () => {
     const body = (await (await send({ type: "answer", answer: "a", thinking: "", gut: null })).json()) as { state: UntangleState };
     expect(body.state.steps[0]!.htmlInteractive).toBe("<html>built</html>");
     expect(body.state.steps[0]!.htmlPending).toBeUndefined();
+  });
+
+  it("stamps when the step was marked pending, and gives the route long enough to build", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    structuredTutor({ teaching: teachingAnswer });
+    const before = Date.now();
+    const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
+    const since = Date.parse(body.state.steps[0]!.htmlPendingSince!);
+    expect(since).toBeGreaterThanOrEqual(before - 1000);
+    expect(savedState().steps[0]!.htmlPendingSince).toBe(body.state.steps[0]!.htmlPendingSince);
+    expect(maxDuration).toBe(300);
+  });
+
+  it("closes the build's meter once it's done, and when the build throws", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    structuredTutor({ teaching: teachingAnswer });
+    await send({ type: "hunch", text: "pick the biggest" });
+    await runScheduled();
+    expect(html.buildHtmlInteractive).toHaveBeenCalledWith(expect.objectContaining({ record: meter.record }));
+    expect(meter.close).toHaveBeenCalledTimes(1);
+
+    meter.close.mockClear();
+    html.buildHtmlInteractive.mockRejectedValueOnce(new Error("killed"));
+    structuredTutor({ teaching: teachingAnswer });
+    await send({ type: "hunch", text: "pick the biggest" });
+    await runScheduled();
+    expect(meter.close).toHaveBeenCalledTimes(1);
+    expect(svc.storeHtmlBuild).toHaveBeenLastCalledWith("learner-1", "unt_1", 0, { dropped: "run", detail: expect.stringContaining("killed") });
+  });
+
+  it("reads a build pending for over five minutes as dropped for time", async () => {
+    const stale = lesson();
+    stale.steps[0] = { ...stale.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer(), htmlPending: true, htmlPendingSince: new Date(Date.now() - 6 * 60 * 1000).toISOString() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: stale, lastActivityAt }));
+    const res = await GET(new Request("http://localhost/api/untangles/unt_1"), { params: Promise.resolve({ untangleId: "unt_1" }) });
+    const body = (await res.json()) as { state: UntangleState };
+    expect(body.state.steps[0]!.htmlPending).toBeUndefined();
+    expect(body.state.steps[0]!.htmlDropped).toMatchObject({ reason: "timeout" });
   });
 
   it("stores a dropped build with its reason and detail", async () => {

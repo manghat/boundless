@@ -29,6 +29,7 @@ import {
   admitSession,
   budgetMessage,
   GUEST_SESSION_MESSAGE,
+  heldUsage,
   mayTakeNextStep,
   METERED_KINDS,
   roomLeftWords,
@@ -1010,23 +1011,47 @@ export async function spendAiBudget(
  * For background work the learner never asked for, such as a generated-HTML
  * interactive (#247), which is skipped when it doesn't fit. Never throws. The
  * owner is never refused.
+ *
+ * Its meter is held (`heldUsage`): the row is written at the kind's estimate,
+ * calls are recorded in memory, and `close()` settles the row to exactly what
+ * they used in one write. A build cut off before it closes stays charged at
+ * the estimate, never half-metered.
  */
 export async function tryAiBudget(
   learner: { id: string; isOwner: boolean },
   kind: AiUsageKind,
   opts: { sessionId?: string | null } = {},
-): Promise<AiMeter | null> {
+): Promise<HeldMeter | null> {
   try {
     const now = new Date();
     if (!learner.isOwner) {
       const spend = await learnerSpend(learner.id, now);
       if (!admitCall({ isOwner: false, kind, spentUsd: spend.spentUsd, searchQueriesUsed: spend.searchQueries, at: now }).ok) return null;
     }
-    return await openMeter(learner.id, kind, opts.sessionId ?? null);
+    return await openHeldMeter(learner.id, kind, opts.sessionId ?? null);
   } catch (err) {
     console.error("admitting a background AI call failed", err);
     return null;
   }
+}
+
+/** A background request's meter: `record` each model call, then `close` once, whatever happened. */
+export type HeldMeter = { record: (call: AiCallRecord) => void; close: () => Promise<void> };
+
+async function openHeldMeter(learnerId: string, kind: AiUsageKind, sessionId: string | null): Promise<HeldMeter> {
+  const id = newId("use");
+  await db.insert(aiUsage).values({ id, learnerId, kind, sessionId, ...heldUsage(kind, null) });
+  const calls: AiCallRecord[] = [];
+  let closed = false;
+  return {
+    record: (call) => void calls.push(call),
+    close: async () => {
+      if (closed) return;
+      closed = true;
+      await quietly(db.update(aiUsage).set(heldUsage(kind, calls)).where(eq(aiUsage.id, id)));
+      await quietly(checkSystemSpend());
+    },
+  };
 }
 
 /** Record the request's `ai_usage` row and return its meter. */

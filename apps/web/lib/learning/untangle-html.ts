@@ -15,16 +15,51 @@ import type { UntangleState, UntangleStep } from "./untangle";
 /** What a build stores: the document, or why there is none (`budget` when the pool couldn't cover it). */
 export type HtmlBuildResult = { html: string } | { dropped: string; detail: string };
 
-/** The steps this request newly marked to be built. */
-export function newHtmlBuilds(before: UntangleState, after: UntangleState): number[] {
-  return after.steps.flatMap((s, i) => (s.htmlPending && !before.steps[i]?.htmlPending ? [i] : []));
+/**
+ * A build pending longer than this was cut off (the function that ran it was
+ * killed, or it never stored): it reads as dropped, `timeout`. Well past the
+ * route's 300 s `maxDuration`, which bounds the build.
+ */
+export const HTML_BUILD_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** The step this request newly marked to be built: the latest, as a request builds at most one. Null when none. */
+export function newHtmlBuild(before: UntangleState, after: UntangleState): number | null {
+  const i = after.steps.findLastIndex((s, i) => s.htmlPending && !before.steps[i]?.htmlPending);
+  return i >= 0 ? i : null;
+}
+
+/** `after`, with each step this request newly marked pending stamped with when (`htmlPendingSince`). */
+export function stampHtmlPending(before: UntangleState, after: UntangleState, now: Date): UntangleState {
+  if (!after.steps.some((s, i) => s.htmlPending && !s.htmlPendingSince && !before.steps[i]?.htmlPending)) return after;
+  const since = now.toISOString();
+  return { ...after, steps: after.steps.map((s, i) => (s.htmlPending && !s.htmlPendingSince && !before.steps[i]?.htmlPending ? { ...s, htmlPendingSince: since } : s)) };
+}
+
+/** Whether a pending build has waited past `HTML_BUILD_TIMEOUT_MS`. One with no stamp is from before stamps, and has. */
+export function htmlBuildTimedOut(step: UntangleStep, now: Date): boolean {
+  if (!step.htmlPending) return false;
+  const since = step.htmlPendingSince ? Date.parse(step.htmlPendingSince) : NaN;
+  return !Number.isFinite(since) || now.getTime() - since > HTML_BUILD_TIMEOUT_MS;
+}
+
+/**
+ * The state as it reads now: a build pending past `HTML_BUILD_TIMEOUT_MS` is
+ * dropped (`timeout`), so neither the page nor the server waits on it for
+ * ever. The same state back when none has.
+ */
+export function settleStaleHtmlBuilds(state: UntangleState, now: Date): UntangleState {
+  let out = state;
+  state.steps.forEach((s, i) => {
+    if (htmlBuildTimedOut(s, now)) out = withHtmlBuild(out, i, { dropped: "timeout", detail: "the build didn't finish in time" }) ?? out;
+  });
+  return out;
 }
 
 /** The state with a build stored on step `i`, or null when that step isn't waiting for one. */
 export function withHtmlBuild(state: UntangleState, i: number, result: HtmlBuildResult): UntangleState | null {
   const step = state.steps[i];
   if (!step?.htmlPending) return null;
-  const { htmlPending: _pending, ...rest } = step;
+  const { htmlPending: _pending, htmlPendingSince: _since, ...rest } = step;
   const built: UntangleStep = "html" in result ? { ...rest, htmlInteractive: result.html } : { ...rest, htmlDropped: { reason: result.dropped, detail: result.detail } };
   const steps = [...state.steps];
   steps[i] = built;

@@ -823,6 +823,8 @@ export const untangleStep = z.object({
    * the build is stored. Absent when the flag is off.
    */
   htmlPending: z.literal(true).optional(),
+  /** When the step was marked pending (ISO). Past `HTML_BUILD_TIMEOUT_MS`, it reads as dropped (`timeout`): the build was cut off. */
+  htmlPendingSince: z.string().optional(),
   /** The generated-HTML interactive, as built (unwrapped: wrapped only when shown). */
   htmlInteractive: z.string().optional(),
   /** The generated-HTML build was dropped (or skipped: `budget`): why, with its detail. */

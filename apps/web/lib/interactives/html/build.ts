@@ -30,6 +30,14 @@ const MAX_DOC_CHARS = 40_000;
 /** Caps a runaway generation; a typical build is ~5,300 output tokens, thinking included. */
 const MAX_OUTPUT_TOKENS = 16_000;
 
+/**
+ * The model calls give up after these, so a build (with the headless check's
+ * own 30 s) ends well inside the route's 300 s `maxDuration` and is stored,
+ * not cut off. A typical generation takes ~36 s.
+ */
+const GENERATION_TIMEOUT_MS = 120_000;
+const VISION_TIMEOUT_MS = 60_000;
+
 /** Sideways scroll at 375 px past this is a broken phone layout; a few px of slider margin is not. */
 const MAX_OVERFLOW_PX = 8;
 
@@ -79,6 +87,7 @@ export async function buildHtmlInteractive(input: {
       prompt: builderPrompt(input),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      abortSignal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
     });
     await input.record({ model: tutor().modelId("reason"), latencyMs: latencySince(startedAt), ...usageFromCall({ usage, providerMetadata }) });
     html = stripFences(text);
@@ -115,6 +124,7 @@ export async function buildHtmlInteractive(input: {
       model: tutor().model("reason"),
       output: Output.object({ schema: visionVerdict, name: "interactivevision" }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      abortSignal: AbortSignal.timeout(VISION_TIMEOUT_MS),
       messages: [
         {
           role: "user",

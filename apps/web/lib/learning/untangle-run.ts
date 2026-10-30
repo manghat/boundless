@@ -4,6 +4,7 @@ import { recordAiCall, sessionMayContinue } from "@/lib/learning/service";
 import { landedConcepts, openRepairBeliefs, priorFactModels, saveUntangle } from "@/lib/learning/untangle-service";
 import { edgeForLearner } from "@/lib/learning/edge-finding";
 import { currentRoute, runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import { settleStaleHtmlBuilds, stampHtmlPending } from "@/lib/learning/untangle-html";
 
 /**
  * The glue every Untangle route shares: run the engine on one event, metering
@@ -21,17 +22,24 @@ export async function runAndSave(
   // Once per request, and only once there is a Route to teach: the learner model from before this session.
   const teaching = row.state.status === "context" || row.state.status === "lesson";
   const prior = teaching ? await priorFactModels(learner.id, row.state) : undefined;
-  const { state, stores } = await runUntangle(row.state, event, {
+  const ran = await runUntangle(row.state, event, {
     tutor,
     mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
     outside: { openRepairs, landed: (keys) => landedConcepts(learner.id, keys), prior },
   });
+  const { stores } = ran;
+  // A build newly marked pending is stamped, so one cut off reads as dropped once HTML_BUILD_TIMEOUT_MS passes.
+  const state = stampHtmlPending(row.state, ran.state, new Date());
   // The state as stored: a background build that landed since the read is carried into it, never reverted to pending.
   return state !== row.state ? saveUntangle(learner.id, row, state, stores) : state;
 }
 
-/** What the learner's page sees. A wrong idea Broadly suspects (and the repair it would set) stays server-side, as with Repair Activities, and so do the right answers to Edge Finding questions still ahead. */
-export function untangleView(state: UntangleState): UntangleState {
+/**
+ * What the learner's page sees. A wrong idea Broadly suspects (and the repair it would set) stays server-side, as with Repair Activities, and so do the right answers to Edge Finding questions still ahead.
+ * A generated-HTML build pending past `HTML_BUILD_TIMEOUT_MS` reads as dropped (`timeout`).
+ */
+export function untangleView(stored: UntangleState, now = new Date()): UntangleState {
+  const state = settleStaleHtmlBuilds(stored, now);
   return {
     ...state,
     ...(state.edge ? { edge: edgeForLearner(state.edge) } : {}),

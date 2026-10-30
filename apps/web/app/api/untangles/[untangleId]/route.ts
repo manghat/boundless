@@ -10,8 +10,12 @@ import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/
 import { runAndSave, untangleView } from "@/lib/learning/untangle-run";
 import { scheduleHtmlBuilds } from "@/lib/learning/untangle-html-build";
 
-/** 90 s, not 60: a generated-HTML build (#247) runs here after the response, ~36 s of generation, a headless check and vision. */
-export const maxDuration = 90;
+/**
+ * 300 s: the tutor's steps, then one generated-HTML build (#247) after the
+ * response (~36 s of generation, a headless check of up to 30 s, and vision).
+ * A build cut off anyway reads as dropped once `HTML_BUILD_TIMEOUT_MS` passes.
+ */
+export const maxDuration = 300;
 
 /** The Untangle as it stands: the page polls this while a generated-HTML build is pending. No model work. */
 export const GET = route(async (_req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {

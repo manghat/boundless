@@ -9,7 +9,7 @@
  *
  * Pure: the service gathers spend from `ai_usage` and enforces the decisions.
  */
-import { DEFAULT_PRICED_MODEL, estimatedCostUsd, type CallUsage } from "./cost";
+import { DEFAULT_PRICED_MODEL, estimatedCostUsd, type AiCallRecord, type CallUsage } from "./cost";
 
 export const AI_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -71,6 +71,26 @@ export function sessionEstimateUsd(kind: SessionKind, at: Date, stepsLeft = SESS
 /** Estimated dollars for one coach turn, find or interactive build. */
 export function callEstimateUsd(kind: AiUsageKind, at: Date): number {
   return costAt(CALL_USAGE[kind], at);
+}
+
+/**
+ * What a held meter's `ai_usage` row says (a background build's, #247): the
+ * kind's estimate while it's open (`calls` null), so a build cut off mid-way
+ * is still charged near its real cost and never left partly metered; once
+ * closed, exactly the calls it recorded.
+ */
+export function heldUsage(kind: AiUsageKind, calls: readonly AiCallRecord[] | null): CallUsage & { model: string | null; latencyMs: number | null } {
+  if (!calls) return { model: DEFAULT_PRICED_MODEL, ...CALL_USAGE[kind], latencyMs: null };
+  const sum = (f: (c: AiCallRecord) => number) => calls.reduce((n, c) => n + f(c), 0);
+  const timed = calls.filter((c) => c.latencyMs !== undefined);
+  return {
+    model: calls.at(-1)?.model ?? null,
+    inputTokens: sum((c) => c.inputTokens),
+    cachedInputTokens: sum((c) => c.cachedInputTokens),
+    outputTokens: sum((c) => c.outputTokens),
+    searchQueries: sum((c) => c.searchQueries),
+    latencyMs: timed.length ? sum((c) => c.latencyMs ?? 0) : null,
+  };
 }
 
 export type Admission = { ok: true } | { ok: false; reason: "pool" | "search" | "guest" };

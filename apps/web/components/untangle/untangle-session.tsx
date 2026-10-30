@@ -172,8 +172,8 @@ export function UntangleSession({
   htmlFrame?: SandboxFrameTarget | null;
 }) {
   const [state, setState] = useState(initial);
-  const gaveUp = useHtmlBuilds(state, setState, htmlFrame);
-  const html = useMemo(() => ({ frame: htmlFrame, gaveUp }), [htmlFrame, gaveUp]);
+  const now = useHtmlBuilds(state, setState, htmlFrame);
+  const html = useMemo(() => ({ frame: htmlFrame, now }), [htmlFrame, now]);
   const [regionNow, setRegionNow] = useState(region);
   const [busy, setBusy] = useState(false);
   const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
@@ -448,7 +448,7 @@ type StepProps = {
   busy: boolean;
   send: (e: UntangleEvent) => void;
   /** The generated-HTML fallback (#247): where its frame runs (null: off), and whether the page stopped waiting on a build. */
-  html?: { frame: SandboxFrameTarget | null; gaveUp: boolean };
+  html?: { frame: SandboxFrameTarget | null; now: Date };
 };
 
 function StepView({ state, step, index, drafts, live, busy, send, html }: StepProps) {
@@ -506,7 +506,7 @@ function StepView({ state, step, index, drafts, live, busy, send, html }: StepPr
       )}
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {step.teaching && <TeachingView step={step} />}
-      {step.teaching && html?.frame && <HtmlInteractiveSlot key={`html-${index}`} step={step} frame={html.frame} gaveUp={html.gaveUp} />}
+      {step.teaching && html?.frame && <HtmlInteractiveSlot key={`html-${index}`} step={step} frame={html.frame} now={html.now} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
   );
