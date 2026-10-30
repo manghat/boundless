@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { factModels, type FactEvent } from "./learner-model";
-import { ANGLE_ORDER, DETOUR_AFTER_CHECKS, GOAL_EXPLAINS, MAX_DETOUR_DEPTH, nextMove, type PolicyInput } from "./teaching-policy";
-import type { TeachingAngle } from "./schemas";
+import { ANGLE_ORDER, anglesTaught, DETOUR_AFTER_CHECKS, fallbackAngle, GOAL_EXPLAINS, interactiveAllowed, LOST_ANGLE_ORDER, MAX_DETOUR_DEPTH, nextMove, type PolicyInput } from "./teaching-policy";
+import type { Interactive, TeachingAngle } from "./schemas";
 
 const ROUTE = [
   { stopKey: "derivative", factSlug: "difference-quotient" },
@@ -38,7 +38,7 @@ describe("the teaching policy's next move", () => {
       "a re-teach never repeats an angle",
       [taught("difference-quotient"), checked("difference-quotient", "partly"), taught("difference-quotient", "worked-example"), checked("difference-quotient", "notquite")],
       {},
-      { kind: "teach", factSlug: "difference-quotient", angle: "picture", again: true },
+      { kind: "teach", factSlug: "difference-quotient", angle: "interactive", again: true },
     ],
     ["Move on anyway moves on although it hasn't landed", [taught("difference-quotient"), checked("difference-quotient", "partly")], { movedOn: true }, { kind: "teach", factSlug: "proportional-slope", again: false }],
     ["Explain it differently, before checking, re-teaches from a new angle", [taught("difference-quotient")], { asked: "differently" }, { kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true }],
@@ -68,7 +68,7 @@ describe("the teaching policy's next move", () => {
   });
 
   it("re-teaches a learner the judge read as lost from the most concrete angle left, leaving the derivation for last", () => {
-    const tried = (["worked-example", "picture", "analogy"] as const).flatMap((a) => [taught("difference-quotient", a), checked("difference-quotient", "notquite")]);
+    const tried = (["worked-example", "interactive", "picture", "analogy"] as const).flatMap((a) => [taught("difference-quotient", a), checked("difference-quotient", "notquite")]);
     const lostCheck: FactEvent = { kind: "checked", fact: "difference-quotient", verdict: "notquite", misconception: null, lost: true };
     const after = (events: FactEvent[]) => ({ ...input(events, {}), detours: [steppedDown] });
     expect(nextMove(after([taught("difference-quotient"), lostCheck, ...tried]))).toMatchObject({ kind: "teach", angle: "contrasting-case", again: true });
@@ -107,8 +107,86 @@ describe("the teaching policy's next move", () => {
     });
   });
 
-  it("reaches for angles in one fixed order", () => {
-    expect(ANGLE_ORDER).toEqual(["worked-example", "picture", "analogy", "derivation", "contrasting-case"]);
+  it("reaches for angles in one fixed order, the interactive second", () => {
+    expect(ANGLE_ORDER).toEqual(["worked-example", "interactive", "picture", "analogy", "derivation", "contrasting-case"]);
+  });
+
+  it("reaches for the interactive second for a lost learner too, the derivation still last", () => {
+    expect(LOST_ANGLE_ORDER).toEqual(["worked-example", "interactive", "picture", "analogy", "contrasting-case", "derivation"]);
+  });
+});
+
+describe("Let me play with it", () => {
+  it("asks for the interactive angle", () => {
+    expect(nextMove(input([taught("difference-quotient")], { asked: "play" }))).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle: "interactive", again: true });
+  });
+
+  it("asks for it even after an interactive was tried", () => {
+    expect(nextMove(input([taught("difference-quotient", "interactive")], { asked: "play" }))).toMatchObject({ angle: "interactive", again: true });
+  });
+
+  it("never steps down a detour, unlike I'm lost", () => {
+    const missed = [taught("difference-quotient"), ...Array.from({ length: DETOUR_AFTER_CHECKS }, () => checked("difference-quotient", "notquite"))];
+    expect(nextMove(input(missed, { asked: "play" }))).toMatchObject({ kind: "teach", angle: "interactive" });
+  });
+});
+
+describe("when no widget fits", () => {
+  it("falls back to the next angle not yet tried, past the interactive", () => {
+    expect(fallbackAngle([])).toBe("worked-example");
+    expect(fallbackAngle(["worked-example"])).toBe("picture");
+    expect(fallbackAngle(["worked-example", "picture"], true)).toBe("analogy");
+  });
+
+  it("has nothing to fall back to once every other angle was tried", () => {
+    expect(fallbackAngle(ANGLE_ORDER.filter((a) => a !== "interactive"))).toBeNull();
+  });
+});
+
+describe("the angles a teaching counts as tried", () => {
+  it("counts the angle it took", () => {
+    expect(anglesTaught({ angle: "picture" })).toEqual(["picture"]);
+    expect(anglesTaught({})).toEqual([]);
+  });
+
+  it("counts the interactive, and the angle taken instead, when no widget fit", () => {
+    expect(anglesTaught({ angle: "interactive", instead: "picture" })).toEqual(["interactive", "picture"]);
+    expect(anglesTaught({ angle: "interactive", instead: null })).toEqual(["interactive"]);
+  });
+
+  it("doesn't count a dropped interactive as the interactive angle tried", () => {
+    expect(anglesTaught({ angle: "interactive", interactiveDropped: "teachingcheck: the curve is wrong" })).toEqual([]);
+  });
+
+  it("still counts the picture when its figure was dropped", () => {
+    expect(anglesTaught({ angle: "picture", interactiveDropped: "figure off the canvas" })).toEqual(["picture"]);
+  });
+
+  it("so a re-teach after a dropped interactive reaches for the interactive again", () => {
+    const events = [taught("difference-quotient"), checked("difference-quotient", "partly"), taught("difference-quotient", "worked-example"), checked("difference-quotient", "partly")];
+    const dropped = anglesTaught({ angle: "interactive", interactiveDropped: "zod" }).map((a) => taught("difference-quotient", a));
+    const all = [...events, taught("difference-quotient"), ...dropped, checked("difference-quotient", "notquite")];
+    expect(nextMove({ ...input(all, {}), detours: [steppedDown] })).toMatchObject({ angle: "interactive", again: true });
+  });
+});
+
+describe("where an interactive may appear", () => {
+  const plot = { kind: "plot", params: [] } as unknown as Interactive;
+  const scene = { kind: "figure", params: [{ name: "a" }] } as unknown as Interactive;
+  const still = { kind: "figure", params: [] } as unknown as Interactive;
+
+  it("on a first teaching and on the interactive angle, any widget", () => {
+    for (const angle of [null, "interactive"] as const) for (const w of [plot, scene, still]) expect(interactiveAllowed(angle, w)).toBe(true);
+  });
+
+  it("on the picture angle, only a static figure", () => {
+    expect(interactiveAllowed("picture", still)).toBe(true);
+    expect(interactiveAllowed("picture", scene)).toBe(false);
+    expect(interactiveAllowed("picture", plot)).toBe(false);
+  });
+
+  it("on any other angle, none", () => {
+    for (const angle of ["worked-example", "analogy", "derivation", "contrasting-case"] as const) expect(interactiveAllowed(angle, still)).toBe(false);
   });
 });
 
@@ -131,7 +209,7 @@ describe("foundation detours", () => {
     expect(nextMove(input(pressed, { asked: "lost" }))).toEqual({ kind: "detour", stopKey: "derivative", factSlug: "difference-quotient", need: null });
     // Once it has stepped down, I'm lost re-teaches it instead.
     const lostAgain = [taught("difference-quotient", "worked-example"), { kind: "lost" as const, fact: "difference-quotient" }];
-    expect(nextMove({ ...input(lostAgain, { asked: "lost" }), detours: [steppedDown] })).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle: "picture", again: true });
+    expect(nextMove({ ...input(lostAgain, { asked: "lost" }), detours: [steppedDown] })).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle: "interactive", again: true });
     // Explain it differently and Show me an example stay re-teaches.
     expect(nextMove(input([taught("difference-quotient")], { asked: "example" }))).toMatchObject({ kind: "teach", again: true });
   });

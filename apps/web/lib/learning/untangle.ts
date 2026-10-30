@@ -27,8 +27,8 @@
  */
 import { answerEdge, cleanEdgePlan, edgeDone, edgeEvidence, heldParts, locateParts, nextQuestion, startEdgeFinding, type EdgeFinding, type PartLocation } from "./edge-finding";
 import type { z } from "zod";
-import { untangleFactModels, type FactModels } from "./learner-model";
-import { GOAL_EXPLAINS, nextMove, type Move, type PolicyInput } from "./teaching-policy";
+import { anglesTaught, untangleFactModels, type FactModels } from "./learner-model";
+import { fallbackAngle, GOAL_EXPLAINS, nextMove, PLAY_ANGLE, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
 import type {
   checkAnswer,
@@ -46,7 +46,8 @@ import type {
   routeVersion,
   RouteStop,
   storedJudgement,
-  Teaching,
+  TaughtTeaching,
+  TeachingWords,
   TeachingAngle,
   TeachableMoment,
   untangleGap,
@@ -94,7 +95,7 @@ export type UntangleEvent =
   | { type: "detour-planned"; stop: RouteStop; landed?: string[] }
   | { type: "confirm-route"; dropped?: string[] }
   | { type: "hunch"; text: string }
-  | { type: "taught"; teaching: Teaching }
+  | { type: "taught"; teaching: TaughtTeaching }
   | { type: "answer"; answer: string; thinking: string; gut: Gut | null; dontKnow?: boolean }
   | { type: "judged"; judgement: UntangleJudgement }
   /** The learner's answer to a contrast question. */
@@ -102,7 +103,7 @@ export type UntangleEvent =
   | { type: "contrast-read"; read: ContrastRead }
   /**
    * Instead of answering the check: Explain it differently, Show me an example
-   * or I'm lost (a re-teach follows), or Move on anyway (the Fact stays shaky).
+   * Let me play with it or I'm lost (a re-teach follows), or Move on anyway (the Fact stays shaky).
    */
   | { type: "control"; control: LearnerControl }
   /** "I think I'm right": asks for a re-read of the latest check, never overrides it. */
@@ -172,12 +173,16 @@ export type UntangleContext = {
     stop: { key: string; label: string; definition: string };
     fact: RouteFact;
     hunchAnswer: string | null;
-    teaching: Teaching | null;
+    teaching: TeachingWords | null;
     check: CheckAnswer | null;
     /** Set while a contrast question is out: the wrong idea it sets against a case where it breaks. */
     contrast: { wrongIdea: string; question: string; answer: string | null } | null;
     /** The angle this teaching takes, chosen by the teaching policy. Null on a Fact's first teaching. */
     angle: TeachingAngle | null;
+    /** On the interactive angle: the angle to teach through instead when no widget fits (null: none left, teach it its own way). Else null. */
+    fallback: TeachingAngle | null;
+    /** The learner pressed Let me play with it for this teaching. */
+    played: boolean;
     /** Earlier goes at this Fact in this Untangle, oldest first. Empty on a first teaching. */
     earlier: (FactGo & {
       /** What that go taught: its angle (null for the Fact's first teaching) and its moves, so a re-teach doesn't redo them. */
@@ -238,7 +243,7 @@ export type UntangleTutor = {
   planRoute(ctx: UntangleContext): Promise<RouteStop[]>;
   /** One foundation stop beneath the Fact in `ctx.foundation`. */
   planFoundation(ctx: UntangleContext): Promise<RouteStop>;
-  teachStep(ctx: UntangleContext): Promise<Teaching>;
+  teachStep(ctx: UntangleContext): Promise<TaughtTeaching>;
   judge(ctx: UntangleContext): Promise<UntangleJudgement>;
   readContrast(ctx: UntangleContext): Promise<ContrastRead>;
   reread(ctx: UntangleContext): Promise<Judgement>;
@@ -536,6 +541,23 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
   return done({ ...state, steps: [...state.steps, step] });
 }
 
+/**
+ * A teaching arrives: its words, the interactive that passed every check, or
+ * why one was dropped. On the interactive angle with no widget at all, the
+ * teaching took the next angle instead, and the step records which.
+ */
+function taughtStep(state: UntangleState, step: UntangleStep, taught: TaughtTeaching, prior: FactModels): Partial<UntangleStep> {
+  const { interactive, interactiveDropped, ...teaching } = taught;
+  const patch: Partial<UntangleStep> = { teaching };
+  if (interactive) patch.interactive = interactive;
+  if (interactiveDropped) patch.interactiveDropped = interactiveDropped;
+  if (step.angle === PLAY_ANGLE && !interactive && !interactiveDropped) {
+    const m = untangleFactModels(state, prior).get(step.factSlug);
+    patch.instead = fallbackAngle(m?.anglesTried ?? [], m?.lost ?? false);
+  }
+  return patch;
+}
+
 function withCurrent(state: UntangleState, patch: Partial<UntangleStep>): UntangleState {
   const steps = [...state.steps];
   steps[steps.length - 1] = { ...steps[steps.length - 1]!, ...patch };
@@ -566,6 +588,8 @@ function settle(raw: UntangleJudgement, check: CheckAnswer | null): StepJudgemen
 }
 
 function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict, misconception: string | null): UntangleStore {
+  // The angle the words last took: the one taken instead when no widget fit; none when the interactive was dropped.
+  const angle = anglesTaught(step).at(-1);
   return {
     kind: "write-evidence",
     evidence: {
@@ -579,7 +603,7 @@ function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict,
       recent: true,
       cameToMindUnprompted: false,
       misconception,
-      ...(step.angle ? { angle: step.angle } : {}),
+      ...(angle ? { angle } : {}),
     },
   };
 }
@@ -757,7 +781,7 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       return unchanged(withCurrent(state, { hunch: { ...step.hunch, answer: event.text.trim() } }));
     case "taught":
       if (step?.phase !== "teach") return unchanged(state);
-      return unchanged(withCurrent(state, { teaching: event.teaching }));
+      return unchanged(withCurrent(state, taughtStep(state, step, event.teaching, prior)));
     case "answer": {
       if (step?.phase !== "check") return unchanged(state);
       const check: CheckAnswer = { answer: event.answer.trim(), thinking: event.thinking.trim(), gut: event.gut, dontKnow: !!event.dontKnow };
@@ -907,9 +931,11 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
                 ? { wrongIdea: step.judgement.misconception, question: step.contrast.question, answer: step.contrast.answer }
                 : null,
             angle: step.angle ?? null,
+            fallback: step.angle === PLAY_ANGLE ? fallbackAngle(model?.anglesTried ?? [], model?.lost ?? false) : null,
+            played: earlier.at(-1)?.asked === "play",
             earlier: earlier.map((s) => ({
               ...factGo(s),
-              taught: s.teaching ? { angle: s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
+              taught: s.teaching ? { angle: s.instead ?? s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
             })),
             wrongIdeas: model?.openWrongIdeas ?? [],
             lost: model?.lost ?? false,
