@@ -171,8 +171,11 @@ export type MapSource =
   | { kind: "planner-link"; outcomeId: string; attachmentId: string; plan: OutcomePlan }
   /** The cutover: an old per-outcome map's merged nodes. Like a planner link, it writes only links. */
   | { kind: "migration"; outcomeId: string; nodes: MapNode[] }
-  /** A Route the learner confirmed: its stops join the outcome's region. Writes links, and concepts new to the map. `detour`: a foundation stop a detour put in, tagged so. */
-  | { kind: "untangle-route"; outcomeId: string; untangleId: string; stops: RouteStop[]; detour?: true }
+  /**
+   * A Route the learner confirmed: its stops join the outcome's region. Writes links, and concepts new to the map.
+   * `detour`: a foundation stop a detour put in, tagged so. `under`: the stop it stepped down from; the stop is linked as its prerequisite.
+   */
+  | { kind: "untangle-route"; outcomeId: string; untangleId: string; stops: RouteStop[]; detour?: true; under?: string }
   /** A check in an Untangle: the Fact taught joins the map under its stop, chained to the Facts it rests on. */
   | { kind: "untangle-step"; untangleId: string; stopKey: string; fact: RouteFact; detour?: true }
   /**
@@ -300,6 +303,7 @@ export function writeLearnerMap(snapshot: LearnerMapSnapshot, source: MapSource,
       ...(source.detour ? { detour: true as const } : {}),
     });
     writeRoute(snapshot, source, at, byKey, addConcept, write, newId);
+    if (source.under) linkBeneath(snapshot, source.stops, source.under, at, byKey, write, newId);
   }
   if (source.kind === "untangle-step") writeTaughtFact(snapshot, source, byKey, write, newId);
   if (source.kind === "straight-to-practice") {
@@ -350,6 +354,28 @@ function writeRoute(
     };
     write.links.push(link);
     write.log.push({ type: "ConceptLinked", outcomeId: source.outcomeId, conceptId: concept.id, role: link.role, attachmentId: null });
+  }
+}
+
+/** A detour's stops sit beneath the stop they stepped down from: a prerequisite edge each, unless one already joins them. */
+function linkBeneath(
+  snapshot: LearnerMapSnapshot,
+  stops: RouteStop[],
+  under: string,
+  conceptSource: (conceptSlug: string) => ConceptSource,
+  byKey: Map<string, MapConcept>,
+  write: LearnerMapWrite,
+  newId: (prefix: string) => string,
+) {
+  const above = byKey.get(under);
+  if (!above) return;
+  const joins = (a: string, b: string) => [...snapshot.edges, ...write.edges].some((e) => (e.fromConceptId === a && e.toConceptId === b) || (e.fromConceptId === b && e.toConceptId === a));
+  for (const stop of stops) {
+    const concept = byKey.get(stop.key);
+    if (!concept || concept.id === above.id || joins(concept.id, above.id)) continue;
+    const edge: MapConceptEdge = { id: newId("edg"), fromConceptId: concept.id, toConceptId: above.id, type: "prerequisite", source: conceptSource(stop.key) };
+    write.edges.push(edge);
+    write.log.push({ type: "ConceptEdgeAdded", edgeId: edge.id, fromConceptId: concept.id, toConceptId: above.id, edgeType: "prerequisite" });
   }
 }
 

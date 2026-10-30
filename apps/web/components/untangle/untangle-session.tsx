@@ -23,7 +23,7 @@ import {
   type UntangleStep,
 } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
-import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import { edgeView, joinedRegion, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
@@ -147,8 +147,8 @@ export function UntangleSession({
     setBusy(false);
     setWaitingOn(null);
     if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
-    // Stops that joined the region now draw as part of the map.
-    if (!state.confirmed && body.state.confirmed) setRegionNow((r) => joinedRegion(r, body.state!));
+    // Stops that joined the region (at confirm, or a detour's mid-session) now draw as part of the map.
+    setRegionNow((r) => joinedRegion(r, body.state!));
     setState(body.state);
   };
 
@@ -215,18 +215,6 @@ export function UntangleSession({
       )}
     </div>
   );
-}
-
-/** The confirmed stops, as they now sit in the region. */
-function joinedRegion(region: RegionView, state: UntangleState): RegionView {
-  const on = new Set(region.nodes.map((n) => n.id));
-  const joined = currentRoute(state)
-    .filter((s) => !state.dropped.includes(s.key) && !on.has(s.key))
-    .map((s) => ({ id: s.key, label: s.label, description: s.why, role: s.role, bloom: "understand" as const, coverage: "not-covered" as const }));
-  const goal = region.nodes.find((n) => n.role === "goal")?.id ?? "goal";
-  const nodes = region.nodes.length ? region.nodes : [{ id: goal, label: state.outcomeLabel, description: state.outcomeLabel, role: "goal" as const, bloom: "apply" as const, coverage: "covered" as const }];
-  const edges = joined.map((s) => ({ from: s.id, to: goal, type: s.role === "prerequisite" ? ("prerequisite" as const) : ("part-of" as const) }));
-  return { ...region, nodes: [...nodes, ...joined], edges: [...region.edges, ...edges] };
 }
 
 /** A step waiting on Broadly with nothing in flight: say so, and offer to carry on. While a call runs, the session's Waiting line speaks instead. */
