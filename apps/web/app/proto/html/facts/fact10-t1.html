@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Carrier Cross: Aa × Aa</title>
+  <style>
+    :root {
+      --paper: #fbf9f4;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2eee5;
+      --rule: #dfd8cb;
+      --rule-soft: #ece7dc;
+      --ink: #1e1d1a;
+      --ink-soft: #5b574f;
+      --ink-faint: #8f8a7e;
+      --living: #1b6b50;
+      --living-bright: #258f6b;
+      --living-wash: #e5f2ec;
+      --ember: #b86214;
+      --ember-deep: #7a3c05;
+      --ember-wash: #faede0;
+      --dusk: #584b7a;
+      --dusk-wash: #eeeaf7;
+      --clay: #7c7467;
+      --danger: #b22b2b;
+      --font-display: "Iowan Old Style", "Palatino", "Georgia", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Menlo", monospace;
+      --radius-card: 6px;
+      --radius-control: 4px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      padding: 18px 16px 28px;
+      max-width: 680px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+
+    .subhead {
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 580px) {
+      .main-grid {
+        grid-template-columns: 240px 1fr;
+        align-items: start;
+      }
+    }
+
+    .panel {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 14px;
+    }
+
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-faint);
+      margin-bottom: 10px;
+    }
+
+    /* Punnett Square */
+    .punnett {
+      display: grid;
+      grid-template-columns: 28px 1fr 1fr;
+      grid-template-rows: 28px 1fr 1fr;
+      gap: 5px;
+      aspect-ratio: 1;
+      max-width: 230px;
+      margin: 0 auto;
+      font-family: var(--font-mono);
+      user-select: none;
+    }
+
+    .p-corner {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .p-head-col {
+      grid-row: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .p-head-row {
+      grid-column: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .p-cell {
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: var(--paper-sunk);
+      padding: 6px 2px;
+      text-align: center;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .p-cell.highlight {
+      outline: 2px solid var(--ink);
+      outline-offset: 1px;
+    }
+
+    .p-cell .geno {
+      font-size: 1.15rem;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .p-cell .pheno {
+      font-size: 0.68rem;
+      color: var(--ink-soft);
+      margin-top: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .p-cell.is-dominant {
+      background: var(--living-wash);
+      border-color: #c0ded1;
+    }
+    .p-cell.is-dominant .geno {
+      color: var(--living);
+    }
+
+    .p-cell.is-recessive {
+      background: var(--ember-wash);
+      border-color: #f1cfb0;
+    }
+    .p-cell.is-recessive .geno {
+      color: var(--ember-deep);
+    }
+
+    .punnett-caption {
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      text-align: center;
+    }
+
+    /* Simulation area */
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      font-weight: 500;
+      background: var(--paper-raised);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      padding: 0 14px;
+      height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.1s, border-color 0.1s, transform 0.05s;
+      touch-action: manipulation;
+    }
+
+    button:hover {
+      background: var(--paper-sunk);
+      border-color: var(--ink-soft);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: var(--ink);
+      color: var(--paper-raised);
+      border-color: var(--ink);
+    }
+
+    button.primary:hover {
+      background: #33312c;
+      border-color: #33312c;
+    }
+
+    .counter-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+      background: var(--paper-sunk);
+      border-radius: var(--radius-control);
+      padding: 10px 12px;
+      border: 1px solid var(--rule-soft);
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-family: var(--font-mono);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+
+    .stat-value.recessive-val {
+      color: var(--ember-deep);
+    }
+
+    .stat-detail {
+      font-size: 0.75rem;
+      color: var(--ink-faint);
+      margin-top: 2px;
+    }
+
+    /* Comparison meter */
+    .meter-block {
+      margin-bottom: 12px;
+    }
+
+    .meter-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      margin-bottom: 4px;
+      font-family: var(--font-mono);
+    }
+
+    .meter-bar {
+      position: relative;
+      height: 22px;
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      background: var(--ember);
+      opacity: 0.85;
+      width: 0%;
+      transition: width 0.25s ease-out;
+    }
+
+    .meter-target {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 25%;
+      width: 2px;
+      background: var(--ink);
+      z-index: 2;
+    }
+
+    .meter-target-label {
+      position: absolute;
+      top: 1px;
+      left: calc(25% + 5px);
+      font-size: 0.68rem;
+      font-family: var(--font-mono);
+      color: var(--ink);
+      line-height: 20px;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* Offspring ribbon */
+    .strip-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-faint);
+      margin-bottom: 6px;
+    }
+
+    .offspring-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(26px, 1fr));
+      gap: 4px;
+      max-height: 130px;
+      overflow-y: auto;
+      padding: 6px;
+      background: var(--paper-sunk);
+      border-radius: var(--radius-control);
+      border: 1px solid var(--rule-soft);
+      min-height: 48px;
+    }
+
+    .dot {
+      aspect-ratio: 1;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      user-select: none;
+    }
+
+    .dot.dom {
+      background: var(--living-wash);
+      color: var(--living);
+      border-color: #c0ded1;
+    }
+
+    .dot.rec {
+      background: var(--ember-wash);
+      color: var(--ember-deep);
+      border-color: #f1cfb0;
+      font-weight: 700;
+    }
+
+    .dot.latest {
+      box-shadow: 0 0 0 2px var(--ink);
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+      border-top: 1px solid var(--rule-soft);
+      padding-top: 12px;
+    }
+
+    .footer-note strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>When Two Carriers Have Children</h1>
+    <p class="subhead">Each parent passes allele <strong>A</strong> or <strong>a</strong> with equal 50% probability.</p>
+  </header>
+
+  <main class="main-grid">
+    <!-- Punnett Panel -->
+    <section class="panel" aria-label="Punnett square cross">
+      <div class="panel-title">1. Theoretical Cross</div>
+      <div class="punnett" role="img" aria-label="Punnett square showing AA, Aa, Aa giving dominant traits, and aa giving the recessive trait">
+        <div class="p-corner"></div>
+        <div class="p-head-col">A</div>
+        <div class="p-head-col">a</div>
+
+        <div class="p-head-row">A</div>
+        <div class="p-cell is-dominant" id="cell-0">
+          <span class="geno">AA</span>
+          <span class="pheno">dominant</span>
+        </div>
+        <div class="p-cell is-dominant" id="cell-1">
+          <span class="geno">Aa</span>
+          <span class="pheno">dominant</span>
+        </div>
+
+        <div class="p-head-row">a</div>
+        <div class="p-cell is-dominant" id="cell-2">
+          <span class="geno">aA</span>
+          <span class="pheno">dominant</span>
+        </div>
+        <div class="p-cell is-recessive" id="cell-3">
+          <span class="geno">aa</span>
+          <span class="pheno">recessive</span>
+        </div>
+      </div>
+      <p class="punnett-caption">Only <strong>1 of the 4</strong> equally likely combinations produces the recessive trait (<strong>aa</strong>).</p>
+    </section>
+
+    <!-- Sampling Panel -->
+    <section class="panel" aria-label="Offspring sampling experiment">
+      <div class="panel-title">2. Sample Offspring</div>
+
+      <div class="controls">
+        <button type="button" class="primary" id="btn-sample-1">
+          +1 Child
+        </button>
+        <button type="button" id="btn-sample-20">
+          +20 Children
+        </button>
+        <button type="button" id="btn-reset">
+          Reset
+        </button>
+      </div>
+
+      <div class="counter-strip" aria-live="polite">
+        <div>
+          <div class="stat-label">Total offspring</div>
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-detail"><span id="stat-dom-count">0</span> dominant (<span id="stat-dom-pct">0%</span>)</div>
+        </div>
+        <div>
+          <div class="stat-label">Recessive trait (aa)</div>
+          <div class="stat-value recessive-val" id="stat-rec-count">0</div>
+          <div class="stat-detail"><span id="stat-rec-pct">0.0%</span> of sampled</div>
+        </div>
+      </div>
+
+      <div class="meter-block">
+        <div class="meter-label-row">
+          <span>Observed recessive rate</span>
+          <span id="rate-fraction">0 / 0</span>
+        </div>
+        <div class="meter-bar" role="img" aria-label="Meter comparing observed recessive fraction against 25 percent expected">
+          <div class="meter-fill" id="meter-fill"></div>
+          <div class="meter-target" title="Expected: exactly 25% (1 in 4)"></div>
+          <div class="meter-target-label">expected 25% (¼)</div>
+        </div>
+      </div>
+
+      <div class="strip-label">History (recent offspring)</div>
+      <div class="offspring-grid" id="offspring-grid" role="list" aria-label="List of sampled offspring genotypes"></div>
+    </section>
+  </main>
+
+  <p class="footer-note">
+    <strong>Notice:</strong> Small families vary widely by chance. As you sample more children, the observed share gravitates toward <strong>25%</strong> (exactly 1 in 4).
+  </p>
+
+  <script>
+    (function () {
+      // Possible outcomes in the 2x2 grid:
+      // index 0: A + A = AA (dom)
+      // index 1: A + a = Aa (dom)
+      // index 2: a + A = aA (dom)
+      // index 3: a + a = aa (rec)
+      const OUTCOMES = [
+        { geno: 'AA', rec: false, cellId: 'cell-0' },
+        { geno: 'Aa', rec: false, cellId: 'cell-1' },
+        { geno: 'Aa', rec: false, cellId: 'cell-2' },
+        { geno: 'aa', rec: true,  cellId: 'cell-3' }
+      ];
+
+      let total = 0;
+      let recCount = 0;
+      let history = []; // array of { geno, rec }
+      let highlightTimer = null;
+
+      const btn1 = document.getElementById('btn-sample-1');
+      const btn20 = document.getElementById('btn-sample-20');
+      const btnReset = document.getElementById('btn-reset');
+
+      const statTotal = document.getElementById('stat-total');
+      const statDomCount = document.getElementById('stat-dom-count');
+      const statDomPct = document.getElementById('stat-dom-pct');
+      const statRecCount = document.getElementById('stat-rec-count');
+      const statRecPct = document.getElementById('stat-rec-pct');
+      const rateFraction = document.getElementById('rate-fraction');
+      const meterFill = document.getElementById('meter-fill');
+      const offspringGrid = document.getElementById('offspring-grid');
+
+      function clearPunnettHighlights() {
+        for (let i = 0; i < 4; i++) {
+          const el = document.getElementById('cell-' + i);
+          if (el) el.classList.remove('highlight');
+        }
+      }
+
+      function highlightCell(cellId) {
+        clearPunnettHighlights();
+        const cell = document.getElementById(cellId);
+        if (cell) {
+          cell.classList.add('highlight');
+          if (highlightTimer) clearTimeout(highlightTimer);
+          highlightTimer = setTimeout(() => {
+            cell.classList.remove('highlight');
+          }, 450);
+        }
+      }
+
+      function sampleOne(animate = true) {
+        const idx = Math.floor(Math.random() * 4);
+        const outcome = OUTCOMES[idx];
+        total++;
+        if (outcome.rec) recCount++;
+        history.unshift(outcome);
+        if (history.length > 80) history.pop();
+
+        if (animate) {
+          highlightCell(outcome.cellId);
+        }
+      }
+
+      function render() {
+        statTotal.textContent = total;
+        const domCount = total - recCount;
+        statDomCount.textContent = domCount;
+        statRecCount.textContent = recCount;
+
+        const recPctVal = total === 0 ? 0 : (recCount / total) * 100;
+        const domPctVal = total === 0 ? 0 : (domCount / total) * 100;
+
+        statRecPct.textContent = total === 0 ? '0.0%' : recPctVal.toFixed(1) + '%';
+        statDomPct.textContent = total === 0 ? '0%' : Math.round(domPctVal) + '%';
+
+        rateFraction.textContent = total === 0 ? '0 / 0' : `${recCount} / ${total} (${recPctVal.toFixed(1)}%)`;
+
+        // Meter fills up to 100% max
+        const fillWidth = Math.min(100, recPctVal);
+        meterFill.style.width = fillWidth + '%';
+
+        // Render history grid
+        offspringGrid.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+        history.forEach((child, i) => {
+          const dot = document.createElement('div');
+          dot.className = 'dot ' + (child.rec ? 'rec' : 'dom');
+          if (i === 0) dot.classList.add('latest');
+          dot.setAttribute('role', 'listitem');
+          dot.setAttribute('title', child.geno + (child.rec ? ' (recessive)' : ' (dominant)'));
+          dot.textContent = child.geno;
+          fragment.appendChild(dot);
+        });
+        offspringGrid.appendChild(fragment);
+      }
+
+      btn1.addEventListener('click', () => {
+        sampleOne(true);
+        render();
+      });
+
+      btn20.addEventListener('click', () => {
+        clearPunnettHighlights();
+        for (let i = 0; i < 20; i++) {
+          sampleOne(false);
+        }
+        render();
+      });
+
+      btnReset.addEventListener('click', () => {
+        total = 0;
+        recCount = 0;
+        history = [];
+        clearPunnettHighlights();
+        render();
+      });
+
+      // Seed with 4 initial offspring so page is illustrative on load
+      for (let i = 0; i < 4; i++) {
+        sampleOne(false);
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>

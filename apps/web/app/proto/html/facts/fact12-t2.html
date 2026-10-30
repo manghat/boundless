@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Japanese Word Order: Verb at the End</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+      padding: 1.25rem 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    header {
+      width: 100%;
+      max-width: 600px;
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      font-family: var(--font-display, Georgia, serif);
+      font-size: 1.5rem;
+      font-weight: 400;
+      line-height: 1.2;
+      color: var(--ink);
+      margin-bottom: 0.35rem;
+    }
+
+    p.lede {
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+      line-height: 1.4;
+    }
+
+    main {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .selector-bar {
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+    }
+
+    .selector-btn {
+      flex: 1;
+      min-width: 120px;
+      min-height: 44px;
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control, 4px);
+      color: var(--ink-soft);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      cursor: pointer;
+      padding: 0.4rem 0.6rem;
+      text-align: center;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .selector-btn.active {
+      border-color: var(--ink);
+      color: var(--ink);
+      background: var(--paper-sunk);
+      font-weight: 600;
+    }
+
+    .arena {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card, 8px);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .comparison {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--rule-soft);
+    }
+
+    .order-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+    }
+
+    .pattern-tag {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--radius-control, 3px);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .pattern-tag.svo {
+      background: var(--clay-wash, #f0edea);
+      color: var(--ink-soft);
+    }
+
+    .pattern-tag.sov {
+      background: var(--living-wash);
+      color: var(--living);
+    }
+
+    .pattern-tag.invalid {
+      background: var(--ember-wash);
+      color: var(--ember-deep);
+    }
+
+    .slots-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-family: var(--font-mono, monospace);
+      color: var(--ink-faint);
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .phrase-card {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control, 4px);
+      min-height: 48px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      user-select: none;
+    }
+
+    .phrase-card.verb-card {
+      border-left: 3px solid var(--ember);
+    }
+
+    .phrase-card.sub-card {
+      border-left: 3px solid var(--dusk);
+    }
+
+    .phrase-card.obj-card {
+      border-left: 3px solid var(--clay);
+    }
+
+    .role-indicator {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      padding: 0.15rem 0.4rem;
+      border-radius: 2px;
+      font-weight: 600;
+    }
+
+    .role-indicator.verb {
+      background: var(--ember-wash);
+      color: var(--ember-deep);
+    }
+
+    .role-indicator.subj {
+      background: var(--dusk-wash);
+      color: var(--dusk);
+    }
+
+    .role-indicator.obj {
+      background: var(--clay-wash);
+      color: var(--ink-soft);
+    }
+
+    .card-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+
+    .card-jp {
+      font-size: 1.05rem;
+      line-height: 1.2;
+    }
+
+    .card-gloss {
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+    }
+
+    .card-controls {
+      display: flex;
+      gap: 0.25rem;
+    }
+
+    .card-btn {
+      min-width: 38px;
+      height: 38px;
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control, 4px);
+      color: var(--ink);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .card-btn:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    .readout-panel {
+      background: var(--paper-sunk);
+      border-radius: var(--radius-control, 4px);
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .readout-status {
+      font-size: 0.95rem;
+      line-height: 1.4;
+      font-weight: 500;
+    }
+
+    .readout-status.correct {
+      color: var(--living);
+    }
+
+    .readout-status.incorrect {
+      color: var(--ember-deep);
+    }
+
+    .full-sentence-preview {
+      font-size: 1.15rem;
+      font-family: var(--font-sans);
+      letter-spacing: 0.02em;
+      margin-top: 0.2rem;
+    }
+
+    .rule-box {
+      font-size: 0.825rem;
+      line-height: 1.45;
+      color: var(--ink-soft);
+      border-top: 1px solid var(--rule-soft);
+      padding-top: 0.75rem;
+    }
+
+    .verb-callout {
+      color: var(--ember-deep);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>The verb comes last</h1>
+    <p class="lede">English anchors the verb in the middle: Subject → Verb → Object. Japanese holds the action until the very end.</p>
+  </header>
+
+  <main>
+    <div class="selector-bar" role="tablist" aria-label="Sentence scenarios">
+      <button class="selector-btn active" role="tab" aria-selected="true" data-idx="0">1: Ken reads a book</button>
+      <button class="selector-btn" role="tab" aria-selected="false" data-idx="1">2: Cat drinks milk</button>
+      <button class="selector-btn" role="tab" aria-selected="false" data-idx="2">3: I buy tea</button>
+    </div>
+
+    <section class="arena" aria-label="Sentence reordering tool">
+      <div class="comparison">
+        <div class="order-summary">
+          <span>English: <strong id="en-text">Ken reads a book</strong></span>
+          <span class="pattern-tag svo">S – V – O</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="slots-label">
+          <span>Arrange chunks into natural Japanese:</span>
+          <span id="current-pattern" class="pattern-tag">...</span>
+        </div>
+
+        <div class="card-list" id="card-list" role="list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="readout-panel">
+        <div class="full-sentence-preview" id="sentence-preview">...</div>
+        <div class="readout-status" id="readout-status" aria-live="polite">...</div>
+      </div>
+
+      <div class="rule-box" id="rule-box">
+        Notice what unlocks natural Japanese: the verb <span class="verb-callout" id="callout-verb-word">...</span> must sit in slot 3 at the very end of the clause.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const sentences = [
+      {
+        english: "Ken reads a book.",
+        verbWord: "reads",
+        chunks: [
+          { id: 'v', role: 'Verb', type: 'verb', text: 'よみます', romanji: 'yomimasu', gloss: 'reads (verb)' },
+          { id: 's', role: 'Subject', type: 'subj', text: 'けんさんは', romanji: 'Ken-san wa', gloss: 'Ken (topic/subj)' },
+          { id: 'o', role: 'Object', type: 'obj', text: 'ほんを', romanji: 'hon o', gloss: 'book (obj)' }
+        ]
+      },
+      {
+        english: "The cat drinks milk.",
+        verbWord: "drinks",
+        chunks: [
+          { id: 'v', role: 'Verb', type: 'verb', text: 'のみます', romanji: 'nomimasu', gloss: 'drinks (verb)' },
+          { id: 's', role: 'Subject', type: 'subj', text: 'ねこが', romanji: 'neko ga', gloss: 'the cat (subj)' },
+          { id: 'o', role: 'Object', type: 'obj', text: 'ミルクを', romanji: 'miruku o', gloss: 'milk (obj)' }
+        ]
+      },
+      {
+        english: "I buy tea.",
+        verbWord: "buy",
+        chunks: [
+          { id: 'v', role: 'Verb', type: 'verb', text: 'かいます', romanji: 'kaimasu', gloss: 'buys (verb)' },
+          { id: 's', role: 'Subject', type: 'subj', text: 'わたしは', romanji: 'watashi wa', gloss: 'I (topic/subj)' },
+          { id: 'o', role: 'Object', type: 'obj', text: 'おちゃを', romanji: 'ocha o', gloss: 'tea (obj)' }
+        ]
+      }
+    ];
+
+    let currentSentenceIdx = 0;
+    // Current ordering: array of chunk IDs
+    let currentOrder = ['s', 'v', 'o']; // Starts deliberately in English S-V-O order to demonstrate mismatch
+
+    const cardListEl = document.getElementById('card-list');
+    const enTextEl = document.getElementById('en-text');
+    const previewEl = document.getElementById('sentence-preview');
+    const statusEl = document.getElementById('readout-status');
+    const patternEl = document.getElementById('current-pattern');
+    const calloutVerbWord = document.getElementById('callout-verb-word');
+    const selectorBtns = document.querySelectorAll('.selector-btn');
+
+    function loadSentence(idx) {
+      currentSentenceIdx = idx;
+      // Start in English SVO order so the learner feels the clash immediately
+      currentOrder = ['s', 'v', 'o'];
+      enTextEl.textContent = sentences[idx].english;
+      calloutVerbWord.textContent = `"${sentences[idx].verbWord}"`;
+      
+      selectorBtns.forEach((btn, i) => {
+        const isCurrent = i === idx;
+        btn.classList.toggle('active', isCurrent);
+        btn.setAttribute('aria-selected', isCurrent);
+      });
+
+      render();
+    }
+
+    function moveChunk(index, direction) {
+      const target = index + direction;
+      if (target < 0 || target >= currentOrder.length) return;
+      const temp = currentOrder[index];
+      currentOrder[index] = currentOrder[target];
+      currentOrder[target] = temp;
+      render();
+    }
+
+    function render() {
+      const data = sentences[currentSentenceIdx];
+      const chunkMap = {};
+      data.chunks.forEach(c => chunkMap[c.id] = c);
+
+      cardListEl.innerHTML = '';
+
+      currentOrder.forEach((chunkId, pos) => {
+        const chunk = chunkMap[chunkId];
+
+        const card = document.createElement('div');
+        card.className = `phrase-card ${chunk.type}-card`;
+        card.setAttribute('role', 'listitem');
+
+        const roleSpan = document.createElement('span');
+        roleSpan.className = `role-indicator ${chunk.type}`;
+        roleSpan.textContent = chunk.role;
+
+        const textDiv = document.createElement('div');
+        textDiv.className = 'card-text';
+        textDiv.innerHTML = `
+          <span class="card-jp"><strong>${chunk.text}</strong> <span style="font-size:0.85rem; color:var(--ink-soft)">(${chunk.romanji})</span></span>
+          <span class="card-gloss">${chunk.gloss}</span>
+        `;
+
+        const ctrlDiv = document.createElement('div');
+        ctrlDiv.className = 'card-controls';
+
+        const upBtn = document.createElement('button');
+        upBtn.className = 'card-btn';
+        upBtn.innerHTML = '↑';
+        upBtn.setAttribute('aria-label', `Move ${chunk.role} earlier`);
+        upBtn.disabled = (pos === 0);
+        upBtn.onclick = () => moveChunk(pos, -1);
+
+        const downBtn = document.createElement('button');
+        downBtn.className = 'card-btn';
+        downBtn.innerHTML = '↓';
+        downBtn.setAttribute('aria-label', `Move ${chunk.role} later`);
+        downBtn.disabled = (pos === currentOrder.length - 1);
+        downBtn.onclick = () => moveChunk(pos, 1);
+
+        ctrlDiv.appendChild(upBtn);
+        ctrlDiv.appendChild(downBtn);
+
+        card.appendChild(roleSpan);
+        card.appendChild(textDiv);
+        card.appendChild(ctrlDiv);
+
+        cardListEl.appendChild(card);
+      });
+
+      // Construct pattern acronym
+      const patternLetters = currentOrder.map(id => id.toUpperCase());
+      const patternString = patternLetters.join(' – ');
+      patternEl.textContent = patternString;
+
+      // Update preview sentence
+      const combinedJp = currentOrder.map(id => chunkMap[id].text).join(' ');
+      previewEl.textContent = combinedJp + '。';
+
+      // Evaluate order
+      const verbIndex = currentOrder.indexOf('v');
+      const isVerbLast = (verbIndex === currentOrder.length - 1);
+
+      if (isVerbLast) {
+        patternEl.className = 'pattern-tag sov';
+        statusEl.className = 'readout-status correct';
+        if (currentOrder[0] === 's' && currentOrder[1] === 'o') {
+          statusEl.textContent = 'Standard Japanese (SOV): natural and clear.';
+        } else {
+          statusEl.textContent = 'Natural Japanese: Verb is at the end (Object is topicalised).';
+        }
+      } else {
+        patternEl.className = 'pattern-tag invalid';
+        statusEl.className = 'readout-status incorrect';
+        if (verbIndex === 1) {
+          statusEl.textContent = 'English word order (SVO). In Japanese, the verb cannot sit between subject and object.';
+        } else {
+          statusEl.textContent = 'Unnatural order. Japanese clauses build up details first, ending on the verb.';
+        }
+      }
+    }
+
+    selectorBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        loadSentence(parseInt(btn.getAttribute('data-idx'), 10));
+      });
+    });
+
+    loadSentence(0);
+  </script>
+</body>
+</html>

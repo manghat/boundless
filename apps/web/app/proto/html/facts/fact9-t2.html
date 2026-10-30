@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Temperature and Enzyme Activity</title>
+  <style>
+    :root {
+      --paper: #fbf9f4;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2eee5;
+      --rule: #ded8cb;
+      --rule-soft: #eae4d8;
+      --ink: #2b2823;
+      --ink-soft: #635f56;
+      --ink-faint: #918b7f;
+      --living: #18795c;
+      --living-bright: #249977;
+      --living-wash: #e5f3ed;
+      --ember: #b8641b;
+      --ember-deep: #8c4508;
+      --ember-wash: #faede0;
+      --dusk: #5d4a7a;
+      --clay: #7c766e;
+      --danger: #b23b3b;
+      --radius-card: 10px;
+      --radius-control: 6px;
+      --font-display: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", P052, serif;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 16px;
+      line-height: 1.45;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+      margin-bottom: 14px;
+    }
+
+    .app-card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 14px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .slider-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .slider-value {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ember-deep);
+      background: var(--ember-wash);
+      padding: 2px 8px;
+      border-radius: var(--radius-control);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 36px;
+      background: transparent;
+      cursor: pointer;
+      touch-action: pan-y;
+    }
+
+    input[type="range"]:focus {
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 26px;
+      width: 26px;
+      border-radius: 50%;
+      background: var(--ember);
+      border: 2px solid var(--paper-raised);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      margin-top: -10px;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 8px;
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      height: 26px;
+      width: 26px;
+      border-radius: 50%;
+      background: var(--ember);
+      border: 2px solid var(--paper-raised);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .readouts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .readout-box {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control);
+      padding: 8px 10px;
+    }
+
+    .readout-box .caption {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+      font-family: var(--font-mono);
+      margin-bottom: 2px;
+    }
+
+    .readout-box .value {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .viz-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .viz-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control);
+      padding: 8px;
+    }
+
+    .panel-head {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .state-banner {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-control);
+      font-size: 0.84rem;
+      background: var(--living-wash);
+      color: var(--living);
+      border: 1px solid var(--living);
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .state-banner.denaturing {
+      background: var(--ember-wash);
+      color: var(--ember-deep);
+      border-color: var(--ember);
+    }
+
+    .state-banner.denatured {
+      background: #fbeeed;
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+  </style>
+</head>
+<body>
+  <h1>Enzyme Activity &amp; Temperature</h1>
+  <p class="subtitle">Slide temperature to observe collisions, denaturation, and reaction rate.</p>
+
+  <div class="app-card">
+    <div class="controls">
+      <div class="slider-row">
+        <label for="temp-slider" class="slider-label">Temperature (T)</label>
+        <span class="slider-value" id="temp-val">37 °C</span>
+      </div>
+      <input type="range" id="temp-slider" min="5" max="65" value="37" step="1" aria-label="Temperature in degrees Celsius">
+    </div>
+
+    <div class="readouts" aria-live="polite">
+      <div class="readout-box">
+        <div class="caption">Reaction Rate</div>
+        <div class="value" id="rate-val" style="color: var(--living)">98%</div>
+      </div>
+      <div class="readout-box">
+        <div class="caption">Enzyme State</div>
+        <div class="value" id="state-val">Intact Active Site</div>
+      </div>
+    </div>
+
+    <div class="viz-grid">
+      <!-- Rate curve plot -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>Rate vs. Temperature</span>
+          <span style="color: var(--living);">Optimum ~37–40°C</span>
+        </div>
+        <svg id="plot-svg" viewBox="0 0 280 160" role="img" aria-label="Line graph of enzyme activity against temperature"></svg>
+      </div>
+
+      <!-- Molecular conformation view -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>Active Site Shape</span>
+          <span id="pocket-status">Substrate Fits</span>
+        </div>
+        <svg id="mol-svg" viewBox="0 0 200 160" role="img" aria-label="Diagram showing enzyme active site and substrate fit"></svg>
+      </div>
+    </div>
+
+    <div class="state-banner" id="banner">
+      <strong>Near Optimum:</strong> Frequent kinetic collisions with intact active sites produce peak activity.
+    </div>
+  </div>
+
+  <script>
+    // Kinetic & denaturation model based on Arrhenius rate + two-state denaturation equilibrium
+    // R(T) = A * exp(-Ea / RT) / (1 + exp((Delta H - T*Delta S) / RT))
+    function calcRate(tC) {
+      const T = tC + 273.15;
+      const R = 8.314;
+      // Arrhenius numerator: kinetic activation of reaction
+      // Ea ~ 40 kJ/mol
+      const num = Math.exp(-40000 / (R * T));
+      // Denaturation denominator: Delta H ~ 280 kJ/mol, T_m ~ 316.5 K (~43.3 C)
+      const dH = 280000;
+      const Tm = 316.5;
+      const dS = dH / Tm;
+      const dG_denat = dH - T * dS;
+      const K_unfold = Math.exp(-dG_denat / (R * T));
+      const fracFolded = 1 / (1 + K_unfold);
+      return num * fracFolded;
+    }
+
+    // Precalculate max for normalisation
+    let maxR = 0;
+    for (let c = 5; c <= 65; c += 0.5) {
+      const r = calcRate(c);
+      if (r > maxR) maxR = r;
+    }
+
+    function getRelativeRate(tC) {
+      return Math.max(0, Math.min(1, calcRate(tC) / maxR));
+    }
+
+    function getFoldFraction(tC) {
+      const T = tC + 273.15;
+      const R = 8.314;
+      const dH = 280000;
+      const Tm = 316.5;
+      const dS = dH / Tm;
+      const dG = dH - T * dS;
+      const K = Math.exp(-dG / (R * T));
+      return 1 / (1 + K);
+    }
+
+    const slider = document.getElementById('temp-slider');
+    const tempVal = document.getElementById('temp-val');
+    const rateVal = document.getElementById('rate-val');
+    const stateVal = document.getElementById('state-val');
+    const pocketStatus = document.getElementById('pocket-status');
+    const banner = document.getElementById('banner');
+    const plotSvg = document.getElementById('plot-svg');
+    const molSvg = document.getElementById('mol-svg');
+
+    // Build static plot curve
+    const pLeft = 32, pRight = 265, pTop = 16, pBottom = 135;
+    function xForT(t) { return pLeft + ((t - 5) / (65 - 5)) * (pRight - pLeft); }
+    function yForR(r) { return pBottom - r * (pBottom - pTop); }
+
+    let curvePath = '';
+    for (let t = 5; t <= 65; t += 1) {
+      const r = getRelativeRate(t);
+      const x = xForT(t);
+      const y = yForR(r);
+      curvePath += (t === 5 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`);
+    }
+
+    function initPlot() {
+      plotSvg.innerHTML = `
+        <!-- Axes -->
+        <line x1="${pLeft}" y1="${pBottom}" x2="${pRight}" y2="${pBottom}" stroke="var(--rule)" stroke-width="1.5" />
+        <line x1="${pLeft}" y1="${pTop}" x2="${pLeft}" y2="${pBottom}" stroke="var(--rule)" stroke-width="1.5" />
+
+        <!-- Gridlines / labels -->
+        <text x="${pLeft}" y="${pBottom + 14}" font-family="var(--font-mono)" font-size="9" fill="var(--ink-faint)" text-anchor="middle">5°</text>
+        <text x="${xForT(25)}" y="${pBottom + 14}" font-family="var(--font-mono)" font-size="9" fill="var(--ink-faint)" text-anchor="middle">25°</text>
+        <text x="${xForT(40)}" y="${pBottom + 14}" font-family="var(--font-mono)" font-size="9" fill="var(--ink-faint)" text-anchor="middle">40°</text>
+        <text x="${pRight}" y="${pBottom + 14}" font-family="var(--font-mono)" font-size="9" fill="var(--ink-faint)" text-anchor="middle">65°C</text>
+
+        <text x="${pLeft - 6}" y="${pBottom}" font-family="var(--font-mono)" font-size="9" fill="var(--ink-faint)" text-anchor="end">0</text>
+        <text x="${pLeft - 6}" y="${pTop + 5}" font-family="var(--font-mono)" font-size="9" fill="var(--ink-faint)" text-anchor="end">Max</text>
+
+        <!-- Shaded fill under curve -->
+        <path d="${curvePath} L ${xForT(65)} ${pBottom} L ${xForT(5)} ${pBottom} Z" fill="var(--living-wash)" opacity="0.6"/>
+        <path d="${curvePath}" fill="none" stroke="var(--living)" stroke-width="2.5" stroke-linejoin="round" />
+
+        <!-- Tracking elements -->
+        <line id="track-line" x1="${pLeft}" y1="${pTop}" x2="${pLeft}" y2="${pBottom}" stroke="var(--ember)" stroke-width="1.5" stroke-dasharray="3,3" />
+        <circle id="track-pt" cx="${pLeft}" cy="${pBottom}" r="5" fill="var(--ember)" stroke="var(--paper-raised)" stroke-width="2" />
+      `;
+    }
+
+    function updatePlot(tC, rRel) {
+      const x = xForT(tC);
+      const y = yForR(rRel);
+      const line = document.getElementById('track-line');
+      const pt = document.getElementById('track-pt');
+      if (line && pt) {
+        line.setAttribute('x1', x);
+        line.setAttribute('x2', x);
+        pt.setAttribute('cx', x);
+        pt.setAttribute('cy', y);
+      }
+    }
+
+    function updateMolecule(tC, foldFrac) {
+      // foldFrac: 1 is folded (sharp keyhole pocket), 0 is completely denatured (flattened/warped blob)
+      // Substrate is a precise block that fits snugly only when folded.
+      const denat = 1 - foldFrac; // 0 (intact) -> 1 (denatured)
+
+      // Active site cleft morphs: pocket width widens and flattens out
+      const cleftW = 32 + denat * 38;
+      const cleftD = 36 * (1 - denat * 0.85);
+      const jitter = denat * 10;
+
+      // Enzyme body path
+      // Left shoulder -> cleft -> right shoulder -> bottom round
+      const p1x = 100 - cleftW / 2;
+      const p2x = 100 + cleftW / 2;
+      const cleftBottom = 48 + cleftD;
+
+      const enzymePath = `
+        M 35 130
+        C 25 70, 45 48, ${p1x} 48
+        C ${p1x + 6} ${cleftBottom}, ${p2x - 6} ${cleftBottom}, ${p2x} 48
+        C 155 48, 175 70, 165 130
+        C 140 145, 60 145, 35 130 Z
+      `;
+
+      // Substrate: sits in cleft when folded; pops out / blocked when denatured
+      const subY = denat < 0.25 ? 54 : (54 - denat * 28);
+      const subRot = denat * 35;
+      const subFill = denat < 0.25 ? 'var(--living)' : 'var(--clay)';
+
+      molSvg.innerHTML = `
+        <!-- Enzyme -->
+        <path d="${enzymePath}" fill="${denat > 0.4 ? 'var(--ember-wash)' : 'var(--living-wash)'}" stroke="${denat > 0.4 ? 'var(--ember)' : 'var(--living)'}" stroke-width="2" stroke-linejoin="round" />
+        <text x="100" y="125" text-anchor="middle" font-family="var(--font-sans)" font-size="11" font-weight="600" fill="var(--ink)">Enzyme</text>
+
+        <!-- Substrate -->
+        <g transform="translate(100, ${subY}) rotate(${subRot}) translate(-100, -${subY})">
+          <rect x="85" y="${subY - 18}" width="30" height="20" rx="3" fill="${subFill}" stroke="var(--ink)" stroke-width="1.5"/>
+          <text x="100" y="${subY - 4}" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" fill="var(--paper-raised)" font-weight="bold">SUB</text>
+        </g>
+
+        <!-- Denaturation markers (bonds breaking) -->
+        ${denat > 0.3 ? `
+          <line x1="68" y1="70" x2="78" y2="78" stroke="var(--danger)" stroke-width="2" stroke-linecap="round"/>
+          <line x1="132" y1="70" x2="122" y2="78" stroke="var(--danger)" stroke-width="2" stroke-linecap="round"/>
+        ` : ''}
+      `;
+    }
+
+    function render() {
+      const tC = parseFloat(slider.value);
+      const rate = getRelativeRate(tC);
+      const fold = getFoldFraction(tC);
+
+      tempVal.textContent = `${tC} °C`;
+      rateVal.textContent = `${Math.round(rate * 100)}%`;
+
+      updatePlot(tC, rate);
+      updateMolecule(tC, fold);
+
+      if (tC < 32) {
+        stateVal.textContent = "Intact (rigid / slow)";
+        stateVal.style.color = "var(--ink)";
+        pocketStatus.textContent = "Low collisions";
+        pocketStatus.style.color = "var(--ink-soft)";
+        banner.className = "state-banner";
+        banner.innerHTML = "<strong>Below Optimum:</strong> Enzyme is intact, but molecules have low kinetic energy. Collisions are infrequent, so the rate is low.";
+      } else if (tC <= 42) {
+        stateVal.textContent = "Optimal conformation";
+        stateVal.style.color = "var(--living)";
+        pocketStatus.textContent = "Substrate fits";
+        pocketStatus.style.color = "var(--living)";
+        banner.className = "state-banner";
+        banner.innerHTML = "<strong>At Optimum:</strong> Kinetic collisions are high and active sites retain their shape. Maximum rate of catalysis.";
+      } else if (tC <= 50) {
+        stateVal.textContent = "Denaturing (unfolding)";
+        stateVal.style.color = "var(--ember-deep)";
+        pocketStatus.textContent = "Shape warping";
+        pocketStatus.style.color = "var(--ember-deep)";
+        banner.className = "state-banner denaturing";
+        banner.innerHTML = "<strong>Past Optimum:</strong> Heat disrupts hydrogen bonds holding the tertiary structure. The active site deforms, sharply reducing fit.";
+      } else {
+        stateVal.textContent = "Denatured (inactive)";
+        stateVal.style.color = "var(--danger)";
+        pocketStatus.textContent = "Cannot bind";
+        pocketStatus.style.color = "var(--danger)";
+        banner.className = "state-banner denatured";
+        banner.innerHTML = "<strong>Denatured:</strong> The active site has permanently lost its complementary shape. Substrates can no longer bind; activity plummets to zero.";
+      }
+    }
+
+    initPlot();
+    slider.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>

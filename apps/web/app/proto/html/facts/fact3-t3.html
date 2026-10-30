@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Earth's Tilt and Sunlight Concentration</title>
+  <style>
+    :root {
+      --paper: #f8f6f0;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f0ece1;
+      --rule: #d8d2c4;
+      --rule-soft: #e8e4d8;
+      --ink: #1a1917;
+      --ink-soft: #5c5850;
+      --ink-faint: #8c867a;
+      --living: #1b6b50;
+      --living-bright: #289e77;
+      --living-wash: #e5f2ec;
+      --ember: #b8621b;
+      --ember-deep: #8f460a;
+      --ember-wash: #faede3;
+      --dusk: #5d4e8c;
+      --dusk-wash: #eeebf7;
+      --clay: #787265;
+      --clay-wash: #f0eee9;
+      --danger: #b33939;
+      --font-display: "Georgia", "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", Menlo, Consolas, monospace;
+      --radius-card: 8px;
+      --radius-control: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 16px;
+      line-height: 1.4;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header h1 {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    header p {
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+    }
+
+    .interactive-card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .svg-stage {
+      width: 100%;
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control);
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--paper-sunk);
+      padding: 12px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--rule-soft);
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .label-val {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .val-text {
+      font-family: var(--font-mono);
+      color: var(--ember-deep);
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent;
+      height: 36px;
+      cursor: pointer;
+    }
+
+    input[type=range]:focus {
+      outline: none;
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      background: var(--rule);
+      border-radius: 3px;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: var(--ember);
+      border: 2px solid var(--paper-raised);
+      -webkit-appearance: none;
+      margin-top: -8px;
+    }
+
+    input[type=range]::-moz-range-track {
+      width: 100%;
+      height: 6px;
+      background: var(--rule);
+      border-radius: 3px;
+    }
+
+    input[type=range]::-moz-range-thumb {
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: var(--ember);
+      border: 2px solid var(--paper-raised);
+    }
+
+    .quick-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      min-height: 44px;
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      color: var(--ink);
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 8px;
+    }
+
+    button:hover {
+      background: var(--clay-wash);
+    }
+
+    button.active {
+      border-color: var(--living);
+      background: var(--living-wash);
+      color: var(--living);
+      font-weight: 600;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-panel {
+      padding: 8px 10px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--rule-soft);
+      background: var(--paper-raised);
+    }
+
+    .metric-panel.highlight {
+      background: var(--ember-wash);
+      border-color: var(--ember);
+    }
+
+    .metric-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      color: var(--ink-soft);
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    .metric-value {
+      font-size: 1.15rem;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .metric-sub {
+      font-size: 0.75rem;
+      color: var(--ink-faint);
+    }
+
+    .explanation {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      border-left: 3px solid var(--living);
+      padding-left: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header>
+      <h1>Sunlight Spread and Earth's Tilt</h1>
+      <p>Drag the orbit slider or jump between solstices to see how tilt alters beam spread on the Northern Hemisphere.</p>
+    </header>
+
+    <div class="interactive-card">
+      <svg class="svg-stage" viewBox="0 0 520 280" role="img" aria-label="Diagram showing sunlight striking Earth at different points of its orbit">
+        <defs>
+          <pattern id="lightPattern" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+            <line x1="0" y1="0" x2="0" y2="6" stroke="var(--ember)" stroke-width="1.5" stroke-opacity="0.3"/>
+          </pattern>
+        </defs>
+
+        <!-- Sunlight rays from left -->
+        <g id="sunlight-rays">
+          <!-- Top beam boundary -->
+          <line x1="10" y1="110" x2="280" y2="110" stroke="var(--ember)" stroke-dasharray="3,3" stroke-width="1" />
+          <!-- Bottom beam boundary -->
+          <line x1="10" y1="170" x2="280" y2="170" stroke="var(--ember)" stroke-dasharray="3,3" stroke-width="1" />
+          
+          <!-- Beam interior wash -->
+          <polygon id="incoming-beam" points="10,110 320,110 320,170 10,170" fill="url(#lightPattern)" />
+          
+          <!-- Ray arrows -->
+          <line x1="30" y1="140" x2="160" y2="140" stroke="var(--ember)" stroke-width="1.5" />
+          <polygon points="165,140 157,136 157,144" fill="var(--ember)" />
+
+          <text x="20" y="100" font-size="11" font-family="var(--font-mono)" fill="var(--ember-deep)" font-weight="600">INCOMING BEAM (WIDTH = 1.0)</text>
+        </g>
+
+        <!-- Earth Group -->
+        <g id="earth" transform="translate(360, 140)">
+          <!-- Earth Globe: radius 100 -->
+          <circle cx="0" cy="0" r="100" fill="var(--paper-raised)" stroke="var(--clay)" stroke-width="2" />
+          
+          <!-- Equator & Axis rotate with earth's fixed tilt in space -->
+          <!-- Tilt is fixed at 23.4 deg relative to vertical. Rotation of view depends on orbit pos -->
+          <g id="tilted-earth">
+            <!-- Rotational Axis -->
+            <line x1="0" y1="-125" x2="0" y2="125" stroke="var(--ink-faint)" stroke-width="1.5" stroke-dasharray="4,4" />
+            <text x="0" y="-132" font-size="11" text-anchor="middle" font-family="var(--font-mono)" fill="var(--ink-soft)">N</text>
+            <text x="0" y="142" font-size="11" text-anchor="middle" font-family="var(--font-mono)" fill="var(--ink-soft)">S</text>
+
+            <!-- Equator -->
+            <line x1="-100" y1="0" x2="100" y2="0" stroke="var(--ink-faint)" stroke-width="1.5" />
+            <text x="104" y="3" font-size="9" font-family="var(--font-mono)" fill="var(--ink-faint)">EQUATOR</text>
+
+            <!-- Latitude 45 N marker -->
+            <!-- r*cos(45) = 70.7, y = -70.7 -->
+            <circle cx="0" cy="-70.7" r="3" fill="var(--ink)" />
+            <text x="12" y="-68" font-size="10" font-family="var(--font-mono)" fill="var(--ink-soft)">45° N</text>
+          </g>
+
+          <!-- Intercepted surface patch -->
+          <path id="surface-patch" d="" fill="none" stroke="var(--living)" stroke-width="5" />
+        </g>
+
+        <!-- Dimension bracket for patch -->
+        <path id="bracket" d="" fill="none" stroke="var(--living-bright)" stroke-width="1.5" />
+        <text id="bracket-label" x="0" y="0" font-size="11" font-family="var(--font-mono)" font-weight="600" fill="var(--living)" text-anchor="start"></text>
+      </svg>
+
+      <div class="controls">
+        <div class="control-row">
+          <div class="label-val">
+            <label for="orbitSlider">Orbit Position (Season for 45° N)</label>
+            <span id="seasonReadout" class="val-text">June Solstice</span>
+          </div>
+          <input type="range" id="orbitSlider" min="0" max="360" step="1" value="0" aria-label="Earth orbit position">
+        </div>
+
+        <div class="quick-buttons">
+          <button id="btnSummer" class="active" type="button">
+            <strong>June (Summer)</strong>
+            <span style="font-size:0.75rem; color:var(--ink-soft);">Tilted toward Sun</span>
+          </button>
+          <button id="btnWinter" type="button">
+            <strong>December (Winter)</strong>
+            <span style="font-size:0.75rem; color:var(--ink-soft);">Tilted away from Sun</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="metrics" aria-live="polite">
+        <div class="metric-panel highlight">
+          <div class="metric-title">Ground Area Heated</div>
+          <div id="areaValue" class="metric-value">1.15×</div>
+          <div class="metric-sub">relative to direct overhead</div>
+        </div>
+        <div class="metric-panel">
+          <div class="metric-title">Heating Concentration</div>
+          <div id="intensityValue" class="metric-value">87%</div>
+          <div class="metric-sub">intensity per square metre</div>
+        </div>
+      </div>
+
+      <div class="explanation">
+        Notice the beam width is fixed at <strong>1.0</strong>. In summer, the tilted surface meets the beam almost head-on, so the energy covers just <strong>1.15×</strong> the area. In winter, glancing angles stretch the exact same beam over <strong>2.6×</strong> as much ground.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const R = 100;
+    const CX = 360;
+    const CY = 140;
+    const TILT_MAX = 23.44; // degrees
+    const LATITUDE = 45; // target Northern latitude
+
+    const slider = document.getElementById('orbitSlider');
+    const seasonReadout = document.getElementById('seasonReadout');
+    const btnSummer = document.getElementById('btnSummer');
+    const btnWinter = document.getElementById('btnWinter');
+    const tiltedGroup = document.getElementById('tilted-earth');
+    const patchPath = document.getElementById('surface-patch');
+    const bracket = document.getElementById('bracket');
+    const bracketLabel = document.getElementById('bracket-label');
+    const areaValue = document.getElementById('areaValue');
+    const intensityValue = document.getElementById('intensityValue');
+    const incomingBeam = document.getElementById('incoming-beam');
+
+    function degToRad(deg) {
+      return deg * Math.PI / 180;
+    }
+
+    function update() {
+      const orbitDeg = parseFloat(slider.value);
+      
+      // Apparent axial tilt relative to the Sun-Earth line:
+      // At orbit 0 (June), North is tilted +23.44° towards the sun (to the left).
+      // At orbit 180 (Dec), North is tilted -23.44° away from the sun.
+      const currentTilt = TILT_MAX * Math.cos(degToRad(orbitDeg));
+      
+      // Rotate Earth's axis & latitude lines visually
+      // When tilted toward sun (left), axis rotates counter-clockwise
+      tiltedGroup.setAttribute('transform', `rotate(${-currentTilt})`);
+
+      // Determine label text
+      let seasonName = "Equinox";
+      if (orbitDeg < 30 || orbitDeg > 330) seasonName = "June Solstice (Summer)";
+      else if (orbitDeg >= 30 && orbitDeg < 75) seasonName = "Late Summer";
+      else if (orbitDeg >= 75 && orbitDeg < 105) seasonName = "September Equinox (Autumn)";
+      else if (orbitDeg >= 105 && orbitDeg < 165) seasonName = "Autumn";
+      else if (orbitDeg >= 165 && orbitDeg < 195) seasonName = "December Solstice (Winter)";
+      else if (orbitDeg >= 195 && orbitDeg < 255) seasonName = "Late Winter";
+      else if (orbitDeg >= 255 && orbitDeg < 285) seasonName = "March Equinox (Spring)";
+      else seasonName = "Late Spring";
+
+      seasonReadout.textContent = seasonName;
+
+      // Update button toggle states
+      if (Math.abs(orbitDeg - 0) < 15) {
+        btnSummer.classList.add('active');
+        btnWinter.classList.remove('active');
+      } else if (Math.abs(orbitDeg - 180) < 15) {
+        btnWinter.classList.add('active');
+        btnSummer.classList.remove('active');
+      } else {
+        btnSummer.classList.remove('active');
+        btnWinter.classList.remove('active');
+      }
+
+      // Calculate the physical position of 45° N on the visible disc
+      // In the rotated Earth frame, 45° N is at angle (90 - 45) = 45° from equator
+      // World angle on globe: theta_world = 90 - (45 + currentTilt) measured from horizontal left
+      // Solar elevation angle at noon for 45° N: alpha = 90 - (45 - currentTilt)
+      const solarElevation = 90 - (LATITUDE - currentTilt);
+      const clampedElevation = Math.max(5, Math.min(85, solarElevation));
+      const elevationRad = degToRad(clampedElevation);
+
+      // Beam has a fixed vertical height H = 30px
+      const H = 30;
+      // Center of beam tracks the 45° N latitude point on the globe facing the sun
+      // Globe surface facing sun (x < 0 relative to CX)
+      const latAngleFromSun = (LATITUDE - currentTilt); 
+      const latRad = degToRad(latAngleFromSun);
+      const targetY = -R * Math.sin(latRad);
+      
+      const y1 = targetY - H / 2;
+      const y2 = targetY + H / 2;
+
+      // Find x on sphere for y1 and y2: x^2 + y^2 = R^2 => x = -sqrt(R^2 - y^2)
+      const clampedY1 = Math.max(-98, Math.min(98, y1));
+      const clampedY2 = Math.max(-98, Math.min(98, y2));
+      const x1 = -Math.sqrt(Math.max(0, R * R - clampedY1 * clampedY1));
+      const x2 = -Math.sqrt(Math.max(0, R * R - clampedY2 * clampedY2));
+
+      // Update incoming beam polygon
+      incomingBeam.setAttribute('points', `10,${CY + clampedY1} ${CX + x1},${CY + clampedY1} ${CX + x2},${CY + clampedY2} 10,${CY + clampedY2}`);
+
+      // Path on sphere surface: arc from (x1, clampedY1) to (x2, clampedY2)
+      // Since it's on a circle, SVG arc
+      const dPatch = `M ${x1} ${clampedY1} A ${R} ${R} 0 0 1 ${x2} ${clampedY2}`;
+      patchPath.setAttribute('d', dPatch);
+
+      // Arc length on globe surface:
+      const phi1 = Math.asin(clampedY1 / R);
+      const phi2 = Math.asin(clampedY2 / R);
+      const arcLength = R * Math.abs(phi2 - phi1);
+      
+      // Normalized ground footprint: relative to beam normal width
+      const groundRatio = 1 / Math.sin(elevationRad);
+      const concentration = Math.sin(elevationRad);
+
+      areaValue.textContent = groundRatio.toFixed(2) + '×';
+      intensityValue.textContent = Math.round(concentration * 100) + '%';
+
+      // Draw dimension bracket
+      const bX1 = CX + x1 - 12;
+      const bY1 = CY + clampedY1;
+      const bX2 = CX + x2 - 12;
+      const bY2 = CY + clampedY2;
+      const midX = (bX1 + bX2) / 2;
+      const midY = (bY1 + bY2) / 2;
+
+      bracket.setAttribute('d', `M ${bX1 + 5} ${bY1} L ${bX1} ${bY1} L ${bX2} ${bY2} L ${bX2 + 5} ${bY2}`);
+      bracketLabel.setAttribute('x', midX - 85);
+      bracketLabel.setAttribute('y', midY + 4);
+      bracketLabel.textContent = `Area: ${groundRatio.toFixed(2)}×`;
+    }
+
+    slider.addEventListener('input', update);
+
+    btnSummer.addEventListener('click', () => {
+      slider.value = 0;
+      update();
+    });
+
+    btnWinter.addEventListener('click', () => {
+      slider.value = 180;
+      update();
+    });
+
+    // Initial render
+    update();
+  </script>
+</body>
+</html>

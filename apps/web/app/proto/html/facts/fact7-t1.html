@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Price Ceilings and Market Shortages</title>
+  <style>
+    :root {
+      --paper: #fbf9f4;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2eee5;
+      --rule: #dcd6c8;
+      --rule-soft: #ece7dc;
+      --ink: #2b2823;
+      --ink-soft: #686256;
+      --ink-faint: #9c9586;
+      --living: #1b6348;
+      --living-bright: #268b65;
+      --living-wash: #e5f2eb;
+      --ember: #b85d19;
+      --ember-deep: #7a3a09;
+      --ember-wash: #faede2;
+      --dusk: #584b78;
+      --dusk-wash: #eeeaf5;
+      --clay: #787368;
+      --danger: #b22d2d;
+      --radius-card: 8px;
+      --radius-control: 6px;
+      --font-display: "Georgia", "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 16px;
+      line-height: 1.45;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: normal;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    p.subtitle {
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+      margin-bottom: 14px;
+    }
+
+    .interactive-card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .plot-container {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+
+    .curve-demand {
+      stroke: var(--dusk);
+      stroke-width: 2.5;
+    }
+
+    .curve-supply {
+      stroke: var(--living);
+      stroke-width: 2.5;
+    }
+
+    .ceiling-line {
+      stroke: var(--ember);
+      stroke-width: 2.5;
+      stroke-dasharray: 4 4;
+    }
+
+    .handle-grabber {
+      fill: var(--ember);
+      cursor: ns-resize;
+    }
+
+    .handle-hitarea {
+      stroke: transparent;
+      stroke-width: 24;
+      cursor: ns-resize;
+      touch-action: none;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--ink);
+      min-width: 90px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      height: 36px;
+      accent-color: var(--ember);
+      cursor: pointer;
+    }
+
+    .readout {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      min-width: 70px;
+      text-align: right;
+      color: var(--ink);
+    }
+
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--rule-soft);
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-faint);
+      font-family: var(--font-sans);
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .metric-val.shortage {
+      color: var(--ember-deep);
+    }
+
+    .status-banner {
+      background: var(--paper-sunk);
+      padding: 8px 12px;
+      border-radius: var(--radius-control);
+      font-size: 0.85rem;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      border-left: 3px solid var(--clay);
+    }
+
+    .status-banner.shortage-state {
+      background: var(--ember-wash);
+      border-left-color: var(--ember);
+      color: var(--ember-deep);
+    }
+
+    .status-banner.equilibrium-state {
+      background: var(--living-wash);
+      border-left-color: var(--living);
+      color: var(--living);
+    }
+
+    .status-banner.nonbinding-state {
+      background: var(--paper-sunk);
+      border-left-color: var(--clay);
+      color: var(--ink-soft);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      padding: 0 2px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 3px;
+      border-radius: 1px;
+    }
+
+    .footnote {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+    }
+  </style>
+</head>
+<body>
+  <h1>The Price Ceiling Mechanism</h1>
+  <p class="subtitle">Drag the price ceiling to test what happens when prices are legally capped.</p>
+
+  <div class="interactive-card">
+    <div class="plot-container">
+      <svg id="plot" viewBox="0 0 360 260" role="img" aria-label="Supply and demand graph illustrating the effect of a price ceiling">
+        <defs>
+          <pattern id="shortageHatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+            <line x1="0" y1="0" x2="0" y2="8" style="stroke: var(--ember); stroke-width: 1.5; opacity: 0.4;" />
+          </pattern>
+        </defs>
+
+        <!-- Gridlines -->
+        <g style="stroke: var(--rule-soft); stroke-width: 1;">
+          <line x1="45" y1="35" x2="340" y2="35" />
+          <line x1="45" y1="80" x2="340" y2="80" />
+          <line x1="45" y1="125" x2="340" y2="125" />
+          <line x1="45" y1="170" x2="340" y2="170" />
+          <line x1="45" y1="215" x2="340" y2="215" />
+          <line x1="110" y1="20" x2="110" y2="215" />
+          <line x1="192.5" y1="20" x2="192.5" y2="215" />
+          <line x1="275" y1="20" x2="275" y2="215" />
+        </g>
+
+        <!-- Axes -->
+        <line x1="45" y1="215" x2="340" y2="215" style="stroke: var(--rule); stroke-width: 1.5;" />
+        <line x1="45" y1="20" x2="45" y2="215" style="stroke: var(--rule); stroke-width: 1.5;" />
+
+        <!-- Axis Labels -->
+        <text x="340" y="235" text-anchor="end" style="font-size: 11px; fill: var(--ink-faint); font-family: var(--font-sans);">Quantity (Q)</text>
+        <text x="18" y="24" text-anchor="start" style="font-size: 11px; fill: var(--ink-faint); font-family: var(--font-sans);">Price ($)</text>
+
+        <!-- Shortage area band -->
+        <rect id="shortageRect" x="0" y="0" width="0" height="0" fill="url(#shortageHatch)" />
+
+        <!-- Curves -->
+        <!-- Demand: P = 80 - 0.5Q => Q=20, P=70 (x=78, y=57.5); Q=140, P=10 (x=276, y=192.5) -->
+        <line x1="78" y1="57.5" x2="285" y2="198" class="curve-demand" />
+        <!-- Supply: P = 10 + 0.5Q => Q=20, P=20 (x=78, y=170); Q=140, P=80 (x=276, y=35) -->
+        <line x1="78" y1="170" x2="285" y2="33.5" class="curve-supply" />
+
+        <!-- Curve annotations -->
+        <text x="290" y="202" style="font-size: 11px; font-weight: 600; fill: var(--dusk); font-family: var(--font-sans);">D</text>
+        <text x="290" y="36" style="font-size: 11px; font-weight: 600; fill: var(--living); font-family: var(--font-sans);">S</text>
+
+        <!-- Equilibrium dashed reference lines -->
+        <g id="eqReference" style="stroke: var(--ink-faint); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.6;">
+          <line x1="45" y1="113.75" x2="193.5" y2="113.75" />
+          <line x1="193.5" y1="113.75" x2="193.5" y2="215" />
+          <circle cx="193.5" cy="113.75" r="3.5" style="fill: var(--ink-soft);" />
+          <text x="198" y="110" style="font-size: 10px; fill: var(--ink-soft); font-family: var(--font-sans);">Eq ($45, 70u)</text>
+        </g>
+
+        <!-- Quantity projection drops -->
+        <line id="dropQs" x1="0" y1="0" x2="0" y2="215" style="stroke: var(--living); stroke-width: 1; stroke-dasharray: 2 3;" />
+        <line id="dropQd" x1="0" y1="0" x2="0" y2="215" style="stroke: var(--dusk); stroke-width: 1; stroke-dasharray: 2 3;" />
+
+        <!-- Gap bracket / bar -->
+        <line id="gapLine" x1="0" y1="0" x2="0" y2="0" style="stroke: var(--ember); stroke-width: 4; stroke-linecap: round;" />
+
+        <!-- Price Ceiling draggable line -->
+        <g id="ceilingGroup">
+          <line id="ceilingLine" x1="45" y1="0" x2="340" y2="0" class="ceiling-line" />
+          <line id="ceilingHit" x1="45" y1="0" x2="340" y2="0" class="handle-hitarea" />
+          <!-- Points of intersection on ceiling -->
+          <circle id="pointQs" cx="0" cy="0" r="4.5" style="fill: var(--living); stroke: var(--paper-raised); stroke-width: 1.5;" />
+          <circle id="pointQd" cx="0" cy="0" r="4.5" style="fill: var(--dusk); stroke: var(--paper-raised); stroke-width: 1.5;" />
+          <!-- Drag handle icon on the right edge -->
+          <g id="handle">
+            <rect id="handleRect" x="312" y="0" width="28" height="18" rx="4" class="handle-grabber" />
+            <text id="handleLabel" x="326" y="0" text-anchor="middle" dominant-baseline="central" style="fill: #fff; font-size: 9px; font-weight: 700; font-family: var(--font-mono); pointer-events: none;">CAP</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-swatch" style="background: var(--dusk);"></div>
+        <span>Demand (Buyers)</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background: var(--living);"></div>
+        <span>Supply (Sellers)</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background: var(--ember); height: 2px; border-top: 1px dashed var(--ember);"></div>
+        <span>Legal Ceiling</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="slider-row">
+        <label for="priceSlider">Price Ceiling</label>
+        <input type="range" id="priceSlider" min="15" max="75" step="1" value="28" aria-label="Legal price ceiling">
+        <span class="readout" id="priceReadout">$28.00</span>
+      </div>
+    </div>
+
+    <div class="metrics-bar" aria-live="polite">
+      <div class="metric">
+        <span class="metric-label">Supplied (Qs)</span>
+        <span class="metric-val" id="qsReadout">36 u</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Demanded (Qd)</span>
+        <span class="metric-val" id="qdReadout">104 u</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label" id="gapLabel">Shortage</span>
+        <span class="metric-val shortage" id="gapReadout">68 u</span>
+      </div>
+    </div>
+
+    <div class="status-banner shortage-state" id="statusBanner" aria-live="polite">
+      Binding ceiling: Lower price encourages buyers but discourages sellers, producing an unresolved shortage.
+    </div>
+  </div>
+
+  <p class="footnote">
+    Notice: If you raise the ceiling above the $45 equilibrium, the market settles at $45 on its own—the ceiling has no effect. But any ceiling <em>below</em> $45 restricts supply while swelling demand.
+  </p>
+
+  <script>
+    (function () {
+      // Model Parameters
+      // Demand: P = 80 - 0.5 * Q  => Qd = (80 - P) / 0.5 = 160 - 2P
+      // Supply: P = 10 + 0.5 * Q  => Qs = (P - 10) / 0.5 = 2P - 20
+      // Equilibrium: 80 - 0.5Q = 10 + 0.5Q => Q = 70, P = 45
+      const P_EQ = 45;
+
+      // Coordinate mapping
+      // P in [0, 85]: P=0 -> y=215, P=80 -> y=35
+      // y = 215 - (P / 80) * 180
+      // Q in [0, 160]: Q=0 -> x=45, Q=140 -> x=45 + (140/140)*231 = 276
+      // Let Q_scale: x = 45 + (Q / 160) * 270
+      const originX = 45;
+      const originY = 215;
+      const plotWidth = 270;
+      const plotHeight = 180;
+      const maxP = 80;
+      const maxQ = 160;
+
+      function pToY(p) {
+        return originY - (p / maxP) * plotHeight;
+      }
+      function yToP(y) {
+        const p = (originY - y) / plotHeight * maxP;
+        return Math.max(15, Math.min(75, Math.round(p)));
+      }
+      function qToX(q) {
+        return originX + (q / maxQ) * plotWidth;
+      }
+
+      // Elements
+      const slider = document.getElementById('priceSlider');
+      const priceReadout = document.getElementById('priceReadout');
+      const qsReadout = document.getElementById('qsReadout');
+      const qdReadout = document.getElementById('qdReadout');
+      const gapLabel = document.getElementById('gapLabel');
+      const gapReadout = document.getElementById('gapReadout');
+      const statusBanner = document.getElementById('statusBanner');
+
+      const ceilingLine = document.getElementById('ceilingLine');
+      const ceilingHit = document.getElementById('ceilingHit');
+      const handleRect = document.getElementById('handleRect');
+      const handleLabel = document.getElementById('handleLabel');
+      const pointQs = document.getElementById('pointQs');
+      const pointQd = document.getElementById('pointQd');
+      const dropQs = document.getElementById('dropQs');
+      const dropQd = document.getElementById('dropQd');
+      const gapLine = document.getElementById('gapLine');
+      const shortageRect = document.getElementById('shortageRect');
+      const plotSvg = document.getElementById('plot');
+
+      function update(price) {
+        const p = Number(price);
+        slider.value = p;
+        priceReadout.textContent = '$' + p.toFixed(2);
+
+        const y = pToY(p);
+
+        // Ceiling visual lines
+        ceilingLine.setAttribute('y1', y);
+        ceilingLine.setAttribute('y2', y);
+        ceilingHit.setAttribute('y1', y);
+        ceilingHit.setAttribute('y2', y);
+
+        handleRect.setAttribute('y', y - 9);
+        handleLabel.setAttribute('y', y);
+
+        const qDemand = Math.max(0, 160 - 2 * p);
+        const qSupply = Math.max(0, 2 * p - 20);
+
+        const xSupply = qToX(qSupply);
+        const xDemand = qToX(qDemand);
+
+        if (p < P_EQ) {
+          // Binding price ceiling: creates a shortage
+          const shortage = qDemand - qSupply;
+          qsReadout.textContent = Math.round(qSupply) + ' u';
+          qdReadout.textContent = Math.round(qDemand) + ' u';
+          gapLabel.textContent = 'Shortage';
+          gapReadout.textContent = Math.round(shortage) + ' u';
+          gapReadout.className = 'metric-val shortage';
+
+          pointQs.style.display = 'block';
+          pointQd.style.display = 'block';
+          dropQs.style.display = 'block';
+          dropQd.style.display = 'block';
+          gapLine.style.display = 'block';
+          shortageRect.style.display = 'block';
+
+          pointQs.setAttribute('cx', xSupply);
+          pointQs.setAttribute('cy', y);
+          pointQd.setAttribute('cx', xDemand);
+          pointQd.setAttribute('cy', y);
+
+          dropQs.setAttribute('x1', xSupply);
+          dropQs.setAttribute('y1', y);
+          dropQs.setAttribute('x2', xSupply);
+          dropQs.setAttribute('y2', originY);
+
+          dropQd.setAttribute('x1', xDemand);
+          dropQd.setAttribute('y1', y);
+          dropQd.setAttribute('x2', xDemand);
+          dropQd.setAttribute('y2', originY);
+
+          gapLine.setAttribute('x1', xSupply);
+          gapLine.setAttribute('x2', xDemand);
+          gapLine.setAttribute('y1', y);
+          gapLine.setAttribute('y2', y);
+
+          shortageRect.setAttribute('x', xSupply);
+          shortageRect.setAttribute('y', y);
+          shortageRect.setAttribute('width', Math.max(0, xDemand - xSupply));
+          shortageRect.setAttribute('height', originY - y);
+
+          statusBanner.className = 'status-banner shortage-state';
+          statusBanner.textContent = `Ceiling is binding (below equilibrium). Buyers want ${Math.round(qDemand)} units, but suppliers only make ${Math.round(qSupply)} units, leaving a shortage of ${Math.round(shortage)} units.`;
+        } else if (p === P_EQ) {
+          // Exactly at equilibrium
+          qsReadout.textContent = '70 u';
+          qdReadout.textContent = '70 u';
+          gapLabel.textContent = 'Balance';
+          gapReadout.textContent = '0 u';
+          gapReadout.className = 'metric-val';
+
+          pointQs.style.display = 'block';
+          pointQd.style.display = 'none';
+          dropQs.style.display = 'block';
+          dropQd.style.display = 'none';
+          gapLine.style.display = 'none';
+          shortageRect.style.display = 'none';
+
+          pointQs.setAttribute('cx', xSupply);
+          pointQs.setAttribute('cy', y);
+          dropQs.setAttribute('x1', xSupply);
+          dropQs.setAttribute('y1', y);
+          dropQs.setAttribute('x2', xSupply);
+          dropQs.setAttribute('y2', originY);
+
+          statusBanner.className = 'status-banner equilibrium-state';
+          statusBanner.textContent = 'Ceiling equals market equilibrium ($45). Quantity demanded matches quantity supplied.';
+        } else {
+          // Non-binding ceiling: market operates freely at equilibrium
+          qsReadout.textContent = '70 u*';
+          qdReadout.textContent = '70 u*';
+          gapLabel.textContent = 'Effect';
+          gapReadout.textContent = 'None';
+          gapReadout.className = 'metric-val';
+
+          pointQs.style.display = 'none';
+          pointQd.style.display = 'none';
+          dropQs.style.display = 'none';
+          dropQd.style.display = 'none';
+          gapLine.style.display = 'none';
+          shortageRect.style.display = 'none';
+
+          statusBanner.className = 'status-banner nonbinding-state';
+          statusBanner.textContent = `Ceiling of $${p} is non-binding (above $45). Market clears at the equilibrium price of $45 with no shortage.`;
+        }
+      }
+
+      slider.addEventListener('input', (e) => {
+        update(e.target.value);
+      });
+
+      // Pointer drag interaction directly on the graph
+      let isDragging = false;
+
+      function handlePointerMove(e) {
+        if (!isDragging) return;
+        const pt = plotSvg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const ctm = plotSvg.getScreenCTM().inverse();
+        const svgPt = pt.matrixTransform(ctm);
+        const newP = yToP(svgPt.y);
+        update(newP);
+      }
+
+      function stopDrag() {
+        isDragging = false;
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', stopDrag);
+        window.removeEventListener('pointercancel', stopDrag);
+      }
+
+      function startDrag(e) {
+        isDragging = true;
+        handlePointerMove(e);
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', stopDrag);
+        window.addEventListener('pointercancel', stopDrag);
+      }
+
+      const ceilingGroup = document.getElementById('ceilingGroup');
+      ceilingGroup.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        startDrag(e);
+      });
+
+      // Initial draw
+      update(28);
+    })();
+  </script>
+</body>
+</html>

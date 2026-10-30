@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adjective Agreement in Spanish</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+      padding: 1.25rem 1rem;
+      display: flex;
+      justify-content: center;
+      line-height: 1.4;
+    }
+    .container {
+      width: 100%;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    header {
+      text-align: left;
+    }
+    h1 {
+      font-family: var(--font-display, Georgia, serif);
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+      margin-bottom: 0.25rem;
+    }
+    .instructions {
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+    }
+    .panel {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card, 8px);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .control-label {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+    }
+    .toggle-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+    }
+    .toggle-group.tri {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    button.opt-btn {
+      appearance: none;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control, 6px);
+      color: var(--ink-soft);
+      font-family: var(--font-sans, sans-serif);
+      font-size: 0.95rem;
+      font-weight: 500;
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+    }
+    button.opt-btn:hover {
+      border-color: var(--ink-soft);
+      color: var(--ink);
+    }
+    button.opt-btn[aria-pressed="true"] {
+      background: var(--paper-sunk);
+      border-color: var(--ink);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .phrase-display {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control, 6px);
+      padding: 1.5rem 1rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .phrase-text {
+      font-size: 1.75rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .word {
+      display: inline-flex;
+      align-items: baseline;
+    }
+    .word-stem {
+      color: var(--ink);
+    }
+    .ending-tag {
+      color: var(--living);
+      border-bottom: 2px solid var(--living);
+      padding-bottom: 1px;
+      font-weight: 600;
+    }
+    .noun-tag {
+      color: var(--ember-deep);
+      border-bottom: 2px solid var(--ember);
+      padding-bottom: 1px;
+      font-weight: 600;
+    }
+    .art-tag {
+      color: var(--ink-soft);
+    }
+    .tags-row {
+      display: flex;
+      gap: 0.5rem;
+      font-family: var(--font-mono, monospace);
+      font-size: 0.75rem;
+    }
+    .pill {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+    .pill-gender {
+      background: var(--ember-wash);
+      color: var(--ember-deep);
+    }
+    .pill-number {
+      background: var(--living-wash);
+      color: var(--living);
+    }
+    .schema-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      border-top: 1px solid var(--rule-soft);
+      padding-top: 1rem;
+    }
+    .schema-cell {
+      padding: 0.5rem 0.6rem;
+      border-radius: var(--radius-control, 4px);
+      border: 1px dashed var(--rule);
+      display: flex;
+      justify-content: space-between;
+      color: var(--ink-faint);
+    }
+    .schema-cell.active {
+      border: 1px solid var(--living);
+      background: var(--living-wash);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .schema-cell.active .ending-match {
+      color: var(--living);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Spanish Adjective Agreement</h1>
+      <p class="instructions">Change the noun's gender and count. Watch how the adjective ending shifts to match.</p>
+    </header>
+
+    <main class="panel">
+      <!-- Noun Selector -->
+      <div class="control-row">
+        <span class="control-label" id="lbl-noun">1. Choose a Noun</span>
+        <div class="toggle-group tri" role="group" aria-labelledby="lbl-noun">
+          <button type="button" class="opt-btn" id="btn-noun-gato" aria-pressed="true" onclick="setNoun('gato')">
+            Gato <span aria-hidden="true" style="color:var(--ink-faint); font-size:0.8em;">(m)</span>
+          </button>
+          <button type="button" class="opt-btn" id="btn-noun-casa" aria-pressed="false" onclick="setNoun('casa')">
+            Casa <span aria-hidden="true" style="color:var(--ink-faint); font-size:0.8em;">(f)</span>
+          </button>
+          <button type="button" class="opt-btn" id="btn-noun-libro" aria-pressed="false" onclick="setNoun('libro')">
+            Libro <span aria-hidden="true" style="color:var(--ink-faint); font-size:0.8em;">(m)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Number Toggle -->
+      <div class="control-row">
+        <span class="control-label" id="lbl-num">2. Choose Quantity</span>
+        <div class="toggle-group" role="group" aria-labelledby="lbl-num">
+          <button type="button" class="opt-btn" id="btn-num-sg" aria-pressed="true" onclick="setPlural(false)">
+            Singular (one)
+          </button>
+          <button type="button" class="opt-btn" id="btn-num-pl" aria-pressed="false" onclick="setPlural(true)">
+            Plural (many)
+          </button>
+        </div>
+      </div>
+
+      <!-- Adjective Root Selector -->
+      <div class="control-row">
+        <span class="control-label" id="lbl-adj">3. Adjective Descriptor</span>
+        <div class="toggle-group tri" role="group" aria-labelledby="lbl-adj">
+          <button type="button" class="opt-btn" id="btn-adj-rojo" aria-pressed="true" onclick="setAdj('roj')">
+            rojo-
+          </button>
+          <button type="button" class="opt-btn" id="btn-adj-negr" aria-pressed="false" onclick="setAdj('negr')">
+            negr-
+          </button>
+          <button type="button" class="opt-btn" id="btn-adj-blanc" aria-pressed="false" onclick="setAdj('blanc')">
+            blanc-
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Constructed Phrase -->
+      <div class="phrase-display" aria-live="polite">
+        <div class="phrase-text">
+          <span class="word art-tag" id="out-art">el</span>
+          <span class="word noun-tag" id="out-noun">gato</span>
+          <span class="word">
+            <span class="word-stem" id="out-stem">roj</span><span class="ending-tag" id="out-end">o</span>
+          </span>
+        </div>
+        <div class="tags-row">
+          <span class="pill pill-gender" id="tag-gender">Masculine</span>
+          <span class="pill pill-number" id="tag-number">Singular</span>
+        </div>
+      </div>
+
+      <!-- 4-Form Pattern Matrix -->
+      <div class="schema-grid" aria-hidden="true">
+        <div class="schema-cell active" id="cell-ms">
+          <span>Masc. Singular</span>
+          <span class="ending-match">-o</span>
+        </div>
+        <div class="schema-cell" id="cell-fs">
+          <span>Fem. Singular</span>
+          <span class="ending-match">-a</span>
+        </div>
+        <div class="schema-cell" id="cell-mp">
+          <span>Masc. Plural</span>
+          <span class="ending-match">-os</span>
+        </div>
+        <div class="schema-cell" id="cell-fp">
+          <span>Fem. Plural</span>
+          <span class="ending-match">-as</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const NOUNS = {
+      gato: { stem: 'gat', gender: 'm', base: 'gato', pl: 'gatos', artSg: 'el', artPl: 'los' },
+      casa: { stem: 'cas', gender: 'f', base: 'casa', pl: 'casas', artSg: 'la', artPl: 'las' },
+      libro: { stem: 'libr', gender: 'm', base: 'libro', pl: 'libros', artSg: 'el', artPl: 'los' }
+    };
+
+    let state = {
+      nounKey: 'gato',
+      isPlural: false,
+      adjStem: 'roj'
+    };
+
+    function setNoun(key) {
+      state.nounKey = key;
+      render();
+    }
+
+    function setPlural(isPl) {
+      state.isPlural = isPl;
+      render();
+    }
+
+    function setAdj(stem) {
+      state.adjStem = stem;
+      render();
+    }
+
+    function render() {
+      const noun = NOUNS[state.nounKey];
+      const isFem = noun.gender === 'f';
+      const isPl = state.isPlural;
+
+      // Adjective ending logic
+      const suffix = (isFem ? 'a' : 'o') + (isPl ? 's' : '');
+
+      // Article and noun surface forms
+      const art = isPl ? noun.artPl : noun.artSg;
+      const nounForm = isPl ? noun.pl : noun.base;
+
+      // Update Phrase text
+      document.getElementById('out-art').textContent = art;
+      document.getElementById('out-noun').textContent = nounForm;
+      document.getElementById('out-stem').textContent = state.adjStem;
+      document.getElementById('out-end').textContent = suffix;
+
+      // Update Tags
+      document.getElementById('tag-gender').textContent = isFem ? 'Feminine' : 'Masculine';
+      document.getElementById('tag-number').textContent = isPl ? 'Plural' : 'Singular';
+
+      // Update Buttons aria-pressed
+      ['gato', 'casa', 'libro'].forEach(k => {
+        document.getElementById('btn-noun-' + k).setAttribute('aria-pressed', k === state.nounKey);
+      });
+      document.getElementById('btn-num-sg').setAttribute('aria-pressed', !isPl);
+      document.getElementById('btn-num-pl').setAttribute('aria-pressed', isPl);
+      ['roj', 'negr', 'blanc'].forEach(stem => {
+        const id = stem === 'roj' ? 'rojo' : stem;
+        document.getElementById('btn-adj-' + id).setAttribute('aria-pressed', stem === state.adjStem);
+      });
+
+      // Update Matrix highlight
+      const activeCellId = (isFem ? 'f' : 'm') + (isPl ? 'p' : 's');
+      ['ms', 'fs', 'mp', 'fp'].forEach(code => {
+        const cell = document.getElementById('cell-' + code);
+        if (code === activeCellId) {
+          cell.classList.add('active');
+        } else {
+          cell.classList.remove('active');
+        }
+      });
+    }
+
+    // Initialize
+    render();
+  </script>
+</body>
+</html>

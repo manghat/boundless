@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Temperature and Enzyme Activity</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: var(--font-sans, system-ui, sans-serif);
+      color: var(--ink, #1c1c1a);
+      background-color: var(--paper, #fbfbfa);
+      padding: 1rem;
+      max-width: 680px;
+      margin: 0 auto;
+      line-height: 1.4;
+    }
+    h1 {
+      font-family: var(--font-display, Georgia, serif);
+      font-size: 1.35rem;
+      font-weight: 500;
+      margin-bottom: 0.25rem;
+      color: var(--ink, #1c1c1a);
+    }
+    .instruction {
+      color: var(--ink-soft, #5a5955);
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+    }
+    .panel {
+      background: var(--paper-raised, #ffffff);
+      border: 1px solid var(--rule, #e5e5e0);
+      border-radius: var(--radius-card, 8px);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    label {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft, #5a5955);
+      font-family: var(--font-mono, monospace);
+    }
+    .value-tag {
+      font-family: var(--font-mono, monospace);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--ember-deep, #92400e);
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 44px;
+      accent-color: var(--ember, #d97706);
+      cursor: pointer;
+    }
+    .readouts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--rule-soft, #f0f0eb);
+    }
+    .stat-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint, #85837d);
+      font-family: var(--font-mono, monospace);
+    }
+    .stat-val {
+      font-family: var(--font-mono, monospace);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ink, #1c1c1a);
+      margin-top: 2px;
+    }
+    .stat-val.rate {
+      color: var(--living, #0f766e);
+    }
+    .stat-val.state-opt {
+      color: var(--living, #0f766e);
+    }
+    .stat-val.state-den {
+      color: var(--danger, #b91c1c);
+    }
+    .stat-val.state-norm {
+      color: var(--ink-soft, #5a5955);
+    }
+    .viz-container {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .plot-box {
+      background: var(--paper-sunk, #f4f4f0);
+      border-radius: var(--radius-card, 6px);
+      border: 1px solid var(--rule-soft, #f0f0eb);
+      padding: 0.5rem;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+    .axis-line {
+      stroke: var(--rule, #dcdcd6);
+      stroke-width: 1;
+    }
+    .axis-text {
+      font-size: 10px;
+      fill: var(--ink-faint, #85837d);
+      font-family: var(--font-mono, monospace);
+      text-anchor: middle;
+    }
+    .curve-bg {
+      fill: none;
+      stroke: var(--rule, #dcdcd6);
+      stroke-width: 2.5;
+      stroke-dasharray: 3 3;
+    }
+    .curve-active {
+      fill: none;
+      stroke: var(--living, #0f766e);
+      stroke-width: 2.5;
+    }
+    .point-marker {
+      fill: var(--ember, #d97706);
+      stroke: var(--paper-raised, #ffffff);
+      stroke-width: 2;
+    }
+    .guide-line {
+      stroke: var(--ember, #d97706);
+      stroke-dasharray: 2 2;
+      stroke-width: 1.5;
+    }
+    .optimum-marker {
+      stroke: var(--ink-faint, #85837d);
+      stroke-dasharray: 2 2;
+      stroke-width: 1;
+    }
+    .pockets {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-around;
+      background: var(--paper-sunk, #f4f4f0);
+      border-radius: var(--radius-card, 6px);
+      padding: 0.6rem 0.5rem;
+      border: 1px solid var(--rule-soft, #f0f0eb);
+    }
+    .pocket-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.75rem;
+      font-family: var(--font-mono, monospace);
+      color: var(--ink-soft, #5a5955);
+    }
+    .site-svg {
+      width: 64px;
+      height: 52px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Temperature and Enzyme Activity</h1>
+  <p class="instruction">Slide temperature past 40 °C to see why activity peaks and then abruptly collapses.</p>
+
+  <div class="panel">
+    <div class="controls">
+      <div class="control-header">
+        <label for="temp-slider">Temperature (T)</label>
+        <span class="value-tag" id="temp-display">37 °C</span>
+      </div>
+      <input type="range" id="temp-slider" min="0" max="70" step="1" value="37" aria-label="Temperature in degrees Celsius">
+    </div>
+
+    <div class="viz-container">
+      <div class="plot-box">
+        <svg viewBox="0 0 320 160" role="img" aria-label="Rate of enzyme reaction versus temperature graph">
+          <!-- X and Y Axes -->
+          <line class="axis-line" x1="35" y1="135" x2="310" y2="135" />
+          <line class="axis-line" x1="35" y1="135" x2="35" y2="15" />
+
+          <!-- X axis labels -->
+          <text class="axis-text" x="35" y="148">0°</text>
+          <text class="axis-text" x="113" y="148">20°</text>
+          <text class="axis-text" x="191" y="148">40°</text>
+          <text class="axis-text" x="270" y="148">60°C</text>
+
+          <!-- Optimum reference line (T = 40) -->
+          <line class="optimum-marker" x1="191" y1="135" x2="191" y2="25" />
+          <text class="axis-text" x="191" y="20" style="fill: var(--ink-faint, #85837d);">Optimum (40°C)</text>
+
+          <!-- Y axis labels -->
+          <text class="axis-text" x="25" y="138" style="text-anchor: end;">0%</text>
+          <text class="axis-text" x="25" y="29" style="text-anchor: end;">100%</text>
+          <text class="axis-text" x="12" y="78" style="writing-mode: tb; text-anchor: middle;">Activity</text>
+
+          <!-- Static background full curve -->
+          <path id="curve-full" class="curve-bg" />
+          <!-- Active curve tracing up to current T -->
+          <path id="curve-trace" class="curve-active" />
+
+          <!-- Indicator lines and point -->
+          <line id="guide-x" class="guide-line" y1="135" />
+          <circle id="guide-dot" class="point-marker" r="4.5" />
+        </svg>
+      </div>
+
+      <div class="pockets">
+        <div class="pocket-view">
+          <svg class="site-svg" viewBox="0 0 60 50" aria-hidden="true">
+            <path id="site-shape" d="" fill="var(--paper-raised, #ffffff)" stroke="var(--ink, #1c1c1a)" stroke-width="2.5" stroke-linejoin="round" />
+            <path id="substrate-shape" d="" fill="var(--living, #0f766e)" opacity="0.9" />
+          </svg>
+          <span id="site-label">Active Site Shape</span>
+        </div>
+        <div class="readouts" style="border:none; margin:0; padding:0; flex-grow:1; max-width:240px;" aria-live="polite">
+          <div>
+            <div class="stat-label">Reaction Rate</div>
+            <div class="stat-val rate" id="rate-display">95%</div>
+          </div>
+          <div>
+            <div class="stat-label">Enzyme State</div>
+            <div class="stat-val state-norm" id="state-display">Intact</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="instruction" style="font-size:0.85rem; margin-bottom:0;">
+    Collisions multiply smoothly as thermal energy rises. Past the optimum (~40 °C), thermal vibrations tear weak hydrogen bonds, denaturing the active site so substrates can no longer bind.
+  </p>
+
+  <script>
+    // Kinetic formula: Arrhenius activation minus thermal denaturation sigmoid
+    // Peak strictly calibrated near 40°C
+    function calcRate(T) {
+      if (T <= 0) return 0;
+      // Arrhenius-like rise (collisions):
+      const kArrhenius = Math.exp(0.055 * (T - 10));
+      // Thermal denaturation fraction (unfolding of hydrogen bonds):
+      const denat = 1 / (1 + Math.exp(-0.45 * (T - 43.5)));
+      const raw = kArrhenius * (1 - denat);
+      // Normalized to 100 at T = 40
+      const peakVal = Math.exp(0.055 * 30) * (1 - (1 / (1 + Math.exp(-0.45 * (40 - 43.5)))));
+      const rate = Math.max(0, Math.min(100, (raw / peakVal) * 100));
+      return rate;
+    }
+
+    // Graph mapping: T in [0, 70] -> x in [35, 308]; Rate in [0, 100] -> y in [135, 25]
+    function tToX(T) {
+      return 35 + (T / 70) * (308 - 35);
+    }
+    function rToY(rate) {
+      return 135 - (rate / 100) * (135 - 25);
+    }
+
+    const slider = document.getElementById('temp-slider');
+    const tempDisplay = document.getElementById('temp-display');
+    const rateDisplay = document.getElementById('rate-display');
+    const stateDisplay = document.getElementById('state-display');
+    const curveFull = document.getElementById('curve-full');
+    const curveTrace = document.getElementById('curve-trace');
+    const guideDot = document.getElementById('guide-dot');
+    const guideX = document.getElementById('guide-x');
+    const siteShape = document.getElementById('site-shape');
+    const substrateShape = document.getElementById('substrate-shape');
+
+    // Build the full background trajectory path
+    let fullPath = '';
+    for (let t = 0; t <= 70; t += 0.5) {
+      const x = tToX(t);
+      const y = rToY(calcRate(t));
+      fullPath += (t === 0 ? 'M' : ' L') + x.toFixed(1) + ',' + y.toFixed(1);
+    }
+    curveFull.setAttribute('d', fullPath);
+
+    function update() {
+      const T = parseFloat(slider.value);
+      const rate = calcRate(T);
+
+      tempDisplay.textContent = T + ' °C';
+      rateDisplay.textContent = Math.round(rate) + '%';
+
+      // Trace path up to current T
+      let tracePath = '';
+      for (let t = 0; t <= T; t += 0.5) {
+        const x = tToX(t);
+        const y = rToY(calcRate(t));
+        tracePath += (t === 0 ? 'M' : ' L') + x.toFixed(1) + ',' + y.toFixed(1);
+      }
+      curveTrace.setAttribute('d', tracePath);
+
+      const cx = tToX(T);
+      const cy = rToY(rate);
+      guideDot.setAttribute('cx', cx);
+      guideDot.setAttribute('cy', cy);
+      guideX.setAttribute('x1', cx);
+      guideX.setAttribute('x2', cx);
+      guideX.setAttribute('y2', cy);
+
+      // Denaturation metric [0, 1]
+      const denatExtent = Math.max(0, Math.min(1, (T - 38) / 16));
+
+      // Update state readout
+      if (denatExtent > 0.6) {
+        stateDisplay.textContent = 'Denatured';
+        stateDisplay.className = 'stat-val state-den';
+      } else if (T >= 38 && T <= 42) {
+        stateDisplay.textContent = 'Optimum';
+        stateDisplay.className = 'stat-val state-opt';
+      } else {
+        stateDisplay.textContent = 'Intact';
+        stateDisplay.className = 'stat-val state-norm';
+      }
+
+      // Deform active pocket shape smoothly based on denaturation
+      // Intact: deep rectangular pocket [M 6,10 L 22,10 L 22,34 L 38,34 L 38,10 L 54,10 ...]
+      // Denatured: flared, collapsed pocket [22,34] flattens and widens
+      const pocketY = 34 - denatExtent * 22;
+      const leftWarp = 22 - denatExtent * 12;
+      const rightWarp = 38 + denatExtent * 12;
+      const siteD = `M 6,10 L ${leftWarp},10 L ${leftWarp + 4},${pocketY} L ${rightWarp - 4},${pocketY} L ${rightWarp},10 L 54,10 L 54,46 L 6,46 Z`;
+      siteShape.setAttribute('d', siteD);
+
+      // Substrate can fit when intact (denatExtent < 0.35), otherwise bounces away/cannot dock
+      if (denatExtent < 0.35) {
+        substrateShape.setAttribute('opacity', '0.9');
+        substrateShape.setAttribute('d', 'M 24,14 L 36,14 L 36,32 L 24,32 Z');
+      } else {
+        // Floating away detached
+        const driftY = 6 - denatExtent * 12;
+        substrateShape.setAttribute('opacity', String(Math.max(0.15, 1 - denatExtent)));
+        substrateShape.setAttribute('d', `M 20,${driftY} L 32,${driftY} L 32,${driftY + 14} L 20,${driftY + 14} Z`);
+      }
+    }
+
+    slider.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>

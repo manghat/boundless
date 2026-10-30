@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sunlight and Axial Tilt</title>
+  <style>
+    :root {
+      --paper: #fbf9f4;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2eee5;
+      --rule: #ded8cb;
+      --rule-soft: #ede7dc;
+      --ink: #2b2823;
+      --ink-soft: #635f56;
+      --ink-faint: #918b7e;
+      --living: #1e7058;
+      --living-bright: #288f70;
+      --living-wash: #e5f3ed;
+      --ember: #b86214;
+      --ember-deep: #7a3e08;
+      --ember-wash: #faede0;
+      --dusk: #584a75;
+      --clay: #787163;
+      --danger: #b3261e;
+      --font-display: "Newsreader", "Charter", "Georgia", serif;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", "ui-monospace", Consolas, monospace;
+      --radius-card: 8px;
+      --radius-control: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header h1 {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .interactive-card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .diagram-container {
+      background: var(--paper-sunk);
+      border-radius: calc(var(--radius-card) - 2px);
+      border: 1px solid var(--rule-soft);
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .control-label {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--ink);
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .readout {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--ember-deep);
+      background: var(--ember-wash);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .slider-track {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      height: 38px;
+      accent-color: var(--ember);
+      cursor: pointer;
+    }
+
+    .quick-buttons {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    button {
+      flex: 1;
+      min-height: 40px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--ink-soft);
+      cursor: pointer;
+      padding: 6px 4px;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--paper-sunk);
+      color: var(--ink);
+    }
+
+    button.active {
+      background: var(--ember-wash);
+      border-color: var(--ember);
+      color: var(--ember-deep);
+      font-weight: 600;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .metric-panel {
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control);
+      padding: 8px 10px;
+      background: var(--paper);
+    }
+
+    .metric-header {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+      margin-bottom: 2px;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .metric-sub {
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+      margin-top: 2px;
+    }
+
+    .footer-note {
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+      padding: 0 4px;
+    }
+
+    /* SVG styling */
+    .sunbeam {
+      fill: #ffedd5;
+      stroke: #ea580c;
+      stroke-dasharray: 4 3;
+      stroke-width: 1.25;
+      opacity: 0.65;
+    }
+    .ground-beam {
+      stroke: var(--ember);
+      stroke-width: 5;
+      stroke-linecap: round;
+    }
+    .earth-body {
+      fill: #ffffff;
+      stroke: var(--rule);
+      stroke-width: 1.5;
+    }
+    .earth-land {
+      fill: #f1ede4;
+    }
+    .axis-line {
+      stroke: var(--clay);
+      stroke-width: 1.5;
+      stroke-dasharray: 4 3;
+    }
+    .equator-line {
+      stroke: var(--rule);
+      stroke-width: 1.25;
+    }
+    .target-lat {
+      stroke: var(--dusk);
+      stroke-width: 1.2;
+      stroke-dasharray: 2 2;
+    }
+    .label-text {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--ink-faint);
+    }
+    .label-bold {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      fill: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Sunlight &amp; Axial Tilt</h1>
+    </header>
+
+    <div class="interactive-card">
+      <div class="diagram-container">
+        <svg id="scene" viewBox="0 0 540 290" role="img" aria-label="Cross-section diagram showing sunlight rays arriving horizontally from the left and striking Earth's tilted surface.">
+          <defs>
+            <clipPath id="earth-clip">
+              <circle cx="390" cy="145" r="95" />
+            </clipPath>
+          </defs>
+
+          <!-- Sun Rays from left -->
+          <g id="rays-group">
+            <polygon id="beam-polygon" class="sunbeam" points="0,95 390,95 390,145 0,145" />
+            <line x1="15" y1="100" x2="240" y2="100" stroke="#f97316" stroke-width="1.2" stroke-dasharray="3 3" />
+            <line x1="15" y1="120" x2="240" y2="120" stroke="#f97316" stroke-width="1.2" stroke-dasharray="3 3" />
+            <line x1="15" y1="140" x2="240" y2="140" stroke="#f97316" stroke-width="1.2" stroke-dasharray="3 3" />
+            <!-- Incoming beam width indicator -->
+            <line x1="45" y1="95" x2="45" y2="145" stroke="var(--ink-soft)" stroke-width="1.5" />
+            <path d="M 40,95 L 50,95 M 40,145 L 50,145" stroke="var(--ink-soft)" stroke-width="1.5" />
+            <text x="56" y="124" class="label-text" style="font-weight:600; fill: var(--ink);">Same Beam: 1000 W</text>
+          </g>
+
+          <!-- Earth Body -->
+          <circle cx="390" cy="145" r="95" class="earth-body" />
+
+          <!-- Tilted Earth Features (clipped inside circle) -->
+          <g clip-path="url(#earth-clip)">
+            <!-- Night side shading -->
+            <path d="M 390,50 A 95 95 0 0 1 390,240 Z" fill="rgba(0,0,0,0.04)" />
+            <!-- Inner tilted group -->
+            <g id="tilted-elements">
+              <line x1="390" y1="40" x2="390" y2="250" class="axis-line" />
+              <line x1="285" y1="145" x2="495" y2="145" class="equator-line" />
+              <!-- Target parallel (45° N latitude circle) -->
+              <line id="lat-line" x1="300" y1="78" x2="480" y2="78" class="target-lat" />
+            </g>
+          </g>
+
+          <!-- Outside Earth: Axis labels -->
+          <g id="axis-labels">
+            <text id="n-pole-label" x="390" y="38" text-anchor="middle" class="label-text">N</text>
+            <text id="s-pole-label" x="390" y="258" text-anchor="middle" class="label-text">S</text>
+          </g>
+
+          <!-- Footprint on Earth's surface -->
+          <path id="surface-patch" class="ground-beam" d="" />
+
+          <!-- Callout pointer to footprint -->
+          <g id="callout-group">
+            <line id="callout-line" x1="0" y1="0" x2="0" y2="0" stroke="var(--ink-soft)" stroke-width="1" />
+            <text id="footprint-label" x="0" y="0" class="label-bold">Footprint: 1.0×</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="controls">
+        <div class="control-row">
+          <label for="orbit-slider" class="control-label">
+            Earth's Position in Orbit
+          </label>
+          <div id="season-readout" class="readout" aria-live="polite">June Solstice (Northern Summer)</div>
+        </div>
+
+        <div class="slider-track">
+          <input type="range" id="orbit-slider" min="0" max="360" value="0" step="1" aria-label="Orbit angle in degrees">
+        </div>
+
+        <div class="quick-buttons">
+          <button type="button" class="active" data-val="0">June (N. Summer)</button>
+          <button type="button" data-val="90">Sept (Equinox)</button>
+          <button type="button" data-val="180">Dec (N. Winter)</button>
+          <button type="button" data-val="270">Mar (Equinox)</button>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-panel">
+          <div class="metric-header">Midday Sun Elevation (45° N)</div>
+          <div class="metric-val" id="angle-val">68.5°</div>
+          <div class="metric-sub" id="angle-desc">High in sky (Direct)</div>
+        </div>
+        <div class="metric-panel">
+          <div class="metric-header">Ground Heating Intensity</div>
+          <div class="metric-val" id="intensity-val" style="color: var(--living);">93%</div>
+          <div class="metric-sub" id="footprint-desc">Concentrated in small area</div>
+        </div>
+      </div>
+    </div>
+
+    <p class="footer-note">
+      Drag Earth along its orbit. The incoming beam has constant power, but when the hemisphere tilts toward the Sun, light strikes steeply and concentrates over a smaller ground area.
+    </p>
+  </div>
+
+  <script>
+    const slider = document.getElementById('orbit-slider');
+    const buttons = document.querySelectorAll('.quick-buttons button');
+    const seasonReadout = document.getElementById('season-readout');
+    const angleVal = document.getElementById('angle-val');
+    const angleDesc = document.getElementById('angle-desc');
+    const intensityVal = document.getElementById('intensity-val');
+    const footprintDesc = document.getElementById('footprint-desc');
+
+    const beamPolygon = document.getElementById('beam-polygon');
+    const surfacePatch = document.getElementById('surface-patch');
+    const tiltedGroup = document.getElementById('tilted-elements');
+    const nPoleLabel = document.getElementById('n-pole-label');
+    const sPoleLabel = document.getElementById('s-pole-label');
+    const calloutLine = document.getElementById('callout-line');
+    const footprintLabel = document.getElementById('footprint-label');
+
+    const CX = 390;
+    const CY = 145;
+    const R = 95;
+    const TILT = 23.44; // degrees
+    const TARGET_LAT = 45; // degrees North
+
+    function update() {
+      const orbitDeg = parseFloat(slider.value);
+      const orbitRad = orbitDeg * Math.PI / 180;
+
+      // Project the fixed 23.44° axial tilt toward the sun (at x = -inf, shining along +x)
+      // At 0° (June): tilts toward Sun by 23.44°
+      // At 180° (Dec): tilts away from Sun by 23.44°
+      const apparentTiltDeg = TILT * Math.cos(orbitRad);
+
+      // Rotate tilted lines inside Earth:
+      // A positive tilt toward the Sun means North pole tilts left (counterclockwise in screen space)
+      tiltedGroup.setAttribute('transform', `rotate(${-apparentTiltDeg}, ${CX}, ${CY})`);
+
+      // North & South pole label positions
+      const poleRad = (-apparentTiltDeg - 90) * Math.PI / 180;
+      nPoleLabel.setAttribute('x', CX + (R + 14) * Math.cos(poleRad));
+      nPoleLabel.setAttribute('y', CY + (R + 14) * Math.sin(poleRad) + 4);
+      sPoleLabel.setAttribute('x', CX - (R + 14) * Math.cos(poleRad));
+      sPoleLabel.setAttribute('y', CY - (R + 14) * Math.sin(poleRad) + 4);
+
+      // Sun elevation at noon for 45° N latitude:
+      // Solar declination δ = 23.44° * cos(orbitRad)
+      // Noon altitude α = 90° - |lat - δ|
+      const declination = apparentTiltDeg;
+      const sunElevation = 90 - (TARGET_LAT - declination);
+      const clampedElevation = Math.max(0, sunElevation);
+
+      // Intensity is proportional to sin(elevation) by Lambert's cosine law
+      const sinElev = Math.sin(clampedElevation * Math.PI / 180);
+      const footprintRatio = 1 / Math.max(0.18, sinElev);
+      const intensityPct = Math.round(sinElev * 100);
+
+      // Geometric representation on SVG:
+      // Target latitude on the illuminated limb facing the Sun:
+      // The surface normal at noon has angle = (TARGET_LAT - declination) from the incoming rays.
+      const zenithAngleDeg = TARGET_LAT - declination;
+      const zenithAngleRad = zenithAngleDeg * Math.PI / 180;
+
+      // Center point on the Earth's rim facing the Sun (left rim, x < CX)
+      // Rim angle from CX,CY: 180° is directly facing the Sun.
+      // 45°N latitude lies at angle (180° - zenithAngle).
+      const latRimAngle = Math.PI - zenithAngleRad;
+      const spotX = CX + R * Math.cos(latRimAngle);
+      const spotY = CY - R * Math.sin(latRimAngle);
+
+      // Beam height (fixed width beam in space)
+      const beamHalfHeight = 22; // incoming beam width = 44px
+      const beamTopY = spotY - beamHalfHeight;
+      const beamBottomY = spotY + beamHalfHeight;
+
+      // Calculate where the incoming beam top and bottom rays hit Earth's circular surface
+      // Circle equation: (x - CX)^2 + (y - CY)^2 = R^2  => x = CX - sqrt(R^2 - (y - CY)^2)
+      function hitX(y) {
+        const dy = y - CY;
+        const disc = R * R - dy * dy;
+        return disc > 0 ? CX - Math.sqrt(disc) : CX;
+      }
+
+      const hitTopX = hitX(beamTopY);
+      const hitBottomX = hitX(beamBottomY);
+
+      // Draw the incoming beam polygon
+      beamPolygon.setAttribute('points', `0,${beamTopY} ${hitTopX},${beamTopY} ${hitBottomX},${beamBottomY} 0,${beamBottomY}`);
+
+      // Draw the illuminated footprint arc on the surface
+      surfacePatch.setAttribute('d', `M ${hitTopX},${beamTopY} A ${R} ${R} 0 0 1 ${hitBottomX},${beamBottomY}`);
+
+      // Callout text for footprint spread
+      const midPatchX = (hitTopX + hitBottomX) / 2;
+      const midPatchY = (beamTopY + beamBottomY) / 2;
+      const calloutTargetX = midPatchX - 35;
+      const calloutTargetY = midPatchY - 30;
+
+      calloutLine.setAttribute('x1', midPatchX - 4);
+      calloutLine.setAttribute('y1', midPatchY);
+      calloutLine.setAttribute('x2', calloutTargetX + 2);
+      calloutLine.setAttribute('y2', calloutTargetY);
+
+      footprintLabel.setAttribute('x', calloutTargetX - 4);
+      footprintLabel.setAttribute('y', calloutTargetY - 4);
+      footprintLabel.setAttribute('text-anchor', 'end');
+      footprintLabel.textContent = `${footprintRatio.toFixed(1)}× Ground Area`;
+
+      // Text readouts
+      angleVal.textContent = `${clampedElevation.toFixed(1)}°`;
+      intensityVal.textContent = `${intensityPct}%`;
+
+      if (clampedElevation > 60) {
+        angleDesc.textContent = "High in sky (Direct)";
+        footprintDesc.textContent = "Concentrated in small area";
+        intensityVal.style.color = "var(--living)";
+      } else if (clampedElevation > 35) {
+        angleDesc.textContent = "Moderate angle";
+        footprintDesc.textContent = "Moderate spread";
+        intensityVal.style.color = "var(--ink)";
+      } else {
+        angleDesc.textContent = "Low in sky (Shallow)";
+        footprintDesc.textContent = "Spread over large area";
+        intensityVal.style.color = "var(--ember-deep)";
+      }
+
+      // Name season
+      let seasonText = "";
+      if (orbitDeg >= 337.5 || orbitDeg < 22.5) {
+        seasonText = "June Solstice (Northern Summer)";
+      } else if (orbitDeg >= 22.5 && orbitDeg < 67.5) {
+        seasonText = "Late Summer / Early Autumn";
+      } else if (orbitDeg >= 67.5 && orbitDeg < 112.5) {
+        seasonText = "September Equinox (Autumn)";
+      } else if (orbitDeg >= 112.5 && orbitDeg < 157.5) {
+        seasonText = "Late Autumn / Early Winter";
+      } else if (orbitDeg >= 157.5 && orbitDeg < 202.5) {
+        seasonText = "December Solstice (Northern Winter)";
+      } else if (orbitDeg >= 202.5 && orbitDeg < 247.5) {
+        seasonText = "Late Winter / Early Spring";
+      } else if (orbitDeg >= 247.5 && orbitDeg < 292.5) {
+        seasonText = "March Equinox (Spring)";
+      } else {
+        seasonText = "Late Spring / Early Summer";
+      }
+      seasonReadout.textContent = seasonText;
+
+      // Update button active state
+      buttons.forEach(btn => {
+        const val = parseInt(btn.getAttribute('data-val'), 10);
+        if (Math.abs(val - orbitDeg) < 15) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+    }
+
+    slider.addEventListener('input', update);
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        slider.value = btn.getAttribute('data-val');
+        update();
+      });
+    });
+
+    update();
+  </script>
+</body>
+</html>

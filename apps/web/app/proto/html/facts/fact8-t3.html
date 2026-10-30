@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compound vs. Simple Interest</title>
+  <style>
+    :root {
+      --paper: #f8f6f0;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f0ece1;
+      --rule: #dcd6c8;
+      --rule-soft: #ece7dc;
+      --ink: #1e2022;
+      --ink-soft: #595e65;
+      --ink-faint: #8a9099;
+      --living: #1b6b50;
+      --living-bright: #238b68;
+      --living-wash: #e6f2ed;
+      --ember: #b8621b;
+      --ember-deep: #783d0c;
+      --ember-wash: #fdf2e9;
+      --dusk: #5a4e85;
+      --dusk-wash: #edeaf5;
+      --clay: #7c7f84;
+      --danger: #b22d2d;
+      --font-display: "Georgia", "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+      --radius-card: 8px;
+      --radius-control: 6px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      padding: 1rem;
+      max-width: 720px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: normal;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    .instructions {
+      color: var(--ink-soft);
+      font-size: 0.92rem;
+      margin-bottom: 1rem;
+    }
+
+    .card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    @media (max-width: 480px) {
+      .controls-grid { grid-template-columns: 1fr; }
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.85rem;
+    }
+
+    .label-text {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .val-text {
+      font-family: var(--font-mono);
+      color: var(--ember-deep);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--paper-sunk);
+      border-radius: 3px;
+      outline: none;
+      margin: 12px 0;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ember);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ember);
+      cursor: pointer;
+    }
+
+    .chart-container {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-card);
+      padding: 0.5rem;
+      margin-bottom: 0.75rem;
+      position: relative;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding: 0.4rem 0;
+      font-size: 0.8rem;
+      border-top: 1px solid var(--rule-soft);
+      margin-top: 0.5rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+    }
+
+    .readout-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .readout-box {
+      padding: 0.6rem;
+      border-radius: var(--radius-control);
+      background: var(--paper);
+      border: 1px solid var(--rule-soft);
+    }
+
+    .readout-box.highlight {
+      background: var(--living-wash);
+      border-color: var(--living);
+    }
+
+    .readout-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-soft);
+      margin-bottom: 0.2rem;
+      font-family: var(--font-sans);
+    }
+
+    .readout-val {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .readout-box.highlight .readout-val {
+      color: var(--living);
+    }
+
+    .insight {
+      font-size: 0.86rem;
+      color: var(--ink-soft);
+      margin-top: 0.5rem;
+      line-height: 1.4;
+    }
+
+    .insight strong {
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <h1>The Engine of Compounding</h1>
+  <p class="instructions">Drag the years slider forward to see where the extra growth comes from: simple interest grows in a straight line, while previous interest starts generating its own interest.</p>
+
+  <div class="card">
+    <div class="controls-grid">
+      <div class="control-group">
+        <div class="label-row">
+          <label class="label-text" for="rate">Annual Interest Rate</label>
+          <span class="val-text" id="rate-val">10%</span>
+        </div>
+        <input type="range" id="rate" min="2" max="15" step="1" value="10">
+      </div>
+
+      <div class="control-group">
+        <div class="label-row">
+          <label class="label-text" for="years">Time Horizon</label>
+          <span class="val-text" id="years-val">25 years</span>
+        </div>
+        <input type="range" id="years" min="2" max="35" step="1" value="25">
+      </div>
+    </div>
+
+    <div class="chart-container">
+      <svg id="chart" viewBox="0 0 540 260" role="img" aria-label="Area chart showing breakdown of growth: principal, simple interest on principal, and compounding interest on interest.">
+        <!-- SVG content rendered via JS -->
+      </svg>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="swatch" style="background: var(--clay);"></div>
+          <span>Starting Principal ($1,000)</span>
+        </div>
+        <div class="legend-item">
+          <div class="swatch" style="background: var(--dusk);"></div>
+          <span>Simple Interest (earned on principal)</span>
+        </div>
+        <div class="legend-item">
+          <div class="swatch" style="background: var(--living);"></div>
+          <span><strong>Compounding</strong> (earned on past interest)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="readout-grid" aria-live="polite">
+      <div class="readout-box">
+        <div class="readout-label">Simple Total</div>
+        <div class="readout-val" id="simple-total">$3,500</div>
+      </div>
+      <div class="readout-box">
+        <div class="readout-label">Compound Total</div>
+        <div class="readout-val" id="compound-total">$10,835</div>
+      </div>
+      <div class="readout-box highlight">
+        <div class="readout-label">Interest on Interest</div>
+        <div class="readout-val" id="interest-on-interest">+$7,335</div>
+      </div>
+    </div>
+
+    <div class="insight" id="dynamic-insight">
+      At 25 years, <strong>68%</strong> of your total balance came purely from interest earned on previous interest, not from the initial deposit.
+    </div>
+  </div>
+
+  <script>
+    const P = 1000;
+    const rateInput = document.getElementById('rate');
+    const yearsInput = document.getElementById('years');
+    const rateVal = document.getElementById('rate-val');
+    const yearsVal = document.getElementById('years-val');
+    const simpleTotalEl = document.getElementById('simple-total');
+    const compoundTotalEl = document.getElementById('compound-total');
+    const interestOnInterestEl = document.getElementById('interest-on-interest');
+    const dynamicInsight = document.getElementById('dynamic-insight');
+    const svg = document.getElementById('chart');
+
+    function fmt(val) {
+      return '$' + Math.round(val).toLocaleString();
+    }
+
+    function render() {
+      const r = parseFloat(rateInput.value) / 100;
+      const t = parseInt(yearsInput.value, 10);
+
+      rateVal.textContent = Math.round(r * 100) + '%';
+      yearsVal.textContent = t + ' years';
+
+      const simpleTotal = P * (1 + r * t);
+      const compoundTotal = P * Math.pow(1 + r, t);
+      const interestOnInterest = compoundTotal - simpleTotal;
+      const pctOfTotal = Math.round((interestOnInterest / compoundTotal) * 100);
+
+      simpleTotalEl.textContent = fmt(simpleTotal);
+      compoundTotalEl.textContent = fmt(compoundTotal);
+      interestOnInterestEl.textContent = '+' + fmt(interestOnInterest);
+
+      if (interestOnInterest > P) {
+        dynamicInsight.innerHTML = `At <strong>${t} years</strong>, the interest earned on past interest (<strong>${fmt(interestOnInterest)}</strong>) has surpassed your original deposit of ${fmt(P)}.`;
+      } else {
+        dynamicInsight.innerHTML = `At <strong>${t} years</strong>, interest earned on interest adds <strong>${fmt(interestOnInterest)}</strong> (${pctOfTotal}% of total balance) on top of simple interest.`;
+      }
+
+      // Chart geometry
+      const W = 540, H = 260;
+      const padL = 50, padR = 25, padT = 20, padB = 35;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      // Max value for scale: dynamic to compoundTotal with headroom
+      const maxVal = Math.max(compoundTotal * 1.08, 2000);
+
+      const x = (year) => padL + (year / t) * plotW;
+      const y = (val) => padT + plotH - (val / maxVal) * plotH;
+
+      // Generate points for layers
+      let ptsPrincipal = [];
+      let ptsSimple = [];
+      let ptsCompound = [];
+
+      for (let i = 0; i <= t; i++) {
+        const simp = P * (1 + r * i);
+        const comp = P * Math.pow(1 + r, i);
+        ptsPrincipal.push({ x: x(i), y: y(P) });
+        ptsSimple.push({ x: x(i), y: y(simp) });
+        ptsCompound.push({ x: x(i), y: y(comp) });
+      }
+
+      // Build SVG paths
+      const baseY = y(0);
+
+      // Principal area (bottom to P)
+      let pPath = `M ${padL} ${baseY} `;
+      ptsPrincipal.forEach(p => { pPath += `L ${p.x.toFixed(1)} ${p.y.toFixed(1)} `; });
+      pPath += `L ${x(t)} ${baseY} Z`;
+
+      // Simple area (P up to simple)
+      let sPath = `M ${ptsPrincipal[0].x.toFixed(1)} ${ptsPrincipal[0].y.toFixed(1)} `;
+      ptsSimple.forEach(p => { sPath += `L ${p.x.toFixed(1)} ${p.y.toFixed(1)} `; });
+      for (let i = ptsPrincipal.length - 1; i >= 0; i--) {
+        sPath += `L ${ptsPrincipal[i].x.toFixed(1)} ${ptsPrincipal[i].y.toFixed(1)} `;
+      }
+      sPath += 'Z';
+
+      // Compound on interest area (simple up to compound)
+      let cPath = `M ${ptsSimple[0].x.toFixed(1)} ${ptsSimple[0].y.toFixed(1)} `;
+      ptsCompound.forEach(p => { cPath += `L ${p.x.toFixed(1)} ${p.y.toFixed(1)} `; });
+      for (let i = ptsSimple.length - 1; i >= 0; i--) {
+        cPath += `L ${ptsSimple[i].x.toFixed(1)} ${ptsSimple[i].y.toFixed(1)} `;
+      }
+      cPath += 'Z';
+
+      // Gridlines & Y axis ticks
+      let yTicks = 4;
+      let gridSvg = '';
+      for (let i = 0; i <= yTicks; i++) {
+        const val = (maxVal / yTicks) * i;
+        const yPos = y(val);
+        gridSvg += `
+          <line x1="${padL}" y1="${yPos}" x2="${W - padR}" y2="${yPos}" stroke="var(--rule)" stroke-dasharray="2,3" stroke-width="1" />
+          <text x="${padL - 8}" y="${yPos + 4}" text-anchor="end" font-size="10" fill="var(--ink-faint)" font-family="var(--font-mono)">${fmt(val)}</text>
+        `;
+      }
+
+      // X axis labels
+      let xLabels = '';
+      const step = t <= 10 ? 2 : (t <= 20 ? 5 : 10);
+      for (let i = 0; i <= t; i += step) {
+        const xPos = x(i);
+        xLabels += `
+          <line x1="${xPos}" y1="${y(0)}" x2="${xPos}" y2="${y(0) + 4}" stroke="var(--ink-faint)" stroke-width="1" />
+          <text x="${xPos}" y="${y(0) + 16}" text-anchor="middle" font-size="10" fill="var(--ink-faint)" font-family="var(--font-mono)">Yr ${i}</text>
+        `;
+      }
+      if (t % step !== 0) {
+        const xPos = x(t);
+        xLabels += `<text x="${xPos}" y="${y(0) + 16}" text-anchor="middle" font-size="10" fill="var(--ink-faint)" font-family="var(--font-mono)">Yr ${t}</text>`;
+      }
+
+      svg.innerHTML = `
+        <!-- Grid -->
+        ${gridSvg}
+        <!-- Areas -->
+        <path d="${pPath}" fill="var(--clay)" opacity="0.35" />
+        <path d="${sPath}" fill="var(--dusk)" opacity="0.45" />
+        <path d="${cPath}" fill="var(--living)" opacity="0.65" />
+        <!-- Separation lines -->
+        <path d="M ${padL} ${y(P)} L ${x(t)} ${y(P)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.6" />
+        <path d="M ${ptsSimple.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ')}" fill="none" stroke="var(--dusk)" stroke-width="2" />
+        <path d="M ${ptsCompound.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ')}" fill="none" stroke="var(--living)" stroke-width="2.5" />
+        <!-- Axis marks -->
+        ${xLabels}
+        <!-- Current end points -->
+        <circle cx="${x(t)}" cy="${y(simpleTotal)}" r="4" fill="var(--dusk)" />
+        <circle cx="${x(t)}" cy="${y(compoundTotal)}" r="4.5" fill="var(--living)" />
+      `;
+    }
+
+    rateInput.addEventListener('input', render);
+    yearsInput.addEventListener('input', render);
+
+    render();
+  </script>
+</body>
+</html>

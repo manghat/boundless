@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pythagorean Theorem: Squares on the Sides</title>
+  <style>
+    :root {
+      --paper: #fbfaf7;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2eee9;
+      --rule: #ded8ce;
+      --rule-soft: #ede8e0;
+      --ink: #2b2823;
+      --ink-soft: #635e55;
+      --ink-faint: #9c9486;
+      --living: #1e7058;
+      --living-bright: #268d6f;
+      --living-wash: #e5f2ed;
+      --ember: #b86419;
+      --ember-deep: #7c410c;
+      --ember-wash: #fbede1;
+      --dusk: #5a4e8c;
+      --dusk-wash: #efeef7;
+      --clay: #78716a;
+      --danger: #b33939;
+      --font-display: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SF Mono", Monaco, Consolas, "Liberation Mono", monospace;
+      --radius-card: 8px;
+      --radius-control: 6px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 16px;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      text-align: left;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .canvas-wrap {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      touch-action: none;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .sq-a { fill: var(--ember-wash); stroke: var(--ember); stroke-width: 1.5; }
+    .sq-b { fill: var(--dusk-wash); stroke: var(--dusk); stroke-width: 1.5; }
+    .sq-c { fill: var(--living-wash); stroke: var(--living); stroke-width: 1.5; }
+    .tri { fill: var(--paper-raised); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+    .rt-angle { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; }
+
+    .sq-label {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+      font-weight: 500;
+    }
+    .lbl-a { fill: var(--ember-deep); }
+    .lbl-b { fill: var(--dusk); }
+    .lbl-c { fill: var(--living); }
+
+    .handle-hit {
+      fill: transparent;
+      cursor: grab;
+      touch-action: none;
+    }
+    .handle-hit:active { cursor: grabbing; }
+
+    .handle-circle {
+      fill: var(--paper-raised);
+      stroke: var(--ember);
+      stroke-width: 2.5;
+      pointer-events: none;
+    }
+    .handle-ring {
+      fill: none;
+      stroke: var(--ember);
+      stroke-width: 1;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .readout-card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .equation-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--rule-soft);
+    }
+
+    .term {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+    .term-val {
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+    .term-a { color: var(--ember-deep); }
+    .term-b { color: var(--dusk); }
+    .term-c { color: var(--living); }
+    .op { color: var(--ink-faint); font-weight: 400; padding: 0 4px; }
+
+    .verdict {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--living-wash);
+      color: var(--living);
+      border: 1px solid var(--living);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-label {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .control-label span {
+      font-family: var(--font-mono);
+      color: var(--ink);
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--rule);
+      border-radius: 3px;
+      outline: none;
+      touch-action: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+    }
+
+    .instructions {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Squares on the sides of a right triangle</h1>
+    </header>
+
+    <div class="canvas-wrap">
+      <svg id="stage" viewBox="-240 -240 480 480" role="img" aria-label="A right triangle with squares constructed on all three sides. Side a and b squares sum exactly to the hypotenuse square.">
+        <!-- Grid marks for subtle orientation -->
+        <g opacity="0.3">
+          <circle cx="0" cy="0" r="140" fill="none" stroke="var(--rule)" stroke-dasharray="3 3"/>
+        </g>
+        <polygon id="sq-a" class="sq-a"/>
+        <polygon id="sq-b" class="sq-b"/>
+        <polygon id="sq-c" class="sq-c"/>
+        <polygon id="triangle" class="tri"/>
+        <path id="right-angle" class="rt-angle"/>
+
+        <text id="lbl-a" class="sq-label lbl-a"></text>
+        <text id="lbl-b" class="sq-label lbl-b"></text>
+        <text id="lbl-c" class="sq-label lbl-c"></text>
+
+        <!-- Drag handle for vertex A -->
+        <circle id="handle-ring" class="handle-ring" r="16"/>
+        <circle id="handle-circle" class="handle-circle" r="7"/>
+        <circle id="handle-hit" class="handle-hit" r="28"/>
+      </svg>
+    </div>
+
+    <div class="readout-card" aria-live="polite">
+      <div class="equation-bar">
+        <div class="term term-a">
+          <span>a² =</span>
+          <span class="term-val" id="val-a">9</span>
+        </div>
+        <span class="op">+</span>
+        <div class="term term-b">
+          <span>b² =</span>
+          <span class="term-val" id="val-b">16</span>
+        </div>
+        <span class="op">=</span>
+        <div class="term term-c">
+          <span>c² =</span>
+          <span class="term-val" id="val-c">25</span>
+        </div>
+      </div>
+      <div class="verdict">
+        <span id="sum-sentence"><span id="val-sum">9 + 16 = 25</span></span>
+        <span class="badge">Always exact</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="control-item">
+        <label class="control-label" for="slider-a">Side a <span><span id="slider-a-out">3.0</span> cm</span></label>
+        <input id="slider-a" type="range" min="1.5" max="5.0" step="0.1" value="3.0">
+      </div>
+      <div class="control-item">
+        <label class="control-label" for="slider-b">Side b <span><span id="slider-b-out">4.0</span> cm</span></label>
+        <input id="slider-b" type="range" min="1.5" max="5.0" step="0.1" value="4.0">
+      </div>
+    </div>
+
+    <p class="instructions">
+      Drag the amber vertex or sliders to reshape the right triangle. Notice how the largest square’s area always matches the sum of the two smaller ones.
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      const SCALE = 26; // pixels per cm
+      let a = 3.0; // cm, horizontal leg
+      let b = 4.0; // cm, vertical leg
+
+      const svg = document.getElementById('stage');
+      const polyA = document.getElementById('sq-a');
+      const polyB = document.getElementById('sq-b');
+      const polyC = document.getElementById('sq-c');
+      const polyTri = document.getElementById('triangle');
+      const pathRt = document.getElementById('right-angle');
+      const lblA = document.getElementById('lbl-a');
+      const lblB = document.getElementById('lbl-b');
+      const lblC = document.getElementById('lbl-c');
+      const handleHit = document.getElementById('handle-hit');
+      const handleCirc = document.getElementById('handle-circle');
+      const handleRing = document.getElementById('handle-ring');
+
+      const sliderA = document.getElementById('slider-a');
+      const sliderB = document.getElementById('slider-b');
+      const sliderAOut = document.getElementById('slider-a-out');
+      const sliderBOut = document.getElementById('slider-b-out');
+
+      const valA = document.getElementById('val-a');
+      const valB = document.getElementById('val-b');
+      const valC = document.getElementById('val-c');
+      const valSum = document.getElementById('val-sum');
+
+      function ptsToStr(pts) {
+        return pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      }
+
+      function centroid(pts) {
+        let x = 0, y = 0;
+        pts.forEach(p => { x += p.x; y += p.y; });
+        return { x: x / pts.length, y: y / pts.length };
+      }
+
+      function update() {
+        const aPx = a * SCALE;
+        const bPx = b * SCALE;
+
+        // Position Right Angle at origin (C = 0,0)
+        // Vertex A is at (-aPx, 0)
+        // Vertex B is at (0, bPx)
+        // Shift everything so the whole construction is balanced near center
+        // Center offset:
+        const ox = 15;
+        const oy = -10;
+
+        const C = { x: ox, y: oy };
+        const A = { x: ox - aPx, y: oy };
+        const B = { x: ox, y: oy + bPx };
+
+        polyTri.setAttribute('points', ptsToStr([C, A, B]));
+
+        // Right angle marker at C (quadrant is between -x and +y)
+        const arm = 11;
+        pathRt.setAttribute('d', `M ${ox - arm} ${oy} L ${ox - arm} ${oy + arm} L ${ox} ${oy + arm}`);
+
+        // Square on side 'a' (CA, horizontal): points outwards (upwards, negative y)
+        const sqAPts = [
+          C,
+          A,
+          { x: A.x, y: A.y - aPx },
+          { x: C.x, y: C.y - aPx }
+        ];
+        polyA.setAttribute('points', ptsToStr(sqAPts));
+        const cA = centroid(sqAPts);
+        lblA.setAttribute('x', cA.x);
+        lblA.setAttribute('y', cA.y);
+        const areaA = a * a;
+        lblA.textContent = `${areaA.toFixed(1)}`;
+
+        // Square on side 'b' (CB, vertical): points outwards (rightwards, positive x)
+        const sqBPts = [
+          C,
+          { x: C.x + bPx, y: C.y },
+          { x: B.x + bPx, y: B.y },
+          B
+        ];
+        polyB.setAttribute('points', ptsToStr(sqBPts));
+        const cB = centroid(sqBPts);
+        lblB.setAttribute('x', cB.x);
+        lblB.setAttribute('y', cB.y);
+        const areaB = b * b;
+        lblB.textContent = `${areaB.toFixed(1)}`;
+
+        // Square on hypotenuse 'c' (AB): vector AB = (B - A) = (aPx, bPx)
+        // Outward normal: (-bPx, aPx)
+        const vAB = { x: B.x - A.x, y: B.y - A.y };
+        const norm = { x: -vAB.y, y: vAB.x }; // points downwards/leftwards
+        const sqCPts = [
+          A,
+          B,
+          { x: B.x + norm.x, y: B.y + norm.y },
+          { x: A.x + norm.x, y: A.y + norm.y }
+        ];
+        polyC.setAttribute('points', ptsToStr(sqCPts));
+        const cC = centroid(sqCPts);
+        lblC.setAttribute('x', cC.x);
+        lblC.setAttribute('y', cC.y);
+        const areaC = areaA + areaB;
+        lblC.textContent = `${areaC.toFixed(1)}`;
+
+        // Handle position on vertex A
+        handleHit.setAttribute('cx', A.x);
+        handleHit.setAttribute('cy', A.y);
+        handleCirc.setAttribute('cx', A.x);
+        handleCirc.setAttribute('cy', A.y);
+        handleRing.setAttribute('cx', A.x);
+        handleRing.setAttribute('cy', A.y);
+
+        // Update readouts
+        sliderA.value = a.toFixed(1);
+        sliderB.value = b.toFixed(1);
+        sliderAOut.textContent = a.toFixed(1);
+        sliderBOut.textContent = b.toFixed(1);
+
+        const a2Str = areaA.toFixed(1).replace(/\.0$/, '');
+        const b2Str = areaB.toFixed(1).replace(/\.0$/, '');
+        const c2Str = areaC.toFixed(1).replace(/\.0$/, '');
+
+        valA.textContent = a2Str;
+        valB.textContent = b2Str;
+        valC.textContent = c2Str;
+        valSum.textContent = `${a2Str} + ${b2Str} = ${c2Str}`;
+      }
+
+      // Slider events
+      sliderA.addEventListener('input', (e) => {
+        a = parseFloat(e.target.value);
+        update();
+      });
+
+      sliderB.addEventListener('input', (e) => {
+        b = parseFloat(e.target.value);
+        update();
+      });
+
+      // Pointer dragging for vertex A
+      let isDragging = false;
+
+      function clientToSvg(e) {
+        const pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        return pt.matrixTransform(svg.getScreenCTM().inverse());
+      }
+
+      function onPointerDown(e) {
+        isDragging = true;
+        handleHit.setPointerCapture(e.pointerId);
+      }
+
+      function onPointerMove(e) {
+        if (!isDragging) return;
+        const p = clientToSvg(e);
+        // A is at (15 - aPx, -10)
+        // so aPx = 15 - p.x
+        let newA = (15 - p.x) / SCALE;
+        if (newA < 1.5) newA = 1.5;
+        if (newA > 5.0) newA = 5.0;
+        a = Math.round(newA * 10) / 10;
+        update();
+      }
+
+      function onPointerUp(e) {
+        if (isDragging) {
+          isDragging = false;
+          try {
+            handleHit.releasePointerCapture(e.pointerId);
+          } catch (_) {}
+        }
+      }
+
+      handleHit.addEventListener('pointerdown', onPointerDown);
+      handleHit.addEventListener('pointermove', onPointerMove);
+      handleHit.addEventListener('pointerup', onPointerUp);
+      handleHit.addEventListener('pointercancel', onPointerUp);
+
+      update();
+    })();
+  </script>
+</body>
+</html>

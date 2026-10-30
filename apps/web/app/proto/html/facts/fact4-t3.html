@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pendulum Period</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans, system-ui, sans-serif);
+      padding: 1rem;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .wrapper {
+      width: 100%;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    h1 {
+      font-family: var(--font-display, Georgia, serif);
+      font-size: 1.35rem;
+      font-weight: normal;
+      color: var(--ink);
+      text-align: center;
+    }
+    .stage-card {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      max-height: 290px;
+      display: block;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    @media (max-width: 480px) {
+      .controls-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .panel {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-card);
+      padding: 0.75rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .panel.pendulum-a {
+      border-top: 3px solid var(--living);
+    }
+    .panel.pendulum-b {
+      border-top: 3px solid var(--dusk);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.82rem;
+    }
+    .tag {
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .tag-a { color: var(--living); }
+    .tag-b { color: var(--dusk); }
+    .period-val {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    .control-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+    .control-row label span.readout {
+      font-family: var(--font-mono, monospace);
+      color: var(--ink);
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 38px;
+      accent-color: var(--ink);
+      cursor: pointer;
+    }
+    .btn-row {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      align-items: center;
+    }
+    button {
+      font-family: var(--font-sans, system-ui, sans-serif);
+      font-size: 0.88rem;
+      padding: 0.55rem 1rem;
+      background: var(--paper-raised);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      cursor: pointer;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    button:hover {
+      background: var(--paper);
+    }
+    .instructions {
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+      text-align: center;
+      padding: 0 0.5rem;
+    }
+    .instructions strong {
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <h1>What dictates how fast a pendulum swings?</h1>
+
+    <div class="stage-card">
+      <svg id="stage" viewBox="0 0 360 270" role="img" aria-label="Two side-by-side pendulums swinging in real time to compare their periods">
+        <!-- Overhead beam -->
+        <line x1="20" y1="26" x2="340" y2="26" stroke="var(--ink)" stroke-width="2" />
+        <rect x="20" y="24" width="320" height="2" fill="var(--ink-soft)" opacity="0.3" />
+        <!-- Pivot A -->
+        <circle cx="120" cy="26" r="4" fill="var(--ink)" />
+        <!-- Pivot B -->
+        <circle cx="240" cy="26" r="4" fill="var(--ink)" />
+        
+        <!-- Pendulum A -->
+        <line id="rodA" x1="120" y1="26" x2="120" y2="180" stroke="var(--living)" stroke-width="2" stroke-linecap="round" />
+        <circle id="bobA" cx="120" cy="180" r="16" fill="var(--living)" stroke="var(--ink)" stroke-width="1.5" />
+        <text id="labelA" x="120" y="184" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--paper-raised)">A</text>
+
+        <!-- Pendulum B -->
+        <line id="rodB" x1="240" y1="26" x2="240" y2="180" stroke="var(--dusk)" stroke-width="2" stroke-linecap="round" />
+        <circle id="bobB" cx="240" cy="180" r="16" fill="var(--dusk)" stroke="var(--ink)" stroke-width="1.5" />
+        <text id="labelB" x="240" y="184" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--paper-raised)">B</text>
+      </svg>
+    </div>
+
+    <div class="btn-row">
+      <button id="togglePlay" type="button" aria-label="Play or pause swings">Pause</button>
+      <button id="restartBtn" type="button" aria-label="Release pendulums together from same angle">Release together</button>
+    </div>
+
+    <div class="controls-grid">
+      <!-- Pendulum A controls -->
+      <section class="panel pendulum-a" aria-label="Pendulum A controls">
+        <div class="panel-header">
+          <span class="tag tag-a">Pendulum A</span>
+          <span class="period-val" id="periodA">T = 2.01 s</span>
+        </div>
+        <div class="control-row">
+          <label for="lenA">Length <span class="readout" id="lenValA">1.00 m</span></label>
+          <input type="range" id="lenA" min="0.30" max="1.50" step="0.05" value="1.00">
+        </div>
+        <div class="control-row">
+          <label for="massA">Mass <span class="readout" id="massValA">1.0 kg</span></label>
+          <input type="range" id="massA" min="0.2" max="3.0" step="0.2" value="1.0">
+        </div>
+      </section>
+
+      <!-- Pendulum B controls -->
+      <section class="panel pendulum-b" aria-label="Pendulum B controls">
+        <div class="panel-header">
+          <span class="tag tag-b">Pendulum B</span>
+          <span class="period-val" id="periodB">T = 2.01 s</span>
+        </div>
+        <div class="control-row">
+          <label for="lenB">Length <span class="readout" id="lenValB">1.00 m</span></label>
+          <input type="range" id="lenB" min="0.30" max="1.50" step="0.05" value="1.00">
+        </div>
+        <div class="control-row">
+          <label for="massB">Mass <span class="readout" id="massValB">2.6 kg</span></label>
+          <input type="range" id="massB" min="0.2" max="3.0" step="0.2" value="2.6">
+        </div>
+      </section>
+    </div>
+
+    <p class="instructions" id="statusDesc" aria-live="polite">
+      Change <strong>mass</strong> to see if the swing period changes. Then change <strong>length</strong>.
+    </p>
+  </div>
+
+  <script>
+    const g = 9.80665;
+    const thetaMax = 0.22; // ~12.6 degrees (small-angle approximation holds cleanly)
+    const pivotY = 26;
+    const pivotXA = 120;
+    const pivotXB = 240;
+    const pixelScale = 140; // 1 m = 140px in SVG
+
+    const lenAInput = document.getElementById('lenA');
+    const massAInput = document.getElementById('massA');
+    const lenBInput = document.getElementById('lenB');
+    const massBInput = document.getElementById('massB');
+
+    const lenValA = document.getElementById('lenValA');
+    const massValA = document.getElementById('massValA');
+    const periodA = document.getElementById('periodA');
+
+    const lenValB = document.getElementById('lenValB');
+    const massValB = document.getElementById('massValB');
+    const periodB = document.getElementById('periodB');
+
+    const rodA = document.getElementById('rodA');
+    const bobA = document.getElementById('bobA');
+    const labelA = document.getElementById('labelA');
+
+    const rodB = document.getElementById('rodB');
+    const bobB = document.getElementById('bobB');
+    const labelB = document.getElementById('labelB');
+
+    const togglePlay = document.getElementById('togglePlay');
+    const restartBtn = document.getElementById('restartBtn');
+
+    let isPlaying = true;
+    let simTime = 0;
+    let lastTimestamp = null;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      isPlaying = false;
+      togglePlay.textContent = 'Play';
+    }
+
+    function calcPeriod(L) {
+      return 2 * Math.PI * Math.sqrt(L / g);
+    }
+
+    function radiusFromMass(m) {
+      // Bob radius visually scales with cube root of mass (proportional to volume)
+      return 10 + Math.cbrt(m) * 6;
+    }
+
+    function updateLabelsAndBobs() {
+      const lA = parseFloat(lenAInput.value);
+      const mA = parseFloat(massAInput.value);
+      const lB = parseFloat(lenBInput.value);
+      const mB = parseFloat(massBInput.value);
+
+      lenValA.textContent = lA.toFixed(2) + ' m';
+      massValA.textContent = mA.toFixed(1) + ' kg';
+      const tA = calcPeriod(lA);
+      periodA.textContent = 'T = ' + tA.toFixed(2) + ' s';
+
+      lenValB.textContent = lB.toFixed(2) + ' m';
+      massValB.textContent = mB.toFixed(1) + ' kg';
+      const tB = calcPeriod(lB);
+      periodB.textContent = 'T = ' + tB.toFixed(2) + ' s';
+
+      bobA.setAttribute('r', radiusFromMass(mA));
+      bobB.setAttribute('r', radiusFromMass(mB));
+    }
+
+    function renderFrame() {
+      const lA = parseFloat(lenAInput.value);
+      const lB = parseFloat(lenBInput.value);
+
+      const omegaA = Math.sqrt(g / lA);
+      const omegaB = Math.sqrt(g / lB);
+
+      const thetaA = thetaMax * Math.cos(omegaA * simTime);
+      const thetaB = thetaMax * Math.cos(omegaB * simTime);
+
+      const pixLA = lA * pixelScale;
+      const pixLB = lB * pixelScale;
+
+      const xA = pivotXA + pixLA * Math.sin(thetaA);
+      const yA = pivotY + pixLA * Math.cos(thetaA);
+
+      const xB = pivotXB + pixLB * Math.sin(thetaB);
+      const yB = pivotY + pixLB * Math.cos(thetaB);
+
+      rodA.setAttribute('x2', xA);
+      rodA.setAttribute('y2', yA);
+      bobA.setAttribute('cx', xA);
+      bobA.setAttribute('cy', yA);
+      labelA.setAttribute('x', xA);
+      labelA.setAttribute('y', yA + 3.5);
+
+      rodB.setAttribute('x2', xB);
+      rodB.setAttribute('y2', yB);
+      bobB.setAttribute('cx', xB);
+      bobB.setAttribute('cy', yB);
+      labelB.setAttribute('x', xB);
+      labelB.setAttribute('y', yB + 3.5);
+    }
+
+    function loop(now) {
+      if (lastTimestamp === null) lastTimestamp = now;
+      const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = now;
+
+      if (isPlaying) {
+        simTime += dt;
+        renderFrame();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    [lenAInput, massAInput, lenBInput, massBInput].forEach(inp => {
+      inp.addEventListener('input', () => {
+        updateLabelsAndBobs();
+        if (!isPlaying) renderFrame();
+      });
+    });
+
+    togglePlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      togglePlay.textContent = isPlaying ? 'Pause' : 'Play';
+    });
+
+    restartBtn.addEventListener('click', () => {
+      simTime = 0;
+      renderFrame();
+    });
+
+    updateLabelsAndBobs();
+    renderFrame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

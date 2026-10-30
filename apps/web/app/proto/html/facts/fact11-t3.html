@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concordancia de adjetivos en español</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans, system-ui, sans-serif);
+      line-height: 1.45;
+      padding: 1rem;
+      max-width: 680px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1 {
+      font-family: var(--font-display, Georgia, serif);
+      font-weight: 400;
+      font-size: 1.5rem;
+      margin-bottom: 0.25rem;
+      letter-spacing: -0.01em;
+    }
+    p.intro {
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 1.25rem;
+    }
+    .panel {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card, 8px);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 480px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+    }
+    fieldset {
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control, 6px);
+      padding: 0.75rem;
+      background: var(--paper);
+    }
+    legend {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+      padding: 0 0.35rem;
+    }
+    .segment-group {
+      display: flex;
+      gap: 0.35rem;
+      margin-top: 0.25rem;
+    }
+    .segment-btn {
+      flex: 1;
+      min-height: 44px;
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: calc(var(--radius-control, 6px) - 2px);
+      color: var(--ink);
+      font-family: var(--font-sans, system-ui, sans-serif);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.25rem 0.5rem;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .segment-btn[aria-pressed="true"] {
+      background: var(--ember-wash, #fff1e5);
+      border-color: var(--ember, #c85a17);
+      color: var(--ember-deep, #8a3606);
+      font-weight: 600;
+    }
+    .segment-sub {
+      font-size: 0.7rem;
+      font-family: var(--font-mono, monospace);
+      opacity: 0.8;
+      font-weight: 400;
+    }
+    .preview-box {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control, 6px);
+      padding: 1.25rem 1rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .phrase {
+      font-size: 1.75rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .token {
+      display: inline-flex;
+      align-items: baseline;
+    }
+    .stem {
+      color: var(--ink);
+    }
+    .ending-noun {
+      color: var(--dusk, #5e4bb3);
+      border-bottom: 2px solid var(--dusk, #5e4bb3);
+      padding-bottom: 1px;
+    }
+    .ending-adj {
+      border-bottom: 2px solid currentColor;
+      padding-bottom: 1px;
+      transition: color 0.2s;
+    }
+    .ending-adj.match {
+      color: var(--living, #1b7a4a);
+    }
+    .ending-adj.mismatch {
+      color: var(--danger, #b3261e);
+    }
+    .adj-selector-label {
+      font-size: 0.8rem;
+      font-family: var(--font-mono, monospace);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+    }
+    .ending-options {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+      width: 100%;
+    }
+    .ending-btn {
+      min-height: 48px;
+      font-family: var(--font-sans, system-ui, sans-serif);
+      font-size: 1.15rem;
+      font-weight: 600;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control, 6px);
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+    .ending-btn .grammar-tag {
+      font-size: 0.65rem;
+      font-family: var(--font-mono, monospace);
+      font-weight: normal;
+      color: var(--ink-faint);
+      margin-top: 2px;
+    }
+    .ending-btn[aria-pressed="true"] {
+      border-color: var(--ink);
+      background: var(--paper-raised);
+    }
+    .ending-btn.correct[aria-pressed="true"] {
+      background: var(--living-wash, #e3f5ec);
+      border-color: var(--living, #1b7a4a);
+      color: var(--living, #1b7a4a);
+    }
+    .ending-btn.wrong[aria-pressed="true"] {
+      background: var(--danger-wash, #fde8e8);
+      border-color: var(--danger, #b3261e);
+      color: var(--danger, #b3261e);
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      padding: 0.4rem 0.75rem;
+      border-radius: 999px;
+      font-weight: 500;
+      min-height: 28px;
+    }
+    .status-badge.ok {
+      background: var(--living-wash, #e3f5ec);
+      color: var(--living, #1b7a4a);
+    }
+    .status-badge.err {
+      background: var(--danger-wash, #fde8e8);
+      color: var(--danger, #b3261e);
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .explainer {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      border-top: 1px solid var(--rule-soft);
+      padding-top: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .explainer span {
+      display: inline-block;
+    }
+    .rule-tag {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.75rem;
+      color: var(--ink-faint);
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Concordancia del adjetivo</h1>
+  <p class="intro">Cambia el sustantivo y elige la terminación que hace que concuerden en género y número.</p>
+
+  <div class="panel">
+    <div class="controls">
+      <fieldset>
+        <legend>Sustantivo</legend>
+        <div class="segment-group" role="radiogroup" aria-label="Sustantivo">
+          <button type="button" class="segment-btn" role="radio" aria-checked="true" data-noun="gato">
+            <span>gato</span>
+            <span class="segment-sub">masculino</span>
+          </button>
+          <button type="button" class="segment-btn" role="radio" aria-checked="false" data-noun="casa">
+            <span>casa</span>
+            <span class="segment-sub">femenino</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Cantidad</legend>
+        <div class="segment-group" role="radiogroup" aria-label="Cantidad">
+          <button type="button" class="segment-btn" role="radio" aria-checked="true" data-num="sg">
+            <span>singular</span>
+            <span class="segment-sub">uno</span>
+          </button>
+          <button type="button" class="segment-btn" role="radio" aria-checked="false" data-num="pl">
+            <span>plural</span>
+            <span class="segment-sub">varios</span>
+          </button>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="preview-box">
+      <div class="phrase" aria-label="Frase actual">
+        <span class="token" id="art-noun">el gato</span>
+        <span class="token">
+          <span class="stem">negr</span><span class="ending-adj match" id="adj-ending">-o</span>
+        </span>
+      </div>
+
+      <div class="status-badge ok" id="status-badge" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="status-text">Concordancia correcta: masculino singular</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="adj-selector-label" style="margin-bottom:0.5rem;">Elige la terminación de «negr-»:</div>
+      <div class="ending-options" role="radiogroup" aria-label="Terminación del adjetivo">
+        <button type="button" class="ending-btn correct" data-end="o" aria-pressed="true">
+          <span>-o</span>
+          <span class="grammar-tag">m · sg</span>
+        </button>
+        <button type="button" class="ending-btn" data-end="a" aria-pressed="false">
+          <span>-a</span>
+          <span class="grammar-tag">f · sg</span>
+        </button>
+        <button type="button" class="ending-btn" data-end="os" aria-pressed="false">
+          <span>-os</span>
+          <span class="grammar-tag">m · pl</span>
+        </button>
+        <button type="button" class="ending-btn" data-end="as" aria-pressed="false">
+          <span>-as</span>
+          <span class="grammar-tag">f · pl</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="explainer">
+      <span id="detail-tag">Sustantivo: masculino · singular</span>
+      <span class="rule-tag">género + número</span>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var state = {
+        noun: 'gato', // 'gato' | 'casa'
+        num: 'sg',    // 'sg' | 'pl'
+        ending: 'o'   // 'o' | 'a' | 'os' | 'as'
+      };
+
+      var nouns = {
+        gato: {
+          gender: 'm',
+          stem: 'gat',
+          labels: { sg: 'el gato', pl: 'los gatos' }
+        },
+        casa: {
+          gender: 'f',
+          stem: 'cas',
+          labels: { sg: 'la casa', pl: 'las casas' }
+        }
+      };
+
+      var targetEndings = {
+        'm-sg': 'o',
+        'f-sg': 'a',
+        'm-pl': 'os',
+        'f-pl': 'as'
+      };
+
+      var artNounEl = document.getElementById('art-noun');
+      var adjEndingEl = document.getElementById('adj-ending');
+      var statusBadge = document.getElementById('status-badge');
+      var statusText = document.getElementById('status-text');
+      var detailTag = document.getElementById('detail-tag');
+
+      var nounButtons = document.querySelectorAll('[data-noun]');
+      var numButtons = document.querySelectorAll('[data-num]');
+      var endingButtons = document.querySelectorAll('[data-end]');
+
+      function render() {
+        var nounInfo = nouns[state.noun];
+        var correctEnding = targetEndings[nounInfo.gender + '-' + state.num];
+        var isMatch = state.ending === correctEnding;
+
+        // Update noun phrase
+        artNounEl.textContent = nounInfo.labels[state.num];
+        adjEndingEl.textContent = state.ending ? state.ending : '—';
+        adjEndingEl.className = 'ending-adj ' + (isMatch ? 'match' : 'mismatch');
+
+        // Status pill
+        var genderWord = nounInfo.gender === 'm' ? 'masculino' : 'femenino';
+        var numWord = state.num === 'sg' ? 'singular' : 'plural';
+
+        if (isMatch) {
+          statusBadge.className = 'status-badge ok';
+          statusText.textContent = 'Concordancia correcta: ' + genderWord + ' ' + numWord;
+        } else {
+          statusBadge.className = 'status-badge err';
+          statusText.textContent = 'No concuerda: requiere ' + genderWord + ' ' + numWord + ' (-' + correctEnding + ')';
+        }
+
+        detailTag.textContent = 'Sustantivo: ' + genderWord + ' · ' + numWord;
+
+        // Button states
+        nounButtons.forEach(function(b) {
+          var active = b.getAttribute('data-noun') === state.noun;
+          b.setAttribute('aria-checked', active ? 'true' : 'false');
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        numButtons.forEach(function(b) {
+          var active = b.getAttribute('data-num') === state.num;
+          b.setAttribute('aria-checked', active ? 'true' : 'false');
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        endingButtons.forEach(function(b) {
+          var end = b.getAttribute('data-end');
+          var isChosen = end === state.ending;
+          b.setAttribute('aria-pressed', isChosen ? 'true' : 'false');
+          b.classList.remove('correct', 'wrong');
+          if (isChosen) {
+            b.classList.add(isMatch ? 'correct' : 'wrong');
+          }
+        });
+      }
+
+      nounButtons.forEach(function(b) {
+        b.addEventListener('click', function() {
+          state.noun = b.getAttribute('data-noun');
+          render();
+        });
+      });
+
+      numButtons.forEach(function(b) {
+        b.addEventListener('click', function() {
+          state.num = b.getAttribute('data-num');
+          render();
+        });
+      });
+
+      endingButtons.forEach(function(b) {
+        b.addEventListener('click', function() {
+          state.ending = b.getAttribute('data-end');
+          render();
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Binary Search: Halving the Search Space</title>
+  <style>
+    :root {
+      --paper: #fcfbf9;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f4f1eb;
+      --rule: #e5dfd5;
+      --rule-soft: #ede8df;
+      --ink: #2b2823;
+      --ink-soft: #635f58;
+      --ink-faint: #9c978f;
+      --living: #1b6d51;
+      --living-bright: #238b67;
+      --living-wash: #e8f3ef;
+      --ember: #b8621b;
+      --ember-deep: #8f460a;
+      --ember-wash: #fdf3ea;
+      --dusk: #584b77;
+      --dusk-wash: #f0eef6;
+      --clay: #878278;
+      --danger: #b33939;
+      --radius-card: 8px;
+      --radius-control: 6px;
+      --font-display: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      padding: 16px;
+      max-width: 760px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .instructions {
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--rule-soft);
+      margin-bottom: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .readout {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--ink);
+      min-width: 48px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 140px;
+      height: 6px;
+      background: var(--paper-sunk);
+      border-radius: 3px;
+      border: 1px solid var(--rule);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ember);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ember);
+      cursor: pointer;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      min-height: 44px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--paper-sunk);
+      border-color: var(--ink-soft);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--living-wash);
+      border-color: var(--living);
+      color: var(--living);
+      font-weight: 600;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--living);
+      color: #fff;
+    }
+
+    /* Array display */
+    .array-container {
+      width: 100%;
+      overflow-x: auto;
+      padding: 12px 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    svg {
+      display: block;
+      overflow: visible;
+    }
+
+    /* Step commentary & equation */
+    .status-panel {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+      padding-top: 12px;
+      border-top: 1px solid var(--rule-soft);
+    }
+
+    @media (max-width: 560px) {
+      .status-panel {
+        grid-template-columns: 1fr;
+      }
+      .btn-group {
+        margin-left: 0;
+        width: 100%;
+      }
+      button {
+        flex: 1;
+      }
+    }
+
+    .status-narrative {
+      font-size: 0.95rem;
+      color: var(--ink);
+    }
+
+    .stats-box {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .stats-box .highlight {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--living);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      margin-top: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      border: 1px solid var(--rule);
+    }
+
+    .swatch-active { background: var(--paper-raised); border-color: var(--ink-soft); }
+    .swatch-mid { background: var(--ember-wash); border-color: var(--ember); }
+    .swatch-elim { background: var(--paper-sunk); opacity: 0.45; }
+    .swatch-found { background: var(--living-wash); border-color: var(--living); }
+  </style>
+</head>
+<body>
+
+  <h1>Binary Search: Halving the Space</h1>
+  <p class="instructions">
+    Pick an item from the list or step through to watch the search range cut in half at every comparison.
+  </p>
+
+  <div class="card">
+    <div class="controls-row">
+      <div class="control-group">
+        <label for="size-slider">List size (n)</label>
+        <input type="range" id="size-slider" min="8" max="32" step="1" value="16">
+        <span class="readout" id="size-readout">n = 16</span>
+      </div>
+
+      <div class="btn-group">
+        <button type="button" id="step-btn" class="primary">Step</button>
+        <button type="button" id="reset-btn">Reset</button>
+        <button type="button" id="pick-rand-btn">Random Target</button>
+      </div>
+    </div>
+
+    <div class="array-container" id="array-container">
+      <svg id="array-svg" role="img" aria-label="Visual representation of sorted list and binary search pointers"></svg>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="legend-swatch swatch-active"></span> Active range</span>
+      <span class="legend-item"><span class="legend-swatch swatch-mid"></span> Middle check</span>
+      <span class="legend-item"><span class="legend-swatch swatch-elim"></span> Eliminated (half)</span>
+      <span class="legend-item"><span class="legend-swatch swatch-found"></span> Match found</span>
+    </div>
+
+    <div class="status-panel">
+      <div class="status-narrative" id="step-narrative" aria-live="polite">
+        Ready. Click <strong>Step</strong> to inspect the middle item, or tap any number to change the target.
+      </div>
+      <div class="stats-box">
+        <div>Step: <span id="step-counter" class="highlight">0</span> of max <span id="max-steps">4</span></div>
+        <div style="color: var(--ink-faint); margin-top:2px;">log₂(n) ≈ <span id="log2-val">4.0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let n = 16;
+    let items = [];
+    let targetIdx = 10;
+    let low = 0;
+    let high = n - 1;
+    let mid = -1;
+    let stepCount = 0;
+    let state = 'READY'; // READY, CHECKING, DONE
+
+    // Elements
+    const sizeSlider = document.getElementById('size-slider');
+    const sizeReadout = document.getElementById('size-readout');
+    const stepBtn = document.getElementById('step-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const pickRandBtn = document.getElementById('pick-rand-btn');
+    const svg = document.getElementById('array-svg');
+    const narrative = document.getElementById('step-narrative');
+    const stepCounter = document.getElementById('step-counter');
+    const maxStepsSpan = document.getElementById('max-steps');
+    const log2ValSpan = document.getElementById('log2-val');
+
+    function initArray() {
+      items = [];
+      let current = Math.floor(Math.random() * 5) + 3;
+      for (let i = 0; i < n; i++) {
+        items.push(current);
+        current += Math.floor(Math.random() * 4) + 2;
+      }
+      if (targetIdx >= n) {
+        targetIdx = Math.floor(n / 2);
+      }
+      resetSearch();
+    }
+
+    function resetSearch() {
+      low = 0;
+      high = n - 1;
+      mid = -1;
+      stepCount = 0;
+      state = 'READY';
+      stepBtn.disabled = false;
+      stepBtn.textContent = 'Step';
+      updateNarrative('Ready. Target is ' + items[targetIdx] + ' (index ' + targetIdx + '). Tap Step to halve the range.');
+      render();
+    }
+
+    function maxStepsFor(len) {
+      return Math.ceil(Math.log2(len));
+    }
+
+    function updateNarrative(txt) {
+      narrative.innerHTML = txt;
+      stepCounter.textContent = stepCount;
+      maxStepsSpan.textContent = Math.ceil(Math.log2(n));
+      log2ValSpan.textContent = Math.log2(n).toFixed(1);
+    }
+
+    function step() {
+      if (state === 'DONE') return;
+
+      if (state === 'READY' || state === 'ELIMINATING') {
+        // Calculate middle
+        mid = Math.floor((low + high) / 2);
+        stepCount++;
+        const midVal = items[mid];
+        const targetVal = items[targetIdx];
+
+        if (midVal === targetVal) {
+          state = 'DONE';
+          stepBtn.disabled = true;
+          updateNarrative('Checked index ' + mid + ' (' + midVal + ') = target (' + targetVal + ')! Found in <strong>' + stepCount + ' step' + (stepCount === 1 ? '' : 's') + '</strong>.');
+        } else if (midVal < targetVal) {
+          state = 'CHECKED_LESS';
+          updateNarrative('Checked index ' + mid + ' (' + midVal + ') &lt; ' + targetVal + '. The target must be in the right half.');
+        } else {
+          state = 'CHECKED_GREATER';
+          updateNarrative('Checked index ' + mid + ' (' + midVal + ') &gt; ' + targetVal + '. The target must be in the left half.');
+        }
+      } else if (state === 'CHECKED_LESS') {
+        const eliminatedCount = (mid - low + 1);
+        low = mid + 1;
+        mid = -1;
+        const remaining = (high - low + 1);
+        state = 'ELIMINATING';
+        updateNarrative('Discarded ' + eliminatedCount + ' item' + (eliminatedCount === 1 ? '' : 's') + '. Range halved to ' + remaining + ' item' + (remaining === 1 ? '' : 's') + '.');
+      } else if (state === 'CHECKED_GREATER') {
+        const eliminatedCount = (high - mid + 1);
+        high = mid - 1;
+        mid = -1;
+        const remaining = (high - low + 1);
+        state = 'ELIMINATING';
+        updateNarrative('Discarded ' + eliminatedCount + ' item' + (eliminatedCount === 1 ? '' : 's') + '. Range halved to ' + remaining + ' item' + (remaining === 1 ? '' : 's') + '.');
+      }
+
+      if (low > high && state !== 'DONE') {
+        state = 'DONE';
+        stepBtn.disabled = true;
+        updateNarrative('Range empty: item not found.');
+      }
+
+      render();
+    }
+
+    function render() {
+      const boxW = 34;
+      const boxH = 44;
+      const gap = 4;
+      const topPadding = 28;
+      const totalW = n * (boxW + gap);
+      const totalH = topPadding + boxH + 28;
+
+      svg.setAttribute('viewBox', '0 0 ' + totalW + ' ' + totalH);
+      svg.setAttribute('width', totalW);
+      svg.setAttribute('height', totalH);
+      svg.innerHTML = '';
+
+      // Render cells
+      for (let i = 0; i < n; i++) {
+        const x = i * (boxW + gap);
+        const y = topPadding;
+        const val = items[i];
+        const isTarget = (i === targetIdx);
+        const isMid = (i === mid);
+        const inRange = (i >= low && i <= high);
+        const isEliminated = !inRange;
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.style.cursor = 'pointer';
+        g.onclick = () => {
+          targetIdx = i;
+          resetSearch();
+        };
+
+        // Pointer indicators (low/high/mid)
+        if (i === low && inRange && state !== 'DONE') {
+          const lText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          lText.setAttribute('x', x + boxW / 2);
+          lText.setAttribute('y', 16);
+          lText.setAttribute('text-anchor', 'middle');
+          lText.setAttribute('font-family', 'var(--font-mono)');
+          lText.setAttribute('font-size', '10px');
+          lText.setAttribute('fill', 'var(--ink-soft)');
+          lText.textContent = 'L';
+          svg.appendChild(lText);
+        }
+        if (i === high && inRange && state !== 'DONE' && low !== high) {
+          const hText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          hText.setAttribute('x', x + boxW / 2);
+          hText.setAttribute('y', 16);
+          hText.setAttribute('text-anchor', 'middle');
+          hText.setAttribute('font-family', 'var(--font-mono)');
+          hText.setAttribute('font-size', '10px');
+          hText.setAttribute('fill', 'var(--ink-soft)');
+          hText.textContent = 'H';
+          svg.appendChild(hText);
+        }
+
+        // Rect
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', x);
+        rect.setAttribute('y', y);
+        rect.setAttribute('width', boxW);
+        rect.setAttribute('height', boxH);
+        rect.setAttribute('rx', 4);
+
+        let fill = 'var(--paper-raised)';
+        let stroke = 'var(--rule)';
+        let strokeWidth = '1';
+
+        if (isEliminated) {
+          fill = 'var(--paper-sunk)';
+          stroke = 'var(--rule-soft)';
+        } else if (state === 'DONE' && isTarget && i === mid) {
+          fill = 'var(--living-wash)';
+          stroke = 'var(--living)';
+          strokeWidth = '2';
+        } else if (isMid) {
+          fill = 'var(--ember-wash)';
+          stroke = 'var(--ember)';
+          strokeWidth = '2';
+        } else {
+          fill = 'var(--paper-raised)';
+          stroke = 'var(--rule)';
+        }
+
+        rect.setAttribute('fill', fill);
+        rect.setAttribute('stroke', stroke);
+        rect.setAttribute('stroke-width', strokeWidth);
+        if (isEliminated) {
+          rect.setAttribute('opacity', '0.45');
+        }
+        g.appendChild(rect);
+
+        // Value text
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', x + boxW / 2);
+        text.setAttribute('y', y + boxH / 2 + 5);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('font-family', 'var(--font-mono)');
+        text.setAttribute('font-size', '13px');
+        text.setAttribute('font-weight', isMid || (isTarget && state === 'DONE') ? '600' : '400');
+        text.setAttribute('fill', isEliminated ? 'var(--ink-faint)' : (isMid ? 'var(--ember-deep)' : 'var(--ink)'));
+        text.textContent = val;
+        g.appendChild(text);
+
+        // Target marker below box
+        if (isTarget) {
+          const targetMarker = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          targetMarker.setAttribute('x', x + boxW / 2);
+          targetMarker.setAttribute('y', y + boxH + 16);
+          targetMarker.setAttribute('text-anchor', 'middle');
+          targetMarker.setAttribute('font-family', 'var(--font-sans)');
+          targetMarker.setAttribute('font-size', '10px');
+          targetMarker.setAttribute('font-weight', '600');
+          targetMarker.setAttribute('fill', 'var(--living)');
+          targetMarker.textContent = '▲ tgt';
+          g.appendChild(targetMarker);
+        }
+
+        svg.appendChild(g);
+      }
+    }
+
+    // Event listeners
+    sizeSlider.addEventListener('input', (e) => {
+      n = parseInt(e.target.value, 10);
+      sizeReadout.textContent = 'n = ' + n;
+      initArray();
+    });
+
+    stepBtn.addEventListener('click', () => {
+      step();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      resetSearch();
+    });
+
+    pickRandBtn.addEventListener('click', () => {
+      targetIdx = Math.floor(Math.random() * n);
+      resetSearch();
+    });
+
+    // Initialize
+    initArray();
+  </script>
+</body>
+</html>

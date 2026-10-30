@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concordancia de adjetivos en español</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+      background-color: var(--paper, #faf9f5);
+      color: var(--ink, #1b1a17);
+      line-height: 1.45;
+      padding: 1.25rem 1rem 2rem;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 1.25rem;
+    }
+    h1 {
+      font-family: var(--font-display, Georgia, serif);
+      font-size: 1.5rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--ink, #1b1a17);
+      margin-bottom: 0.25rem;
+    }
+    .subtitle {
+      font-size: 0.95rem;
+      color: var(--ink-soft, #595752);
+    }
+    .card {
+      background: var(--paper-raised, #ffffff);
+      border: 1px solid var(--rule, #e4e2dc);
+      border-radius: var(--radius-card, 8px);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .noun-selector {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .noun-selector span {
+      font-size: 0.8rem;
+      font-family: var(--font-mono, monospace);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint, #8c8980);
+    }
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+    }
+    @media (min-width: 480px) {
+      .button-row {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+    button.chip {
+      background: var(--paper-sunk, #f2efe9);
+      border: 1px solid var(--rule, #e4e2dc);
+      border-radius: var(--radius-control, 6px);
+      padding: 0.6rem 0.5rem;
+      font-family: var(--font-sans, system-ui, sans-serif);
+      font-size: 0.95rem;
+      color: var(--ink, #1b1a17);
+      cursor: pointer;
+      min-height: 44px;
+      text-align: center;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    button.chip:hover {
+      border-color: var(--ink-soft, #595752);
+    }
+    button.chip[aria-pressed="true"] {
+      background: var(--paper-raised, #ffffff);
+      border-color: var(--ink, #1b1a17);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    /* Target sentence display */
+    .phrase-stage {
+      background: var(--paper-sunk, #f2efe9);
+      border: 1px solid var(--rule-soft, #ebe8e1);
+      border-radius: var(--radius-control, 6px);
+      padding: 1.25rem 1rem;
+      text-align: center;
+      margin-bottom: 1.25rem;
+    }
+    .phrase-text {
+      font-family: var(--font-display, Georgia, serif);
+      font-size: 1.85rem;
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: baseline;
+      gap: 0.35rem;
+    }
+    .slot {
+      border-bottom: 2px dashed var(--ink-faint, #8c8980);
+      padding: 0 0.25rem;
+      min-width: 3.5rem;
+      display: inline-block;
+      transition: all 0.2s;
+    }
+    .slot.filled {
+      border-bottom-style: solid;
+    }
+    .slot.correct {
+      border-bottom-color: var(--living, #1b7340);
+      color: var(--living, #1b7340);
+    }
+    .slot.mismatch {
+      border-bottom-color: var(--danger, #b3261e);
+      color: var(--danger, #b3261e);
+    }
+
+    /* Adjective Ending Choices */
+    .adj-picker {
+      margin-top: 1rem;
+    }
+    .adj-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.5rem;
+    }
+    .adj-title {
+      font-size: 0.8rem;
+      font-family: var(--font-mono, monospace);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint, #8c8980);
+    }
+    .stem-note {
+      font-size: 0.85rem;
+      color: var(--ink-soft, #595752);
+    }
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+    }
+    .option-btn {
+      background: var(--paper-raised, #ffffff);
+      border: 1px solid var(--rule, #e4e2dc);
+      border-radius: var(--radius-control, 6px);
+      padding: 0.6rem 0.25rem;
+      font-family: var(--font-mono, monospace);
+      font-size: 1.05rem;
+      cursor: pointer;
+      min-height: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    .option-btn:hover {
+      border-color: var(--ink-soft, #595752);
+    }
+    .option-btn:active {
+      transform: scale(0.98);
+    }
+    .option-btn[aria-pressed="true"] {
+      border-width: 2px;
+      border-color: var(--ink, #1b1a17);
+      background: var(--paper, #faf9f5);
+      font-weight: 600;
+    }
+    .option-btn[aria-pressed="true"].is-correct {
+      border-color: var(--living, #1b7340);
+      background-color: var(--living-wash, #e6f4ea);
+      color: var(--living, #1b7340);
+    }
+    .option-btn[aria-pressed="true"].is-wrong {
+      border-color: var(--danger, #b3261e);
+      background-color: var(--paper, #faf9f5);
+      color: var(--danger, #b3261e);
+    }
+    .ending-role {
+      font-size: 0.65rem;
+      font-family: var(--font-sans, system-ui, sans-serif);
+      color: var(--ink-faint, #8c8980);
+      text-transform: none;
+    }
+
+    /* Explanation Breakdown */
+    .breakdown {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--rule-soft, #ebe8e1);
+      font-size: 0.85rem;
+    }
+    .pill {
+      display: flex;
+      flex-direction: column;
+      padding: 0.5rem 0.75rem;
+      background: var(--paper-sunk, #f2efe9);
+      border-radius: var(--radius-control, 6px);
+      gap: 0.15rem;
+    }
+    .pill-label {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint, #8c8980);
+    }
+    .pill-value {
+      font-weight: 500;
+      color: var(--ink, #1b1a17);
+    }
+    .status-msg {
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+      min-height: 1.4rem;
+      text-align: center;
+      color: var(--ink-soft, #595752);
+    }
+    .status-msg.correct {
+      color: var(--living, #1b7340);
+      font-weight: 500;
+    }
+    .status-msg.mismatch {
+      color: var(--danger, #b3261e);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Concordancia de adjetivos</h1>
+    <p class="subtitle">Adjectives mirror the gender and count of the noun they describe.</p>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="noun-selector">
+        <span>1. Choose a noun</span>
+        <div class="button-row" role="radiogroup" aria-label="Noun selection">
+          <button class="chip" id="n0" role="radio" aria-checked="true" aria-pressed="true" onclick="setNoun(0)">el gato</button>
+          <button class="chip" id="n1" role="radio" aria-checked="false" aria-pressed="false" onclick="setNoun(1)">la gata</button>
+          <button class="chip" id="n2" role="radio" aria-checked="false" aria-pressed="false" onclick="setNoun(2)">los gatos</button>
+          <button class="chip" id="n3" role="radio" aria-checked="false" aria-pressed="false" onclick="setNoun(3)">las gatas</button>
+        </div>
+      </div>
+
+      <div class="phrase-stage">
+        <div class="phrase-text" aria-label="Sentence preview">
+          <span id="phrase-noun">el gato</span>
+          <span>negr<span class="slot" id="phrase-slot">...</span></span>
+        </div>
+      </div>
+
+      <div class="adj-picker">
+        <div class="adj-header">
+          <span class="adj-title">2. Pick the adjective ending</span>
+          <span class="stem-note">Base: <strong>negr-</strong> (black)</span>
+        </div>
+        <div class="options-grid" role="radiogroup" aria-label="Adjective endings">
+          <button class="option-btn" id="opt-o" role="radio" aria-checked="false" aria-pressed="false" onclick="setEnding('o')">
+            <span>-o</span>
+            <span class="ending-role">masc. sing.</span>
+          </button>
+          <button class="option-btn" id="opt-a" role="radio" aria-checked="false" aria-pressed="false" onclick="setEnding('a')">
+            <span>-a</span>
+            <span class="ending-role">fem. sing.</span>
+          </button>
+          <button class="option-btn" id="opt-os" role="radio" aria-checked="false" aria-pressed="false" onclick="setEnding('os')">
+            <span>-os</span>
+            <span class="ending-role">masc. plur.</span>
+          </button>
+          <button class="option-btn" id="opt-as" role="radio" aria-checked="false" aria-pressed="false" onclick="setEnding('as')">
+            <span>-as</span>
+            <span class="ending-role">fem. plur.</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="breakdown">
+        <div class="pill">
+          <span class="pill-label">Noun traits</span>
+          <span class="pill-value" id="noun-traits">Masculine · Singular</span>
+        </div>
+        <div class="pill">
+          <span class="pill-label">Ending traits</span>
+          <span class="pill-value" id="ending-traits">Select an ending</span>
+        </div>
+      </div>
+
+      <div class="status-msg" id="status-msg" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <script>
+    const nouns = [
+      { text: "el gato", gender: "masculine", number: "singular", correct: "o", label: "Masculine · Singular" },
+      { text: "la gata", gender: "feminine", number: "singular", correct: "a", label: "Feminine · Singular" },
+      { text: "los gatos", gender: "masculine", number: "plural", correct: "os", label: "Masculine · Plural" },
+      { text: "las gatas", gender: "feminine", number: "plural", correct: "as", label: "Feminine · Plural" }
+    ];
+
+    const endings = {
+      "o": { label: "Masculine · Singular", gender: "masculine", number: "singular" },
+      "a": { label: "Feminine · Singular", gender: "feminine", number: "singular" },
+      "os": { label: "Masculine · Plural", gender: "masculine", number: "plural" },
+      "as": { label: "Feminine · Plural", gender: "feminine", number: "plural" }
+    };
+
+    let selectedNounIdx = 0;
+    let selectedEnding = null;
+
+    function setNoun(idx) {
+      selectedNounIdx = idx;
+      for (let i = 0; i < nouns.length; i++) {
+        const btn = document.getElementById("n" + i);
+        const isSel = (i === idx);
+        btn.setAttribute("aria-checked", isSel ? "true" : "false");
+        btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+      }
+      render();
+    }
+
+    function setEnding(ending) {
+      selectedEnding = ending;
+      render();
+    }
+
+    function render() {
+      const noun = nouns[selectedNounIdx];
+      document.getElementById("phrase-noun").textContent = noun.text;
+      document.getElementById("noun-traits").textContent = noun.label;
+
+      const slot = document.getElementById("phrase-slot");
+      const status = document.getElementById("status-msg");
+
+      // Update endings UI
+      const endingKeys = ["o", "a", "os", "as"];
+      endingKeys.forEach(key => {
+        const btn = document.getElementById("opt-" + key);
+        const isSelected = (selectedEnding === key);
+        btn.setAttribute("aria-checked", isSelected ? "true" : "false");
+        btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+        btn.classList.remove("is-correct", "is-wrong");
+
+        if (isSelected) {
+          if (key === noun.correct) {
+            btn.classList.add("is-correct");
+          } else {
+            btn.classList.add("is-wrong");
+          }
+        }
+      });
+
+      if (!selectedEnding) {
+        slot.textContent = "...";
+        slot.className = "slot";
+        document.getElementById("ending-traits").textContent = "Select an ending";
+        status.textContent = "Tap an ending to complete the phrase.";
+        status.className = "status-msg";
+        return;
+      }
+
+      slot.textContent = selectedEnding;
+      slot.classList.add("filled");
+      document.getElementById("ending-traits").textContent = endings[selectedEnding].label;
+
+      if (selectedEnding === noun.correct) {
+        slot.className = "slot filled correct";
+        status.textContent = "Matches: gender and count agree.";
+        status.className = "status-msg correct";
+      } else {
+        slot.className = "slot filled mismatch";
+        const endingInfo = endings[selectedEnding];
+        let diff = [];
+        if (noun.gender !== endingInfo.gender) diff.push("gender (" + noun.gender + " vs " + endingInfo.gender + ")");
+        if (noun.number !== endingInfo.number) diff.push("number (" + noun.number + " vs " + endingInfo.number + ")");
+        status.textContent = "Mismatch: " + diff.join(" and ") + ".";
+        status.className = "status-msg mismatch";
+      }
+    }
+
+    // Initial state: starts matched so user immediately sees a working example
+    setEnding("o");
+  </script>
+</body>
+</html>

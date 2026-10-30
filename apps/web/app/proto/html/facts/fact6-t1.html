@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Binary Search Halving</title>
+  <style>
+    :root {
+      --paper: #fcfbf9;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f4f1eb;
+      --rule: #e5e0d8;
+      --rule-soft: #ede9e1;
+      --ink: #22201d;
+      --ink-soft: #635f59;
+      --ink-faint: #8f8a81;
+      --living: #1b6351;
+      --living-bright: #24826b;
+      --living-wash: #e5f1ed;
+      --ember: #b8621b;
+      --ember-deep: #783d0c;
+      --ember-wash: #faede0;
+      --dusk: #584a75;
+      --clay: #8a8479;
+      --clay-wash: #f0eee9;
+      --danger: #b33939;
+      --radius-card: 8px;
+      --radius-control: 6px;
+      --font-display: "Playfair Display", Georgia, serif;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 1rem;
+      line-height: 1.45;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+    }
+
+    .card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 480px) {
+      .controls-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .readout {
+      font-family: var(--font-mono);
+      color: var(--ember-deep);
+      background: var(--ember-wash);
+      padding: 0.1rem 0.4rem;
+      border-radius: var(--radius-control);
+      font-size: 0.8rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 44px;
+      accent-color: var(--ember);
+      cursor: pointer;
+    }
+
+    .buttons-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    button {
+      flex: 1;
+      height: 44px;
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 500;
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--paper-sunk);
+      border-color: var(--ink-soft);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--living);
+      color: #fff;
+      border-color: var(--living-bright);
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--living-bright);
+    }
+
+    .status-panel {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-card);
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 0.1rem;
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .visualizer-well {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 0.75rem 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .cell {
+      cursor: pointer;
+    }
+
+    .cell rect {
+      stroke-width: 1;
+      stroke: var(--rule);
+      rx: 3px;
+    }
+
+    .cell text {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+
+    .cell.active rect {
+      fill: var(--paper-raised);
+      stroke: var(--ink-soft);
+    }
+    .cell.active text {
+      fill: var(--ink);
+    }
+
+    .cell.eliminated rect {
+      fill: var(--clay-wash);
+      stroke: var(--rule-soft);
+      opacity: 0.6;
+    }
+    .cell.eliminated text {
+      fill: var(--ink-faint);
+      opacity: 0.5;
+    }
+
+    .cell.mid rect {
+      fill: var(--ember-wash);
+      stroke: var(--ember);
+      stroke-width: 2;
+    }
+    .cell.mid text {
+      fill: var(--ember-deep);
+      font-weight: bold;
+    }
+
+    .cell.found rect {
+      fill: var(--living-wash);
+      stroke: var(--living);
+      stroke-width: 2;
+    }
+    .cell.found text {
+      fill: var(--living);
+      font-weight: bold;
+    }
+
+    .explanation {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      line-height: 1.4;
+      min-height: 2.8em;
+      border-left: 3px solid var(--living);
+      padding-left: 0.75rem;
+    }
+
+    .halving-chart {
+      margin-top: 1rem;
+      padding-top: 0.75rem;
+      border-top: 1px dashed var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .halving-title {
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      color: var(--ink-faint);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+    }
+
+    .bar-label {
+      width: 50px;
+      color: var(--ink-soft);
+      flex-shrink: 0;
+    }
+
+    .bar-track {
+      flex: 1;
+      background: var(--rule-soft);
+      height: 10px;
+      border-radius: 5px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--dusk);
+      border-radius: 5px;
+      transition: width 0.2s ease-out;
+    }
+
+    .bar-count {
+      width: 45px;
+      text-align: right;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Binary Search Halving</h1>
+    <div class="subtitle">Each inspection divides the remaining candidates in half.</div>
+  </header>
+
+  <div class="card">
+    <div class="controls-grid">
+      <div class="control-item">
+        <div class="label-row">
+          <label for="sizeRange">List items (n)</label>
+          <span class="readout" id="sizeReadout">n = 16</span>
+        </div>
+        <input type="range" id="sizeRange" min="8" max="32" step="1" value="16">
+      </div>
+
+      <div class="control-item">
+        <div class="label-row">
+          <label for="targetRange">Target value</label>
+          <span class="readout" id="targetReadout">target = 23</span>
+        </div>
+        <input type="range" id="targetRange" min="0" max="15" step="1" value="7">
+      </div>
+    </div>
+
+    <div class="buttons-row">
+      <button type="button" class="primary" id="stepBtn">Step Halving</button>
+      <button type="button" id="resetBtn">Reset Search</button>
+    </div>
+
+    <div class="status-panel" aria-live="polite">
+      <div>
+        <div class="stat-label">Remaining</div>
+        <div class="stat-val" id="statRemaining">16</div>
+      </div>
+      <div>
+        <div class="stat-label">Steps Taken</div>
+        <div class="stat-val" id="statSteps">0</div>
+      </div>
+      <div>
+        <div class="stat-label">Max Steps ≈ ⌈log₂ n⌉</div>
+        <div class="stat-val" id="statLog">4</div>
+      </div>
+    </div>
+
+    <div class="visualizer-well">
+      <svg id="arraySvg" role="img" aria-label="Visual representation of sorted array being searched" viewBox="0 0 600 50">
+        <!-- Filled dynamically -->
+      </svg>
+    </div>
+
+    <div class="explanation" id="stepMessage" aria-live="polite">
+      Pick any target value or change n. Click <strong>Step Halving</strong> to compare the middle item.
+    </div>
+
+    <div class="halving-chart">
+      <div class="halving-title">Remaining Candidates per Step</div>
+      <div id="historyBars"></div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let n = 16;
+    let items = [];
+    let targetIndex = 7;
+    let targetVal = 0;
+    
+    let low = 0;
+    let high = 15;
+    let mid = -1;
+    let steps = 0;
+    let isDone = false;
+    let history = [16];
+
+    // Cache elements
+    const sizeRange = document.getElementById('sizeRange');
+    const targetRange = document.getElementById('targetRange');
+    const sizeReadout = document.getElementById('sizeReadout');
+    const targetReadout = document.getElementById('targetReadout');
+    const stepBtn = document.getElementById('stepBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const statRemaining = document.getElementById('statRemaining');
+    const statSteps = document.getElementById('statSteps');
+    const statLog = document.getElementById('statLog');
+    const arraySvg = document.getElementById('arraySvg');
+    const stepMessage = document.getElementById('stepMessage');
+    const historyBars = document.getElementById('historyBars');
+
+    function generateArray(count) {
+      const arr = [];
+      let val = 3;
+      for (let i = 0; i < count; i++) {
+        val += Math.floor(Math.random() * 4) + 2;
+        arr.push(val);
+      }
+      return arr;
+    }
+
+    function resetSearch(keepArray = false) {
+      if (!keepArray) {
+        items = generateArray(n);
+      }
+      if (targetIndex >= n) targetIndex = n - 1;
+      targetVal = items[targetIndex];
+
+      low = 0;
+      high = n - 1;
+      mid = -1;
+      steps = 0;
+      isDone = false;
+      history = [n];
+
+      targetRange.max = n - 1;
+      targetRange.value = targetIndex;
+
+      updateUI();
+      stepMessage.innerHTML = `Searching for <strong>${targetVal}</strong> across all ${n} items. Press <strong>Step Halving</strong>.`;
+    }
+
+    function doStep() {
+      if (isDone) return;
+
+      steps++;
+      mid = Math.floor((low + high) / 2);
+      const midVal = items[mid];
+
+      if (midVal === targetVal) {
+        isDone = true;
+        history.push(1);
+        updateUI();
+        stepMessage.innerHTML = `Found <strong>${midVal}</strong> at index ${mid} in <strong>${steps}</strong> step${steps > 1 ? 's' : ''}! Notice: ⌈log₂(${n})⌉ = ${Math.ceil(Math.log2(n))}.`;
+        return;
+      }
+
+      if (midVal < targetVal) {
+        stepMessage.innerHTML = `Middle is <strong>${midVal}</strong> &lt; <strong>${targetVal}</strong>. The target must be on the right. Discarding left half (indices ${low} to ${mid}).`;
+        low = mid + 1;
+      } else {
+        stepMessage.innerHTML = `Middle is <strong>${midVal}</strong> &gt; <strong>${targetVal}</strong>. The target must be on the left. Discarding right half (indices ${mid} to ${high}).`;
+        high = mid - 1;
+      }
+
+      const rem = Math.max(0, high - low + 1);
+      history.push(rem);
+
+      if (low > high) {
+        isDone = true;
+        stepMessage.innerHTML = `Range exhausted. Target not found. Finished in ${steps} steps.`;
+      }
+
+      updateUI();
+    }
+
+    function updateUI() {
+      sizeReadout.textContent = `n = ${n}`;
+      targetReadout.textContent = `target = ${targetVal}`;
+
+      const rem = isDone ? (items[mid] === targetVal ? 1 : 0) : (high - low + 1);
+      statRemaining.textContent = Math.max(0, rem);
+      statSteps.textContent = steps;
+      statLog.textContent = Math.ceil(Math.log2(n));
+
+      stepBtn.disabled = isDone;
+
+      // Render Array
+      renderSvg();
+      // Render History Bars
+      renderHistory();
+    }
+
+    function renderSvg() {
+      const svgWidth = 600;
+      const svgHeight = 44;
+      const pad = 2;
+      const cellWidth = (svgWidth - (pad * (n - 1))) / n;
+
+      let html = '';
+      for (let i = 0; i < n; i++) {
+        const x = i * (cellWidth + pad);
+        let cellClass = 'cell';
+
+        if (isDone && i === mid && items[mid] === targetVal) {
+          cellClass += ' found';
+        } else if (i === mid && !isDone) {
+          cellClass += ' mid';
+        } else if (i >= low && i <= high) {
+          cellClass += ' active';
+        } else {
+          cellClass += ' eliminated';
+        }
+
+        html += `
+          <g class="${cellClass}" onclick="selectCell(${i})" role="button" aria-label="Index ${i}, value ${items[i]}">
+            <rect x="${x.toFixed(1)}" y="2" width="${cellWidth.toFixed(1)}" height="${svgHeight - 4}" />
+            ${n <= 24 ? `<text x="${(x + cellWidth / 2).toFixed(1)}" y="${svgHeight / 2}">${items[i]}</text>` : ''}
+          </g>
+        `;
+      }
+      arraySvg.innerHTML = html;
+    }
+
+    function renderHistory() {
+      let html = '';
+      history.forEach((cnt, idx) => {
+        const pct = ((cnt / n) * 100).toFixed(1);
+        html += `
+          <div class="bar-row">
+            <div class="bar-label">${idx === 0 ? 'Start' : 'Step ' + idx}</div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width: ${pct}%;"></div>
+            </div>
+            <div class="bar-count">${cnt} left</div>
+          </div>
+        `;
+      });
+      historyBars.innerHTML = html;
+    }
+
+    window.selectCell = function(idx) {
+      targetIndex = idx;
+      targetRange.value = idx;
+      resetSearch(true);
+    };
+
+    // Listeners
+    sizeRange.addEventListener('input', (e) => {
+      n = parseInt(e.target.value, 10);
+      resetSearch(false);
+    });
+
+    targetRange.addEventListener('input', (e) => {
+      targetIndex = parseInt(e.target.value, 10);
+      resetSearch(true);
+    });
+
+    stepBtn.addEventListener('click', doStep);
+    resetBtn.addEventListener('click', () => resetSearch(true));
+
+    // Init
+    resetSearch(false);
+  </script>
+</body>
+</html>

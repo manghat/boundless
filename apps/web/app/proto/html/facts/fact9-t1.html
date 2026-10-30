@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enzyme Temperature & Reaction Rate</title>
+  <style>
+    :root {
+      --paper: #fbf9f4;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2eee5;
+      --rule: #dcd6c8;
+      --rule-soft: #ece7dc;
+      --ink: #22201d;
+      --ink-soft: #635f56;
+      --ink-faint: #8e887d;
+      --living: #1e7058;
+      --living-bright: #2ca582;
+      --living-wash: #e5f3ee;
+      --ember: #b8621b;
+      --ember-deep: #7a3c08;
+      --ember-wash: #faede0;
+      --dusk: #5a5278;
+      --clay: #877f72;
+      --danger: #b23b3b;
+      --danger-wash: #fce8e8;
+      --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --radius-card: 8px;
+      --radius-control: 6px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      padding: 16px;
+      line-height: 1.45;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header h1 {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: normal;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .plot-container {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule-soft);
+      border-radius: 4px;
+      padding: 6px 8px 4px 6px;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .curve-base {
+      fill: none;
+      stroke: var(--rule);
+      stroke-width: 2;
+    }
+
+    .curve-active {
+      fill: none;
+      stroke: var(--living);
+      stroke-width: 3;
+    }
+
+    .curve-denatured {
+      fill: none;
+      stroke: var(--danger);
+      stroke-width: 3;
+      stroke-dasharray: 4 3;
+    }
+
+    .axis-line {
+      stroke: var(--rule);
+      stroke-width: 1;
+      shape-rendering: crispEdges;
+    }
+
+    .grid-line {
+      stroke: var(--rule-soft);
+      stroke-width: 1;
+      stroke-dasharray: 2 2;
+      shape-rendering: crispEdges;
+    }
+
+    .tick-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--ink-faint);
+    }
+
+    .axis-title {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      fill: var(--ink-soft);
+      font-weight: 500;
+    }
+
+    /* Substrate & enzyme pocket visualization */
+    .conformation-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 10px;
+      background: var(--paper-sunk);
+      border-radius: 6px;
+      border: 1px solid var(--rule-soft);
+      align-items: center;
+    }
+
+    .pocket-diagram {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pocket-diagram svg {
+      max-width: 150px;
+    }
+
+    .readouts {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      width: fit-content;
+    }
+
+    .status-badge.cold {
+      background: var(--paper-raised);
+      color: var(--ink-soft);
+      border: 1px solid var(--rule);
+    }
+
+    .status-badge.optimal {
+      background: var(--living-wash);
+      color: var(--living);
+      border: 1px solid var(--living);
+    }
+
+    .status-badge.denatured {
+      background: var(--danger-wash);
+      color: var(--danger);
+      border: 1px solid var(--danger);
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.85rem;
+      border-bottom: 1px solid var(--rule-soft);
+      padding-bottom: 3px;
+    }
+
+    .metric-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .metric-name {
+      color: var(--ink-soft);
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Controls */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ember-deep);
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 38px;
+      background: transparent;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    input[type=range]:focus {
+      outline: none;
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 8px;
+      background: var(--rule-soft);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+    }
+
+    input[type=range]::-moz-range-track {
+      width: 100%;
+      height: 8px;
+      background: var(--rule-soft);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 24px;
+      width: 24px;
+      border-radius: 50%;
+      background: var(--ember);
+      border: 2px solid var(--paper-raised);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      margin-top: -9px;
+      transition: transform 0.1s ease;
+    }
+
+    input[type=range]::-moz-range-thumb {
+      height: 24px;
+      width: 24px;
+      border-radius: 50%;
+      background: var(--ember);
+      border: 2px solid var(--paper-raised);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      transition: transform 0.1s ease;
+    }
+
+    input[type=range]:active::-webkit-slider-thumb {
+      transform: scale(1.15);
+    }
+
+    .instructions {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      margin-top: -4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Temperature and Reaction Rate</h1>
+    </header>
+
+    <div class="card">
+      <div class="plot-container">
+        <svg viewBox="0 0 460 210" role="img" aria-label="Graph of enzyme reaction rate versus temperature from 0 to 70 degrees Celsius">
+          <!-- Background Grid -->
+          <line x1="50" y1="30" x2="430" y2="30" class="grid-line" />
+          <line x1="50" y1="75" x2="430" y2="75" class="grid-line" />
+          <line x1="50" y1="120" x2="430" y2="120" class="grid-line" />
+          <line x1="50" y1="165" x2="430" y2="165" class="grid-line" />
+          
+          <line x1="160" y1="30" x2="160" y2="165" class="grid-line" />
+          <line x1="270" y1="30" x2="270" y2="165" class="grid-line" />
+          <line x1="380" y1="30" x2="380" y2="165" class="grid-line" />
+
+          <!-- Axes -->
+          <line x1="50" y1="165" x2="435" y2="165" class="axis-line" />
+          <line x1="50" y1="20" x2="50" y2="165" class="axis-line" />
+
+          <!-- Axis Labels -->
+          <text x="50" y="180" class="tick-label" text-anchor="middle">0°C</text>
+          <text x="160" y="180" class="tick-label" text-anchor="middle">20°C</text>
+          <text x="270" y="180" class="tick-label" text-anchor="middle">40°C</text>
+          <text x="380" y="180" class="tick-label" text-anchor="middle">60°C</text>
+          <text x="245" y="200" class="axis-title" text-anchor="middle">Temperature (°C)</text>
+
+          <text x="44" y="168" class="tick-label" text-anchor="end">0%</text>
+          <text x="44" y="100" class="tick-label" text-anchor="end">50%</text>
+          <text x="44" y="34" class="tick-label" text-anchor="end">100%</text>
+          <text x="18" y="95" class="axis-title" text-anchor="middle" transform="rotate(-90 18 95)">Rate</text>
+
+          <!-- Optimum Marker Band -->
+          <rect x="250" y="22" width="24" height="143" fill="var(--living-wash)" opacity="0.6" />
+          <line x1="262" y1="22" x2="262" y2="165" stroke="var(--living)" stroke-width="1" stroke-dasharray="3 3" />
+          <text x="262" y="18" class="tick-label" text-anchor="middle" style="fill: var(--living); font-weight: 600;">Optimum (38.5°C)</text>
+
+          <!-- The Curve Paths (drawn by JS) -->
+          <path id="curve-pre" class="curve-active" d="" />
+          <path id="curve-post" class="curve-denatured" d="" />
+
+          <!-- Current Position Cursor -->
+          <line id="cursor-v" x1="0" y1="0" x2="0" y2="165" stroke="var(--ember)" stroke-width="1.5" stroke-dasharray="2 2" />
+          <circle id="cursor-pt" cx="0" cy="0" r="5" fill="var(--ember)" stroke="var(--paper-raised)" stroke-width="2" />
+        </svg>
+      </div>
+
+      <!-- Molecular Conformation & Status -->
+      <div class="conformation-panel">
+        <div class="pocket-diagram">
+          <svg viewBox="0 0 140 85" role="img" aria-label="Schematic diagram of enzyme active site">
+            <!-- Substrate (amber piece) -->
+            <polygon id="substrate-shape" points="55,18 85,18 75,34 65,34" fill="var(--ember)" stroke="var(--ember-deep)" stroke-width="1.5" />
+            <!-- Enzyme Active Site Pocket -->
+            <path id="active-site-shape" d="M 20 75 Q 35 45 52 45 L 62 45 L 70 58 L 78 45 L 88 45 Q 105 45 120 75 Z" fill="var(--paper-raised)" stroke="var(--ink)" stroke-width="2" />
+          </svg>
+          <span style="font-size: 0.72rem; color: var(--ink-faint); font-family: var(--font-mono);">ACTIVE SITE & SUBSTRATE</span>
+        </div>
+
+        <div class="readouts" aria-live="polite">
+          <div id="status-badge" class="status-badge optimal">Optimal fit</div>
+          <div class="metric-row">
+            <span class="metric-name">Kinetic collisions:</span>
+            <span id="kinetic-text" class="metric-val">Normal</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-name">Intact active sites:</span>
+            <span id="active-sites-text" class="metric-val">100%</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-name">Relative rate:</span>
+            <span id="rate-text" class="metric-val">99%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-panel">
+        <div class="control-label-row">
+          <label for="temp-slider">Temperature</label>
+          <span class="slider-val" id="temp-display">37°C</span>
+        </div>
+        <input id="temp-slider" type="range" min="0" max="65" step="0.5" value="37" aria-label="Temperature slider in degrees Celsius">
+      </div>
+    </div>
+
+    <p class="instructions">
+      Drag the slider from 0°C to 65°C. Notice how the reaction rate climbs steadily due to kinetic collisions, peaks at the optimum, and then plummets abruptly as heat disrupts active sites.
+    </p>
+  </div>
+
+  <script>
+    // Kinetic & denaturing model
+    // Rate = Arrhenius factor * Fraction folded
+    function getEnzymeState(tempC) {
+      // Kinetic activation (approx Q10 ~ 2 up to optimum)
+      const T_K = tempC + 273.15;
+      const Ea = 36000; // J/mol
+      const R = 8.314;
+      const arrhenius = Math.exp(-Ea / (R * T_K));
+
+      // Denaturation: two-state transition with Tm ~ 43°C and steep enthalpy deltaH
+      const Tm_K = 42.5 + 273.15;
+      const deltaH = 320000; // J/mol - steep cooperativity of unfolding
+      const deltaS = deltaH / Tm_K;
+      const deltaG = deltaH - T_K * deltaS;
+      // Fraction native active sites
+      const K_unfold = Math.exp(-deltaG / (R * T_K));
+      const fractionIntact = 1 / (1 + K_unfold);
+
+      // Raw rate
+      const rawRate = arrhenius * fractionIntact;
+      return { rawRate, fractionIntact };
+    }
+
+    // Precalculate normalization so peak rate = 100%
+    let maxRaw = 0;
+    for (let t = 0; t <= 70; t += 0.25) {
+      const { rawRate } = getEnzymeState(t);
+      if (rawRate > maxRaw) maxRaw = rawRate;
+    }
+
+    function calculateRate(tempC) {
+      const { rawRate, fractionIntact } = getEnzymeState(tempC);
+      const relativeRate = Math.max(0, Math.min(100, (rawRate / maxRaw) * 100));
+      return {
+        rate: relativeRate,
+        intact: Math.max(0, Math.min(100, fractionIntact * 100))
+      };
+    }
+
+    // Geometry mapping:
+    // Temp: 0 to 70°C -> X: 50 to 435 (dx = 385 / 70 = 5.5 px/°C)
+    // Rate: 0 to 100% -> Y: 165 to 30 (dy = 135 / 100 = 1.35 px/%)
+    function mapX(temp) {
+      return 50 + (temp / 70) * 385;
+    }
+    function mapY(rate) {
+      return 165 - (rate / 100) * 135;
+    }
+
+    // Build the curve paths
+    const preOptPoints = [];
+    const postOptPoints = [];
+    const tOpt = 38.5;
+
+    for (let t = 0; t <= 70; t += 0.5) {
+      const { rate } = calculateRate(t);
+      const x = mapX(t).toFixed(1);
+      const y = mapY(rate).toFixed(1);
+      if (t <= tOpt + 0.1) {
+        preOptPoints.push(`${x},${y}`);
+      }
+      if (t >= tOpt - 0.1) {
+        postOptPoints.push(`${x},${y}`);
+      }
+    }
+
+    const prePathEl = document.getElementById('curve-pre');
+    const postPathEl = document.getElementById('curve-post');
+    prePathEl.setAttribute('d', 'M ' + preOptPoints.join(' L '));
+    postPathEl.setAttribute('d', 'M ' + postOptPoints.join(' L '));
+
+    const slider = document.getElementById('temp-slider');
+    const tempDisplay = document.getElementById('temp-display');
+    const cursorV = document.getElementById('cursor-v');
+    const cursorPt = document.getElementById('cursor-pt');
+
+    const statusBadge = document.getElementById('status-badge');
+    const kineticText = document.getElementById('kinetic-text');
+    const activeSitesText = document.getElementById('active-sites-text');
+    const rateText = document.getElementById('rate-text');
+    const activeSiteShape = document.getElementById('active-site-shape');
+    const substrateShape = document.getElementById('substrate-shape');
+
+    function update() {
+      const temp = parseFloat(slider.value);
+      tempDisplay.textContent = temp.toFixed(1) + '°C';
+
+      const { rate, intact } = calculateRate(temp);
+      const cx = mapX(temp);
+      const cy = mapY(rate);
+
+      cursorV.setAttribute('x1', cx);
+      cursorV.setAttribute('x2', cx);
+      cursorV.setAttribute('y1', cy);
+      cursorPt.setAttribute('cx', cx);
+      cursorPt.setAttribute('cy', cy);
+
+      rateText.textContent = Math.round(rate) + '%';
+      activeSitesText.textContent = Math.round(intact) + '%';
+
+      // Collisions scale with temperature
+      if (temp < 15) {
+        kineticText.textContent = 'Sluggish';
+      } else if (temp <= 42) {
+        kineticText.textContent = 'Rapid';
+      } else {
+        kineticText.textContent = 'Violent';
+      }
+
+      // Conformation & Status badge
+      if (intact > 85) {
+        if (temp < 25) {
+          statusBadge.textContent = 'Intact (Low Energy)';
+          statusBadge.className = 'status-badge cold';
+        } else {
+          statusBadge.textContent = 'Optimal Active Site';
+          statusBadge.className = 'status-badge optimal';
+        }
+      } else if (intact > 40) {
+        statusBadge.textContent = 'Denaturing';
+        statusBadge.className = 'status-badge denatured';
+      } else {
+        statusBadge.textContent = 'Fully Denatured';
+        statusBadge.className = 'status-badge denatured';
+      }
+
+      // Morph enzyme pocket based on denaturation
+      // Normal pocket: Q 35 45 52 45 L 62 45 L 70 58 L 78 45 L 88 45 Q 105 45 120 75 Z
+      // Distorted pocket unfolds, widening & flattening the notch
+      const unfold = (100 - intact) / 100; // 0 to 1
+      const notchDepth = 58 - (unfold * 18); // pocket flattens
+      const spreadL = 62 - (unfold * 16);
+      const spreadR = 78 + (unfold * 16);
+      const warpY = 45 + (unfold * 8);
+
+      activeSiteShape.setAttribute('d', 
+        `M 20 75 Q ${35 + unfold * 8} ${warpY} 52 ${warpY} ` +
+        `L ${spreadL} ${warpY} L 70 ${notchDepth} L ${spreadR} ${warpY} ` +
+        `L 88 ${warpY} Q ${105 - unfold * 8} ${warpY} 120 75 Z`
+      );
+
+      // Substrate docks cleanly when intact, floats/misses when denatured
+      if (intact > 70) {
+        substrateShape.setAttribute('transform', 'translate(0, 14)');
+        substrateShape.style.opacity = '1';
+      } else {
+        const missY = 14 - ((1 - intact / 70) * 16);
+        const rot = (1 - intact / 70) * 25;
+        substrateShape.setAttribute('transform', `translate(6, ${missY}) rotate(${rot} 70 25)`);
+        substrateShape.style.opacity = (0.35 + 0.65 * (intact / 70)).toString();
+      }
+    }
+
+    slider.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>

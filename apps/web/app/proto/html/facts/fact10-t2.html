@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Carrier Cross: Aa × Aa</title>
+  <style>
+    :root {
+      --paper: #fbf9f4;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2eee5;
+      --rule: #e2dbce;
+      --rule-soft: #ede7dc;
+      --ink: #2b2823;
+      --ink-soft: #635e54;
+      --ink-faint: #918a7c;
+      --living: #1e7058;
+      --living-bright: #288f70;
+      --living-wash: #e5f2ed;
+      --ember: #b8621b;
+      --ember-deep: #7a3e0c;
+      --ember-wash: #faede0;
+      --dusk: #584b7a;
+      --dusk-wash: #ede9f5;
+      --clay: #78736a;
+      --clay-wash: #eceae5;
+      --danger: #b33939;
+      --font-display: "Iowan Old Style", "Palatino", "Georgia", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SF Mono", Menlo, Consolas, Monaco, monospace;
+      --radius-card: 8px;
+      --radius-control: 6px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      padding: 1.25rem 1rem;
+      max-width: 680px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      line-height: 1.2;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      font-size: 0.95rem;
+      color: var(--ink-soft);
+    }
+
+    .panel {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .grid-punnett {
+      display: grid;
+      grid-template-columns: 2.2rem 1fr 1fr;
+      grid-template-rows: 2.2rem 1fr 1fr;
+      gap: 6px;
+      max-width: 320px;
+      margin: 0 auto 0.75rem auto;
+    }
+
+    .cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-control);
+      min-height: 3.6rem;
+      font-family: var(--font-mono);
+    }
+
+    .cell-header {
+      background: var(--paper-sunk);
+      color: var(--ink-soft);
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .cell-empty {
+      background: transparent;
+    }
+
+    .cell-data {
+      border: 1px solid var(--rule);
+      background: var(--paper-raised);
+      transition: background-color 0.15s ease;
+      padding: 0.25rem;
+    }
+
+    .cell-data.dominant {
+      background: var(--living-wash);
+      border-color: var(--living);
+    }
+
+    .cell-data.recessive {
+      background: var(--ember-wash);
+      border-color: var(--ember);
+    }
+
+    .cell-data .geno {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: 0.05em;
+    }
+
+    .cell-data .pheno {
+      font-family: var(--font-sans);
+      font-size: 0.7rem;
+      font-weight: 500;
+      margin-top: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .cell-data.dominant .pheno {
+      color: var(--living);
+    }
+
+    .cell-data.recessive .pheno {
+      color: var(--ember-deep);
+    }
+
+    .summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0.75rem;
+      background: var(--paper-sunk);
+      border-radius: var(--radius-control);
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      max-width: 320px;
+      margin: 0 auto;
+    }
+
+    .summary-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+    .dot-dom { background: var(--living); }
+    .dot-rec { background: var(--ember); }
+
+    .sim-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    button {
+      flex: 1 1 120px;
+      min-height: 44px;
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 500;
+      background: var(--paper-raised);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      padding: 0.5rem 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: background 0.1s, border-color 0.1s;
+    }
+
+    button:hover {
+      background: var(--paper-sunk);
+      border-color: var(--ink-faint);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.btn-primary {
+      background: var(--living);
+      color: #ffffff;
+      border-color: var(--living);
+    }
+
+    button.btn-primary:hover {
+      background: var(--living-bright);
+    }
+
+    .readout-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      background: var(--paper-sunk);
+      padding: 0.75rem;
+      border-radius: var(--radius-control);
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+      font-family: var(--font-mono);
+      margin-bottom: 2px;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .metric-value.highlight-rec {
+      color: var(--ember-deep);
+    }
+
+    .ratio-canvas-wrap {
+      width: 100%;
+      height: 48px;
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .recent-strip {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      overflow-x: auto;
+      padding: 0.35rem 0;
+      min-height: 38px;
+    }
+
+    .recent-label {
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      color: var(--ink-faint);
+      white-space: nowrap;
+      margin-right: 0.25rem;
+    }
+
+    .child-pip {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-control);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+
+    .child-pip.dominant {
+      background: var(--living-wash);
+      color: var(--living);
+      border-color: var(--rule);
+    }
+
+    .child-pip.recessive {
+      background: var(--ember-wash);
+      color: var(--ember-deep);
+      border-color: var(--ember);
+    }
+
+    .footnote {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      border-top: 1px solid var(--rule-soft);
+      padding-top: 0.75rem;
+    }
+
+    .footnote strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>When carriers mate</h1>
+    <p class="subtitle">Two carriers (Aa × Aa) contribute one allele each at random.</p>
+  </header>
+
+  <div class="panel">
+    <!-- Punnett Square showing theoretical 1:2:1 genotype / 3:1 phenotype -->
+    <div class="grid-punnett" role="img" aria-label="Punnett square for Aa cross Aa: 1 AA dominant, 2 Aa dominant, 1 aa recessive.">
+      <div class="cell cell-empty"></div>
+      <div class="cell cell-header">A</div>
+      <div class="cell cell-header">a</div>
+
+      <div class="cell cell-header">A</div>
+      <div class="cell cell-data dominant">
+        <span class="geno">AA</span>
+        <span class="pheno">dominant</span>
+      </div>
+      <div class="cell cell-data dominant">
+        <span class="geno">Aa</span>
+        <span class="pheno">dominant</span>
+      </div>
+
+      <div class="cell cell-header">a</div>
+      <div class="cell cell-data dominant">
+        <span class="geno">Aa</span>
+        <span class="pheno">dominant</span>
+      </div>
+      <div class="cell cell-data recessive">
+        <span class="geno">aa</span>
+        <span class="pheno">recessive</span>
+      </div>
+    </div>
+
+    <div class="summary-bar">
+      <div class="summary-item">
+        <span class="dot dot-dom"></span>
+        <span>Dominant (AA, Aa): <strong>3 in 4</strong> (75%)</span>
+      </div>
+      <div class="summary-item">
+        <span class="dot dot-rec"></span>
+        <span>Recessive (aa): <strong>1 in 4</strong> (25%)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel sim-panel">
+    <div class="controls">
+      <button id="btn-one" class="btn-primary" type="button">
+        Sample 1 child
+      </button>
+      <button id="btn-ten" type="button">
+        +10 children
+      </button>
+      <button id="btn-hundred" type="button">
+        +100 children
+      </button>
+      <button id="btn-reset" type="button" style="flex: 0 0 auto;">
+        Reset
+      </button>
+    </div>
+
+    <!-- Live Readouts -->
+    <div class="readout-strip" aria-live="polite">
+      <div>
+        <div class="metric-label">Total sampled</div>
+        <div class="metric-value" id="val-total">0</div>
+      </div>
+      <div>
+        <div class="metric-label">Recessive (aa)</div>
+        <div class="metric-value highlight-rec" id="val-rec">0</div>
+      </div>
+      <div>
+        <div class="metric-label">Recessive fraction</div>
+        <div class="metric-value" id="val-frac">—</div>
+      </div>
+    </div>
+
+    <!-- Proportion bar canvas -->
+    <div class="ratio-canvas-wrap">
+      <canvas id="ratio-canvas" role="img" aria-label="Horizontal bar graph comparing observed recessive fraction to the theoretical 25 percent benchmark."></canvas>
+    </div>
+
+    <!-- Recent samples ticker -->
+    <div class="recent-strip" id="recent-strip" aria-label="Most recent offspring genotypes">
+      <span class="recent-label">Latest:</span>
+      <span style="font-size: 0.8rem; color: var(--ink-faint);">None yet</span>
+    </div>
+
+    <p class="footnote">
+      Each child is an independent roll. Notice that small families may have 0, 2, or 4 recessive children, but as your sample grows, the fraction closes in on <strong>1 in 4 (25%)</strong>.
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      // Possible combinations from Aa x Aa with equal 25% chance
+      const COMBOS = [
+        { geno: 'AA', pheno: 'dominant' },
+        { geno: 'Aa', pheno: 'dominant' },
+        { geno: 'Aa', pheno: 'dominant' },
+        { geno: 'aa', pheno: 'recessive' }
+      ];
+
+      let dominantCount = 0;
+      let recessiveCount = 0;
+      let recentChildren = [];
+
+      const btnOne = document.getElementById('btn-one');
+      const btnTen = document.getElementById('btn-ten');
+      const btnHundred = document.getElementById('btn-hundred');
+      const btnReset = document.getElementById('btn-reset');
+
+      const elTotal = document.getElementById('val-total');
+      const elRec = document.getElementById('val-rec');
+      const elFrac = document.getElementById('val-frac');
+      const elRecent = document.getElementById('recent-strip');
+      const canvas = document.getElementById('ratio-canvas');
+      const ctx = canvas.getContext('2d');
+
+      // Styles from CSS variables
+      const rootStyle = getComputedStyle(document.documentElement);
+      const colorLiving = rootStyle.getPropertyValue('--living').trim() || '#1e7058';
+      const colorEmber = rootStyle.getPropertyValue('--ember').trim() || '#b8621b';
+      const colorSunk = rootStyle.getPropertyValue('--paper-sunk').trim() || '#f2eee5';
+      const colorRule = rootStyle.getPropertyValue('--rule').trim() || '#e2dbce';
+      const colorInk = rootStyle.getPropertyValue('--ink').trim() || '#2b2823';
+      const colorInkFaint = rootStyle.getPropertyValue('--ink-faint').trim() || '#918a7c';
+
+      function sampleOne() {
+        const pick = COMBOS[Math.floor(Math.random() * COMBOS.length)];
+        if (pick.pheno === 'recessive') {
+          recessiveCount++;
+        } else {
+          dominantCount++;
+        }
+        recentChildren.unshift(pick);
+        if (recentChildren.length > 12) {
+          recentChildren.pop();
+        }
+      }
+
+      function sampleMultiple(n) {
+        for (let i = 0; i < n; i++) {
+          sampleOne();
+        }
+        updateUI();
+      }
+
+      function reset() {
+        dominantCount = 0;
+        recessiveCount = 0;
+        recentChildren = [];
+        updateUI();
+      }
+
+      function updateUI() {
+        const total = dominantCount + recessiveCount;
+        elTotal.textContent = total;
+        elRec.textContent = recessiveCount;
+
+        if (total === 0) {
+          elFrac.textContent = '—';
+        } else {
+          const pct = ((recessiveCount / total) * 100).toFixed(1);
+          elFrac.textContent = `${pct}%`;
+        }
+
+        // Update recent ticker
+        if (recentChildren.length === 0) {
+          elRecent.innerHTML = '<span class="recent-label">Latest:</span><span style="font-size:0.8rem;color:var(--ink-faint);">None yet</span>';
+        } else {
+          elRecent.innerHTML = '<span class="recent-label">Latest:</span>' +
+            recentChildren.map(c => `<span class="child-pip ${c.pheno}">${c.geno}</span>`).join('');
+        }
+
+        drawBar();
+      }
+
+      function drawBar() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        
+        if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
+          canvas.width = rect.width * dpr;
+          canvas.height = rect.height * dpr;
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const total = dominantCount + recessiveCount;
+        const barY = 6;
+        const barH = 20;
+        const radius = 4;
+
+        // Background / empty bar
+        ctx.fillStyle = colorSunk;
+        roundRect(ctx, 0, barY, w, barH, radius);
+        ctx.fill();
+
+        if (total > 0) {
+          const recW = (recessiveCount / total) * w;
+          const domW = w - recW;
+
+          // Dominant segment (left)
+          ctx.fillStyle = colorLiving;
+          ctx.beginPath();
+          ctx.roundRect 
+            ? ctx.roundRect(0, barY, Math.max(0, domW), barH, [radius, 0, 0, radius])
+            : ctx.rect(0, barY, Math.max(0, domW), barH);
+          ctx.fill();
+
+          // Recessive segment (right)
+          ctx.fillStyle = colorEmber;
+          ctx.beginPath();
+          ctx.roundRect
+            ? ctx.roundRect(domW, barY, recW, barH, [0, radius, radius, 0])
+            : ctx.rect(domW, barY, recW, barH);
+          ctx.fill();
+        }
+
+        // Expected 25% benchmark marker
+        // Recessive is on the right, so 25% marker sits at 75% across (0.75 * w)
+        const markerX = w * 0.75;
+
+        ctx.strokeStyle = colorInk;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([3, 2]);
+        ctx.beginPath();
+        ctx.moveTo(markerX, barY - 3);
+        ctx.lineTo(markerX, barY + barH + 3);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Benchmark label
+        ctx.fillStyle = colorInkFaint;
+        ctx.font = '10px "SF Mono", Menlo, Consolas, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('Expected 25% aa', markerX - 6, barY + barH + 16);
+
+        // Arrow marker indicator
+        ctx.fillStyle = colorInk;
+        ctx.beginPath();
+        ctx.moveTo(markerX, barY + barH + 1);
+        ctx.lineTo(markerX - 3, barY + barH + 6);
+        ctx.lineTo(markerX + 3, barY + barH + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function roundRect(ctx, x, y, width, height, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + width, y, x + width, y + height, r);
+        ctx.arcTo(x + width, y + height, x, y + height, r);
+        ctx.arcTo(x, y + height, x, y, r);
+        ctx.arcTo(x, y, x + width, y, r);
+        ctx.closePath();
+      }
+
+      btnOne.addEventListener('click', () => sampleMultiple(1));
+      btnTen.addEventListener('click', () => sampleMultiple(10));
+      btnHundred.addEventListener('click', () => sampleMultiple(100));
+      btnReset.addEventListener('click', reset);
+
+      window.addEventListener('resize', drawBar);
+
+      // Start with a small, clear sample (4 offspring: e.g. 3 dom, 1 rec)
+      // to anchor the concept visually on initial load.
+      dominantCount = 3;
+      recessiveCount = 1;
+      recentChildren = [
+        { geno: 'aa', pheno: 'recessive' },
+        { geno: 'Aa', pheno: 'dominant' },
+        { geno: 'Aa', pheno: 'dominant' },
+        { geno: 'AA', pheno: 'dominant' }
+      ];
+      updateUI();
+    })();
+  </script>
+</body>
+</html>

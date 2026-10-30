@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Period of a Pendulum</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .app {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header {
+    text-align: left;
+  }
+  h1 {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 1.35rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .prompt {
+    font-size: 0.88rem;
+    color: var(--ink-soft);
+    line-height: 1.4;
+  }
+  .stage-card {
+    background: var(--paper-sunk);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-card, 8px);
+    padding: 8px 12px 12px;
+    position: relative;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 480px) {
+    .controls-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .control-card {
+    background: var(--paper-raised);
+    border: 1px solid var(--rule-soft);
+    border-radius: var(--radius-card, 8px);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .control-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.82rem;
+  }
+  .badge {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .badge-a {
+    background: var(--living-wash);
+    color: var(--living);
+  }
+  .badge-b {
+    background: var(--dusk-wash);
+    color: var(--dusk);
+  }
+  .val-readout {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.82rem;
+    color: var(--ink);
+  }
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .slider-title {
+    font-size: 0.75rem;
+    color: var(--ink-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  input[type=range] {
+    accent-color: var(--ember);
+    width: 100%;
+    height: 32px;
+    cursor: pointer;
+  }
+  .stopwatch-card {
+    background: var(--paper-raised);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-card, 8px);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .period-readouts {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+  }
+  .period-item {
+    display: flex;
+    flex-direction: column;
+  }
+  .period-label {
+    font-size: 0.7rem;
+    font-family: var(--font-mono, monospace);
+    color: var(--ink-faint);
+    text-transform: uppercase;
+  }
+  .period-val {
+    font-family: var(--font-mono, monospace);
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-control, 6px);
+    font-family: var(--font-sans, inherit);
+    font-size: 0.82rem;
+    padding: 8px 14px;
+    min-height: 44px;
+    min-width: 44px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  button:hover {
+    background: var(--paper-raised);
+    border-color: var(--ink-soft);
+  }
+  button:active {
+    background: var(--rule-soft);
+  }
+  .discovery-banner {
+    background: var(--living-wash);
+    border: 1px solid var(--living);
+    border-radius: var(--radius-control, 6px);
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    color: var(--ink);
+    line-height: 1.35;
+    display: none;
+  }
+  .discovery-banner.visible {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>What sets a swing's rhythm?</h1>
+    <p class="prompt">Compare two pendulums side by side. Vary their mass and length to see which property actually changes the period.</p>
+  </header>
+
+  <div class="stage-card">
+    <svg id="stage" viewBox="0 0 400 240" role="img" aria-label="Two swinging pendulums labeled A and B hanging from a ceiling">
+      <defs>
+        <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="8" stroke="var(--rule)" stroke-width="1.5" />
+        </pattern>
+      </defs>
+      <!-- Ceiling -->
+      <rect x="20" y="8" width="360" height="10" fill="url(#hatch)" stroke="var(--rule)" stroke-width="1"/>
+      <line x1="20" y1="18" x2="380" y2="18" stroke="var(--ink)" stroke-width="1.5"/>
+
+      <!-- Pivot markers -->
+      <circle cx="120" cy="18" r="3.5" style="fill: var(--ink)" />
+      <circle cx="280" cy="18" r="3.5" style="fill: var(--ink)" />
+
+      <!-- Pendulum A -->
+      <g id="pendulum-a">
+        <line id="rod-a" x1="120" y1="18" x2="120" y2="160" stroke="var(--ink)" stroke-width="1.5" />
+        <circle id="bob-a" cx="120" cy="160" r="16" style="fill: var(--living); stroke: var(--ink); stroke-width: 1.5;" />
+        <text id="tag-a" x="120" y="164" text-anchor="middle" font-size="11" font-weight="700" fill="white" font-family="var(--font-mono, monospace)">A</text>
+      </g>
+
+      <!-- Pendulum B -->
+      <g id="pendulum-b">
+        <line id="rod-b" x1="280" y1="18" x2="280" y2="160" stroke="var(--ink)" stroke-width="1.5" />
+        <circle id="bob-b" cx="280" cy="160" r="16" style="fill: var(--dusk); stroke: var(--ink); stroke-width: 1.5;" />
+        <text id="tag-b" x="280" y="164" text-anchor="middle" font-size="11" font-weight="700" fill="white" font-family="var(--font-mono, monospace)">B</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="stopwatch-card">
+    <div class="period-readouts" aria-live="polite">
+      <div class="period-item">
+        <span class="period-label" style="color: var(--living);">Period A</span>
+        <span class="period-val" id="period-a-val" style="color: var(--living);">1.42 s</span>
+      </div>
+      <div class="period-item">
+        <span class="period-label" style="color: var(--dusk);">Period B</span>
+        <span class="period-val" id="period-b-val" style="color: var(--dusk);">1.42 s</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="btn-sync" aria-label="Release both from the same angle together">Release together</button>
+      <button type="button" id="btn-pause" aria-label="Pause or play animation">Pause</button>
+    </div>
+  </div>
+
+  <div class="controls-grid">
+    <!-- Controls A -->
+    <div class="control-card">
+      <div class="control-label-row">
+        <span class="badge badge-a">Pendulum A</span>
+      </div>
+      <div class="slider-row">
+        <div class="control-label-row">
+          <label for="len-a" class="slider-title">Length (L)</label>
+          <span class="val-readout" id="len-a-out">0.50 m</span>
+        </div>
+        <input type="range" id="len-a" min="0.20" max="1.00" step="0.05" value="0.50" aria-label="Pendulum A length">
+      </div>
+      <div class="slider-row">
+        <div class="control-label-row">
+          <label for="mass-a" class="slider-title">Mass (m)</label>
+          <span class="val-readout" id="mass-a-out">100 g</span>
+        </div>
+        <input type="range" id="mass-a" min="50" max="500" step="50" value="100" aria-label="Pendulum A mass">
+      </div>
+    </div>
+
+    <!-- Controls B -->
+    <div class="control-card">
+      <div class="control-label-row">
+        <span class="badge badge-b">Pendulum B</span>
+      </div>
+      <div class="slider-row">
+        <div class="control-label-row">
+          <label for="len-b" class="slider-title">Length (L)</label>
+          <span class="val-readout" id="len-b-out">0.50 m</span>
+        </div>
+        <input type="range" id="len-b" min="0.20" max="1.00" step="0.05" value="0.50" aria-label="Pendulum B length">
+      </div>
+      <div class="slider-row">
+        <div class="control-label-row">
+          <label for="mass-b" class="slider-title">Mass (m)</label>
+          <span class="val-readout" id="mass-b-out">400 g</span>
+        </div>
+        <input type="range" id="mass-b" min="50" max="500" step="50" value="400" aria-label="Pendulum B mass">
+      </div>
+    </div>
+  </div>
+
+  <div class="discovery-banner" id="discovery">
+    <strong>Same length, different mass:</strong> They stay locked in step! Gravity accelerates heavy and light bobs at the exact same rate.
+  </div>
+</main>
+
+<script>
+(() => {
+  const G = 9.80665;
+  const THETA_MAX = 0.22; // ~12.6 degrees (small-angle regime)
+  const PIVOT_Y = 18;
+  const PIVOT_AX = 120;
+  const PIVOT_BX = 280;
+  // Visual length scale: 0.2m -> 50px, 1.0m -> 190px
+  const PIXELS_PER_METER = 175;
+
+  const lenAInput = document.getElementById('len-a');
+  const massAInput = document.getElementById('mass-a');
+  const lenBInput = document.getElementById('len-b');
+  const massBInput = document.getElementById('mass-b');
+
+  const lenAOut = document.getElementById('len-a-out');
+  const massAOut = document.getElementById('mass-a-out');
+  const lenBOut = document.getElementById('len-b-out');
+  const massBOut = document.getElementById('mass-b-out');
+
+  const periodAOut = document.getElementById('period-a-val');
+  const periodBOut = document.getElementById('period-b-val');
+  const discovery = document.getElementById('discovery');
+
+  const rodA = document.getElementById('rod-a');
+  const bobA = document.getElementById('bob-a');
+  const tagA = document.getElementById('tag-a');
+
+  const rodB = document.getElementById('rod-b');
+  const bobB = document.getElementById('bob-b');
+  const tagB = document.getElementById('tag-b');
+
+  const btnSync = document.getElementById('btn-sync');
+  const btnPause = document.getElementById('btn-pause');
+
+  let state = {
+    LA: parseFloat(lenAInput.value),
+    mA: parseFloat(massAInput.value),
+    LB: parseFloat(lenBInput.value),
+    mB: parseFloat(massBInput.value),
+    simTime: 0,
+    running: true
+  };
+
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReducedMotion) {
+    state.running = false;
+    btnPause.textContent = 'Play';
+  }
+
+  function getPeriod(L) {
+    return 2 * Math.PI * Math.sqrt(L / G);
+  }
+
+  function radiusForMass(m) {
+    // 50g -> 10px radius, 500g -> 22px radius (cube-root volume scaling)
+    return 8 + 14 * Math.cbrt((m - 50) / 450);
+  }
+
+  function updateReadouts() {
+    lenAOut.textContent = state.LA.toFixed(2) + ' m';
+    massAOut.textContent = state.mA.toFixed(0) + ' g';
+    lenBOut.textContent = state.LB.toFixed(2) + ' m';
+    massBOut.textContent = state.mB.toFixed(0) + ' g';
+
+    const TA = getPeriod(state.LA);
+    const TB = getPeriod(state.LB);
+    periodAOut.textContent = TA.toFixed(2) + ' s';
+    periodBOut.textContent = TB.toFixed(2) + ' s';
+
+    // Show discovery clue when masses differ substantially but lengths are equal
+    const sameLength = Math.abs(state.LA - state.LB) < 0.001;
+    const diffMass = Math.abs(state.mA - state.mB) >= 100;
+    if (sameLength && diffMass) {
+      discovery.classList.add('visible');
+    } else {
+      discovery.classList.remove('visible');
+    }
+  }
+
+  function renderPendulum(pivotX, L, theta, bobEl, rodEl, tagEl, mass) {
+    const pixelLen = 30 + L * PIXELS_PER_METER;
+    const x = pivotX + pixelLen * Math.sin(theta);
+    const y = PIVOT_Y + pixelLen * Math.cos(theta);
+    const r = radiusForMass(mass);
+
+    rodEl.setAttribute('x1', pivotX);
+    rodEl.setAttribute('y1', PIVOT_Y);
+    rodEl.setAttribute('x2', x);
+    rodEl.setAttribute('y2', y);
+
+    bobEl.setAttribute('cx', x);
+    bobEl.setAttribute('cy', y);
+    bobEl.setAttribute('r', r);
+
+    tagEl.setAttribute('x', x);
+    tagEl.setAttribute('y', y + 4);
+  }
+
+  function render() {
+    const wA = Math.sqrt(G / state.LA);
+    const wB = Math.sqrt(G / state.LB);
+    const thetaA = THETA_MAX * Math.cos(wA * state.simTime);
+    const thetaB = THETA_MAX * Math.cos(wB * state.simTime);
+
+    renderPendulum(PIVOT_AX, state.LA, thetaA, bobA, rodA, tagA, state.mA);
+    renderPendulum(PIVOT_BX, state.LB, thetaB, bobB, rodB, tagB, state.mB);
+  }
+
+  let lastTimestamp = null;
+  function tick(timestamp) {
+    if (lastTimestamp === null) lastTimestamp = timestamp;
+    const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
+    lastTimestamp = timestamp;
+
+    if (state.running) {
+      state.simTime += dt;
+      render();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function sync() {
+    state.simTime = 0;
+    render();
+  }
+
+  // Event handlers
+  lenAInput.addEventListener('input', (e) => {
+    state.LA = parseFloat(e.target.value);
+    updateReadouts();
+    if (!state.running) render();
+  });
+
+  massAInput.addEventListener('input', (e) => {
+    state.mA = parseFloat(e.target.value);
+    updateReadouts();
+    if (!state.running) render();
+  });
+
+  lenBInput.addEventListener('input', (e) => {
+    state.LB = parseFloat(e.target.value);
+    updateReadouts();
+    if (!state.running) render();
+  });
+
+  massBInput.addEventListener('input', (e) => {
+    state.mB = parseFloat(e.target.value);
+    updateReadouts();
+    if (!state.running) render();
+  });
+
+  btnSync.addEventListener('click', sync);
+
+  btnPause.addEventListener('click', () => {
+    state.running = !state.running;
+    btnPause.textContent = state.running ? 'Pause' : 'Play';
+  });
+
+  updateReadouts();
+  render();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

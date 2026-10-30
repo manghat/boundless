@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Derivative as a Limit</title>
+  <style>
+    :root {
+      --paper: #fbfaf8;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f2efe9;
+      --rule: #ded8ce;
+      --rule-soft: #ede8e0;
+      --ink: #1f1e1c;
+      --ink-soft: #5e5953;
+      --ink-faint: #8e877e;
+      --living: #1b6348;
+      --living-bright: #238561;
+      --living-wash: #e8f3ed;
+      --ember: #9e5b0e;
+      --ember-deep: #784205;
+      --ember-wash: #fdf3e5;
+      --dusk: #584b7a;
+      --clay: #7c776e;
+      --danger: #b33927;
+      --font-display: Georgia, "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --radius-card: 8px;
+      --radius-control: 6px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 580px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      margin-bottom: 2px;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: normal;
+      margin: 0 0 4px 0;
+      color: var(--ink);
+    }
+
+    .intro {
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .plot-card {
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 8px;
+      position: relative;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .fraction-card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .math-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .fraction {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      text-align: center;
+      padding: 0 4px;
+    }
+
+    .num {
+      border-bottom: 1px solid var(--ink);
+      padding-bottom: 2px;
+      width: 100%;
+    }
+
+    .den {
+      padding-top: 2px;
+      width: 100%;
+    }
+
+    .secant-color { color: var(--ember-deep); font-weight: 600; }
+    .tangent-color { color: var(--living); font-weight: 600; }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 12px 14px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.88rem;
+    }
+
+    .slider-label {
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      color: var(--ember-deep);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 38px;
+      background: transparent;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    input[type="range"]:focus {
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: var(--rule);
+      border-radius: 3px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 24px;
+      width: 24px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ember);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+      margin-top: -9px;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      background: var(--rule);
+      border-radius: 3px;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      height: 24px;
+      width: 24px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ember);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    }
+
+    .buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    button {
+      flex: 1;
+      height: 40px;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: var(--paper-raised);
+      border-color: var(--ink-faint);
+      color: var(--ink);
+    }
+
+    .legend {
+      display: flex;
+      justify-content: space-around;
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      padding: 0 4px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line {
+      width: 16px;
+      height: 2px;
+      display: inline-block;
+    }
+
+    .curve-line { background: var(--clay); }
+    .secant-stroke { background: var(--ember); }
+    .tangent-stroke { background: var(--living); border-top: 2px dashed var(--living); height: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>The Tangent as a Shrinking Step</h1>
+      <p class="intro">
+        Drag the step size <i>h</i> toward 0. The secant chord measures average speed over the interval; as the gap vanishes, its slope becomes the instantaneous derivative.
+      </p>
+    </header>
+
+    <div class="plot-card">
+      <svg id="plot" viewBox="0 0 360 220" role="img" aria-label="Graph of f(x) = x² showing the secant line steepening or flattening into the tangent line as h decreases.">
+        <!-- Coordinate Grid -->
+        <g id="grid" stroke="var(--rule-soft)" stroke-width="1"></g>
+        
+        <!-- Tangent line (Target) -->
+        <line id="tangent-line" stroke="var(--living)" stroke-width="1.5" stroke-dasharray="3,3" />
+
+        <!-- Delta triangle (run & rise) -->
+        <path id="delta-triangle" fill="var(--ember-wash)" stroke="var(--rule)" stroke-width="1" />
+        <text id="lbl-dx" font-size="10" font-family="var(--font-mono)" fill="var(--ink-soft)" text-anchor="middle">h</text>
+        <text id="lbl-dy" font-size="10" font-family="var(--font-mono)" fill="var(--ink-soft)" alignment-baseline="middle">Δf</text>
+
+        <!-- Curve: f(x) = 0.4 * x^2 -->
+        <path id="curve" fill="none" stroke="var(--clay)" stroke-width="2" />
+
+        <!-- Secant line -->
+        <line id="secant-line" stroke="var(--ember)" stroke-width="2" />
+
+        <!-- Points A (fixed) and B (moving) -->
+        <circle id="point-a" r="4.5" fill="var(--ink)" />
+        <circle id="point-b" r="4.5" fill="var(--ember)" />
+        
+        <!-- Point Labels -->
+        <text id="txt-pt-a" font-size="11" font-family="var(--font-sans)" fill="var(--ink)" text-anchor="end">f(x)</text>
+        <text id="txt-pt-b" font-size="11" font-family="var(--font-sans)" fill="var(--ember-deep)">f(x+h)</text>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="legend-line curve-line"></span> f(x) = x²</span>
+      <span class="legend-item"><span class="legend-line secant-stroke"></span> Secant slope</span>
+      <span class="legend-item"><span class="legend-line tangent-stroke"></span> Exact slope (2.00)</span>
+    </div>
+
+    <div class="fraction-card" aria-live="polite">
+      <div class="math-row">
+        <span>Slope = </span>
+        <div class="fraction">
+          <span class="num">f(x + h) − f(x)</span>
+          <span class="den">h</span>
+        </div>
+        <span>=</span>
+        <div class="fraction">
+          <span class="num" id="val-df">1.44</span>
+          <span class="den" id="val-h-den">1.00</span>
+        </div>
+        <span>=</span>
+        <span class="secant-color" id="secant-val">2.44</span>
+      </div>
+      <div style="text-align: center; font-size: 0.82rem; color: var(--ink-soft);">
+        Target derivative at x = 1.0 is <span class="tangent-color">f′(1) = 2.00</span>
+      </div>
+    </div>
+
+    <div class="control-row">
+      <div class="slider-header">
+        <label class="slider-label" for="h-slider">Interval width (h)</label>
+        <span class="slider-val" id="h-val-text">h = 1.00</span>
+      </div>
+      <input type="range" id="h-slider" min="0.02" max="1.50" step="0.01" value="1.00">
+      <div class="buttons">
+        <button type="button" id="btn-large">Reset h = 1.00</button>
+        <button type="button" id="btn-small">Shrink h → 0.05</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Coordinate mapping & function definition
+    // f(x) = x^2 / 2 for gentle scaling, or pure f(x) = 0.5 * x^2
+    // Let's use f(x) = 0.5 * x^2. Then f'(x) = x. At x = 2, f'(2) = 2.
+    // Let's use simple f(x) = x^2, x0 = 1.0. f'(1) = 2.
+    // Domain: x in [0, 2.6], y in [0, 4.5]
+    const W = 360, H = 220;
+    const padL = 35, padR = 25, padT = 20, padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const xMin = 0, xMax = 2.6;
+    const yMin = 0, yMax = 4.8;
+
+    function f(x) { return 0.7 * (x * x); }
+    function df(x) { return 1.4 * x; }
+
+    const x0 = 1.0;
+    const y0 = f(x0);
+    const exactSlope = df(x0); // 1.40
+
+    function toSvgX(x) {
+      return padL + ((x - xMin) / (xMax - xMin)) * plotW;
+    }
+    function toSvgY(y) {
+      return H - padB - ((y - yMin) / (yMax - yMin)) * plotH;
+    }
+
+    // Elements
+    const gridG = document.getElementById('grid');
+    const curvePath = document.getElementById('curve');
+    const tangentLine = document.getElementById('tangent-line');
+    const secantLine = document.getElementById('secant-line');
+    const deltaTriangle = document.getElementById('delta-triangle');
+    const lblDx = document.getElementById('lbl-dx');
+    const lblDy = document.getElementById('lbl-dy');
+    const ptA = document.getElementById('point-a');
+    const ptB = document.getElementById('point-b');
+    const txtPtA = document.getElementById('txt-pt-a');
+    const txtPtB = document.getElementById('txt-pt-b');
+
+    const hSlider = document.getElementById('h-slider');
+    const hValText = document.getElementById('h-val-text');
+    const valDf = document.getElementById('val-df');
+    const valHDen = document.getElementById('val-h-den');
+    const secantVal = document.getElementById('secant-val');
+
+    // Draw Grid
+    for (let x = 0.5; x <= 2.5; x += 0.5) {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', toSvgX(x));
+      line.setAttribute('x2', toSvgX(x));
+      line.setAttribute('y1', toSvgY(0));
+      line.setAttribute('y2', toSvgY(yMax));
+      gridG.appendChild(line);
+    }
+    for (let y = 1.0; y <= 4.0; y += 1.0) {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', toSvgX(0));
+      line.setAttribute('x2', toSvgX(xMax));
+      line.setAttribute('y1', toSvgY(y));
+      line.setAttribute('y2', toSvgY(y));
+      gridG.appendChild(line);
+    }
+
+    // Draw Curve
+    let dStr = '';
+    const steps = 60;
+    for (let i = 0; i <= steps; i++) {
+      const x = xMin + (i / steps) * (xMax - xMin);
+      const y = f(x);
+      dStr += (i === 0 ? 'M ' : ' L ') + toSvgX(x).toFixed(1) + ' ' + toSvgY(y).toFixed(1);
+    }
+    curvePath.setAttribute('d', dStr);
+
+    // Fixed Tangent line
+    const tX1 = 0.2, tX2 = 2.4;
+    const tY1 = y0 + exactSlope * (tX1 - x0);
+    const tY2 = y0 + exactSlope * (tX2 - x0);
+    tangentLine.setAttribute('x1', toSvgX(tX1));
+    tangentLine.setAttribute('y1', toSvgY(tY1));
+    tangentLine.setAttribute('x2', toSvgX(tX2));
+    tangentLine.setAttribute('y2', toSvgY(tY2));
+
+    // Place point A
+    const ax = toSvgX(x0);
+    const ay = toSvgY(y0);
+    ptA.setAttribute('cx', ax);
+    ptA.setAttribute('cy', ay);
+    txtPtA.setAttribute('x', ax - 8);
+    txtPtA.setAttribute('y', ay + 4);
+
+    function update(h) {
+      const x1 = x0 + h;
+      const y1 = f(x1);
+      const deltaY = y1 - y0;
+      const slope = deltaY / h;
+
+      // Update Slider readout
+      hValText.textContent = 'h = ' + h.toFixed(2);
+      valHDen.textContent = h.toFixed(2);
+      valDf.textContent = (deltaY >= 0 ? '+' : '') + deltaY.toFixed(2);
+      secantVal.textContent = slope.toFixed(2);
+
+      // Points coordinates
+      const bx = toSvgX(x1);
+      const by = toSvgY(y1);
+
+      ptB.setAttribute('cx', bx);
+      ptB.setAttribute('cy', by);
+      txtPtB.setAttribute('x', bx + 8);
+      txtPtB.setAttribute('y', by + 4);
+
+      // Extended secant line across view
+      const sX1 = 0.2;
+      const sX2 = 2.4;
+      const sY1 = y0 + slope * (sX1 - x0);
+      const sY2 = y0 + slope * (sX2 - x0);
+      secantLine.setAttribute('x1', toSvgX(sX1));
+      secantLine.setAttribute('y1', toSvgY(sY1));
+      secantLine.setAttribute('x2', toSvgX(sX2));
+      secantLine.setAttribute('y2', toSvgY(sY2));
+
+      // Delta Triangle
+      // (ax, ay) -> (bx, ay) -> (bx, by)
+      deltaTriangle.setAttribute('d', `M ${ax} ${ay} L ${bx} ${ay} L ${bx} ${by} Z`);
+
+      // Delta Labels
+      lblDx.setAttribute('x', (ax + bx) / 2);
+      lblDx.setAttribute('y', ay + 14);
+      lblDy.setAttribute('x', bx + 6);
+      lblDy.setAttribute('y', (ay + by) / 2);
+
+      // Hide triangle text if h is tiny to avoid overlap
+      const visible = h > 0.18;
+      lblDx.style.display = visible ? 'block' : 'none';
+      lblDy.style.display = visible ? 'block' : 'none';
+      txtPtB.style.display = h > 0.12 ? 'block' : 'none';
+    }
+
+    hSlider.addEventListener('input', (e) => {
+      update(parseFloat(e.target.value));
+    });
+
+    document.getElementById('btn-large').addEventListener('click', () => {
+      hSlider.value = 1.0;
+      update(1.0);
+    });
+
+    document.getElementById('btn-small').addEventListener('click', () => {
+      hSlider.value = 0.05;
+      update(0.05);
+    });
+
+    // Initial state
+    update(1.00);
+  </script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sentence Word Order: English vs Japanese</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+      line-height: 1.45;
+      padding: 1.25rem 1rem 2rem;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      font-family: var(--font-display, Georgia, serif);
+      font-weight: 500;
+      font-size: 1.6rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      margin-bottom: 0.25rem;
+    }
+
+    .hint {
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+    }
+
+    /* Preset switcher */
+    .selector-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .selector-btn {
+      appearance: none;
+      border: 1px solid var(--rule);
+      background: var(--paper-raised);
+      color: var(--ink-soft);
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius-control, 4px);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .selector-btn:hover {
+      color: var(--ink);
+      border-color: var(--ink-soft);
+    }
+
+    .selector-btn[aria-pressed="true"] {
+      background: var(--paper);
+      color: var(--ink);
+      border-color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Comparison card */
+    .card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-card, 6px);
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .row-label {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-faint);
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .pattern-tag {
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .pattern-tag.highlight {
+      color: var(--living-bright, var(--living));
+    }
+
+    /* Slot rail */
+    .slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .slot {
+      border: 1px dashed var(--rule);
+      border-radius: var(--radius-control, 4px);
+      min-height: 70px;
+      padding: 0.4rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: var(--paper-sunk);
+    }
+
+    .slot-num {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-family: var(--font-mono, monospace);
+      font-size: 0.65rem;
+      color: var(--ink-faint);
+    }
+
+    /* Cards/Blocks */
+    .block {
+      width: 100%;
+      height: 100%;
+      min-height: 58px;
+      border-radius: var(--radius-control, 4px);
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0.25rem 0.35rem;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      position: relative;
+    }
+
+    .block:active {
+      cursor: grabbing;
+    }
+
+    .block.dragging {
+      opacity: 0.35;
+    }
+
+    .block .jp-text {
+      font-size: 1.05rem;
+      font-weight: 500;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .block .romaji {
+      font-size: 0.72rem;
+      color: var(--ink-soft);
+      font-family: var(--font-mono, monospace);
+    }
+
+    .block .role-tag {
+      font-size: 0.65rem;
+      font-family: var(--font-mono, monospace);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 2px;
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+
+    /* Role styling */
+    .role-s .role-tag { background: var(--paper-sunk); color: var(--ink-soft); }
+    .role-o .role-tag { background: var(--dusk-wash, #eee); color: var(--dusk, #443); }
+    .role-v .role-tag {
+      background: var(--living-wash, #e8f3ee);
+      color: var(--living, #1a7452);
+      font-weight: 600;
+    }
+
+    .role-v {
+      border-color: var(--living);
+    }
+
+    /* Static english display */
+    .english-row {
+      border-top: 1px solid var(--rule-soft);
+      padding-top: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .en-blocks {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+
+    .en-block {
+      padding: 0.45rem 0.35rem;
+      border: 1px solid var(--rule-soft);
+      border-radius: var(--radius-control, 4px);
+      background: var(--paper);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 52px;
+    }
+
+    .en-block.role-v {
+      border-color: var(--living);
+    }
+
+    .en-block .en-text {
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    /* Swap buttons for tap-only interaction */
+    .swap-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      justify-content: center;
+    }
+
+    .btn-swap {
+      appearance: none;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      border-radius: var(--radius-control, 4px);
+      padding: 0.35rem 0.65rem;
+      font-size: 0.78rem;
+      font-family: var(--font-sans);
+      color: var(--ink-soft);
+      cursor: pointer;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .btn-swap:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    /* Status readout */
+    .status-panel {
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card, 6px);
+      padding: 0.85rem 1rem;
+      background: var(--paper-raised);
+      margin-bottom: 1rem;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .status-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--ember);
+    }
+
+    .status-indicator.correct {
+      background: var(--living);
+    }
+
+    .status-text {
+      font-size: 0.9rem;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    .status-text strong {
+      font-weight: 600;
+    }
+
+    /* Structure comparison bar */
+    .structure-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .struct-col {
+      background: var(--paper-sunk);
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--radius-control, 4px);
+      border: 1px solid var(--rule-soft);
+    }
+
+    .struct-title {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-faint);
+      margin-bottom: 0.3rem;
+    }
+
+    .struct-formula {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .verb-hl {
+      color: var(--living);
+      border-bottom: 2px solid var(--living);
+      padding-bottom: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>The Japanese Verb Sits at the End</h1>
+    <p class="hint">English places its action in the middle (S–V–O). Rearrange the Japanese tiles until the word order feels right to a native ear.</p>
+  </header>
+
+  <nav class="selector-row" aria-label="Sentence examples">
+    <button class="selector-btn" data-preset="0" aria-pressed="true">Example 1: Drinking water</button>
+    <button class="selector-btn" data-preset="1" aria-pressed="false">Example 2: Reading a book</button>
+    <button class="selector-btn" data-preset="2" aria-pressed="false">Example 3: Eating apples</button>
+  </nav>
+
+  <section class="card" aria-label="Interactive Japanese sentence builder">
+    <div class="row-label">
+      <span>Japanese (Drag or tap buttons to order)</span>
+      <span class="pattern-tag" id="currentOrderTag">Current: —</span>
+    </div>
+
+    <div class="slots" id="slotsContainer" role="region" aria-label="Word slots">
+      <div class="slot" data-slot="0">
+        <span class="slot-num">1</span>
+      </div>
+      <div class="slot" data-slot="1">
+        <span class="slot-num">2</span>
+      </div>
+      <div class="slot" data-slot="2">
+        <span class="slot-num">3</span>
+      </div>
+    </div>
+
+    <div class="swap-row" aria-label="Quick swap controls">
+      <button class="btn-swap" data-swap="0-1">⇄ Swap 1 &amp; 2</button>
+      <button class="btn-swap" data-swap="1-2">⇄ Swap 2 &amp; 3</button>
+      <button class="btn-swap" data-swap="0-2">⇄ Swap 1 &amp; 3</button>
+    </div>
+
+    <div class="english-row">
+      <div class="row-label">
+        <span>English equivalent (Fixed order)</span>
+        <span class="pattern-tag">S – V – O</span>
+      </div>
+      <div class="en-blocks" id="enBlocks">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </section>
+
+  <div class="status-panel" role="status" aria-live="polite">
+    <div class="status-indicator" id="statusDot"></div>
+    <div class="status-text" id="statusMessage">Checking order…</div>
+  </div>
+
+  <div class="structure-grid">
+    <div class="struct-col">
+      <div class="struct-title">English grammar</div>
+      <div class="struct-formula">Subject → <span class="verb-hl">Verb</span> → Object</div>
+    </div>
+    <div class="struct-col">
+      <div class="struct-title">Japanese grammar</div>
+      <div class="struct-formula">Subject → Object → <span class="verb-hl">Verb</span></div>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = [
+      {
+        en: [
+          { role: 'S', text: 'Ken', roleLabel: 'Subject' },
+          { role: 'V', text: 'drinks', roleLabel: 'Verb' },
+          { role: 'O', text: 'water', roleLabel: 'Object' }
+        ],
+        jp: [
+          { id: 's', role: 'S', jp: 'ケンは', romaji: 'Ken wa', roleLabel: 'Subject' },
+          { id: 'v', role: 'V', jp: '飲みます', romaji: 'nomimasu', roleLabel: 'Verb' },
+          { id: 'o', role: 'O', jp: '水を', romaji: 'mizu o', roleLabel: 'Object' }
+        ],
+        // Start deliberately unordered or in English order so learner must fix it
+        initialOrder: ['s', 'v', 'o']
+      },
+      {
+        en: [
+          { role: 'S', text: 'The teacher', roleLabel: 'Subject' },
+          { role: 'V', text: 'reads', roleLabel: 'Verb' },
+          { role: 'O', text: 'the book', roleLabel: 'Object' }
+        ],
+        jp: [
+          { id: 's', role: 'S', jp: '先生は', romaji: 'sensei wa', roleLabel: 'Subject' },
+          { id: 'v', role: 'V', jp: '読みます', romaji: 'yomimasu', roleLabel: 'Verb' },
+          { id: 'o', role: 'O', jp: '本を', romaji: 'hon o', roleLabel: 'Object' }
+        ],
+        initialOrder: ['v', 's', 'o']
+      },
+      {
+        en: [
+          { role: 'S', text: 'Yuki', roleLabel: 'Subject' },
+          { role: 'V', text: 'eats', roleLabel: 'Verb' },
+          { role: 'O', text: 'apples', roleLabel: 'Object' }
+        ],
+        jp: [
+          { id: 's', role: 'S', jp: 'ユキは', romaji: 'Yuki wa', roleLabel: 'Subject' },
+          { id: 'v', role: 'V', jp: '食べます', romaji: 'tabemasu', roleLabel: 'Verb' },
+          { id: 'o', role: 'O', jp: 'りんごを', romaji: 'ringo o', roleLabel: 'Object' }
+        ],
+        initialOrder: ['s', 'v', 'o']
+      }
+    ];
+
+    let currentPresetIdx = 0;
+    let order = [...PRESETS[0].initialOrder];
+
+    const slotsContainer = document.getElementById('slotsContainer');
+    const enBlocks = document.getElementById('enBlocks');
+    const statusDot = document.getElementById('statusDot');
+    const statusMsg = document.getElementById('statusMessage');
+    const orderTag = document.getElementById('currentOrderTag');
+
+    function getItemById(id) {
+      return PRESETS[currentPresetIdx].jp.find(item => item.id === id);
+    }
+
+    function renderEnglish() {
+      const preset = PRESETS[currentPresetIdx];
+      enBlocks.innerHTML = '';
+      preset.en.forEach(item => {
+        const div = document.createElement('div');
+        div.className = `en-block role-${item.role.toLowerCase()}`;
+        div.innerHTML = `
+          <span class="en-text">${item.text}</span>
+          <span class="role-tag">${item.roleLabel}</span>
+        `;
+        enBlocks.appendChild(div);
+      });
+    }
+
+    function renderSlots() {
+      const slots = slotsContainer.querySelectorAll('.slot');
+      slots.forEach((slot, idx) => {
+        // Keep slot number
+        const numSpan = slot.querySelector('.slot-num');
+        slot.innerHTML = '';
+        if (numSpan) slot.appendChild(numSpan);
+
+        const itemId = order[idx];
+        const data = getItemById(itemId);
+
+        const block = document.createElement('div');
+        block.className = `block role-${data.role.toLowerCase()}`;
+        block.setAttribute('draggable', 'true');
+        block.setAttribute('data-id', data.id);
+        block.setAttribute('data-index', idx);
+        block.setAttribute('tabindex', '0');
+        block.setAttribute('role', 'button');
+        block.setAttribute('aria-label', `${data.jp} (${data.romaji}), ${data.roleLabel}`);
+
+        block.innerHTML = `
+          <div class="jp-text">${data.jp}</div>
+          <div class="romaji">${data.romaji}</div>
+          <div class="role-tag">${data.roleLabel}</div>
+        `;
+
+        attachDragEvents(block);
+        slot.appendChild(block);
+      });
+
+      evaluate();
+    }
+
+    function evaluate() {
+      const roles = order.map(id => getItemById(id).role);
+      const patternStr = roles.join(' – ');
+      orderTag.textContent = `Order: ${patternStr}`;
+
+      const verbAtEnd = roles[2] === 'V';
+      const isNaturalSOV = roles[0] === 'S' && roles[1] === 'O' && roles[2] === 'V';
+      const isOSV = roles[0] === 'O' && roles[1] === 'S' && roles[2] === 'V';
+
+      if (isNaturalSOV) {
+        statusDot.className = 'status-indicator correct';
+        orderTag.className = 'pattern-tag highlight';
+        statusMsg.innerHTML = `<strong>Natural Japanese:</strong> The verb comes at the very end (S–O–V). Particles like <em>wa</em> and <em>o</em> mark the subject and object, but the action anchors the sentence.`;
+      } else if (isOSV) {
+        statusDot.className = 'status-indicator correct';
+        orderTag.className = 'pattern-tag highlight';
+        statusMsg.innerHTML = `<strong>Grammatically valid:</strong> The verb is still last! Because particles mark who did what, Japanese allows O–S–V, as long as the verb anchors the end.`;
+      } else if (roles[1] === 'V') {
+        statusDot.className = 'status-indicator';
+        orderTag.className = 'pattern-tag';
+        statusMsg.innerHTML = `<strong>English order (S–V–O):</strong> In English the verb sits in the middle, but Japanese puts the verb at the sentence's conclusion. Move the verb to position 3.`;
+      } else {
+        statusDot.className = 'status-indicator';
+        orderTag.className = 'pattern-tag';
+        statusMsg.innerHTML = `<strong>Not quite:</strong> The verb is currently at slot ${roles.indexOf('V') + 1}. In Japanese, the verb must be moved to the very end of the clause.`;
+      }
+    }
+
+    // Drag-and-drop mechanics
+    let draggedId = null;
+
+    function attachDragEvents(el) {
+      el.addEventListener('dragstart', (e) => {
+        draggedId = el.getAttribute('data-id');
+        el.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', draggedId);
+      });
+
+      el.addEventListener('dragend', () => {
+        el.classList.remove('dragging');
+        draggedId = null;
+      });
+    }
+
+    slotsContainer.querySelectorAll('.slot').forEach(slot => {
+      slot.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      });
+
+      slot.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const targetSlotIdx = parseInt(slot.getAttribute('data-slot'), 10);
+        if (draggedId === null) return;
+        const fromIdx = order.indexOf(draggedId);
+        if (fromIdx === -1 || fromIdx === targetSlotIdx) return;
+
+        // Swap positions
+        const temp = order[targetSlotIdx];
+        order[targetSlotIdx] = order[fromIdx];
+        order[fromIdx] = temp;
+
+        renderSlots();
+      });
+    });
+
+    // Swap buttons for keyboard/mobile accessibility
+    document.querySelectorAll('.btn-swap').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [a, b] = btn.getAttribute('data-swap').split('-').map(Number);
+        const temp = order[a];
+        order[a] = order[b];
+        order[b] = temp;
+        renderSlots();
+      });
+    });
+
+    // Preset selector
+    document.querySelectorAll('.selector-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.selector-btn').forEach(b => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+        currentPresetIdx = parseInt(btn.getAttribute('data-preset'), 10);
+        order = [...PRESETS[currentPresetIdx].initialOrder];
+        renderEnglish();
+        renderSlots();
+      });
+    });
+
+    // Touch support: Tap two tiles to swap
+    let selectedSlotForSwap = null;
+    slotsContainer.addEventListener('click', (e) => {
+      const block = e.target.closest('.block');
+      if (!block) return;
+      const idx = parseInt(block.getAttribute('data-index'), 10);
+
+      if (selectedSlotForSwap === null) {
+        selectedSlotForSwap = idx;
+        block.style.outline = '2px solid var(--living)';
+      } else if (selectedSlotForSwap === idx) {
+        selectedSlotForSwap = null;
+        block.style.outline = 'none';
+      } else {
+        const temp = order[selectedSlotForSwap];
+        order[selectedSlotForSwap] = order[idx];
+        order[idx] = temp;
+        selectedSlotForSwap = null;
+        renderSlots();
+      }
+    });
+
+    // Initial render
+    renderEnglish();
+    renderSlots();
+  </script>
+</body>
+</html>

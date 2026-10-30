@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside an Artificial Neuron</title>
+  <style>
+    :root {
+      --paper: #f9f8f5;
+      --paper-raised: #ffffff;
+      --paper-sunk: #f0ede6;
+      --rule: #e2ddd4;
+      --rule-soft: #edeae2;
+      --ink: #1f2022;
+      --ink-soft: #595b61;
+      --ink-faint: #8a8d94;
+      --living: #1b6d53;
+      --living-bright: #228b6a;
+      --living-wash: #e6f3ee;
+      --ember: #b8621b;
+      --ember-deep: #85430f;
+      --ember-wash: #fdf2e9;
+      --dusk: #584a75;
+      --dusk-wash: #f2eef8;
+      --clay: #7c776e;
+      --danger: #b22d24;
+      --font-display: "Charter", "Georgia", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
+      --radius-card: 10px;
+      --radius-control: 6px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      padding: 16px;
+      max-width: 740px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-card);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .formula-breakdown {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      background: var(--paper-sunk);
+      padding: 10px 14px;
+      border-radius: var(--radius-control);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      border: 1px solid var(--rule);
+      margin-top: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .pill-dusk { background: var(--dusk-wash); color: var(--dusk); border: 1px solid var(--dusk); }
+    .pill-ember { background: var(--ember-wash); color: var(--ember-deep); border: 1px solid var(--ember); }
+    .pill-living { background: var(--living-wash); color: var(--living); border: 1px solid var(--living); font-weight: 700; }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (min-width: 580px) {
+      .controls-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.85rem;
+    }
+    .control-header span:first-child {
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .control-header .readout {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 28px;
+      background: transparent;
+      cursor: pointer;
+      margin: 0;
+    }
+    input[type="range"]:focus {
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ink);
+      margin-top: -8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      background: var(--paper-sunk);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+    }
+    input[type="range"]::-moz-range-thumb {
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      background: var(--paper-raised);
+      border: 2px solid var(--ink);
+    }
+
+    .fn-toggle {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .fn-btn {
+      flex: 1;
+      min-height: 44px;
+      background: var(--paper-raised);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-control);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      color: var(--ink);
+      cursor: pointer;
+      padding: 6px 10px;
+    }
+    .fn-btn[aria-pressed="true"] {
+      background: var(--living-wash);
+      border-color: var(--living);
+      color: var(--living);
+      font-weight: 600;
+    }
+
+    .instructions {
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+      border-left: 2px solid var(--rule);
+      padding-left: 10px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Inside an Artificial Neuron</h1>
+  <p class="subtitle">Change inputs, weights, or bias to see how the final output is computed.</p>
+
+  <div class="card">
+    <svg viewBox="0 0 620 230" role="img" aria-label="Neuron diagram: inputs feed into weighted lines, gather into a summation and bias block, then flow through an activation function to the output.">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 8 5 L 0 8.5 z" style="fill: var(--ink-faint);" />
+        </marker>
+        <marker id="arrow-act" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 8 5 L 0 8.5 z" style="fill: var(--living);" />
+        </marker>
+      </defs>
+
+      <!-- Connection lines -->
+      <path id="line1" d="M 68 52 L 230 115" stroke-width="2" style="stroke: var(--ink); fill: none;" />
+      <path id="line2" d="M 68 178 L 230 115" stroke-width="2" style="stroke: var(--ink); fill: none;" />
+      <path d="M 230 40 L 230 75" marker-end="url(#arrow)" stroke-width="2" style="stroke: var(--ink-soft); fill: none;" />
+      <path d="M 330 115 L 390 115" marker-end="url(#arrow)" stroke-width="2" style="stroke: var(--ink-soft); fill: none;" />
+      <path d="M 490 115 L 565 115" marker-end="url(#arrow-act)" stroke-width="3" style="stroke: var(--living); fill: none;" />
+
+      <!-- Input node 1 -->
+      <g transform="translate(42, 52)">
+        <circle r="26" style="fill: var(--paper-raised); stroke: var(--rule); stroke-width: 2;" />
+        <text text-anchor="middle" y="-4" style="font-family: var(--font-sans); font-size: 11px; fill: var(--ink-soft);">Input x₁</text>
+        <text id="svg-x1" text-anchor="middle" y="14" style="font-family: var(--font-mono); font-size: 13px; font-weight: 600; fill: var(--ink);">1.0</text>
+      </g>
+
+      <!-- Input node 2 -->
+      <g transform="translate(42, 178)">
+        <circle r="26" style="fill: var(--paper-raised); stroke: var(--rule); stroke-width: 2;" />
+        <text text-anchor="middle" y="-4" style="font-family: var(--font-sans); font-size: 11px; fill: var(--ink-soft);">Input x₂</text>
+        <text id="svg-x2" text-anchor="middle" y="14" style="font-family: var(--font-mono); font-size: 13px; font-weight: 600; fill: var(--ink);">-0.5</text>
+      </g>
+
+      <!-- Weight 1 tag -->
+      <g transform="translate(140, 72)">
+        <rect x="-38" y="-12" width="76" height="24" rx="4" style="fill: var(--dusk-wash); stroke: var(--dusk); stroke-width: 1;" />
+        <text id="svg-w1" text-anchor="middle" y="4" style="font-family: var(--font-mono); font-size: 11px; fill: var(--dusk); font-weight: 600;">w₁ = 0.8</text>
+      </g>
+
+      <!-- Weight 2 tag -->
+      <g transform="translate(140, 158)">
+        <rect x="-38" y="-12" width="76" height="24" rx="4" style="fill: var(--dusk-wash); stroke: var(--dusk); stroke-width: 1;" />
+        <text id="svg-w2" text-anchor="middle" y="4" style="font-family: var(--font-mono); font-size: 11px; fill: var(--dusk); font-weight: 600;">w₂ = -1.0</text>
+      </g>
+
+      <!-- Bias tag -->
+      <g transform="translate(230, 24)">
+        <rect x="-36" y="-12" width="72" height="24" rx="4" style="fill: var(--ember-wash); stroke: var(--ember); stroke-width: 1;" />
+        <text id="svg-bias" text-anchor="middle" y="4" style="font-family: var(--font-mono); font-size: 11px; fill: var(--ember-deep); font-weight: 600;">b = -0.3</text>
+      </g>
+
+      <!-- Neuron Core: Weighted Sum + Bias (z) -->
+      <g transform="translate(280, 115)">
+        <circle r="48" style="fill: var(--paper-raised); stroke: var(--rule); stroke-width: 2;" />
+        <text text-anchor="middle" y="-22" style="font-family: var(--font-sans); font-size: 11px; fill: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.05em;">Weighted sum</text>
+        <text text-anchor="middle" y="-4" style="font-family: var(--font-mono); font-size: 12px; fill: var(--ink-soft);">∑(wᵢxᵢ) + b</text>
+        <line x1="-36" y1="6" x2="36" y2="6" style="stroke: var(--rule-soft); stroke-width: 1;" />
+        <text id="svg-z" text-anchor="middle" y="26" style="font-family: var(--font-mono); font-size: 16px; font-weight: 700; fill: var(--ink);">z = 1.00</text>
+      </g>
+
+      <!-- Activation Function Block -->
+      <g transform="translate(440, 115)">
+        <rect x="-46" y="-36" width="92" height="72" rx="8" style="fill: var(--paper-sunk); stroke: var(--rule); stroke-width: 1.5;" />
+        <text id="svg-act-name" text-anchor="middle" y="-16" style="font-family: var(--font-sans); font-size: 11px; fill: var(--ink-soft); font-weight: 600;">ReLU(z)</text>
+        <!-- Mini plot curve preview inside activation -->
+        <g id="curve-preview" transform="translate(0, 8)">
+          <!-- Dynamic miniature curve drawn by script -->
+        </g>
+        <text id="svg-act-desc" text-anchor="middle" y="24" style="font-family: var(--font-mono); font-size: 10px; fill: var(--ink-faint);">max(0, z)</text>
+      </g>
+
+      <!-- Output node -->
+      <g transform="translate(585, 115)">
+        <circle r="22" style="fill: var(--living-wash); stroke: var(--living); stroke-width: 2;" />
+        <text text-anchor="middle" y="-28" style="font-family: var(--font-sans); font-size: 11px; fill: var(--living); font-weight: 600;">Output y</text>
+        <text id="svg-out" text-anchor="middle" y="5" style="font-family: var(--font-mono); font-size: 14px; font-weight: 700; fill: var(--living);">1.00</text>
+      </g>
+    </svg>
+
+    <div class="formula-breakdown" aria-live="polite" id="breakdown">
+      <!-- Generated via update() -->
+    </div>
+  </div>
+
+  <div class="controls-grid">
+    <div class="control-row">
+      <div class="control-header">
+        <label for="w1-range">Weight w₁</label>
+        <span class="readout" id="w1-val">0.80</span>
+      </div>
+      <input type="range" id="w1-range" min="-2" max="2" step="0.1" value="0.8">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="w2-range">Weight w₂</label>
+        <span class="readout" id="w2-val">-1.00</span>
+      </div>
+      <input type="range" id="w2-range" min="-2" max="2" step="0.1" value="-1.0">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="bias-range">Bias b (shifts the threshold)</label>
+        <span class="readout" id="bias-val">-0.30</span>
+      </div>
+      <input type="range" id="bias-range" min="-3" max="3" step="0.1" value="-0.3">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="x1-range">Input x₁</label>
+        <span class="readout" id="x1-val">1.00</span>
+      </div>
+      <input type="range" id="x1-range" min="-2" max="2" step="0.1" value="1.0">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <label for="x2-range">Input x₂</label>
+        <span class="readout" id="x2-val">-0.50</span>
+      </div>
+      <input type="range" id="x2-range" min="-2" max="2" step="0.1" value="-0.5">
+    </div>
+
+    <div class="control-row">
+      <div class="control-header">
+        <span>Activation Function f(z)</span>
+      </div>
+      <div class="fn-toggle" role="group" aria-label="Activation function">
+        <button type="button" class="fn-btn" id="btn-relu" aria-pressed="true">ReLU</button>
+        <button type="button" class="fn-btn" id="btn-sigmoid" aria-pressed="false">Sigmoid</button>
+        <button type="button" class="fn-btn" id="btn-linear" aria-pressed="false">Linear</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="instructions" style="margin-top: 14px;">
+    Slide <strong>b</strong> up and down to see how bias translates the sum before activation fires. Switch to <strong>ReLU</strong> to see negative sums get extinguished to zero.
+  </p>
+
+  <script>
+    const el = id => document.getElementById(id);
+
+    const w1Range = el('w1-range');
+    const w2Range = el('w2-range');
+    const biasRange = el('bias-range');
+    const x1Range = el('x1-range');
+    const x2Range = el('x2-range');
+
+    const w1Val = el('w1-val');
+    const w2Val = el('w2-val');
+    const biasVal = el('bias-val');
+    const x1Val = el('x1-val');
+    const x2Val = el('x2-val');
+
+    const svgX1 = el('svg-x1');
+    const svgX2 = el('svg-x2');
+    const svgW1 = el('svg-w1');
+    const svgW2 = el('svg-w2');
+    const svgBias = el('svg-bias');
+    const svgZ = el('svg-z');
+    const svgOut = el('svg-out');
+    const svgActName = el('svg-act-name');
+    const svgActDesc = el('svg-act-desc');
+    const curvePreview = el('curve-preview');
+    const line1 = el('line1');
+    const line2 = el('line2');
+
+    const breakdown = el('breakdown');
+    const btnRelu = el('btn-relu');
+    const btnSigmoid = el('btn-sigmoid');
+    const btnLinear = el('btn-linear');
+
+    let currentActivation = 'relu';
+
+    function fmt(n, precision = 2) {
+      const s = n.toFixed(precision);
+      return s;
+    }
+
+    function signFmt(n, precision = 2) {
+      const s = Math.abs(n).toFixed(precision);
+      return (n >= 0 ? '+ ' : '− ') + s;
+    }
+
+    function computeActivation(z, fn) {
+      if (fn === 'relu') return Math.max(0, z);
+      if (fn === 'sigmoid') return 1 / (1 + Math.exp(-z));
+      return z; // linear
+    }
+
+    function renderCurve(fn, z) {
+      let d = '';
+      if (fn === 'relu') {
+        d = 'M -24 6 L 0 6 L 24 -14';
+      } else if (fn === 'sigmoid') {
+        d = 'M -24 6 C -10 6, -6 -12, 0 -3 C 6 6, 10 -14, 24 -14';
+      } else {
+        d = 'M -24 8 L 24 -12';
+      }
+      curvePreview.innerHTML = `
+        <line x1="-26" y1="6" x2="26" y2="6" stroke="var(--rule)" stroke-width="1"/>
+        <line x1="0" y1="-16" x2="0" y2="10" stroke="var(--rule)" stroke-width="1"/>
+        <path d="${d}" fill="none" stroke="var(--living)" stroke-width="2"/>
+      `;
+    }
+
+    function update() {
+      const w1 = parseFloat(w1Range.value);
+      const w2 = parseFloat(w2Range.value);
+      const b = parseFloat(biasRange.value);
+      const x1 = parseFloat(x1Range.value);
+      const x2 = parseFloat(x2Range.value);
+
+      // Readouts
+      w1Val.textContent = fmt(w1);
+      w2Val.textContent = fmt(w2);
+      biasVal.textContent = fmt(b);
+      x1Val.textContent = fmt(x1);
+      x2Val.textContent = fmt(x2);
+
+      // Svg values
+      svgX1.textContent = fmt(x1, 1);
+      svgX2.textContent = fmt(x2, 1);
+      svgW1.textContent = `w₁ = ${fmt(w1, 1)}`;
+      svgW2.textContent = `w₂ = ${fmt(w2, 1)}`;
+      svgBias.textContent = `b = ${fmt(b, 1)}`;
+
+      // Line thickness based on weight magnitude
+      line1.setAttribute('stroke-width', Math.max(1, Math.abs(w1) * 3));
+      line2.setAttribute('stroke-width', Math.max(1, Math.abs(w2) * 3));
+
+      // Color lines slightly based on weight sign
+      line1.style.stroke = w1 < 0 ? 'var(--ember)' : 'var(--dusk)';
+      line2.style.stroke = w2 < 0 ? 'var(--ember)' : 'var(--dusk)';
+
+      // Math
+      const prod1 = w1 * x1;
+      const prod2 = w2 * x2;
+      const z = prod1 + prod2 + b;
+      const y = computeActivation(z, currentActivation);
+
+      svgZ.textContent = `z = ${fmt(z, 2)}`;
+      svgOut.textContent = fmt(y, 2);
+
+      // Activation display text
+      if (currentActivation === 'relu') {
+        svgActName.textContent = 'ReLU(z)';
+        svgActDesc.textContent = 'max(0, z)';
+      } else if (currentActivation === 'sigmoid') {
+        svgActName.textContent = 'σ(z)';
+        svgActDesc.textContent = '1 / (1 + e⁻ᶻ)';
+      } else {
+        svgActName.textContent = 'Linear(z)';
+        svgActDesc.textContent = 'z';
+      }
+
+      renderCurve(currentActivation, z);
+
+      // Live equation breakdown
+      const bSign = b >= 0 ? '+' : '−';
+      const bAbs = Math.abs(b).toFixed(2);
+
+      breakdown.innerHTML = `
+        <span>z = (${fmt(w1,1)} × ${fmt(x1,1)}) + (${fmt(w2,1)} × ${fmt(x2,1)}) ${bSign} ${bAbs}</span>
+        <span>=</span>
+        <span class="pill pill-dusk">${fmt(prod1 + prod2, 2)}</span>
+        <span>${bSign} ${bAbs}</span>
+        <span>=</span>
+        <span class="pill pill-ember">z = ${fmt(z, 2)}</span>
+        <span style="color:var(--ink-faint); margin: 0 4px;">➔</span>
+        <span>y = ${svgActName.textContent} =</span>
+        <span class="pill pill-living">y = ${fmt(y, 2)}</span>
+      `;
+    }
+
+    [w1Range, w2Range, biasRange, x1Range, x2Range].forEach(inp => {
+      inp.addEventListener('input', update);
+    });
+
+    function setActivation(act) {
+      currentActivation = act;
+      btnRelu.setAttribute('aria-pressed', act === 'relu');
+      btnSigmoid.setAttribute('aria-pressed', act === 'sigmoid');
+      btnLinear.setAttribute('aria-pressed', act === 'linear');
+      update();
+    }
+
+    btnRelu.addEventListener('click', () => setActivation('relu'));
+    btnSigmoid.addEventListener('click', () => setActivation('sigmoid'));
+    btnLinear.addEventListener('click', () => setActivation('linear'));
+
+    // Initialize
+    update();
+  </script>
+</body>
+</html>
