@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
 import type { MapNode } from "@/lib/learning/schemas";
-import { edgeView, firstMoveCard, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
+import { edgeView, firstMoveCard, joinedRegion, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
 
 describe("what an Untangle waits on", () => {
   it("names the model work each move sets off", () => {
@@ -84,6 +84,40 @@ describe("the context screen's map", () => {
     expect(m.ghostIds).toEqual([]);
     expect(m.nodes.map((n) => n.id)).toEqual(["goal", "dot-product"]);
     expect(m.fadedIds).toEqual(["queries-keys"]);
+  });
+});
+
+describe("the map beside the lesson", () => {
+  const region = { nodes: [goal, held], edges: [], progress: {} };
+
+  it("draws the confirmed stops joined to the goal", () => {
+    const r = joinedRegion(region, lesson());
+    expect(r.nodes.map((n) => n.id)).toEqual(["goal", "dot-product", "softmax"]);
+    expect(r.edges).toEqual([{ from: "softmax", to: "goal", type: "part-of" }]);
+  });
+
+  it("gains a detour's stop mid-session, as a prerequisite of the stop it stepped down from", () => {
+    const before = joinedRegion(region, lesson());
+    const state = lesson();
+    state.routes = [...state.routes, { version: 2, stops: [stop("dot-product"), { ...stop("ratios"), role: "prerequisite" as const }, ...state.routes[0]!.stops.slice(1)] }];
+    state.detours = [{ stopKey: "softmax", factSlug: "s-1", need: null, at: 1, status: "inserted", stop: "ratios" }];
+    const r = joinedRegion(before, state);
+    expect(r.nodes.map((n) => n.id)).toEqual(["goal", "dot-product", "softmax", "ratios"]);
+    expect(r.edges).toEqual([
+      { from: "softmax", to: "goal", type: "part-of" },
+      { from: "ratios", to: "softmax", type: "prerequisite" },
+    ]);
+  });
+
+  it("keeps a stop a cancelled detour took off the Route, faded", () => {
+    const state = lesson();
+    state.routes = [...state.routes, { version: 2, stops: [stop("dot-product"), { ...stop("ratios"), role: "prerequisite" as const }, ...state.routes[0]!.stops.slice(1)] }];
+    state.detours = [{ stopKey: "softmax", factSlug: "s-1", need: null, at: 1, status: "inserted", stop: "ratios" }];
+    const during = joinedRegion(region, state);
+    const cancelled = { ...state, detours: [{ ...state.detours[0]!, status: "cancelled" as const }], dropped: [...state.dropped, "ratios"] };
+    const r = joinedRegion(during, cancelled);
+    expect(r.nodes.map((n) => n.id)).toContain("ratios");
+    expect(untangleMap(cancelled, r).fadedIds).toContain("ratios");
   });
 });
 

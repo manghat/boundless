@@ -53,6 +53,31 @@ export function untangleMap(state: UntangleState, region: RegionView): UntangleM
   return { nodes: [goal, ...rest, ...ghosts], edges: [...edges.values()], states, ghostIds: ghosts.map((g) => g.id), fadedIds: [...state.dropped] };
 }
 
+/**
+ * The region with the Route's stops that have joined it since: at confirm, and
+ * again whenever a detour puts a stop in. A stop joins once; one dropped later
+ * stays on, drawn faded. A detour's stop sits beneath the stop it stepped down
+ * from; every other stop (a routed-back one included) is tied to the goal.
+ */
+export function joinedRegion(region: RegionView, state: UntangleState): RegionView {
+  if (!state.confirmed) return region;
+  const on = new Set(region.nodes.map((n) => n.id));
+  const joined = currentRoute(state).filter((s) => !state.dropped.includes(s.key) && !on.has(s.key));
+  if (!joined.length) return region;
+  const goal = region.nodes.find((n) => n.role === "goal")?.id ?? FALLBACK_GOAL_ID;
+  const nodes: MapNode[] = region.nodes.length
+    ? region.nodes
+    : [{ id: goal, label: state.outcomeLabel, description: state.outcomeLabel, role: "goal", bloom: "apply", coverage: "covered" }];
+  const steppedDownFrom = (key: string) => state.detours?.find((d) => d.status === "inserted" && d.stop === key && !d.routedBack)?.stopKey;
+  const edges: MapEdge[] = joined.map((s) => {
+    const above = steppedDownFrom(s.key);
+    if (above) return { from: s.key, to: above, type: "prerequisite" };
+    return { from: s.key, to: goal, type: s.role === "prerequisite" ? "prerequisite" : "part-of" };
+  });
+  const added: MapNode[] = joined.map((s) => ({ id: s.key, label: s.label, description: s.why, role: s.role, bloom: "understand", coverage: "not-covered" }));
+  return { ...region, nodes: [...nodes, ...added], edges: [...region.edges, ...edges] };
+}
+
 /** `again`: the current stop is on another go at a Fact that hasn't landed yet. Never a count. `detour`: a foundation stop a detour put in. */
 export type RailStop = { key: string; label: string; why: string; status: StopStatus; factsKept: string[]; again: boolean; detour: boolean };
 

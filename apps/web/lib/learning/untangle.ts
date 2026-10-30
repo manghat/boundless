@@ -126,8 +126,8 @@ export type FactEvidence = z.infer<typeof factEvidence>;
 
 /** What the route handler stores, in order. */
 export type UntangleStore =
-  /** `detour`: a foundation stop a detour put in, tagged so on the map. */
-  | { kind: "join-region"; stops: RouteStop[]; detour?: true }
+  /** `detour`: a foundation stop a detour put in, tagged so on the map. `under`: the stop it stepped down from, which it is linked beneath. */
+  | { kind: "join-region"; stops: RouteStop[]; detour?: true; under?: string }
   /** A detour's stop, cancelled before anything was taught under it, comes back off the map (only if the detour put it there). */
   | { kind: "leave-region"; stopKey: string }
   | { kind: "keep-fact"; stopKey: string; fact: RouteFact; detour?: true }
@@ -446,7 +446,7 @@ function insertDetour(state: UntangleState, detour: UntangleDetour, planned: Rou
   const added = stops?.find((s) => s.key === stop.key);
   if (!stops || !added) return openNext({ ...state, detours: settle({ status: "skipped" }) }, prior);
   const next: UntangleState = { ...state, routes: [...state.routes, { version: state.routes.length + 1, stops }], detours: settle({ status: "inserted", stop: stop.key }) };
-  return withStores(openNext(next, prior), [{ kind: "join-region", stops: [added], detour: true }]);
+  return withStores(openNext(next, prior), [{ kind: "join-region", stops: [added], detour: true, under: detour.stopKey }]);
 }
 
 /** The policy's next move once the latest step is settled. */

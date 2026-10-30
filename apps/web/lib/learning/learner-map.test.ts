@@ -220,6 +220,17 @@ describe("writeLearnerMap: an Untangle", () => {
     expect(kept.facts[0]!.source).toEqual({ kind: "untangle-step", untangleId: "unt_1", stopKey: "ratios", factSlug: "ratios-fact", detour: true });
   });
 
+  it("links a detour's foundation stop beneath the stop it stepped down from", () => {
+    const first = writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter());
+    const before = applied(emptyLearnerMap(), first);
+    const joined = writeLearnerMap(before, { kind: "untangle-route", outcomeId: "out_g", untangleId: "unt_1", stops: [stop("ratios", "prerequisite")], detour: true, under: "softmax" }, counter());
+    const keyOf = (id: string) => [...before.concepts, ...joined.concepts].find((c) => c.id === id)!.key;
+    expect(joined.edges.map((e) => [keyOf(e.fromConceptId), e.type, keyOf(e.toConceptId)])).toEqual([["ratios", "prerequisite", "softmax"]]);
+    expect(joined.log.filter((e) => e.type === "ConceptEdgeAdded")).toHaveLength(1);
+    const again = writeLearnerMap(applied(before, joined), { kind: "untangle-route", outcomeId: "out_g", untangleId: "unt_1", stops: [stop("ratios", "prerequisite")], detour: true, under: "softmax" }, counter());
+    expect(again.edges).toEqual([]);
+  });
+
   it("leaves a link the outcome already has as it was", () => {
     const first = writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter());
     const again = writeLearnerMap(applied(emptyLearnerMap(), first), route([stop("softmax", "prerequisite")]), counter());
