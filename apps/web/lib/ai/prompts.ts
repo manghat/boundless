@@ -16,7 +16,7 @@ import type {
 import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL } from "@/lib/learning/schemas";
-import type { Outcome, Persona } from "@/lib/harness/cases";
+import { heldWrongIdea, type Outcome, type Persona } from "@/lib/harness/cases";
 import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
 
 /**
@@ -935,7 +935,13 @@ ${practiceSession(ctx)}`;
 // and a grader scoring the session. Never part of the product.
 // ---------------------------------------------------------------------------
 
-export const HARNESS_PROMPT_VERSION = "1.0.0";
+export const HARNESS_PROMPT_VERSION = "2.0.0";
+
+/** A question's options as the page lists them, with "I don't know" always beside them and the Gut Check below. */
+function harnessOptions(options: string[] | undefined): string {
+  if (!options?.length) return "";
+  return `\n${options.map((o, i) => `${i + 1}. ${o}`).join("\n")}\n(or "I don't know")\nBeside the options you can think out loud, and set the Gut Check: guessing, think so, or sure.`;
+}
 
 /** What the page asks the persona, in words. */
 function harnessAskText(ask: PageAsk): string {
@@ -943,11 +949,11 @@ function harnessAskText(ask: PageAsk): string {
     case "edge":
       return `A diagnostic question (you may pick "I don't know"):\n${ask.question}\n${ask.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
     case "hunch":
-      return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}\n\nInstead of guessing you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
+      return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}${harnessOptions(ask.options)}\n\nInstead of guessing you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
     case "check":
-      return `${ask.attempt > 1 ? "This idea hadn't landed, so Broadly taught it to you again, another way" : "Broadly taught you"}:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check:\n${ask.question}\n\nInstead of answering you can press "I don't know", or one of: ${Object.values(LEARNER_CONTROL_LABEL).join(", ")}.`;
+      return `${ask.attempt > 1 ? "This idea hadn't landed, so Broadly taught it to you again, another way" : "Broadly taught you"}:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check${ask.options ? "" : ", answered in your own words"}:\n${ask.question}${harnessOptions(ask.options)}\n\nInstead of answering you can press "I don't know", or one of: ${Object.values(LEARNER_CONTROL_LABEL).join(", ")}.`;
     case "contrast":
-      return `Broadly replied: ${ask.reply}\nThen asked:\n${ask.question}\n\nInstead of answering you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
+      return `Broadly replied: ${ask.reply}\nThen asked:\n${ask.question}${harnessOptions(ask.options)}\n\nInstead of answering you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
     case "goal":
       return `${ask.reply ? `Broadly said of your last explanation: ${ask.reply}\n` : ""}Before finishing, Broadly asks you to explain the goal in your own words, start to finish:\n${ask.goal}\n\nInstead you can press "Stop here".`;
   }
@@ -955,11 +961,12 @@ function harnessAskText(ask: PageAsk): string {
 
 /** The persona playing the learner: in character, answering what the page asks. */
 export function harnessPersonaPrompt(persona: Persona, outcome: Outcome, ask: PageAsk) {
+  const held = heldWrongIdea(persona, outcome);
   const character = [
     `You are role-playing a learner using Broadly, a tutor, to test it. Stay in character; answer only as this learner would, in plain words, briefly, like someone typing into a learning app.`,
     `You are not a model student. You know only what this learner knows, plus what of the teaching someone like them would really take in from one read: a learner who didn't follow a step gets it wrong, half-right or says they're lost. Never answer from knowledge this learner doesn't have, and never just copy the teaching's wording unless that is what this learner does.`,
     `Who you are: ${persona.brief}`,
-    persona.id === "confidently-wrong" ? `The wrong ideas you hold about this goal: ${outcome.wrongIdeas.join(" ")}` : "",
+    held ? `One wrong idea you hold about this goal, as if it were true: ${held} You reason from it whenever it bears on a question, and pick the option that fits it when one does. You give it up only when a case clearly breaks it.` : "",
     `Your goal: ${outcome.label}`,
   ]
     .filter(Boolean)
@@ -982,4 +989,30 @@ Wrong ideas commonly held about this goal: ${input.outcome.wrongIdeas.join(" ")}
 
 The session:
 ${input.transcript}`;
+}
+
+/**
+ * The wording judge (decision #220) and the option grader (decision #228):
+ * one step, item by item, with the teaching shown as context. Never told the
+ * script's measures, so it reads each item fresh.
+ */
+export function harnessStepReviewPrompt(input: { step: string; items: { id: string; field: string; text: string; options?: string[] }[]; heldIdea: string | null }) {
+  return `You are reviewing the wording of one step of Broadly, a tutor, for a newcomer who reads each line once. Below is the step as it happened (lines in [brackets] are private notes: which option is right, and the wrong idea each wrong option stands for), then the items to judge.
+
+Judge each item on its own, against the teaching shown before it in this step and earlier. Be strict and literal: an item fails a question only when it clearly does.
+1. readable: could a newcomer to this topic understand it on the first read, without re-reading?
+2. untaughtTerm: a technical term it uses that no teaching shown had explained. Everyday words and terms from the goal itself are never untaught.
+3. moreThanOne: does it ask more than one thing, or make the learner hold more than one condition?
+4. renamed: does it call an idea by a different name from the teaching?
+5. implausibleOption: on a question with options only, is any wrong option one no reasonable learner would pick?
+6. Quote the hardest phrase to read and give a plainer rewrite.
+Also give a 1-5 first-pass ease score.
+
+Then, on the check's options: which options are right as written (exactly one, if the check is fair), which wrong options don't stand for a real wrong idea matching their tag, and which option, if any, stands for this wrong idea: ${input.heldIdea ?? "(none given; answer null)"}. On the contrast question's options, which are right as written.
+
+The step:
+${input.step}
+
+The items:
+${input.items.map((it) => `- id ${it.id} (${it.field}): ${it.text}${it.options?.length ? ` Options: ${it.options.map((o, n) => `(${n + 1}) ${o}`).join(" ")}` : ""}`).join("\n")}`;
 }

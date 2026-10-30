@@ -6,7 +6,8 @@
  *
  *   bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
  *     [--personas lost-beginner,expert] [--outcomes seasons] [--runs 1] \
- *     [--out ../../docs/evals/untangle-baseline.md] [--transcripts <dir>] [--title "…"]
+ *     [--out ../../docs/evals/untangle-<date>.md] [--transcripts <dir>] [--title "…"] \
+ *     [--baseline ../../docs/evals/untangle-baseline.md]
  *
  * Needs only GEMINI_API_KEY. The Untangle runs in memory (reducer and real
  * tutor); no database is touched, and database URLs are cleared before
@@ -14,7 +15,7 @@
  */
 for (const k of Object.keys(process.env)) if (k.endsWith("DATABASE_URL")) delete process.env[k];
 
-const { mkdirSync, writeFileSync } = await import("node:fs");
+const { existsSync, mkdirSync, readFileSync, writeFileSync } = await import("node:fs");
 const { dirname, join } = await import("node:path");
 const { parseArgs } = await import("node:util");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
@@ -22,7 +23,11 @@ const { tutor } = await import("@/lib/ai/tutor");
 const { HARNESS_PROMPT_VERSION, UNTANGLE_PROMPT_VERSION } = await import("@/lib/ai/prompts");
 const { estimatedCostUsd } = await import("@/lib/learning/cost");
 const { DEFAULT_RUNS, OUTCOMES, PERSONAS } = await import("@/lib/harness/cases");
-const { gradeSession, personaLearner } = await import("@/lib/harness/models");
+const { gradeSession, personaLearner, reviewStep } = await import("@/lib/harness/models");
+const { heldWrongIdea } = await import("@/lib/harness/cases");
+const { judgedItems, sessionChecks, stepItems } = await import("@/lib/harness/steps");
+const { baselineTotals } = await import("@/lib/harness/gate");
+type StepReview = import("@/lib/learning/schemas").StepReview;
 const { playSession } = await import("@/lib/harness/play");
 const { renderReport } = await import("@/lib/harness/report");
 type SessionResult = import("@/lib/harness/report").SessionResult;
@@ -39,6 +44,7 @@ const { values: args } = parseArgs({
     transcripts: { type: "string" },
     title: { type: "string" },
     concurrency: { type: "string" },
+    baseline: { type: "string" },
   },
 });
 const pick = <T extends { id: string }>(all: T[], ids: string | undefined) => {
@@ -66,6 +72,27 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
       tutor: untangleTutor((c) => void tutorCalls.push(c)),
     });
     const grade = await gradeSession({ transcript: played.transcript, persona, outcome }, (c) => harnessCalls.push(c));
+    // The wording judge and option grader, one call per step, a few at a time; a failed call leaves its step unjudged.
+    const reviews: (StepReview | null)[] = new Array(played.state.steps.length).fill(null);
+    let at = 0;
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        while (at < played.state.steps.length) {
+          const i = at++;
+          const items = judgedItems(stepItems(played.state, i));
+          if (!items.length) continue;
+          const cut = played.transcript.indexOf(`\n## Step ${i + 2}:`);
+          const step = `${cut < 0 ? played.transcript : played.transcript.slice(0, cut)}\n\n(Judge only step ${i + 1}.)`;
+          reviews[i] = await reviewStep({ step, items: items.map((it) => ({ id: it.id, field: it.field, text: it.text, options: it.options })), heldIdea: heldWrongIdea(persona, outcome) }, (c) =>
+            harnessCalls.push(c),
+          ).catch((e: unknown) => {
+            console.error(`step review ${tag} step ${i + 1}: ${e instanceof Error ? e.message : String(e)}`);
+            return null;
+          });
+        }
+      }),
+    );
+    const checks = sessionChecks(played.state, reviews);
     if (args.transcripts) {
       mkdirSync(args.transcripts, { recursive: true });
       writeFileSync(join(args.transcripts, `${tag.replace(/[^a-z0-9#-]+/gi, "_")}.md`), `${played.transcript}\n\n---\n\n${JSON.stringify(grade, null, 2)}\n`);
@@ -82,6 +109,7 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
       factsStruggled: played.facts.struggled,
       detours: played.detours,
       grade,
+      checks,
     };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
@@ -102,7 +130,10 @@ await Promise.all(
   }),
 );
 
+const baselinePath = args.baseline ?? join(import.meta.dirname, "../../../docs/evals/untangle-baseline.md");
+const baseline = existsSync(baselinePath) ? { label: baselinePath.split("/").pop()!, totals: baselineTotals(readFileSync(baselinePath, "utf8")) } : undefined;
 const report = renderReport(results, {
+  baseline,
   title: args.title ?? "Untangle evaluation",
   date: now.toISOString().slice(0, 10),
   model: tutor().modelId("reason"),
@@ -113,4 +144,4 @@ const out = args.out ?? join(import.meta.dirname, "../../../docs/evals", `untang
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, report);
 console.log(`\nReport: ${out}`);
-console.log(report.split("\n").filter((l) => l.startsWith("Tutor cost") || l.startsWith("Harness overhead")).join("\n"));
+console.log(report.split("\n").filter((l) => l.startsWith("Tutor cost") || l.startsWith("Harness overhead") || /^\| [^|]+ \| (pass|fail|report) \|/.test(l)).join("\n"));
