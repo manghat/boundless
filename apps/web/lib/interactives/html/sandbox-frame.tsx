@@ -7,6 +7,20 @@ const MIN_HEIGHT = 200;
 const MAX_HEIGHT = 2000;
 
 /**
+ * What the page sends its frame on mount, on load and when the host page says
+ * it's ready: the document (to the sandbox origin's host page, which takes the
+ * first and ignores the rest), and a ping asking for the height. Any of the
+ * three may be the one that reaches it, since the frame may load before
+ * hydration. The frame's origin is opaque under the sandbox, so "*" is the
+ * only target that reaches it.
+ */
+export function greetFrame(win: { postMessage(message: unknown, targetOrigin: string): void } | null, target: SandboxFrameTarget, doc: string): void {
+  if (!win) return;
+  if (target.kind === "origin") win.postMessage({ t: "doc", html: doc }, "*");
+  win.postMessage("ping", "*");
+}
+
+/**
  * Shows one generated-HTML interactive in `<iframe sandbox="allow-scripts">`,
  * wrapped with Broadly's CSP and tokens. Dev and preview run it from `srcdoc`;
  * production loads the separate sandbox origin's host page and posts the
@@ -40,18 +54,15 @@ export function SandboxFrame({
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame?.contentWindow || !e.data || typeof e.data !== "object") return;
       const data = e.data as { t?: unknown; h?: unknown; m?: unknown };
-      if (data.t === "ready" && target.kind === "origin") {
-        // The frame's origin is opaque under the sandbox, so "*" is the only target that reaches it.
-        frame.contentWindow?.postMessage({ t: "doc", html: doc }, "*");
-      }
+      if (data.t === "ready") greetFrame(frame.contentWindow, target, doc);
       if (data.t === "height" && typeof data.h === "number") setHeight(Math.min(Math.max(data.h, MIN_HEIGHT), MAX_HEIGHT));
       if (data.t === "error" || data.t === "csp") onProblemRef.current?.(`${data.t}: ${String(data.m).slice(0, 200)}`);
     };
     window.addEventListener("message", onMessage);
-    // A srcdoc frame may have loaded before hydration; ask it for its height.
-    frame?.contentWindow?.postMessage("ping", "*");
+    // The frame may have loaded (and the host page said ready) before hydration: greet it now too.
+    greetFrame(frame?.contentWindow ?? null, target, doc);
     return () => window.removeEventListener("message", onMessage);
-  }, [doc, target.kind]);
+  }, [doc, target]);
 
   return (
     <iframe
@@ -59,7 +70,7 @@ export function SandboxFrame({
       title={title}
       sandbox="allow-scripts"
       {...(target.kind === "origin" ? { src: `${target.origin}/` } : { srcDoc: doc })}
-      onLoad={() => ref.current?.contentWindow?.postMessage("ping", "*")}
+      onLoad={() => greetFrame(ref.current?.contentWindow ?? null, target, doc)}
       style={{ height }}
       className="block w-full rounded-card border border-rule bg-paper"
     />

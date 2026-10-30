@@ -6,7 +6,7 @@ import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
+import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type Verdict } from "@/lib/learning/schemas";
 import {
   anotherGo,
   currentRoute,
@@ -23,7 +23,7 @@ import {
   type UntangleStep,
 } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
-import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import { againLine, edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
@@ -32,43 +32,10 @@ import { PractiseOffer } from "@/components/practice/practise-offer";
 import { InteractiveView } from "@/lib/interactives/components/interactive-view";
 import type { SandboxFrameTarget } from "@/lib/interactives/html/flag";
 import { HtmlInteractiveSlot, useHtmlBuilds } from "./html-interactive";
+import { carryHtmlBuilds } from "@/lib/learning/untangle-html";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
-/** What a re-teach says it's doing, per angle. No counts. */
-const ANGLE_LINE: Record<TeachingAngle, string> = {
-  "worked-example": "This time with an example, numbers and all.",
-  interactive: "This time with something you can play with.",
-  picture: "This time as a picture you can see.",
-  analogy: "This time through something you already know.",
-  derivation: "This time step by step, nothing skipped.",
-  "contrasting-case": "This time side by side with a case where it breaks.",
-};
-
-/** The angle a teaching took when no hands-on version fit, as the honest note names it. */
-const ANGLE_NOUN: Record<TeachingAngle, string> = {
-  "worked-example": "an example",
-  interactive: "something to play with",
-  picture: "a picture",
-  analogy: "an analogy",
-  derivation: "a step-by-step version",
-  "contrasting-case": "a side-by-side case",
-};
-
-/**
- * What a re-teach says it's doing. Asked for something to play with and
- * none fit: the honest note. On the interactive angle the policy reached
- * for itself, no "missing" line: just the angle it took instead.
- */
-function againLine(state: UntangleState, index: number, step: UntangleStep): string {
-  if (step.angle === "interactive" && step.instead !== undefined) {
-    if (state.steps[index - 1]?.asked === "play")
-      return step.instead ? `No hands-on version for this one, here's ${ANGLE_NOUN[step.instead]} instead.` : "No hands-on version for this one, so here it is in words.";
-    return step.instead ? ANGLE_LINE[step.instead] : "Let's come at it another way.";
-  }
-  return step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way.";
-}
-
 /** The learner's controls on a live check: they own the pace. */
 const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
 
@@ -171,8 +138,8 @@ export function UntangleSession({
   htmlFrame?: SandboxFrameTarget | null;
 }) {
   const [state, setState] = useState(initial);
-  const gaveUp = useHtmlBuilds(state, setState, htmlFrame);
-  const html = useMemo(() => ({ frame: htmlFrame, gaveUp }), [htmlFrame, gaveUp]);
+  const now = useHtmlBuilds(state, setState, htmlFrame);
+  const html = useMemo(() => ({ frame: htmlFrame, now }), [htmlFrame, now]);
   const [regionNow, setRegionNow] = useState(region);
   const [busy, setBusy] = useState(false);
   const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
@@ -190,7 +157,9 @@ export function UntangleSession({
     if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
     // Stops that joined the region now draw as part of the map.
     if (!state.confirmed && body.state.confirmed) setRegionNow((r) => joinedRegion(r, body.state!));
-    setState(body.state);
+    // A build the page already polled in stays, though the response (saved before it landed) still marks it pending.
+    const next = body.state;
+    setState((cur) => carryHtmlBuilds(cur, next));
   };
 
   const map = useMemo(() => untangleMap(state, regionNow), [state, regionNow]);
@@ -445,7 +414,7 @@ type StepProps = {
   busy: boolean;
   send: (e: UntangleEvent) => void;
   /** The generated-HTML fallback (#247): where its frame runs (null: off), and whether the page stopped waiting on a build. */
-  html?: { frame: SandboxFrameTarget | null; gaveUp: boolean };
+  html?: { frame: SandboxFrameTarget | null; now: Date };
 };
 
 function StepView({ state, step, index, drafts, live, busy, send, html }: StepProps) {
@@ -503,7 +472,7 @@ function StepView({ state, step, index, drafts, live, busy, send, html }: StepPr
       )}
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {step.teaching && <TeachingView step={step} />}
-      {step.teaching && html?.frame && <HtmlInteractiveSlot key={`html-${index}`} step={step} frame={html.frame} gaveUp={html.gaveUp} />}
+      {step.teaching && html?.frame && <HtmlInteractiveSlot key={`html-${index}`} step={step} frame={html.frame} now={html.now} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
   );

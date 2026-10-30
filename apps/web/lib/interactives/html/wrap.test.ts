@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CSP, stripFences, wrap } from "./wrap";
+import { CSP, SANDBOX_HOST_PAGE, stripFences, wrap } from "./wrap";
 
 const cspOf = (doc: string) => doc.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
 
@@ -49,6 +49,46 @@ describe("wrap", () => {
     const doc = wrap("<p>hi</p>");
     expect(doc).toContain("securitypolicyviolation");
     expect(doc).toContain('t:"height"');
+  });
+});
+
+describe("the sandbox origin's host page", () => {
+  /** Runs the host page's script against a fake parent and document; `post` sends it a message. */
+  function host() {
+    const script = SANDBOX_HOST_PAGE.match(/<script>([\s\S]*)<\/script>/)![1]!;
+    let listeners: ((e: { source: unknown; data: unknown }) => void)[] = [];
+    const posted: unknown[] = [];
+    const written: string[] = [];
+    const parent = { postMessage: (m: unknown) => void posted.push(m) };
+    const document = { open: () => {}, write: (s: string) => void written.push(s), close: () => {} };
+    const addEventListener = (type: string, fn: (e: { source: unknown; data: unknown }) => void, opts?: { once?: boolean }) => {
+      if (type !== "message") return;
+      // Honour { once: true } as a browser does.
+      listeners.push(opts?.once ? (e) => ((listeners = listeners.filter((l) => l !== once)), fn(e)) : fn);
+      const once = listeners.at(-1)!;
+    };
+    new Function("addEventListener", "parent", "document", script)(addEventListener, parent, document);
+    const post = (data: unknown, source: unknown = parent) => listeners.slice().forEach((fn) => fn({ source, data }));
+    return { post, posted, written, stranger: {} };
+  }
+
+  it("says it's ready", () => {
+    expect(host().posted).toEqual([{ t: "ready" }]);
+  });
+
+  it("writes the document when it comes, though a ping arrived first", () => {
+    const h = host();
+    h.post("ping");
+    h.post({ t: "height", h: 10 });
+    h.post({ t: "doc", html: "<p>poke me</p>" });
+    expect(h.written).toEqual(["<p>poke me</p>"]);
+  });
+
+  it("takes a document only from its parent", () => {
+    const h = host();
+    h.post({ t: "doc", html: "<p>not mine</p>" }, h.stranger);
+    h.post({ t: "doc", html: "<p>poke me</p>" });
+    expect(h.written).toEqual(["<p>poke me</p>"]);
   });
 });
 

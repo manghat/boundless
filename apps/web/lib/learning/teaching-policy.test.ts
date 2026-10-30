@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { factModels, type FactEvent } from "./learner-model";
+import { factModel, factModels, untangleFactModels, type FactEvent } from "./learner-model";
 import { ANGLE_ORDER, anglesTaught, DETOUR_AFTER_CHECKS, fallbackAngle, GOAL_EXPLAINS, interactiveAllowed, LOST_ANGLE_ORDER, MAX_DETOUR_DEPTH, nextMove, type PolicyInput } from "./teaching-policy";
-import type { Interactive, TeachingAngle } from "./schemas";
+import type { Interactive, TeachingAngle, Verdict } from "./schemas";
+import { startUntangle, type UntangleState, type UntangleStep } from "./untangle";
 
 const ROUTE = [
   { stopKey: "derivative", factSlug: "difference-quotient" },
@@ -11,6 +12,25 @@ const ROUTE = [
 
 const taught = (fact: string, angle: TeachingAngle | null = null): FactEvent => ({ kind: "taught", fact, angle });
 const checked = (fact: string, verdict: "it" | "partly" | "notquite" | "edge"): FactEvent => ({ kind: "checked", fact, verdict, misconception: null });
+
+/** One step at the first Fact, as the Untangle records it: taught (from `angle`), and judged when `verdict` is set. */
+const teachingStep = (s: { angle?: TeachingAngle; interactiveDropped?: string; verdict: Verdict | null }): UntangleStep => ({
+  stopKey: "derivative",
+  factSlug: "difference-quotient",
+  hunch: { prompt: "?", answer: "" },
+  teaching: { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [] } },
+  check: s.verdict ? { answer: "a", thinking: "", gut: null, dontKnow: false } : null,
+  judgement: s.verdict ? { verdict: s.verdict, held: [], missing: ["m"], creditedMove: null, misconception: null, reply: "" } : null,
+  ...(s.angle ? { angle: s.angle } : {}),
+  ...(s.interactiveDropped ? { interactiveDropped: s.interactiveDropped } : {}),
+  ...(s.verdict ? {} : { asked: "play" as const }),
+});
+const untangleOn = (steps: UntangleStep[]): UntangleState => ({
+  ...startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain e", held: {}, known: [] }),
+  status: "lesson",
+  confirmed: true,
+  steps,
+});
 
 /** A detour from the first Fact, already over: it never steps down from that Fact again. */
 const steppedDown = { stopKey: "derivative", factSlug: "difference-quotient", foundation: [], resumed: true };
@@ -162,11 +182,23 @@ describe("the angles a teaching counts as tried", () => {
     expect(anglesTaught({ angle: "picture", interactiveDropped: "figure off the canvas" })).toEqual(["picture"]);
   });
 
-  it("so a re-teach after a dropped interactive reaches for the interactive again", () => {
-    const events = [taught("difference-quotient"), checked("difference-quotient", "partly"), taught("difference-quotient", "worked-example"), checked("difference-quotient", "partly")];
-    const dropped = anglesTaught({ angle: "interactive", interactiveDropped: "zod" }).map((a) => taught("difference-quotient", a));
-    const all = [...events, taught("difference-quotient"), ...dropped, checked("difference-quotient", "notquite")];
-    expect(nextMove({ ...input(all, {}), detours: [steppedDown] })).toMatchObject({ angle: "interactive", again: true });
+  it("but once an interactive was dropped for a Fact, re-teaches move on to other angles instead of looping on it", () => {
+    // The steps as the Untangle records them: a first teaching, a worked example, then the interactive angle, whose widget was dropped.
+    const state = untangleOn([
+      teachingStep({ verdict: "partly" }),
+      teachingStep({ angle: "worked-example", verdict: "partly" }),
+      teachingStep({ angle: "interactive", interactiveDropped: "teachingcheck: the curve is wrong", verdict: "notquite" }),
+    ]);
+    const models = untangleFactModels(state);
+    const first = nextMove({ ...input([], {}), models, detours: [steppedDown] });
+    expect(first).toMatchObject({ factSlug: "difference-quotient", angle: "picture", again: true });
+    // The interactive still isn't counted as taught: the drop doesn't make it tried for anything else.
+    expect(factModel(models, "difference-quotient").anglesTried).toEqual(["worked-example"]);
+  });
+
+  it("while Let me play with it still asks for the interactive after a drop", () => {
+    const state = untangleOn([teachingStep({ verdict: "partly" }), teachingStep({ angle: "interactive", interactiveDropped: "zod", verdict: null })]);
+    expect(nextMove({ ...input([], { asked: "play" }), models: untangleFactModels(state), detours: [steppedDown] })).toMatchObject({ angle: "interactive", again: true });
   });
 });
 

@@ -551,7 +551,10 @@ export type Teaching = z.infer<typeof teaching>;
 export type TaughtTeaching = TeachingWords & {
   interactive?: Interactive | null;
   interactiveDropped?: string | null;
-  /** The kit gave no widget and the generated-HTML fallback is on: one is to be built in the background (#247). */
+  /**
+   * Let me play with it found no kit widget, the generated-HTML fallback is on, and the caller builds:
+   * one is to be built in the background (#247). Only the untangle route's tutor marks it.
+   */
   htmlPending?: boolean;
 };
 
@@ -823,6 +826,8 @@ export const untangleStep = z.object({
    * the build is stored. Absent when the flag is off.
    */
   htmlPending: z.literal(true).optional(),
+  /** When the step was marked pending (ISO). Past `HTML_BUILD_TIMEOUT_MS`, it reads as dropped (`timeout`): the build was cut off. */
+  htmlPendingSince: z.string().optional(),
   /** The generated-HTML interactive, as built (unwrapped: wrapped only when shown). */
   htmlInteractive: z.string().optional(),
   /** The generated-HTML build was dropped (or skipped: `budget`): why, with its detail. */

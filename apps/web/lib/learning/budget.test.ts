@@ -8,6 +8,7 @@ import {
   admitSession,
   budgetMessage,
   callEstimateUsd,
+  heldUsage,
   mayTakeNextStep,
   roomLeftWords,
   sessionEstimateUsd,
@@ -196,5 +197,33 @@ describe("budgetMessage", () => {
     const msg = budgetMessage({ oldest: ago(H), now }).toLowerCase();
     expect(msg).not.toContain("error");
     expect(msg).not.toContain("call");
+  });
+});
+
+describe("heldUsage", () => {
+  const call = (inputTokens: number, outputTokens: number, latencyMs?: number) => ({
+    model: "gemini-3.8-flash",
+    inputTokens,
+    cachedInputTokens: 0,
+    outputTokens,
+    searchQueries: 0,
+    ...(latencyMs === undefined ? {} : { latencyMs }),
+  });
+
+  it("holds the kind's estimate until the meter closes, so a build cut off mid-way is still charged", () => {
+    expect(heldUsage("interactive", null)).toEqual({ model: "gemini-3.8-flash", inputTokens: 4000, cachedInputTokens: 0, outputTokens: 6000, searchQueries: 0, latencyMs: null });
+  });
+
+  it("settles to exactly what was recorded once it closes", () => {
+    expect(heldUsage("interactive", [call(1150, 5300, 30_000), call(2500, 400, 4000)])).toEqual({
+      model: "gemini-3.8-flash",
+      inputTokens: 3650,
+      cachedInputTokens: 0,
+      outputTokens: 5700,
+      searchQueries: 0,
+      latencyMs: 34_000,
+    });
+    // Closed with nothing recorded (dropped before any model call): nothing charged.
+    expect(heldUsage("interactive", [])).toEqual({ model: null, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, searchQueries: 0, latencyMs: null });
   });
 });

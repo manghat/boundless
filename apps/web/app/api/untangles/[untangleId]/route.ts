@@ -9,15 +9,33 @@ import { acceptUntangleOffer, getUntangle } from "@/lib/learning/untangle-servic
 import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/untangle";
 import { runAndSave, untangleView } from "@/lib/learning/untangle-run";
 import { scheduleHtmlBuilds } from "@/lib/learning/untangle-html-build";
+import { htmlBuildsOf } from "@/lib/learning/untangle-html";
 
-/** 90 s, not 60: a generated-HTML build (#247) runs here after the response, ~36 s of generation, a headless check and vision. */
-export const maxDuration = 90;
+/**
+ * 300 s: the tutor's steps, then one generated-HTML build (#247) after the
+ * response (~36 s of generation, a headless check of up to 30 s, and vision).
+ * A build cut off anyway reads as dropped once `HTML_BUILD_TIMEOUT_MS` passes.
+ */
+export const maxDuration = 300;
 
-/** The Untangle as it stands: the page polls this while a generated-HTML build is pending. No model work. */
-export const GET = route(async (_req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {
+/**
+ * The Untangle as it stands. No model work. `?builds=2,3`: only those steps'
+ * generated-HTML builds (pending, built or dropped), which is what the page
+ * polls while a build is pending, rather than the whole state each time.
+ */
+export const GET = route(async (req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {
   const learner = await requireLearner();
   const { untangleId } = await ctx.params;
   const row = await getUntangle(learner.id, untangleId);
+  const builds = new URL(req.url).searchParams.get("builds");
+  if (builds !== null) {
+    const steps = builds
+      .split(",")
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 0)
+      .slice(0, 50);
+    return NextResponse.json({ builds: htmlBuildsOf(untangleView(row.state), steps) });
+  }
   return NextResponse.json({ state: untangleView(row.state) });
 });
 
@@ -56,8 +74,8 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ untangle
   if (row.state.status !== "closed" && needsReadmission(row.lastActivityAt, new Date())) {
     await admitAiSession(learner, "untangle", { stepsLeft: stepsLeft(row.state) });
   }
-  const state = await runAndSave(learner, row, event);
-  // A teaching the kit gave no widget, with the generated-HTML fallback on: built after the words are sent.
+  const state = await runAndSave(learner, row, event, { htmlBuilds: true });
+  // Let me play with it found no kit widget, with the generated-HTML fallback on: built after the words are sent.
   scheduleHtmlBuilds(learner, row.state, state);
   // Housekeeping (same-idea checks, due dates, offer readiness) runs after the session closes, never while the learner waits.
   if (row.state.status !== "closed" && state.status === "closed") scheduleCheckpoint(learner.id);

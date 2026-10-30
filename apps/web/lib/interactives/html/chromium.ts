@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { Browser, Frame, Page } from "playwright-core";
 import type { HeadlessBrowser, HeadlessReport, Screenshot } from "./headless";
@@ -42,13 +43,34 @@ export async function chromiumLaunch(env = process.env): Promise<{ executablePat
   return { executablePath: local, args: [] };
 }
 
-const HOST = `<!doctype html><html><body style="margin:0;background:#ccc;min-height:1700px">
+/**
+ * The page the check runs both frames in. It logs what the frames report as
+ * `HOST <nonce> <json>`; the nonce is fresh per check and lives only in this
+ * page, which the sandboxed frames can't read, so a document can't forge a line.
+ */
+const host = (nonce: string) => `<!doctype html><html><body style="margin:0;background:#ccc;min-height:1700px">
 <iframe id="w375" sandbox="allow-scripts" style="position:absolute;left:0;top:0;width:375px;height:800px;border:0"></iframe>
 <iframe id="w1024" sandbox="allow-scripts" style="position:absolute;left:395px;top:0;width:1024px;height:800px;border:0"></iframe>
 <script>addEventListener("message",function(e){var w=[].slice.call(document.querySelectorAll("iframe")).find(function(f){return f.contentWindow===e.source});
 if(!w||!e.data||typeof e.data!=="object")return;
 if(e.data.t==="height"){w.style.height=Math.min(Math.max(e.data.h,200),${MAX_FRAME_HEIGHT})+"px";return}
-console.log("HOST "+JSON.stringify({w:w.id,t:e.data.t,m:String(e.data.m)}))});</script></body></html>`;
+console.log(${JSON.stringify(`HOST ${nonce} `)}+JSON.stringify({w:w.id,t:e.data.t,m:String(e.data.m)}))});</script></body></html>`;
+
+export type HostLog = { w: string; t: string; m: string };
+
+/** A console line from the check's host page, read; null for any other line (a document's own, however it looks). Never throws. */
+export function hostLog(text: string, nonce: string): HostLog | null {
+  const prefix = `HOST ${nonce} `;
+  if (!text.startsWith(prefix)) return null;
+  try {
+    const msg: unknown = JSON.parse(text.slice(prefix.length));
+    if (!msg || typeof msg !== "object") return null;
+    const { w, t, m } = msg as Record<string, unknown>;
+    return typeof w === "string" && typeof t === "string" && typeof m === "string" ? { w, t, m } : null;
+  } catch {
+    return null;
+  }
+}
 
 async function frameOf(page: Page, id: string): Promise<Frame> {
   const frame = await (await page.$(`#${id}`))?.contentFrame();
@@ -101,10 +123,11 @@ async function run(browser: Browser, doc: string): Promise<HeadlessReport> {
   const csp: string[] = [];
   const requests: string[] = [];
   const navigations: string[] = [];
+  const nonce = randomUUID();
   page.on("console", (m) => {
     const text = m.text();
-    if (text.startsWith("HOST ")) {
-      const msg = JSON.parse(text.slice(5)) as { w: string; t: string; m: string };
+    const msg = hostLog(text, nonce);
+    if (msg) {
       if (msg.t === "error") errors.push(`[${msg.w}] ${msg.m}`);
       if (msg.t === "csp") csp.push(`[${msg.w}] ${msg.m}`);
       return;
@@ -122,7 +145,7 @@ async function run(browser: Browser, doc: string): Promise<HeadlessReport> {
   // Nothing leaves the browser, whatever the document tries.
   await context.route(/^https?:/, (route) => route.abort());
 
-  await page.setContent(HOST);
+  await page.setContent(host(nonce));
   await page.evaluate((d) => {
     for (const id of ["w375", "w1024"]) (document.getElementById(id) as HTMLIFrameElement).srcdoc = d;
   }, doc);

@@ -30,6 +30,14 @@ const MAX_DOC_CHARS = 40_000;
 /** Caps a runaway generation; a typical build is ~5,300 output tokens, thinking included. */
 const MAX_OUTPUT_TOKENS = 16_000;
 
+/**
+ * The model calls give up after these, so a build (with the headless check's
+ * own 30 s) ends well inside the route's 300 s `maxDuration` and is stored,
+ * not cut off. A typical generation takes ~36 s.
+ */
+const GENERATION_TIMEOUT_MS = 120_000;
+const VISION_TIMEOUT_MS = 60_000;
+
 /** Sideways scroll at 375 px past this is a broken phone layout; a few px of slider margin is not. */
 const MAX_OVERFLOW_PX = 8;
 
@@ -40,12 +48,25 @@ const visionVerdict = z.object({
   problems: z.array(z.string()),
 });
 
-/** What the document must not reach for. The CSP blocks most of it; a document that tries is dropped anyway. */
-const UNSAFE: [string, RegExp][] = [
-  ["network", /\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|<script[^>]+\bsrc\s*=|<link[^>]+\bhref\s*=|@import|<(iframe|object|embed)\b|https?:\/\/(?!www\.w3\.org)/i],
-  ["storage", /localStorage|sessionStorage|indexedDB|document\.cookie/],
-  ["navigation", /\blocation\s*(\.href\s*)?=(?!=)|location\.(assign|replace|reload)|window\.open|history\.(push|replace)State|\btop\.|<a\s[^>]*href|<form\b/i],
-  ["dialogs", /\b(alert|confirm|prompt)\s*\(/],
+/**
+ * What the document must not reach for. The CSP blocks most of it; a document
+ * that tries is dropped anyway. Navigation means the top or parent frame
+ * (`window.top`, `top.location`, `parent.document`), setting a location, or
+ * calling its navigating methods: never a word like "top" in prose, or a
+ * box's `r.top`.
+ */
+const UNSAFE: [string, RegExp[]][] = [
+  ["network", [/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|<script[^>]+\bsrc\s*=|<link[^>]+\bhref\s*=|@import|<(iframe|object|embed)\b|https?:\/\/(?!www\.w3\.org)/i]],
+  ["storage", [/localStorage|sessionStorage|indexedDB|document\.cookie/]],
+  [
+    "navigation",
+    [
+      /\b(?:window|self|globalThis)\.(?:top|parent)\b|\b(?:top|parent)\.(?:location|document)\b/,
+      /\blocation\s*(?:\.href\s*)?=(?!=)|\blocation\.(?:assign|replace|reload)\s*\(|\bwindow\.open\s*\(|\bhistory\.(?:push|replace)State\b/,
+      /<a\s[^>]*\bhref\b|<form\b/i,
+    ],
+  ],
+  ["dialogs", [/\b(alert|confirm|prompt)\s*\(/]],
 ];
 
 /** A side-stripe accent border: a thick left or right border (VISION.md bans them). */
@@ -79,6 +100,7 @@ export async function buildHtmlInteractive(input: {
       prompt: builderPrompt(input),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      abortSignal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
     });
     await input.record({ model: tutor().modelId("reason"), latencyMs: latencySince(startedAt), ...usageFromCall({ usage, providerMetadata }) });
     html = stripFences(text);
@@ -88,7 +110,7 @@ export async function buildHtmlInteractive(input: {
   if (!/<\/html>\s*$/i.test(html)) return { dropped: "generation", detail: "no whole HTML document came back" };
   if (html.length > MAX_DOC_CHARS) return { dropped: "generation", detail: `document is ${html.length} characters, over ${MAX_DOC_CHARS}` };
 
-  const unsafe = UNSAFE.filter(([, re]) => re.test(html)).map(([name]) => name);
+  const unsafe = UNSAFE.filter(([, res]) => res.some((re) => re.test(html))).map(([name]) => name);
   if (unsafe.length > 0) return { dropped: "unsafe", detail: `reaches for ${unsafe.join(", ")}` };
   if (hasSideStripe(html)) return { dropped: "style", detail: "side-stripe accent border" };
 
@@ -115,6 +137,7 @@ export async function buildHtmlInteractive(input: {
       model: tutor().model("reason"),
       output: Output.object({ schema: visionVerdict, name: "interactivevision" }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      abortSignal: AbortSignal.timeout(VISION_TIMEOUT_MS),
       messages: [
         {
           role: "user",

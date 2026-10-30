@@ -309,6 +309,16 @@ function schedule(state: UntangleState): { stop: RouteStop; fact: RouteFact }[] 
 
 /** The same Fact on the same stop: steps, detours and moves all name a Fact this way. */
 export const sameFact = (a: FactRef, b: FactRef) => a.factSlug === b.factSlug && a.stopKey === b.stopKey;
+
+/**
+ * Whether the learner pressed Let me play with it for step `i`'s teaching:
+ * the previous go at the same Fact asked for it (a detour may come between).
+ * The tutor's context and the page's note both read it from here.
+ */
+export function askedToPlay(state: Pick<UntangleState, "steps">, i: number): boolean {
+  const step = state.steps[i];
+  return !!step && state.steps.slice(0, i).findLast((s) => sameFact(s, step))?.asked === "play";
+}
 type FactRef = { stopKey: string; factSlug: string };
 
 /** Step `i` is another go at a Fact an earlier step already taught. */
@@ -933,7 +943,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
                 : null,
             angle: step.angle ?? null,
             fallback: step.angle === PLAY_ANGLE ? fallbackAngle(model?.anglesTried ?? [], model?.lost ?? false) : null,
-            played: earlier.at(-1)?.asked === "play",
+            played: askedToPlay(state, state.steps.length - 1),
             earlier: earlier.map((s) => ({
               ...factGo(s),
               taught: s.teaching ? { angle: s.instead ?? s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
