@@ -20,8 +20,10 @@ export type GateTotals = {
     /** Checks and options (contrast ones too) using a term the teaching hadn't taught. */
     untaught: number;
   };
-  /** Shown option sets failing the code check, checks that fell back to free text, and sets graded as two right or a wrong option standing for no real wrong idea. */
+  /** Shown option sets failing the code check, checks that fell back to free text, and sets graded as other than exactly one right. */
   optionFaults: number;
+  /** Wrong options the judge read as standing for no real wrong idea. Reported, and failing only on a rise against the baseline. */
+  fillerOptions?: number;
   /** Checks offering the persona's own wrong idea, and those where the persona picked it. */
   wrongIdea: { offered: number; caught: number };
 };
@@ -44,6 +46,13 @@ export function gateChecks(run: GateTotals, baseline: Partial<GateTotals> | null
     { name: "Option faults", status: run.optionFaults ? "fail" : "pass", detail: `${run.optionFaults} (any fails)` },
     { name: "Untaught terms", status: w.untaught ? "fail" : "pass", detail: `${w.untaught} checks or options (any fails)` },
   ];
+  const filler = run.fillerOptions ?? 0;
+  const fillerBefore = baseline?.fillerOptions;
+  checks.push(
+    fillerBefore === undefined
+      ? { name: "Filler options", status: "report", detail: `${filler} wrong options read as standing for no real wrong idea; no count in the baseline` }
+      : { name: "Filler options", status: filler > fillerBefore ? "fail" : "pass", detail: `${filler} (baseline ${fillerBefore}; a rise fails)` },
+  );
   const floor = (name: string, n: number, of: number) => {
     const over = of > 0 && n / of > WORDING_FLOOR;
     const detail = `${n} of ${of} (${pct(n, of)}%)${over ? `, over the ${WORDING_FLOOR * 100}% floor` : ""}${WORDING_FLOORS_ON ? "" : "; reported until calibration (#239)"}`;

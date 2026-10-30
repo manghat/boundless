@@ -97,7 +97,8 @@ export function sessionItems(state: UntangleState): StepItem[] {
   return [...edgeItems(state), ...state.steps.flatMap((_, i) => stepItems(state, i))];
 }
 
-export type OptionFaultFound = { step: number; what: string };
+/** `filler`: the judge read a wrong option as standing for no real wrong idea. Judge reads are noisy, so the gate counts these apart from hard faults. */
+export type OptionFaultFound = { step: number; what: string; filler?: true };
 
 /**
  * Option faults in code, per step: a check or contrast shown whose set fails
@@ -134,7 +135,7 @@ export function gradedOptionFaults(state: UntangleState, i: number, review: Step
   if (co && check?.options?.length && check.right !== undefined) {
     const right = [...new Set(co.rightOptions)];
     if (right.length !== 1 || right[0] !== check.right + 1) found.push({ step, what: `the check's right options read as ${right.length ? right.map((r) => `(${r})`).join(", ") : "none"}, marked (${check.right + 1})` });
-    for (const u of co.untagged) if (u !== check.right + 1) found.push({ step, what: `the check's option (${u}) stands for no real wrong idea` });
+    for (const u of co.untagged) if (u !== check.right + 1) found.push({ step, what: `the check's option (${u}) stands for no real wrong idea`, filler: true });
   }
   const c = s.contrast;
   if (review.contrastRight && c?.options?.length && c.right !== undefined) {

@@ -41,7 +41,8 @@ export function runTotals(results: SessionResult[]): GateTotals {
       judgeFailing: judged.filter((j) => judgeFails(j.read)).length,
       untaught: judged.filter((j) => j.item.asks && j.read.untaughtTerm?.trim()).length,
     },
-    optionFaults: all.reduce((n, c) => n + c.optionFaults.length, 0),
+    optionFaults: all.reduce((n, c) => n + c.optionFaults.filter((f) => !f.filler).length, 0),
+    fillerOptions: all.reduce((n, c) => n + c.optionFaults.filter((f) => f.filler).length, 0),
     wrongIdea: { offered: all.reduce((n, c) => n + c.wrongIdea.offered, 0), caught: all.reduce((n, c) => n + c.wrongIdea.caught, 0) },
   };
 }

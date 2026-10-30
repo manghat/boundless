@@ -22,6 +22,13 @@ describe("the gate", () => {
     expect(status(gateChecks(totals({ optionFaults: 1 }), totals()), "Option faults")).toBe("fail");
   });
 
+  it("reports filler options, and fails only when they rise against the baseline", () => {
+    expect(status(gateChecks(totals({ fillerOptions: 3 }), totals()), "Filler options")).toBe("report");
+    expect(status(gateChecks(totals({ fillerOptions: 3 }), totals({ fillerOptions: 3 })), "Filler options")).toBe("pass");
+    expect(status(gateChecks(totals({ fillerOptions: 4 }), totals({ fillerOptions: 3 })), "Filler options")).toBe("fail");
+    expect(status(gateChecks(totals({ fillerOptions: 3 }), totals()), "Option faults")).toBe("pass");
+  });
+
   it("fails on any untaught term", () => {
     const run = totals({ wording: { ...totals().wording, untaught: 1 } });
     expect(status(gateChecks(run, totals()), "Untaught terms")).toBe("fail");

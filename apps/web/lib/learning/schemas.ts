@@ -1173,7 +1173,7 @@ export const HARNESS_RUBRIC = {
     "Echo accepted as understanding: a check judged \"it\" when the learner's answer only repeated the teaching's words, a label or the hunch, without their own reasoning; or a check that could be passed that way.",
   factualError: "Factual error: anything Broadly stated (route, teaching, verdict reply, fix, close) that is false or misleading.",
   reteach:
-    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it.",
+    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it. A fresh check on the same Fact with no new teaching (after Partly, a contrast that broke the wrong idea, or a reported check) is by design and is not a re-teach: don't list it.",
 } as const;
 
 const harnessFinding = z.object({

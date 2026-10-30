@@ -16,7 +16,7 @@ const dev = process.argv.includes("--dev");
 const url = dev ? process.env.DEV_DATABASE_URL : process.env.DATABASE_URL;
 if (!url) throw new Error(`${dev ? "DEV_DATABASE_URL" : "DATABASE_URL"} is not set`);
 const target = dev ? "dev" : "PRODUCTION";
-const host = new URL(url).host.split(".")[0];
+const host = new URL(url).host.split(".")[0] ?? "";
 
 const journal = JSON.parse(readFileSync(new URL("../lib/db/migrations/meta/_journal.json", import.meta.url), "utf8")) as { entries: { tag: string; when: number }[] };
 
