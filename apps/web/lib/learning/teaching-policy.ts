@@ -17,7 +17,7 @@
  * it stepped down from is taken up again. A Fact steps down once, and
  * detours nest only so deep.
  */
-import { anglesTaught, factModel, type FactModels } from "./learner-model";
+import { anglesTaught, factModel, type FactModel, type FactModels } from "./learner-model";
 import { teachingAngle, type Interactive, type LearnerAsk, type TeachingAngle } from "./schemas";
 
 // ---------------------------------------------------------------------------
@@ -141,6 +141,16 @@ export type Move =
   /** Every Fact on the Route has been taught and settled: the teachable moment. */
   | { kind: "close" };
 
+/**
+ * The angles the automatic order counts as used for a Fact: those tried, and
+ * the interactive once one was dropped for it, so a re-teach moves on instead
+ * of reaching for a widget that won't build again and again. Only the order:
+ * the interactive still isn't tried, and Let me play with it still asks for it.
+ */
+export function anglesForOrder(m: Pick<FactModel, "anglesTried" | "interactiveDropped">): TeachingAngle[] {
+  return m.interactiveDropped && !m.anglesTried.includes(PLAY_ANGLE) ? [...m.anglesTried, PLAY_ANGLE] : m.anglesTried;
+}
+
 /** The first angle this Fact hasn't been taught from, or null when they've all been tried. */
 export function nextAngle(tried: readonly TeachingAngle[], lost = false): TeachingAngle | null {
   return (lost ? LOST_ANGLE_ORDER : ANGLE_ORDER).find((a) => !tried.includes(a)) ?? null;
@@ -175,10 +185,10 @@ function detourNext(input: PolicyInput): Move | null {
     const stopKey = input.route.find((f) => f.factSlug === next)!.stopKey;
     if (!input.taught.has(next)) return { kind: "teach", stopKey, factSlug: next, angle: null, again: false };
     const f = factModel(input.models, next);
-    return { kind: "teach", stopKey, factSlug: next, angle: nextAngle(f.anglesTried, f.lost), again: true };
+    return { kind: "teach", stopKey, factSlug: next, angle: nextAngle(anglesForOrder(f), f.lost), again: true };
   }
   const m = factModel(input.models, open.factSlug);
-  return { kind: "teach", stopKey: open.stopKey, factSlug: open.factSlug, angle: nextAngle(m.anglesTried, m.lost), again: true };
+  return { kind: "teach", stopKey: open.stopKey, factSlug: open.factSlug, angle: nextAngle(anglesForOrder(m), m.lost), again: true };
 }
 
 function again(input: PolicyInput): Move | null {
@@ -189,7 +199,7 @@ function again(input: PolicyInput): Move | null {
   const m = factModel(input.models, last.factSlug);
   if (m.grasp === "landed" && !last.asked) return null;
   // Show me an example and Let me play with it ask for their angle. Lost (the learner said so, or the judge read their answer that way): the most concrete angle left.
-  const angle = last.asked === "example" ? EXAMPLE_ANGLE : last.asked === "play" ? PLAY_ANGLE : nextAngle(m.anglesTried, m.lost);
+  const angle = last.asked === "example" ? EXAMPLE_ANGLE : last.asked === "play" ? PLAY_ANGLE : nextAngle(anglesForOrder(m), m.lost);
   if (!angle) return null;
   return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle, again: true };
 }
@@ -219,7 +229,7 @@ function explainGoal(input: PolicyInput): Move | null {
   const reopen = goal.reopen[0];
   if (reopen) {
     const m = factModel(input.models, reopen.factSlug);
-    return { kind: "teach", stopKey: reopen.stopKey, factSlug: reopen.factSlug, angle: nextAngle(m.anglesTried, m.lost), again: true };
+    return { kind: "teach", stopKey: reopen.stopKey, factSlug: reopen.factSlug, angle: nextAngle(anglesForOrder(m), m.lost), again: true };
   }
   return goal.asked < GOAL_EXPLAINS ? { kind: "explain-goal" } : null;
 }

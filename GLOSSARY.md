@@ -201,7 +201,7 @@ How well one fact has landed for a learner, read from every check on it across a
 _Avoid_: Mastery, score, strength, level
 
 **Teaching angle**:
-One of a closed set of ways to teach a fact: a worked example with numbers, an **interactive** to operate, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for the next angle not yet tried, so a re-teach never repeats one. The interactive comes second, for a lost learner too. A picture may carry a precise **visual** drawn exactly. When no interactive fits a fact, the teaching takes the next angle instead; an interactive that was built but not shown doesn't count as that angle tried.
+One of a closed set of ways to teach a fact: a worked example with numbers, an **interactive** to operate, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for the next angle not yet tried, so a re-teach never repeats one. The interactive comes second, for a lost learner too. A picture may carry a precise **visual** drawn exactly. When no interactive fits a fact, the teaching takes the next angle instead; an interactive that was built but not shown doesn't count as that angle tried, though later re-teaches of that fact pass the interactive over (*Let me play with it* can still ask for it).
 _Avoid_: Style, mode, approach (unqualified)
 
 **Interactive**:

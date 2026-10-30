@@ -736,7 +736,7 @@ describe("Teaching with an interactive (#246)", () => {
     expect(currentStep(state)).toMatchObject({ angle: "picture" });
   });
 
-  it("doesn't count a dropped interactive as the interactive angle tried: the next re-teach reaches for it again", async () => {
+  it("after a dropped interactive, re-teaches pass the interactive over, though Let me play with it still asks for it", async () => {
     const warn = quiet();
     structuredTutorWith({ teaching: () => ({ ...words, interactive: offCanvas }), teachingcheck: () => sound, judgement: () => judged("partly") });
     let { state } = await drive(fresh(), [...toTeach, { type: "control", control: "play" }]);
@@ -744,6 +744,8 @@ describe("Teaching with an interactive (#246)", () => {
     ({ state } = await drive(state, [answer()]));
     expect(currentStep(state)).toMatchObject({ angle: "worked-example" });
     ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ angle: "picture" });
+    ({ state } = await drive(state, [{ type: "control", control: "play" }]));
     expect(currentStep(state)).toMatchObject({ angle: "interactive" });
     warn.mockRestore();
   });

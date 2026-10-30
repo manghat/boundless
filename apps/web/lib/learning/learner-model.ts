@@ -26,7 +26,8 @@ export type Grasp = "unseen" | "met" | "shaky" | "landed";
 
 /** One thing that happened to one Fact. `fact` is whatever names it for the caller: a Route slug in an Untangle, a Fact id on the map. */
 export type FactEvent =
-  | { kind: "taught"; fact: string; angle: TeachingAngle | null }
+  /** `droppedInteractive`: taught on the interactive angle, and its widget was dropped (the angle doesn't count as tried). */
+  | { kind: "taught"; fact: string; angle: TeachingAngle | null; droppedInteractive?: boolean }
   /** `lost`: the judge read the answer as lost (the learner said so, or nothing in it engages the Fact). */
   | { kind: "checked"; fact: string; verdict: Verdict; misconception: string | null; missing?: string[]; diagnostic?: boolean; lost?: boolean }
   /** A contrast question broke a wrong idea. `lands`: the check it came from was otherwise right, so the Fact lands once no wrong idea is left open. */
@@ -41,6 +42,12 @@ export type FactModel = {
   openWrongIdeas: string[];
   /** Each angle once, in the order tried. */
   anglesTried: TeachingAngle[];
+  /**
+   * An interactive was dropped for this Fact. The interactive angle still
+   * isn't tried, but the automatic angle order passes it over, so re-teaches
+   * don't loop on a widget that won't build. Let me play with it still asks for it.
+   */
+  interactiveDropped: boolean;
   /** The learner said they were lost, and the Fact hasn't landed since. */
   lost: boolean;
   /** What the latest real check found missing. Empty once it lands. */
@@ -51,7 +58,7 @@ export type FactModel = {
 
 export type FactModels = ReadonlyMap<string, FactModel>;
 
-const unseen = (fact: string): FactModel => ({ fact, grasp: "unseen", openWrongIdeas: [], anglesTried: [], lost: false, missing: [], checks: 0 });
+const unseen = (fact: string): FactModel => ({ fact, grasp: "unseen", openWrongIdeas: [], anglesTried: [], interactiveDropped: false, lost: false, missing: [], checks: 0 });
 
 function apply(m: FactModel, e: FactEvent): FactModel {
   switch (e.kind) {
@@ -60,6 +67,7 @@ function apply(m: FactModel, e: FactEvent): FactModel {
         ...m,
         grasp: m.grasp === "unseen" ? "met" : m.grasp,
         anglesTried: e.angle && !m.anglesTried.includes(e.angle) ? [...m.anglesTried, e.angle] : m.anglesTried,
+        interactiveDropped: m.interactiveDropped || !!e.droppedInteractive,
       };
     case "checked": {
       if (e.diagnostic) return m.grasp === "unseen" ? { ...m, grasp: "met" } : m;
@@ -90,7 +98,9 @@ export function factModels(events: readonly FactEvent[], start: FactModels = new
  * The angles a step's teaching counts as tried: the angle it took, and the
  * one it took instead when no widget fit the interactive angle. An
  * interactive that was built and dropped doesn't count: that angle is still
- * untried, though the teaching's words were shown.
+ * untried, though the teaching's words were shown. (The drop is kept on the
+ * model as `interactiveDropped`, so the automatic angle order passes the
+ * interactive over: see `anglesForOrder` in the teaching policy.)
  */
 export function anglesTaught(step: { angle?: TeachingAngle; instead?: TeachingAngle | null; interactiveDropped?: string }): TeachingAngle[] {
   if (step.angle === "interactive" && step.interactiveDropped) return [];
@@ -113,7 +123,8 @@ export function untangleFactEvents(state: UntangleState): FactEvent[] {
       const out: FactEvent[] = [];
       if (s.teaching) {
         const angles = anglesTaught(s);
-        out.push(...(angles.length ? angles : [null]).map((angle): FactEvent => ({ kind: "taught", fact, angle })));
+        const dropped = s.angle === "interactive" && !!s.interactiveDropped;
+        out.push(...(angles.length ? angles : [null]).map((angle): FactEvent => ({ kind: "taught", fact, angle, ...(dropped ? { droppedInteractive: true } : {}) })));
       }
       if (s.lost) out.push({ kind: "lost", fact });
       const j = s.judgement;
