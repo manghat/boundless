@@ -6,12 +6,11 @@ import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
+import { LEARNER_CONTROL_LABEL, learnerControl, PROBLEM_REASON_LABEL, problemReason, type Gut, type LearnerControl, type ProblemAbout, type ProblemReason, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
 import {
   anotherGo,
   currentRoute,
   detourAt,
-  disputable,
   goalInHand,
   offerAtClose,
   phaseOf,
@@ -72,7 +71,7 @@ function ControlRow({ controls, disabled, onPress }: { controls: typeof CONTROLS
 
 /** A check the learner set aside, as it reads afterwards. */
 const SET_ASIDE = (s: UntangleStep) =>
-  s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
+  s.reported ? "You reported a problem with this question. It won't count." : s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
 
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
@@ -414,7 +413,9 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
       {step.recheck ? (
         <div>
           <p className="eyebrow">One more check · {stop?.label}</p>
-          <p className="mt-1 text-ui text-ink-soft">Same idea, a fresh question, while it&apos;s fresh.</p>
+          <p className="mt-1 text-ui text-ink-soft">
+            {state.steps[index - 1]?.reported ? "Thanks for flagging that one. It won't count. Here's a fresh question on the same idea." : "Same idea, a fresh question, while it's fresh."}
+          </p>
         </div>
       ) : again ? (
         <div>
@@ -464,8 +465,61 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
       {/* After a miss, I'm lost stays on offer while the next question is on its way. */}
       {phase === "teach" && live && again && <ControlRow controls={AWAY.filter((c) => c.id === "lost")} disabled={busy} onPress={(c) => send({ type: "control", control: c })} />}
       {step.teaching && !step.recheck && <TeachingView step={step} />}
+      {step.teaching && !step.recheck && <ReportProblem step={index} about="teaching" busy={busy} send={send} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
+  );
+}
+
+/**
+ * Report a problem: a quiet link that opens a small inline form, a reason and
+ * an optional note. It never changes a verdict; on the live check, a fresh
+ * check on the same idea follows.
+ */
+function ReportProblem({ step, about, busy, send }: { step: number; about: ProblemAbout; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [reason, setReason] = useState<ProblemReason>(about === "teaching" ? "teaching-wrong" : "unclear");
+  const [note, setNote] = useState("");
+  if (sent) return <p className="mt-2 text-caption text-ink-faint">Thanks, that&apos;s noted.</p>;
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mt-2 text-caption text-ink-faint underline-offset-2 hover:text-ink-soft hover:underline">
+        Report a problem
+      </button>
+    );
+  const submit = () => {
+    send({ type: "report", step, about, reason, note });
+    setSent(true);
+  };
+  return (
+    <form
+      className="mt-3 space-y-3 rounded-[var(--radius-control)] border border-rule-soft p-3"
+      aria-label={`Report a problem with this ${about}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <fieldset className="space-y-1">
+        <legend className="text-small text-ink-soft">What&apos;s wrong?</legend>
+        {problemReason.options.map((r) => (
+          <label key={r} className="flex items-center gap-2 text-small">
+            <input type="radio" name={`report-${about}-${step}`} checked={reason === r} onChange={() => setReason(r)} />
+            {PROBLEM_REASON_LABEL[r]}
+          </label>
+        ))}
+      </fieldset>
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={2000} placeholder="Anything to add? (optional)" className={field} />
+      <div className="flex items-center gap-3">
+        <Button type="submit" size="sm" disabled={busy}>
+          Send
+        </Button>
+        <button type="button" onClick={() => setOpen(false)} className="text-small text-ink-soft hover:text-ink">
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -499,7 +553,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
   const set = choiceSet(step.teaching!.check);
   return (
     <div>
-      <p className="eyebrow">{set ? "Check · pick one" : "Check · in your words"}</p>
+      <p className="eyebrow">{set ? "Check · pick one" : step.ownWords ? "Check · in your own words" : "Check · in your words"}</p>
       <p className="display mt-1 text-lead">{step.teaching!.check.question}</p>
       {phase === "check" && live ? (
         set ? (
@@ -544,19 +598,13 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
             </dl>
           )}
           {j.creditedMove && <p className="text-small text-ink-soft">One move worth keeping: {j.creditedMove}.</p>}
+          {/* A re-read from before Report a problem, shown as it was. */}
           {step.dispute?.reply && <p className="text-ui leading-relaxed">{step.dispute.reply}</p>}
-          {step.dispute?.status === "asked" && (
-            <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
-          )}
-          {disputable(state) === state.steps.indexOf(step) && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => send({ type: "dispute" })}>
-              I think I&apos;m right
-            </Button>
-          )}
           {step.contrast && <ContrastView state={state} step={step} live={live} busy={busy} send={send} />}
           {step.check?.gut && <p className="font-mono text-caption text-ink-faint">gut check: {step.check.gut.replace("-", " ")}</p>}
         </div>
       )}
+      <ReportProblem step={index} about="check" busy={busy} send={send} />
     </div>
   );
 }

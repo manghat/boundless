@@ -8,7 +8,7 @@ describe("what an Untangle waits on", () => {
     expect(untangleWait({ type: "confirm-route" }, context())).toBe("teaching");
     expect(untangleWait({ type: "hunch", text: "" }, lesson())).toBe("teaching");
     expect(untangleWait({ type: "answer", answer: "a", thinking: "", gut: null }, lesson())).toBe("judging");
-    expect(untangleWait({ type: "dispute" }, lesson())).toBe("reread");
+    expect(untangleWait({ type: "report", step: 0, about: "teaching", reason: "teaching-wrong", note: "" }, lesson())).toBeNull();
     expect(untangleWait({ type: "edge-skip" }, context())).toBe("route");
     expect(untangleWait({ type: "control", control: "differently" }, lesson())).toBe("reteach");
     expect(untangleWait({ type: "control", control: "example" }, lesson())).toBe("reteach");

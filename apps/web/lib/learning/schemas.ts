@@ -426,6 +426,22 @@ export const LEARNER_CONTROL_LABEL: Record<LearnerControl, string> = {
   "move-on": "Move on anyway",
 };
 
+/** Why a learner reports a problem with a check or a teaching (Report a problem). */
+export const problemReason = z.enum(["unclear", "my-answer-was-right", "teaching-wrong", "other"]);
+export type ProblemReason = z.infer<typeof problemReason>;
+
+/** How the page labels each reason. */
+export const PROBLEM_REASON_LABEL: Record<ProblemReason, string> = {
+  unclear: "The question is unclear",
+  "my-answer-was-right": "My answer was right",
+  "teaching-wrong": "The teaching is wrong",
+  other: "Something else",
+};
+
+/** What a report is about: a step's check, or its teaching. */
+export const problemAbout = z.enum(["check", "teaching"]);
+export type ProblemAbout = z.infer<typeof problemAbout>;
+
 export const routeFact = z.object({
   slug: z.string().describe("Kebab-case, unique within the Route."),
   statement: z.string().describe("One true claim, in plain words, that this step teaches."),
@@ -681,12 +697,18 @@ export type ContrastQuestion = z.infer<typeof contrastQuestion>;
 
 /**
  * The planning call after a miss, run only when there is thinking to read:
- * an angle proposed for the next teaching, and one line on what the learner
- * seems to believe. The teaching policy decides whether the angle stands.
+ * an angle proposed for the next teaching, one line on what the learner
+ * seems to believe, and whether the next check is asked in their own words.
+ * The teaching policy decides whether the angle stands; code caps own words.
  */
 export const nextPlan = z.object({
   angle: z.string().nullable().describe("The angle the next teaching should take, one from the list offered, the one that best meets what the thinking shows. Null when the thinking gives nothing to go on."),
   belief: z.string().nullable().describe("One plain line on what the learner seems to believe about this Fact, from their own thinking. Null when it gives nothing to go on."),
+  ownWords: z
+    .boolean()
+    .nullable()
+    .optional()
+    .describe("True to ask the next check in the learner's own words instead of options: only when offered, and only when the miss is about why, not which. Else false."),
 });
 export type NextPlan = z.infer<typeof nextPlan>;
 
@@ -924,13 +946,19 @@ export const untangleStep = z.object({
     .optional(),
   /** The check asks for the answer in the learner's own words, not options. Absent (open answer) on steps from before options. */
   ownWords: z.boolean().optional(),
+  /** Retired ("I think I'm right" and its re-read): kept so stored steps still read, and shown read-only. */
   dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
+  /**
+   * Report a problem set this step's check aside before it was answered: no
+   * evidence, and a fresh check on the same Fact (a `recheck` step) followed.
+   */
+  reported: problemReason.optional(),
   /** The angle this step's teaching took. Absent on steps from before angles. */
   angle: teachingAngle.optional(),
   /** A fresh check on the same Fact with no new teaching (after Partly, or a contrast that broke): the teaching is the one before. */
   recheck: z.boolean().optional(),
   /** What the planning call after this step's miss read from the thinking: the proposed angle and the belief line. */
-  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable() }).optional(),
+  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable(), ownWords: z.boolean().optional() }).optional(),
   /** On a re-teach: what the learner seems to believe, from their thinking on the miss before. The teaching addresses it. */
   belief: z.string().optional(),
   /** The learner said "I'm lost" on this step. */

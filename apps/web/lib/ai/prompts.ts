@@ -15,7 +15,7 @@ import type {
 } from "@/lib/learning/schemas";
 import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
-import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL } from "@/lib/learning/schemas";
+import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL, type ProblemReason } from "@/lib/learning/schemas";
 import { heldWrongIdea, type Outcome, type Persona } from "@/lib/harness/cases";
 import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
 
@@ -584,6 +584,7 @@ const ASKED: Record<LearnerAsk, string> = {
 
 /** One go at a Fact, as every Untangle prompt shows it: the check and the learner's words, or what they pressed instead. */
 function renderGo(g: FactGo, lead = "-"): string {
+  if (g.reported) return `${lead} Check: ${g.question ?? "(none)"}\n  Set aside unanswered: the learner reported a problem with it (${PROBLEM_WHY[g.reported]}).`;
   if (g.asked) return `${lead} Before answering, the learner ${ASKED[g.asked]}.${g.question ? ` (Check was: ${g.question})` : ""}`;
   const c = g.contrast;
   const contrast = c
@@ -627,6 +628,14 @@ function untangleCurrent(ctx: UntangleContext) {
   else if (c.check) lines.push(`Their answer: ${c.check.answer}`, `Their thinking out loud: ${c.check.thinking || "(none)"}`, `Their gut check: ${c.check.gut ?? "(not given)"}`);
   return lines.join("\n");
 }
+
+/** A reported check's reason, as the model reads it. */
+const PROBLEM_WHY: Record<ProblemReason, string> = {
+  unclear: "the question was unclear to them",
+  "my-answer-was-right": "they thought their answer was right",
+  "teaching-wrong": "they thought the teaching was wrong",
+  other: "something else",
+};
 
 /** A check's options, numbered, the right one marked and each wrong one with its wrong idea. Nothing on an open check. */
 function renderOptions(check: Teaching["check"]): string[] {
@@ -709,19 +718,29 @@ export function untangleTeachPrompt(ctx: UntangleContext) {
     : "Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check.";
   return `${UNTANGLE_GUIDANCE}
 
-${task} The check can't be passed by matching your teaching's or the hunch's words: ask why, or for a prediction on a new case you haven't shown. Write its options this way: first list the real wrong ideas a learner could hold about this Fact (one per wrong option, usually two), naming each one in a few plain words as \`wrongIdea\`; then write each wrong option from its idea, and the right option from the Fact, all alike in length and grammar. Give every option a reply, two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead. Mark the right option's index in \`right\`. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).
+${task} The check can't be passed by matching your teaching's or the hunch's words: ask why, or for a prediction on a new case you haven't shown. Write its options this way: first list the real wrong ideas a learner could hold about this Fact (one per wrong option, usually two), naming each one in a few plain words as \`wrongIdea\`; then write each wrong option from its idea, and the right option from the Fact, all alike in length and grammar. Give every option a reply, two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead. Mark the right option's index in \`right\`. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).${ownWordsNote(ctx)}
 
 ${untangleSession(ctx)}
 
 ${untangleCurrent(ctx)}`;
 }
 
+/** Said to the teaching and fresh-check calls when the check is asked in the learner's own words. */
+function ownWordsNote(ctx: UntangleContext) {
+  return ctx.current?.ownWords
+    ? "\nThis check is asked in the learner's own words, not from options: they won't see any options, so ask it as an open question they answer in a sentence or two, asking why, or for a prediction on a new case and the reason for it. Still fill in the options as the format asks; they are not shown."
+    : "";
+}
+
 /** A fresh check on the same Fact, with no new teaching: after Partly, or a contrast that broke the wrong idea. */
 export function untangleFreshCheckPrompt(ctx: UntangleContext) {
   const t = ctx.current?.recheckOf;
+  const why = ctx.current?.earlier.at(-1)?.reported
+    ? "The learner reported a problem with their last check before answering it, so it was set aside and won't count"
+    : "The learner has just been taught the current Fact and their last check missed";
   return `${UNTANGLE_GUIDANCE}
 
-The learner has just been taught the current Fact and their last check missed, so write one fresh check on the same Fact, with no new teaching: the teaching below stands, along with what the reply and any contrast already said. The fresh check confirms the Fact while it's fresh. It must be different from every earlier check listed, and still can't be passed by matching the teaching's words: ask why, or for a prediction on a new case. Write its options the same way: first the real wrong ideas (one per wrong option, as \`wrongIdea\`), then each wrong option from its idea and the right option from the Fact, all alike in length and grammar, with a reply for each and the right index in \`right\`.
+${why}, so write one fresh check on the same Fact, with no new teaching: the teaching below stands, along with what the reply and any contrast already said. The fresh check confirms the Fact while it's fresh. It must be different from every earlier check listed, and still can't be passed by matching the teaching's words: ask why, or for a prediction on a new case. Write its options the same way: first the real wrong ideas (one per wrong option, as \`wrongIdea\`), then each wrong option from its idea and the right option from the Fact, all alike in length and grammar, with a reply for each and the right index in \`right\`.${ownWordsNote(ctx)}
 
 ${untangleSession(ctx)}
 
@@ -794,9 +813,14 @@ export function untangleNextPlanPrompt(ctx: UntangleContext) {
   const p = ctx.nextPlan;
   return `${UNTANGLE_GUIDANCE}
 
-A check on this Fact just missed, and the Fact will be taught again from a new angle. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and plan the next teaching:
+A check on this Fact just missed, and ${p?.freshCheck ? "a fresh check on it comes next, with no new teaching" : "the Fact will be taught again from a new angle"}. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and plan what comes next:
 - \`belief\`: one plain line on what the learner seems to believe about this Fact, built from their own words. Null when their thinking gives nothing to go on.
-- \`angle\`: of the angles offered, the one most likely to meet that belief. Null when nothing in the thinking points to one.
+- \`angle\`: ${p?.freshCheck ? "null: the teaching stands." : "of the angles offered, the one most likely to meet that belief. Null when nothing in the thinking points to one."}
+- \`ownWords\`: ${
+    p?.ownWords
+      ? "true to ask the next check in their own words instead of options, only when the miss is about why, not which: a right pick for the wrong reason, a muddled chain of reasoning, or a wrong idea broken but not yet replaced. False when it is about which (a specific wrong idea still worth catching with options), or when they have said little. Most misses are false."
+      : "false: their own words have already been asked for on this Fact."
+  }
 
 Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and pauses are how they reasoned, not mistakes.
 
@@ -806,21 +830,6 @@ Fact: ${p?.fact ?? "(unknown)"}
 The goes at it so far, oldest first:
 ${p?.goes.map((g) => renderGo(g)).join("\n") || "(none)"}
 Angles offered (not yet tried): ${p?.angles.map((a) => `${a}: ${ANGLE_GUIDE[a]}`).join("\n") || "(none)"}`;
-}
-
-export function untangleRereadPrompt(ctx: UntangleContext) {
-  const d = ctx.disputed;
-  return `${UNTANGLE_GUIDANCE}
-
-The learner thinks their answer was right. Re-read it fresh and call it again. Keep your call if it stands, and say plainly why; change it only if you misread what they wrote. Their saying so is never a reason by itself.
-
-${untangleSession(ctx)}
-
-Fact: ${d?.fact ?? ""}
-Check: ${d?.question ?? ""}
-Their answer: ${d?.answer ?? ""}
-Their thinking out loud: ${d?.thinking ?? "(none)"}
-Your first call: ${d?.verdict ?? ""}. Held: ${d?.held.join(" ") || "(nothing)"} Missing: ${d?.missing.join(" ") || "(nothing)"} You said: ${d?.reply ?? ""}`;
 }
 
 export function untangleGoalPrompt(ctx: UntangleContext) {

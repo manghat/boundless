@@ -360,36 +360,6 @@ describe("Untangle", () => {
       expect(state.steps[1]!.judgement?.quote).toBeNull();
     });
 
-    it("re-reads the answer when the learner thinks they were right, and keeps the call unless the re-read changes it", async () => {
-      const { calls } = structuredTutorWith({
-        judgement: () => judged("notquite"),
-        reread: (n) => (n === 0 ? { ...judged("notquite"), reply: "Read again: it still misses the sum." } : { ...judged("it"), reply: "You're right, I misread it." }),
-      });
-      let { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
-      expect(calls.filter((c) => c.name === "reread")).toHaveLength(1);
-      expect(state.steps[0]!.judgement?.verdict).toBe("notquite");
-      expect(state.steps[0]!.dispute).toEqual({ status: "kept", reply: "Read again: it still misses the sum." });
-      expect(stores.filter((s) => s.kind === "write-evidence")).toHaveLength(1);
-      // Once per check: a second dispute does nothing.
-      const again = await drive(state, [{ type: "dispute" }]);
-      expect(again.state).toEqual(state);
-
-      // The re-teach waiting on its check is answered; the learner disputes that one.
-      ({ state, stores } = await drive(state, [answer(), { type: "dispute" }]));
-      expect(state.steps[1]!.judgement?.verdict).toBe("it");
-      expect(state.steps[1]!.dispute).toEqual({ status: "revised", reply: "You're right, I misread it." });
-      expect(stores.filter((s) => s.kind === "write-evidence").map((s) => s.kind === "write-evidence" && s.evidence.verdict)).toEqual(["notquite", "it"]);
-    });
-
-    it("never takes a dispute on a check that already landed, or once the learner has moved on", async () => {
-      const { calls } = scripted([judged("it"), judged("notquite")]);
-      let { state } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
-      expect(state.steps[0]!.dispute).toBeUndefined();
-      ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer(), { type: "control", control: "move-on" }, { type: "hunch", text: "a guess" }, { type: "dispute" }]));
-      expect(state.steps[1]!.dispute).toBeUndefined();
-      expect(calls.some((c) => c.name === "reread")).toBe(false);
-    });
-
     it("meets a wrong idea with one contrast question and a fix on the spot, clearing it from the evidence when it gives way", async () => {
       const { calls } = structuredTutorWith({
         judgement: (n) =>
@@ -866,15 +836,6 @@ describe("Never moving on until a Fact lands", () => {
     expect(state.status).toBe("closed");
   });
 
-  it("takes a dispute while the re-teach waits, and moves on when the re-read lands it", async () => {
-    const { calls } = structuredTutorWith({ judgement: () => judged("notquite"), reread: () => ({ ...judged("it"), reply: "You're right." }) });
-    const { state } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
-    expect(state.steps[0]!.judgement?.verdict).toBe("it");
-    expect(state.steps).toHaveLength(2);
-    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
-    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "judgement", "teaching", "reread"]);
-  });
-
   it("reads the open Repairs only when a model call follows, once per run", async () => {
     scripted();
     const { state } = await drive(fresh(), [...toCheck]);
@@ -959,23 +920,6 @@ describe("Foundation detours", () => {
     ({ state } = await drive(fresh({ ratios: "demonstrated" }), [...toCheck, answer()]));
     expect(currentRoute(state).map((s) => s.key)).toEqual(["softmax", "queries-keys"]);
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "worked-example" });
-  });
-
-  it("takes the detour's stop back off the map when a re-read lands the Fact before anything was taught under it", async () => {
-    structuredTutorWith({ judgement: () => needs("ratios"), foundation: () => ({ stop: FOUNDATION }), reread: () => ({ ...judged("it"), reply: "You're right." }) });
-    const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "dispute" }]);
-    expect(state.detours).toEqual([expect.objectContaining({ status: "cancelled", stop: "ratios" })]);
-    expect(stopStatus(state, "ratios")).toBe("off");
-    expect(stores).toContainEqual({ kind: "leave-region", stopKey: "ratios" });
-    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
-  });
-
-  it("keeps a routed-back stop on the Route when a re-read cancels its detour", async () => {
-    structuredTutorWith({ judgement: (n) => [judged("it"), needs("how softmax shares out")][n] ?? judged("it"), foundation: () => ({ stop: STOPS[0] }), reread: () => ({ ...judged("it"), reply: "Fair." }) });
-    const { state, stores } = await drive(fresh(), [...toCheck, answer(), { type: "control", control: "move-on" }, { type: "hunch", text: "" }, answer(), { type: "dispute" }]);
-    expect(state.detours).toEqual([expect.objectContaining({ status: "cancelled", stop: "softmax", routedBack: true })]);
-    expect(stopStatus(state, "softmax")).not.toBe("off");
-    expect(stores).not.toContainEqual(expect.objectContaining({ kind: "leave-region" }));
   });
 
   it("routes back to a foundation stop already on the Route that hasn't landed, re-teaching only what didn't land", async () => {
@@ -1250,9 +1194,11 @@ describe("After a miss: contrast with options, the next move and the thinking th
     const { calls } = tutorWith({ pickjudgement: () => readOf({ rightForWrongReason: true, missing: "Squaring isn't what makes them positive." }) });
     const { state } = await drive(fresh(), [...toCheck, pick(0, "you square them", "sure")]);
     expect(state.steps[0]!.judgement).toMatchObject({ verdict: "partly", missing: ["Squaring isn't what makes them positive."] });
-    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "pickjudgement", "freshcheck"]);
+    // With thinking, the planning call runs first: it may make the fresh check own words (#238). Here it doesn't.
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "pickjudgement", "nextplan", "freshcheck"]);
     const next = currentStep(state)!;
     expect(next).toMatchObject({ factSlug: "softmax-positive", phase: "check", recheck: true, hunch: { answer: "" } });
+    expect(next.ownWords).toBeUndefined();
     expect(next.teaching).toMatchObject({ fact: state.steps[0]!.teaching!.fact, steps: state.steps[0]!.teaching!.steps, check: { question: "Fresh question 1?" } });
   });
 
@@ -1349,5 +1295,154 @@ describe("After a miss: contrast with options, the next move and the thinking th
     expect(state.detours ?? []).toEqual([]);
     ({ state } = await drive(state, [pick(1, "", "guessing")]));
     expect(state.detours?.[0]).toMatchObject({ factSlug: "softmax-positive", status: "inserted" });
+  });
+});
+
+describe("An own-words check after a miss about why (#238)", () => {
+  beforeEach(() => void vi.spyOn(Math, "random").mockReturnValue(0.999));
+  afterEach(() => vi.restoreAllMocks());
+
+  const toCheck = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "" }];
+  const pick = (p: number | null, thinking = "", gut: "guessing" | "think-so" | "sure" | null = null) => ({ type: "answer" as const, answer: "", thinking, gut, pick: p });
+  const readOf = (over: Record<string, unknown> = {}) => ({
+    rightForWrongReason: false,
+    wrongIdeaHeld: false,
+    missing: null,
+    creditedMove: null,
+    quote: null,
+    lost: false,
+    needsFoundation: null,
+    repeats: null,
+    ...over,
+  });
+  const ownWordsPlan = () => ({ angle: null, belief: "They think squaring makes them positive.", ownWords: true });
+  const rightForWrongReason = () => readOf({ rightForWrongReason: true, missing: "Squaring isn't what makes them positive." });
+  const open = (text = "e to any power is above zero, so each weight is positive") => ({ type: "answer" as const, answer: text, thinking: "e^x never goes below zero", gut: "think-so" as const });
+
+  it("a right pick for the wrong reason: the planning call may make the fresh check own words, open, judged as open answers are, and That's it lands it", async () => {
+    const { calls } = structuredTutorWith({ pickjudgement: rightForWrongReason, nextplan: ownWordsPlan, judgement: () => judged("it") });
+    let { state } = await drive(fresh(), [...toCheck, pick(0, "you square them", "sure")]);
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "pickjudgement", "nextplan", "freshcheck"]);
+    const next = currentStep(state)!;
+    expect(next).toMatchObject({ factSlug: "softmax-positive", recheck: true, ownWords: true, phase: "check" });
+    // The fresh check keeps the teaching before it: no new teaching, and no options to pick from.
+    expect(next.teaching!.fact).toBe(state.steps[0]!.teaching!.fact);
+    expect(next.teaching!.check.options).toBeUndefined();
+    expect(next.teaching!.check.right).toBeUndefined();
+    const out = await drive(state, [open()]);
+    state = out.state;
+    expect(calls.at(-1)?.name).toBe("judgement");
+    expect(state.steps[1]!.judgement).toMatchObject({ verdict: "it" });
+    expect(out.stores.filter((s) => s.kind === "write-evidence").at(-1)).toMatchObject({
+      evidence: { factSlug: "softmax-positive", verdict: "it", answered: "own-words", pickedOption: null },
+    });
+    // Landed: the Route moves on to the next Fact.
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one" });
+  });
+
+  it("never replaces a new teaching: on Another go the own-words check ends a fresh teaching from the new angle", async () => {
+    const { calls } = structuredTutorWith({ pickjudgement: () => readOf(), nextplan: () => ({ angle: "analogy", belief: "Shares follow the sign.", ownWords: true }) });
+    const { state } = await drive(fresh(), [...toCheck, pick(2, "a negative stays negative, I think", "guessing")]);
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "pickjudgement", "nextplan", "teaching"]);
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "analogy", ownWords: true, phase: "check", teaching: { fact: "Fact 2" } });
+    expect(currentStep(state)!.recheck).toBeUndefined();
+    expect(currentStep(state)!.teaching!.check.options).toBeUndefined();
+  });
+
+  it("without thinking there is no planning call, so never own words", async () => {
+    const { calls } = structuredTutorWith({ nextplan: ownWordsPlan });
+    const { state } = await drive(fresh(), [...toCheck, pick(2, "", "guessing")]);
+    expect(calls.map((c) => c.name)).not.toContain("nextplan");
+    expect(currentStep(state)!.ownWords).toBeUndefined();
+    expect(currentStep(state)!.teaching!.check.options).toHaveLength(3);
+  });
+
+  it("code caps it at one own-words check per Fact per Untangle, and it counts toward the 3 misses that step down", async () => {
+    const { calls } = structuredTutorWith({
+      pickjudgement: () => readOf(),
+      nextplan: () => ({ angle: null, belief: null, ownWords: true }),
+      judgement: () => judged("notquite"),
+      foundation: () => ({ stop: FOUNDATION }),
+    });
+    // Miss 1: a wrong pick, with thinking. The planning call makes the next check own words.
+    let { state } = await drive(fresh(), [...toCheck, pick(2, "a negative stays negative", "guessing")]);
+    expect(currentStep(state)).toMatchObject({ ownWords: true });
+    // Miss 2: the own-words check, judged Not quite. Written as own words.
+    const out = await drive(state, [open("they keep their sign")]);
+    state = out.state;
+    expect(out.stores.filter((s) => s.kind === "write-evidence").at(-1)).toMatchObject({ evidence: { verdict: "notquite", answered: "own-words", pickedOption: null } });
+    expect(state.detours ?? []).toEqual([]);
+    // The planner asks for own words again; the cap says no: the next check has options.
+    expect(calls.filter((c) => c.name === "nextplan")).toHaveLength(2);
+    expect(currentStep(state)!.ownWords).toBeUndefined();
+    expect(currentStep(state)!.teaching!.check.options).toHaveLength(3);
+    // Miss 3: the Fact steps down to a foundation.
+    ({ state } = await drive(state, [pick(2, "still think the sign stays", "guessing")]));
+    expect(state.detours?.[0]).toMatchObject({ factSlug: "softmax-positive", status: "inserted" });
+    expect(state.steps.filter((s) => s.ownWords)).toHaveLength(1);
+  });
+});
+
+describe("Report a problem (#233)", () => {
+  // Math.random near 1 keeps the shuffle in the order written, so option 0 stays the right one.
+  beforeEach(() => void vi.spyOn(Math, "random").mockReturnValue(0.999));
+  afterEach(() => vi.restoreAllMocks());
+
+  const toCheck = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "" }];
+  const pick = (p: number | null) => ({ type: "answer" as const, answer: "", thinking: "", gut: null, pick: p });
+  const report = (step: number, about: "check" | "teaching", reason: "unclear" | "my-answer-was-right" | "teaching-wrong" | "other", note = "") =>
+    ({ type: "report" as const, step, about, reason, note });
+
+  it("sets a live check aside with no evidence, and asks for a fresh check on the same Fact without teaching it again", async () => {
+    const { calls } = scripted();
+    let { state, stores } = await drive(fresh(), [...toCheck, report(0, "check", "unclear", "Which weights?")]);
+    expect(stores.filter((s) => s.kind === "write-evidence" || s.kind === "keep-fact")).toEqual([]);
+    expect(stores).toContainEqual({
+      kind: "report-problem",
+      report: { stepIndex: 0, about: "check", reason: "unclear", note: "Which weights?", question: "Question 1?", options: CHECK_OPTIONS.options.map((o) => o.text) },
+    });
+    // The reported check is set aside unanswered; a call that writes only a check follows, for the teaching already shown.
+    expect(state.steps[0]).toMatchObject({ reported: "unclear", check: null, judgement: null });
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "freshcheck"]);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toMatch(/reported a problem with their last check[^]*Question 1\?[^]*the question was unclear/);
+    expect(state.steps).toHaveLength(2);
+    const step = currentStep(state)!;
+    expect(step).toMatchObject({ phase: "check", recheck: true, factSlug: "softmax-positive" });
+    expect(step.teaching).toMatchObject({ fact: "Fact 1", check: { question: "Fresh question 1?" } });
+
+    // The fresh check is answered as any check is.
+    ({ state, stores } = await drive(state, [pick(0)]));
+    expect(state.steps[1]!.judgement?.verdict).toBe("it");
+    expect(stores.filter((s) => s.kind === "write-evidence")).toHaveLength(1);
+  });
+
+  it("never changes a verdict or its evidence: a report on an answered check, or on a teaching, is only stored", async () => {
+    const { calls } = scripted();
+    let { state } = await drive(fresh(), [...toCheck, pick(1)]);
+    const before = state;
+    const n = calls.length;
+    let stores;
+    ({ state, stores } = await drive(state, [report(0, "check", "my-answer-was-right", "It does pick one.")]));
+    expect(state).toEqual(before);
+    expect(stores).toEqual([expect.objectContaining({ kind: "report-problem", report: expect.objectContaining({ stepIndex: 0, reason: "my-answer-was-right" }) })]);
+    expect(calls).toHaveLength(n);
+
+    // On the live check's teaching: stored, and the check stays live.
+    scripted();
+    ({ state } = await drive(fresh(), toCheck));
+    const live = state;
+    ({ state, stores } = await drive(state, [report(0, "teaching", "teaching-wrong")]));
+    expect(state).toEqual(live);
+    expect(stores).toEqual([{ kind: "report-problem", report: expect.objectContaining({ about: "teaching", note: null, question: "Question 1?" }) }]);
+  });
+
+  it("asks for at most two fresh checks on a Fact; past that, a report is only stored", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [...toCheck, report(0, "check", "unclear"), report(1, "check", "other")]);
+    expect(currentStep(state)!.teaching!.check.question).toBe("Fresh question 2?");
+    const twice = state;
+    const { state: after, stores } = await drive(state, [report(2, "check", "unclear")]);
+    expect(after).toEqual(twice);
+    expect(stores.map((s) => s.kind)).toEqual(["report-problem"]);
   });
 });

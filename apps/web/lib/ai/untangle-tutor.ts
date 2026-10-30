@@ -14,7 +14,6 @@ import {
   untangleNextPlanPrompt,
   untanglePickJudgePrompt,
   untanglePlanPrompt,
-  untangleRereadPrompt,
   untangleTeachingCheckPrompt,
   untangleTeachPrompt,
 } from "@/lib/ai/prompts";
@@ -27,7 +26,7 @@ import type { UntangleContext, UntangleTutor } from "@/lib/learning/untangle";
 
 /**
  * The model behind an Untangle: structured calls on the reason role. Each is
- * named (edge, route, foundation, factcheck, teaching, teachingcheck, judgement, pickjudgement, contrast, contrastquestion, freshcheck, nextplan, reread, goal, moment) and reported to `record`
+ * named (edge, route, foundation, factcheck, teaching, teachingcheck, judgement, pickjudgement, contrast, contrastquestion, freshcheck, nextplan, goal, moment) and reported to `record`
  * so the route can meter it against the session. A planned Route is fact-checked in a
  * second call before it is returned; if that check fails, the Route stands as planned.
  * Every teaching, first or re-teach, is fact-checked the same way before it is shown,
@@ -51,6 +50,8 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
   };
   /** The option set is checked in code: a fair one is shuffled and kept; an unfair one is written again once, then the check goes open. */
   const fairTeaching = async (ctx: UntangleContext, write: () => Promise<Teaching>): Promise<Teaching> => {
+    // An own-words check is asked open: its options are never shown, so they aren't written again.
+    if (ctx.current?.ownWords) return openCheck((await checkedTeaching(ctx, write)).taught);
     let last: Teaching | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const { taught, faults } = await checkedTeaching(ctx, write);
@@ -102,7 +103,6 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
     readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
     writeContrast: (ctx) => call("contrastquestion", contrastQuestion, untangleContrastQuestionPrompt(ctx)),
     planNext: (ctx) => call("nextplan", nextPlan, untangleNextPlanPrompt(ctx)),
-    reread: (ctx) => call("reread", judgement, untangleRereadPrompt(ctx)),
     readGoal: (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx)),
     teachableMoment: (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx)),
   };
