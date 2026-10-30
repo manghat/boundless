@@ -426,6 +426,22 @@ export const LEARNER_CONTROL_LABEL: Record<LearnerControl, string> = {
   "move-on": "Move on anyway",
 };
 
+/** Why a learner reports a problem with a check or a teaching (Report a problem). */
+export const problemReason = z.enum(["unclear", "my-answer-was-right", "teaching-wrong", "other"]);
+export type ProblemReason = z.infer<typeof problemReason>;
+
+/** How the page labels each reason. */
+export const PROBLEM_REASON_LABEL: Record<ProblemReason, string> = {
+  unclear: "The question is unclear",
+  "my-answer-was-right": "My answer was right",
+  "teaching-wrong": "The teaching is wrong",
+  other: "Something else",
+};
+
+/** What a report is about: a step's check, or its teaching. */
+export const problemAbout = z.enum(["check", "teaching"]);
+export type ProblemAbout = z.infer<typeof problemAbout>;
+
 export const routeFact = z.object({
   slug: z.string().describe("Kebab-case, unique within the Route."),
   statement: z.string().describe("One true claim, in plain words, that this step teaches."),
@@ -930,7 +946,13 @@ export const untangleStep = z.object({
     .optional(),
   /** The check asks for the answer in the learner's own words, not options. Absent (open answer) on steps from before options. */
   ownWords: z.boolean().optional(),
+  /** Retired ("I think I'm right" and its re-read): kept so stored steps still read, and shown read-only. */
   dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
+  /**
+   * Report a problem set this step's check aside before it was answered: no
+   * evidence, and a fresh check on the same Fact (a `recheck` step) followed.
+   */
+  reported: problemReason.optional(),
   /** The angle this step's teaching took. Absent on steps from before angles. */
   angle: teachingAngle.optional(),
   /** A fresh check on the same Fact with no new teaching (after Partly, or a contrast that broke): the teaching is the one before. */

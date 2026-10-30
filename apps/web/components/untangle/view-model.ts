@@ -13,7 +13,9 @@ import {
   edgeQuestion,
   goalInHand,
   isDetourStop,
+  MAX_RECHECKS,
   phaseOf,
+  sameFact,
   stopStatus,
   type StopStatus,
   type UntangleEvent,
@@ -203,8 +205,13 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
     case "contrast-answer":
       // A pick on a contrast with options is read in code: what comes next is a fresh check or another go.
       return event.pick !== undefined ? "reteach" : "judging";
-    case "dispute":
-      return "reread";
+    case "report": {
+      // Only a report on the live check sets off a call: its fresh check.
+      const step = state.steps[event.step];
+      const live = event.about === "check" && event.step === state.steps.length - 1 && !!step && phaseOf(step) === "check";
+      const used = state.steps.filter((s) => s.reported && step && sameFact(s, step)).length;
+      return live && used < MAX_RECHECKS ? "teaching" : null;
+    }
     case "explain-goal":
       return "goal";
     case "goal-stop":
@@ -215,7 +222,6 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
       if (state.status === "finding") return "edge";
       if (state.status === "planning") return "route";
       if (state.status === "closed") return "moment";
-      if (state.steps.some((s) => s.dispute?.status === "asked")) return "reread";
       const goal = goalInHand(state);
       if (goal) return goal.answer === null ? null : "goal";
       const step = state.steps.at(-1);
@@ -254,7 +260,8 @@ export function afterAMiss(state: UntangleState, i: number): AfterAMiss | null {
   const step = state.steps[i];
   if (!step) return null;
   if (step.contrast?.options?.length && step.contrast.answer === null) return "contrast";
-  if (step.recheck) return "fresh-check";
+  // A fresh check after a report isn't after a miss.
+  if (step.recheck) return state.steps[i - 1]?.reported ? null : "fresh-check";
   const before = state.steps.slice(0, i).findLast((s) => s.factSlug === step.factSlug && s.stopKey === step.stopKey);
   const missed = before?.judgement && before.judgement.verdict !== "it";
   return missed && anotherGo(state, i) ? "another-go" : null;

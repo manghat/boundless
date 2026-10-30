@@ -134,7 +134,6 @@ function counted(tutor: UntangleTutor, calls: PlayedSession["tutorCalls"]): Unta
     readContrast: wrap("readContrast"),
     writeContrast: wrap("writeContrast"),
     planNext: wrap("planNext"),
-    reread: wrap("reread"),
     readGoal: wrap("readGoal"),
     teachableMoment: wrap("teachableMoment"),
   };
