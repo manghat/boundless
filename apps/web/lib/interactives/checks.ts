@@ -286,3 +286,68 @@ function checkFigure(w: Figure): string[] {
   );
   return errs;
 }
+
+// ---------------------------------------------------------------------------
+// Sample values for the teaching check
+// ---------------------------------------------------------------------------
+
+/** One expression in the spec, worked out at one setting. `null` when not finite. */
+export type SampleValue = { of: string; expr: string; value: number | null };
+/** A slider setting ("default", or "h at min" with the rest at their start) and its values. */
+export type SampleSetting = { setting: string; params: Record<string, number>; values: SampleValue[] };
+
+/** x positions a curve is worked out at, ends included. */
+const SAMPLE_XS = 5;
+
+const round = (v: number) => (Number.isFinite(v) ? Number(v.toPrecision(4)) : null);
+
+/**
+ * The checker's worked-out numbers: every expression in the spec at the
+ * default setting and at each slider's min and max (the others at their
+ * start). Curves are worked out across the x axis. Plain numbers are left out,
+ * since the spec already shows them. A stepper or sortOrMatch has none.
+ */
+export function sampleValues(w: Interactive): SampleSetting[] {
+  if (w.kind !== "plot" && w.kind !== "figure") return [];
+  const d = paramDefaults(w.params);
+  const settings: { setting: string; params: Record<string, number> }[] = [{ setting: "default", params: d }];
+  for (const p of w.params) {
+    if (p.min !== p.value) settings.push({ setting: `${p.name} at min`, params: { ...d, [p.name]: p.min } });
+    if (p.max !== p.value) settings.push({ setting: `${p.name} at max`, params: { ...d, [p.name]: p.max } });
+  }
+  const exprs = w.kind === "plot" ? plotExprs(w) : figureExprs(w);
+  return settings.map(({ setting, params }) => ({
+    setting,
+    params,
+    values: exprs.map(({ of, expr, x }) => ({ of, expr, value: round(evalExpr(expr, x === undefined ? params : { ...params, x })) })),
+  }));
+}
+
+type Labelled = { of: string; expr: string; x?: number };
+const named = (of: string, src: string | number | null | undefined): Labelled[] => (typeof src === "string" ? [{ of, expr: src }] : []);
+
+function plotExprs(w: Plot): Labelled[] {
+  const xs = Array.from({ length: SAMPLE_XS }, (_, i) => Number((w.x.min + ((w.x.max - w.x.min) * i) / (SAMPLE_XS - 1)).toPrecision(12)));
+  return [
+    ...w.curves.flatMap((c, i) => xs.map((x) => ({ of: `curve ${i + 1} "${c.label}" at x=${x}`, expr: c.expr, x }))),
+    ...(w.markers ?? []).flatMap((m) => [...named(`marker "${m.label}" x`, m.x), ...named(`marker "${m.label}" y`, m.y)]),
+    ...(w.readouts ?? []).flatMap((r) => named(`readout "${r.label}"`, r.expr)),
+  ];
+}
+
+function figureExprs(w: Figure): Labelled[] {
+  return [
+    ...w.shapes.flatMap((s, i) => {
+      const name = `shape ${i + 1} (${s.type})`;
+      switch (s.type) {
+        case "polygon": return s.points.flatMap(([x, y], k) => [...named(`${name} point ${k + 1} x`, x), ...named(`${name} point ${k + 1} y`, y)]);
+        case "line": return [...named(`${name} x1`, s.x1), ...named(`${name} y1`, s.y1), ...named(`${name} x2`, s.x2), ...named(`${name} y2`, s.y2)];
+        case "circle": return [...named(`${name} cx`, s.cx), ...named(`${name} cy`, s.cy), ...named(`${name} r`, s.r)];
+        case "rect": return [...named(`${name} x`, s.x), ...named(`${name} y`, s.y), ...named(`${name} width`, s.width), ...named(`${name} height`, s.height)];
+        case "arc": return [...named(`${name} cx`, s.cx), ...named(`${name} cy`, s.cy), ...named(`${name} r`, s.r), ...named(`${name} from`, s.from), ...named(`${name} to`, s.to)];
+        case "text": return [...named(`${name} x`, s.x), ...named(`${name} y`, s.y), ...named(`${name} value`, s.value)];
+      }
+    }),
+    ...(w.readouts ?? []).flatMap((r) => named(`readout "${r.label}"`, r.expr)),
+  ];
+}
