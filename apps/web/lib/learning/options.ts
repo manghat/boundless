@@ -5,7 +5,7 @@
  * there is thinking) can lower a right pick to Partly, credit a move, or
  * confirm a wrong pick's idea is really held. It never raises a call.
  */
-import type { CheckOption, Gut, PickRead, Teaching, Verdict } from "./schemas";
+import type { CheckOption, ContrastQuestion, Gut, PickRead, Teaching, Verdict } from "./schemas";
 import { looseText } from "./wrong-idea";
 
 /** The right option is "noticeably the longest" when it runs past the longest wrong one by this ratio or more. */
@@ -41,13 +41,34 @@ export function optionSetFaults(check: OptionCheck): OptionFault[] {
 }
 
 /** The options in a fresh order (Fisher–Yates), the right index following its option. */
-export function shuffleOptions<C extends ChoiceSet>(check: C, random: () => number = Math.random): C {
+export function shuffleOptions<T, C extends { options: T[]; right: number }>(check: C, random: () => number = Math.random): C {
   const order = check.options.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [order[i], order[j]] = [order[j]!, order[i]!];
   }
   return { ...check, options: order.map((i) => check.options[i]!), right: order.indexOf(check.right) };
+}
+
+/**
+ * A contrast question fit to ask, its options trimmed and shuffled: a
+ * question, 2-4 distinct options, the right one in range, and a fix. Null when
+ * it isn't, so the contrast is left out rather than asked unfairly.
+ */
+export function contrastSet(c: ContrastQuestion, random: () => number = Math.random): ContrastQuestion | null {
+  const options = c.options.map((o) => o.trim());
+  const texts = options.map(looseText);
+  const fair =
+    c.question.trim() &&
+    c.fix.trim() &&
+    options.length >= MIN_OPTIONS &&
+    options.length <= MAX_OPTIONS &&
+    Number.isInteger(c.right) &&
+    c.right >= 0 &&
+    c.right < options.length &&
+    texts.every((t, i) => t && texts.indexOf(t) === i) &&
+    !options.some((o) => ALL_NONE.test(o));
+  return fair ? shuffleOptions({ question: c.question.trim(), options, right: c.right, fix: c.fix.trim() }, random) : null;
 }
 
 /** The teaching with its check made open: the free-text check, for when its option set failed the code check twice. */
@@ -74,6 +95,8 @@ export type PickCall = {
   quote: string | null;
   lost: boolean;
   needsFoundation: string | null;
+  /** A right pick whose thinking repeated a wrong idea already shown: it counts as coming back. */
+  comingBack: boolean;
 };
 
 /**
@@ -84,10 +107,16 @@ export type PickCall = {
  * `read` is the judge's read of the thinking: null when there was none.
  */
 export function callFromPick(check: ChoiceSet, given: Pick, read: PickRead | null): PickCall {
-  const base = { missing: [], creditedMove: read?.creditedMove?.trim() || null, quote: quoteOf(read, given.thinking), lost: !!read?.lost, needsFoundation: read?.needsFoundation?.trim() || null };
+  const base = { missing: [], comingBack: false, creditedMove: read?.creditedMove?.trim() || null, quote: quoteOf(read, given.thinking), lost: !!read?.lost, needsFoundation: read?.needsFoundation?.trim() || null };
   if (given.pick === null) return { ...base, verdict: "edge", wrongIdea: null, reply: "" };
   const option = check.options[given.pick]!;
   if (given.pick === check.right) {
+    // Thinking that repeats a wrong idea already shown: Partly, whatever the pick, and the idea is back.
+    const repeats = read?.repeats?.trim();
+    if (repeats) {
+      const missing = read?.missing?.trim() || `The idea that ${repeats.replace(/[.\s]+$/, "")} still needs to give way.`;
+      return { ...base, verdict: "partly", wrongIdea: repeats, reply: option.reply, missing: [missing], comingBack: true };
+    }
     if (!read?.rightForWrongReason) return { ...base, verdict: "it", wrongIdea: null, reply: option.reply };
     const missing = read.missing?.trim() || "The reasoning behind it needs another look.";
     return { ...base, verdict: "partly", wrongIdea: null, reply: option.reply, missing: [missing] };

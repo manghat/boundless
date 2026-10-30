@@ -480,7 +480,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.11.0";
+export const UNTANGLE_PROMPT_VERSION = "1.12.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -552,7 +552,11 @@ const ASKED: Record<LearnerAsk, string> = {
 /** One go at a Fact, as every Untangle prompt shows it: the check and the learner's words, or what they pressed instead. */
 function renderGo(g: FactGo, lead = "-"): string {
   if (g.asked) return `${lead} Before answering, the learner ${ASKED[g.asked]}.${g.question ? ` (Check was: ${g.question})` : ""}`;
-  return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}`;
+  const c = g.contrast;
+  const contrast = c
+    ? `\n  Wrong idea it showed: ${c.wrongIdea}\n  Contrast question: ${c.question}\n  Their answer to it: ${c.answer ?? "(none)"}\n  Their thinking on it: ${c.thinking ?? "(none)"}${c.outcome ? `\n  The wrong idea ${c.outcome === "broke" ? "gave way" : "held"}.` : ""}`
+    : "";
+  return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}${contrast}`;
 }
 
 function untangleCurrent(ctx: UntangleContext) {
@@ -572,7 +576,8 @@ function untangleCurrent(ctx: UntangleContext) {
     if (c.reopened) lines.push(`Reopened: asked to explain the goal in their own words, the learner said "${c.reopened}", and that missed this Fact or got it wrong. Start from what they said there.`);
   }
   if (c.beneath) lines.push(`This stop is a foundation, taught because the learner was missing it beneath: ${c.beneath}. Teach only this plainer idea, from the ground; the Fact above comes after.`);
-  if (c.angle) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
+  if (c.angle && !c.recheckOf) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
+  if (c.belief) lines.push(`From their thinking, the learner seems to believe: ${c.belief} Address that directly: start from it, and show where it holds and where it gives way.`);
   if (c.teaching)
     lines.push(
       `You taught: ${c.teaching.fact} ${c.teaching.because}`,
@@ -678,6 +683,19 @@ ${untangleSession(ctx)}
 ${untangleCurrent(ctx)}`;
 }
 
+/** A fresh check on the same Fact, with no new teaching: after Partly, or a contrast that broke the wrong idea. */
+export function untangleFreshCheckPrompt(ctx: UntangleContext) {
+  const t = ctx.current?.recheckOf;
+  return `${UNTANGLE_GUIDANCE}
+
+The learner has just been taught the current Fact and their last check missed, so write one fresh check on the same Fact, with no new teaching: the teaching below stands, along with what the reply and any contrast already said. The fresh check confirms the Fact while it's fresh. It must be different from every earlier check listed, and still can't be passed by matching the teaching's words: ask why, or for a prediction on a new case. Write its options the same way: first the real wrong ideas (one per wrong option, as \`wrongIdea\`), then each wrong option from its idea and the right option from the Fact, all alike in length and grammar, with a reply for each and the right index in \`right\`.
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}
+The teaching it checks again: ${t ? `${t.fact} ${t.because}\n${t.steps.map((st) => `  ${st.head}: ${st.body}`).join("\n")}` : "(none)"}`;
+}
+
 export function untangleJudgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
@@ -700,6 +718,7 @@ export function untanglePickJudgePrompt(ctx: UntangleContext) {
 The learner picked an option on the check and thought out loud as they did. Whether the pick is right is already settled in code; never change it. Read only their thinking:
 - On a right pick, set \`rightForWrongReason\` when the thinking shows they got there by a wrong reason or a wrong idea, and name in \`missing\` what their reasoning missed, in one plain sentence. Uncertainty alone is not a wrong reason.
 - On a wrong pick, set \`wrongIdeaHeld\` when the thinking shows they really believe the wrong idea tagged on the option they picked; not when they were torn between options or reasoned toward something else.
+- On a right pick, when the thinking repeats a wrong idea already listed as shown, set \`repeats\` to that idea in exactly those words. Else null.
 Set \`lost\` when they say they're lost or nothing in the thinking engages with the Fact. Set \`needsFoundation\` only when the thinking shows a missing piece underneath the Fact that the Route hasn't taught: name it in a few words. Else null.
 Credit one specific move from their thinking, even on a miss. Quote a few of their own words back, exactly, when that helps.
 
@@ -722,6 +741,38 @@ ${untangleCurrent(ctx)}
 The wrong idea: ${c?.wrongIdea ?? "(none)"}
 Contrast question: ${c?.question ?? "(none)"}
 Their answer to it: ${c?.answer ?? "(none)"}`;
+}
+
+/** One call for a wrong idea a pick showed: the contrast question, its options and the fix. The answer is read from the pick, in code. */
+export function untangleContrastQuestionPrompt(ctx: UntangleContext) {
+  const idea = ctx.current?.check?.pick != null ? ctx.current.teaching?.check.options?.[ctx.current.check.pick]?.wrongIdea : null;
+  return `${UNTANGLE_GUIDANCE}
+
+The learner's pick on the check showed a wrong idea. Write one contrast question that sets that idea against a concrete case where it breaks: a case the learner can picture, where the wrong idea predicts one thing and something else really happens. Never name the answer, and never reuse the check's own case. Give 2-4 short options alike in length and form: what really happens (mark its 0-based index in \`right\`), the one the wrong idea predicts, and at most two other real mistakes. Never all/none of the above. Then write the fix, shown once they've answered: two sentences at most, setting the wrong idea against the case, plain and never judging them.
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}
+The wrong idea: ${idea ?? ctx.current?.contrast?.wrongIdea ?? "(none)"}`;
+}
+
+/** The planning call after a miss: reads the thinking and proposes the next angle and the belief line. The teaching policy decides. */
+export function untangleNextPlanPrompt(ctx: UntangleContext) {
+  const p = ctx.nextPlan;
+  return `${UNTANGLE_GUIDANCE}
+
+A check on this Fact just missed, and the Fact will be taught again from a new angle. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and plan the next teaching:
+- \`belief\`: one plain line on what the learner seems to believe about this Fact, built from their own words. Null when their thinking gives nothing to go on.
+- \`angle\`: of the angles offered, the one most likely to meet that belief. Null when nothing in the thinking points to one.
+
+Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and pauses are how they reasoned, not mistakes.
+
+${untangleSession(ctx)}
+
+Fact: ${p?.fact ?? "(unknown)"}
+The goes at it so far, oldest first:
+${p?.goes.map((g) => renderGo(g)).join("\n") || "(none)"}
+Angles offered (not yet tried): ${p?.angles.map((a) => `${a}: ${ANGLE_GUIDE[a]}`).join("\n") || "(none)"}`;
 }
 
 export function untangleRereadPrompt(ctx: UntangleContext) {

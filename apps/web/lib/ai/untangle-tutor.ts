@@ -3,12 +3,15 @@ import { structuredCall } from "@/lib/ai/structured-call";
 import type { z } from "zod";
 import {
   untangleContrastPrompt,
+  untangleContrastQuestionPrompt,
   untangleEdgePrompt,
+  untangleFreshCheckPrompt,
   untangleFactCheckPrompt,
   untangleFoundationPrompt,
   untangleGoalPrompt,
   untangleJudgePrompt,
   untangleMomentPrompt,
+  untangleNextPlanPrompt,
   untanglePickJudgePrompt,
   untanglePlanPrompt,
   untangleRereadPrompt,
@@ -18,12 +21,12 @@ import {
 import type { AiCallRecord } from "@/lib/learning/cost";
 import { applyFactCheck, applyTeachingCheck } from "@/lib/learning/fact-check";
 import { optionSetFaults, openCheck, shuffleOptions, type OptionFault } from "@/lib/learning/options";
-import { contrastRead, edgePlan, factCheck, goalRead, judgement, pickRead, plannedFoundation, plannedRoute, teachableMoment, teaching, teachingCheck, untangleJudgement, type Teaching } from "@/lib/learning/schemas";
+import { contrastQuestion, contrastRead, edgePlan, factCheck, goalRead, judgement, nextPlan, pickRead, plannedFoundation, plannedRoute, teachableMoment, teaching, teachingCheck, untangleJudgement, type Teaching } from "@/lib/learning/schemas";
 import type { UntangleContext, UntangleTutor } from "@/lib/learning/untangle";
 
 /**
  * The model behind an Untangle: structured calls on the reason role. Each is
- * named (edge, route, foundation, factcheck, teaching, teachingcheck, judgement, pickjudgement, contrast, reread, goal, moment) and reported to `record`
+ * named (edge, route, foundation, factcheck, teaching, teachingcheck, judgement, pickjudgement, contrast, contrastquestion, freshcheck, nextplan, reread, goal, moment) and reported to `record`
  * so the route can meter it against the session. A planned Route is fact-checked in a
  * second call before it is returned; if that check fails, the Route stands as planned.
  * Every teaching, first or re-teach, is fact-checked the same way before it is shown,
@@ -32,8 +35,8 @@ import type { UntangleContext, UntangleTutor } from "@/lib/learning/untangle";
 export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}): UntangleTutor {
   const call = <T,>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> => structuredCall({ name, schema, prompt, record });
   /** One teaching, fact-checked (its options too) when its option set passes the code check, with the faults found. */
-  const checkedTeaching = async (ctx: UntangleContext): Promise<{ taught: Teaching; faults: OptionFault[] }> => {
-    const taught: Teaching = await call("teaching", teaching, untangleTeachPrompt(ctx));
+  const checkedTeaching = async (ctx: UntangleContext, write: () => Promise<Teaching>): Promise<{ taught: Teaching; faults: OptionFault[] }> => {
+    const taught = await write();
     const faults = optionSetFaults(taught.check);
     if (faults.length) return { taught, faults };
     try {
@@ -44,6 +47,19 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
       console.warn("Teaching fact-check failed; keeping the teaching as taught", err);
       return { taught, faults };
     }
+  };
+  /** The option set is checked in code: a fair one is shuffled and kept; an unfair one is written again once, then the check goes open. */
+  const fairTeaching = async (ctx: UntangleContext, write: () => Promise<Teaching>): Promise<Teaching> => {
+    let last: Teaching | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { taught, faults } = await checkedTeaching(ctx, write);
+      if (!faults.length && taught.check.options && taught.check.right !== undefined) {
+        return { ...taught, check: shuffleOptions({ ...taught.check, options: taught.check.options, right: taught.check.right }) };
+      }
+      console.warn("A teaching's options failed the option-set check", faults);
+      last = taught;
+    }
+    return openCheck(last!);
   };
   return {
     findEdge: async (ctx) => (await call("edge", edgePlan, untangleEdgePrompt(ctx))).parts,
@@ -65,22 +81,17 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
         return stop;
       }
     },
-    teachStep: async (ctx) => {
-      // The option set is checked in code: a fair one is shuffled and kept; an unfair one is taught again once, then the check goes open.
-      let last: Teaching | null = null;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const { taught, faults } = await checkedTeaching(ctx);
-        if (!faults.length && taught.check.options && taught.check.right !== undefined) {
-          return { ...taught, check: shuffleOptions({ ...taught.check, options: taught.check.options, right: taught.check.right }) };
-        }
-        console.warn("A teaching's options failed the option-set check", faults);
-        last = taught;
-      }
-      return openCheck(last!);
+    teachStep: (ctx) => fairTeaching(ctx, () => call("teaching", teaching, untangleTeachPrompt(ctx))),
+    // No new teaching: the one before, with only its check written anew (checked the same way).
+    writeCheck: (ctx) => {
+      const before = ctx.current!.recheckOf!;
+      return fairTeaching(ctx, async () => ({ ...before, check: await call("freshcheck", teaching.shape.check, untangleFreshCheckPrompt(ctx)) }));
     },
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),
     judgePick: (ctx) => call("pickjudgement", pickRead, untanglePickJudgePrompt(ctx)),
     readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
+    writeContrast: (ctx) => call("contrastquestion", contrastQuestion, untangleContrastQuestionPrompt(ctx)),
+    planNext: (ctx) => call("nextplan", nextPlan, untangleNextPlanPrompt(ctx)),
     reread: (ctx) => call("reread", judgement, untangleRereadPrompt(ctx)),
     readGoal: (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx)),
     teachableMoment: (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx)),
