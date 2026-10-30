@@ -26,13 +26,46 @@ import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
  * regress before it merges (docs/evals/README.md).
  */
 
-const VOICE = `
+const VOICE_TRAITS = `
 Broadly's voice: a sharp, warm friend who has already watched the thing and respects the learner's time.
 - Candid: if something is not worth their time, say so plainly and kindly.
 - Specific: name the exact idea, moment or skill. Never generic encouragement.
 - Never grade. No scores, no "correct/incorrect", no pass/fail. Describe movement and what is shown.
-- Plain language. Short sentences. Second person.
 `.trim();
+
+const VOICE = `${VOICE_TRAITS}
+- Plain language. Short sentences. Second person.`;
+
+/**
+ * How Broadly words what it asks and tells, wherever a learner answers it
+ * (spec #229, decision #220): the reader, the principles, and rewrites of
+ * real questions from user testing. No numeric caps: the numbers live in the
+ * evaluation gate, which measures the result (docs/evals/README.md). Shared,
+ * never copied, by the Untangle (Edge Finding included) and Practice prompts.
+ */
+export const PLAIN_WORDING = `
+Plain wording. Your reader is a newcomer to this topic, reading each line once, without going back over it. Every bit of effort they spend on the wording is effort taken from the idea.
+- One idea per sentence. Start with the thing being asked about.
+- Everyday words, the ones a learner would say aloud. Use a technical term only when it is the idea itself, or it was taught earlier in this session.
+- One name per idea. Call an idea by the same name in the teaching, the check, every option and every reply. A new angle never renames it.
+- Ask what is true. A question never turns on a negative ("not", "except", "which is false").
+- No figures of speech in a question or an option. Keep the playful voice for framing, never in the sentence the learner has to answer.
+- No setup the question doesn't need. If dropping a clause leaves the answer the same, drop it.
+- A term is taught before anything asks about it. A hunch, check or option never brings in a term for the first time.
+Rewrites of real questions from user testing:
+- Before: "In the fraction [f(x + h) - f(x)] / h, what physical or geometric feature of a graph does the top part represent?"
+  After: "In [f(x + h) - f(x)] / h, what does the top part measure on the graph?" (One thing asked, in everyday words.)
+- Before: "If b^x is factored right into the derivative formula as a multiplier, what happens to the slope when the height b^x gets ten times taller?" (The learner said "You've lost me here".)
+  After: "Say the curve b^x gets ten times taller at one point. What happens to its slope there?" (No setup, and no term the learner hasn't met.)
+- Before: "What happens to the rate-of-change multiplier for an exponential curve when you pick the base e instead of 2 or 3?" (The teaching had called it "the multiplier".)
+  After: "What is the multiplier when the base is e?" (The teaching's own name for the idea.)
+`.trim();
+
+/** The voice where a learner answers what Broadly writes: its traits, with the plain-wording block in place of the one-line rule. */
+const PLAIN_VOICE = `${VOICE_TRAITS}
+- Second person.
+
+${PLAIN_WORDING}`;
 
 export const UNDERSTAND_PROMPT_VERSION = "2.3.0";
 
@@ -480,7 +513,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.11.0";
+export const UNTANGLE_PROMPT_VERSION = "1.12.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -489,7 +522,7 @@ You are teaching one learner directly, with no video, toward a goal they wrote t
 - A check is a question with options: 3 by default, 2-4 allowed. One is right; every other one is a mistake people really make, one per real wrong idea, never filler. Name each wrong idea first, then write its option from it. Options match in length and grammar, so the right one can't be told by its shape, and are never "all of the above" or "none of the above". Every option is simply right or wrong, never half-right. "I don't know" is always offered beside them, and the learner thinks out loud as they pick. A check never names its own answer, and it can't be passed by matching the teaching's or the hunch's words: it asks why, or for a prediction on a new case the teaching didn't show. Never ask for a value, label or phrase the teaching just stated.
 - Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
 - Quote the learner's own words back when it helps.
-${VOICE}
+${PLAIN_VOICE}
 `.trim();
 
 function untangleSession(ctx: UntangleContext) {
@@ -506,7 +539,7 @@ function untangleSession(ctx: UntangleContext) {
       const where =
         p.knows === "held" ? "they hold this" : p.knows === "edge" ? "their edge is here" : p.knows === "dont-know" ? "they don't know this yet (they said \"I don't know\")" : "not asked";
       lines.push(`- ${p.label} [${p.key}]: ${where} (${p.confidence})`);
-      for (const a of p.answers) lines.push(`  Asked: ${a.question} Chose: ${a.chose}${a.right === null ? "" : a.right ? " (right)" : " (wrong)"}${a.thinking ? ` Thinking: ${a.thinking}` : ""}`);
+      for (const a of p.answers) lines.push(`  Asked: ${a.question} Chose: ${a.chose}${a.right === null ? "" : a.right ? " (right)" : a.wrongIdea ? ` (wrong, the option for the wrong idea "${a.wrongIdea}")` : " (wrong)"}${a.thinking ? ` Thinking: ${a.thinking}` : ""}`);
     }
   }
   if (ctx.route.length) {
@@ -660,7 +693,7 @@ ${untangleSession(ctx)}`;
 export function untangleEdgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact: 3-4 short options whose wrong ones are the likeliest wrong ideas, and the index of the right one. The learner can always answer "I don't know" instead. This is mapping, not a test: plain, concrete, never a trick.
+Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, usually two) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.
 
 ${untangleSession(ctx)}`;
 }
@@ -770,7 +803,7 @@ ${untangleSession(ctx)}`;
 // alone (see `practiceContext`).
 // ---------------------------------------------------------------------------
 
-export const PRACTICE_PROMPT_VERSION = "1.1.0";
+export const PRACTICE_PROMPT_VERSION = "1.2.0";
 
 const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
   recall: "recall",
@@ -787,7 +820,7 @@ You are running a short practice session for one learner. Each problem brings ba
 - The hint ladder has three rungs: a nudge, a narrower nudge, then a worked step that walks the reasoning. Hints are help, never a penalty.
 - Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
 - Quote the learner's own words back when it helps.
-${VOICE}
+${PLAIN_VOICE}
 `.trim();
 
 function practiceSession(ctx: PracticeContext) {

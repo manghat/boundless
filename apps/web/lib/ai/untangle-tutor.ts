@@ -16,6 +16,7 @@ import {
   untangleTeachPrompt,
 } from "@/lib/ai/prompts";
 import type { AiCallRecord } from "@/lib/learning/cost";
+import { edgeQuestionFaults, storedEdgePlan } from "@/lib/learning/edge-finding";
 import { applyFactCheck, applyTeachingCheck } from "@/lib/learning/fact-check";
 import { optionSetFaults, openCheck, shuffleOptions, type OptionFault } from "@/lib/learning/options";
 import { contrastRead, edgePlan, factCheck, goalRead, judgement, pickRead, plannedFoundation, plannedRoute, teachableMoment, teaching, teachingCheck, untangleJudgement, type Teaching } from "@/lib/learning/schemas";
@@ -46,7 +47,16 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
     }
   };
   return {
-    findEdge: async (ctx) => (await call("edge", edgePlan, untangleEdgePrompt(ctx))).parts,
+    findEdge: async (ctx) => {
+      // Every question's option set passes the code check, or the plan is asked for again once; then a faulty question is dropped.
+      let { parts } = await call("edge", edgePlan, untangleEdgePrompt(ctx));
+      const faults = parts.flatMap((p) => p.questions.flatMap(edgeQuestionFaults));
+      if (faults.length) {
+        console.warn("Edge Finding's options failed the option-set check", faults);
+        ({ parts } = await call("edge", edgePlan, untangleEdgePrompt(ctx)));
+      }
+      return storedEdgePlan(parts);
+    },
     planRoute: async (ctx) => {
       const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx));
       try {

@@ -483,13 +483,34 @@ export const factCheck = z.object({
 });
 export type FactCheck = z.infer<typeof factCheck>;
 
-/** One Edge Finding question: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
-export const edgeQuestion = z.object({
+/** One option on an Edge Finding question as the model writes it: no reply, since Edge Finding never answers back. */
+export const edgeOption = z.object({
+  wrongIdea: z.string().nullable().describe("For a wrong option, the wrong idea it stands for, named first in a few plain words; null on the right one."),
+  text: z.string().describe("The option, written from its wrong idea (or from the Fact, on the right one)."),
+});
+
+/** One Edge Finding question, as the model writes it: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
+export const plannedEdgeQuestion = z.object({
   factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
   fact: z.string().describe("The Fact probed, one true claim in plain words."),
   question: z.string().describe("A concrete question whose answer shows whether the learner holds the Fact. Never a trick."),
-  options: z.array(z.string()).min(2).max(4).describe("2-4 short options. The wrong ones are the likeliest wrong ideas."),
+  options: z
+    .array(edgeOption)
+    .min(2)
+    .max(4)
+    .describe("2-4 options, alike in length and grammar: the right one, and one per real wrong idea, each tagged with it."),
   answer: z.number().int().describe("Index into options of the right one."),
+});
+export type PlannedEdgeQuestion = z.infer<typeof plannedEdgeQuestion>;
+
+/**
+ * One Edge Finding question as stored and asked: the options as text, in
+ * shuffled order, with `wrongIdeas` beside them (null at the right one).
+ * `wrongIdeas` is absent on a plan from before options were tagged.
+ */
+export const edgeQuestion = plannedEdgeQuestion.extend({
+  options: z.array(z.string()).min(2).max(4),
+  wrongIdeas: z.array(z.string().nullable()).optional(),
 });
 export type EdgeQuestion = z.infer<typeof edgeQuestion>;
 
@@ -504,8 +525,14 @@ export const edgePart = z.object({
 });
 export type EdgePart = z.infer<typeof edgePart>;
 
+export const plannedEdgePart = edgePart.extend({
+  questions: z.array(plannedEdgeQuestion).min(1).max(2).describe("First a foundation question, then a harder one."),
+});
+export type PlannedEdgePart = z.infer<typeof plannedEdgePart>;
+
+/** The Edge Finding plan as the model writes it. */
 export const edgePlan = z.object({
-  parts: z.array(edgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
+  parts: z.array(plannedEdgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
 });
 export type EdgePlan = z.infer<typeof edgePlan>;
 
