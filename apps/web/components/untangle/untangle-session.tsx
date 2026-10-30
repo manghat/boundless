@@ -499,7 +499,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
   const set = choiceSet(step.teaching!.check);
   return (
     <div>
-      <p className="eyebrow">{set ? "Check · pick one" : "Check · in your words"}</p>
+      <p className="eyebrow">{set ? "Check · pick one" : step.ownWords ? "Check · in your own words" : "Check · in your words"}</p>
       <p className="display mt-1 text-lead">{step.teaching!.check.question}</p>
       {phase === "check" && live ? (
         set ? (

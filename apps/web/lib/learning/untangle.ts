@@ -30,7 +30,7 @@ import type { z } from "zod";
 import { untangleFactModels, type FactModels } from "./learner-model";
 import { ANGLE_ORDER, GOAL_EXPLAINS, LOST_ANGLE_ORDER, nextMove, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
-import { callFromPick, choiceSet, contrastSet, MAX_OPTIONS, MIN_OPTIONS } from "./options";
+import { callFromPick, choiceSet, contrastSet, MAX_OPTIONS, MIN_OPTIONS, openCheck } from "./options";
 import type {
   checkAnswer,
   ContrastQuestion,
@@ -195,6 +195,8 @@ export type UntangleContext = {
     recheckOf: Teaching | null;
     /** On a re-teach after a miss: what the learner seems to believe, from their thinking. The teaching addresses it. */
     belief: string | null;
+    /** The check is asked in the learner's own words: open, with no options shown. */
+    ownWords: boolean;
     /** Earlier goes at this Fact in this Untangle, oldest first. Empty on a first teaching. */
     earlier: (FactGo & {
       /** What that go taught: its angle (null for the Fact's first teaching) and its moves, so a re-teach doesn't redo them. */
@@ -223,7 +225,15 @@ export type UntangleContext = {
    * this Untangle (the one just missed last, with any contrast after it), and
    * the angles not yet tried, in the policy's order. Null otherwise.
    */
-  nextPlan: { fact: string; goes: FactGo[]; angles: TeachingAngle[] } | null;
+  nextPlan: {
+    fact: string;
+    goes: FactGo[];
+    angles: TeachingAngle[];
+    /** A fresh check comes next with no new teaching (after Partly, or a contrast that broke): no angle to plan. */
+    freshCheck: boolean;
+    /** The next check may be asked in the learner's own words: none has been on this Fact yet. */
+    ownWords: boolean;
+  } | null;
   /** The learner's explanation of the goal, while it waits for its read: the Route's Facts it is read against, and earlier goes. */
   goalCheck: {
     facts: { slug: string; stop: string; statement: string }[];
@@ -589,6 +599,8 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
   // A fresh check keeps the teaching before it, and so its angle.
   const angle = move.checkOnly ? state.steps.findLast((s) => sameFact(s, move) && s.teaching)?.angle : move.angle;
   const belief = !move.checkOnly && move.again ? after?.plan?.belief?.trim() : undefined;
+  // The planning call may ask for own words; code caps it at one per Fact per Untangle.
+  const ownWords = !!after?.plan?.ownWords && ownWordsOpen(state, move);
   const step: UntangleStep = {
     stopKey: move.stopKey,
     factSlug: move.factSlug,
@@ -599,6 +611,7 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
     ...(angle ? { angle } : {}),
     ...(move.checkOnly ? { recheck: true } : {}),
     ...(belief ? { belief } : {}),
+    ...(ownWords ? { ownWords: true } : {}),
   };
   return done({ ...state, steps: [...state.steps, step] });
 }
@@ -606,15 +619,22 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
 /** What the learner said while thinking on a step's miss: beside the check, and beside any contrast question after it. */
 const missThinking = (s: UntangleStep) => [s.check?.thinking, s.contrast?.thinking].filter((t) => t?.trim()).join("\n");
 
+/** Own words is still open on this Fact: code caps it at one own-words check per Fact per Untangle. */
+const ownWordsOpen = (state: UntangleState, fact: FactRef) => !state.steps.some((s) => sameFact(s, fact) && s.ownWords);
+
 /**
- * Another go after a miss on an options check, with thinking to read: the
- * planning call proposes the angle and the belief line before the step opens.
- * Empty thinking needs no call: the policy keeps its fixed order.
+ * After a miss on an options check (or an own-words check), with thinking to
+ * read: the planning call proposes the angle and the belief line before
+ * Another go opens, and may make the next check own words. Before a fresh
+ * check the teaching stands, so it is called only while own words is open on
+ * the Fact. Empty thinking needs no call: the policy keeps its fixed order,
+ * and the check keeps its options.
  */
 function planWanted(state: UntangleState, move: Move): boolean {
   const last = state.steps.at(-1);
-  if (!last || move.kind !== "teach" || !move.again || move.checkOnly || !sameFact(last, move)) return false;
-  return !last.plan && last.check?.pick !== undefined && !!last.judgement && !!missThinking(last);
+  if (!last || move.kind !== "teach" || !move.again || !sameFact(last, move)) return false;
+  if (last.plan || !last.judgement || !missThinking(last) || (last.check?.pick === undefined && !last.ownWords)) return false;
+  return !move.checkOnly || ownWordsOpen(state, move);
 }
 
 /** The guesses a hunch offers: its Fact's, when there are 2-4 distinct ones. Else the hunch is typed. */
@@ -667,9 +687,11 @@ function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict,
       cameToMindUnprompted: false,
       misconception,
       ...(step.angle ? { angle: step.angle } : {}),
-      ...(step.check && step.check.pick !== undefined
-        ? { pickedOption: step.check.pick === null ? null : step.check.answer, wrongIdea: misconception, answered: "options" as const }
-        : {}),
+      ...(step.check && step.ownWords
+        ? { pickedOption: null, wrongIdea: misconception, answered: "own-words" as const }
+        : step.check && step.check.pick !== undefined
+          ? { pickedOption: step.check.pick === null ? null : step.check.answer, wrongIdea: misconception, answered: "options" as const }
+          : {}),
     },
   };
 }
@@ -894,7 +916,8 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     }
     case "taught":
       if (step?.phase !== "teach") return unchanged(state);
-      return unchanged(withCurrent(state, { teaching: event.teaching }));
+      // An own-words check is answered in the learner's words: no options to pick from.
+      return unchanged(withCurrent(state, { teaching: step.ownWords ? openCheck(event.teaching) : event.teaching }));
     case "answer": {
       if (step?.phase !== "check") return unchanged(state);
       const set = choiceSet(step.teaching!.check);
@@ -953,7 +976,7 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     }
     case "next-planned": {
       if (state.status !== "lesson" || pendingWork(state, prior) !== "plan-next") return unchanged(state);
-      const plan = { angle: event.plan.angle?.trim() || null, belief: event.plan.belief?.trim() || null };
+      const plan = { angle: event.plan.angle?.trim() || null, belief: event.plan.belief?.trim() || null, ...(event.plan.ownWords ? { ownWords: true } : {}) };
       return openNext(withCurrent(state, { plan }), prior);
     }
     case "contrast-read": {
@@ -1089,6 +1112,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             angle: step.angle ?? null,
             recheckOf: step.recheck ? (earlier.findLast((s) => s.teaching)?.teaching ?? null) : null,
             belief: step.belief ?? null,
+            ownWords: !!step.ownWords,
             earlier: earlier.map((s) => ({
               ...factGo(s),
               taught: s.teaching ? { angle: s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
@@ -1101,7 +1125,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
           }
         : null,
     foundation: foundationContext(state, factOf),
-    nextPlan: nextPlanContext(state, models, factOf),
+    nextPlan: nextPlanContext(state, models, factOf, outside.prior ?? NO_PRIOR),
     goalCheck: goalCheckContext(state),
     disputed: disputedContext(state, factOf),
     factsKept: state.steps.flatMap((s, i) =>
@@ -1167,13 +1191,15 @@ function foundationContext(state: UntangleState, factOf: (s: UntangleStep) => Ro
   };
 }
 
-function nextPlanContext(state: UntangleState, models: FactModels, factOf: (s: UntangleStep) => RouteFact | undefined): UntangleContext["nextPlan"] {
+function nextPlanContext(state: UntangleState, models: FactModels, factOf: (s: UntangleStep) => RouteFact | undefined, prior: FactModels): UntangleContext["nextPlan"] {
   const last = state.steps.at(-1);
   const fact = last && factOf(last);
-  if (!last || !fact || phaseOf(last) !== "done" || last.plan || last.check?.pick === undefined || !missThinking(last)) return null;
+  if (!last || !fact || phaseOf(last) !== "done") return null;
+  const move = moveAfter(state, prior);
+  if (!planWanted(state, move) || move.kind !== "teach") return null;
   const m = models.get(last.factSlug);
   const angles = (m?.lost ? LOST_ANGLE_ORDER : ANGLE_ORDER).filter((a) => !m?.anglesTried.includes(a));
-  return { fact: fact.statement, goes: state.steps.filter((s) => sameFact(s, last)).map(factGo), angles };
+  return { fact: fact.statement, goes: state.steps.filter((s) => sameFact(s, last)).map(factGo), angles, freshCheck: !!move.checkOnly, ownWords: ownWordsOpen(state, move) };
 }
 
 function goalCheckContext(state: UntangleState): UntangleContext["goalCheck"] {
