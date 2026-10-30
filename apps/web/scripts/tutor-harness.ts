@@ -24,7 +24,7 @@ const { estimatedCostUsd } = await import("@/lib/learning/cost");
 const { DEFAULT_RUNS, OUTCOMES, PERSONAS } = await import("@/lib/harness/cases");
 const { gradeSession, personaLearner } = await import("@/lib/harness/models");
 const { playSession } = await import("@/lib/harness/play");
-const { renderReport } = await import("@/lib/harness/report");
+const { renderReport, teachingCallTotals } = await import("@/lib/harness/report");
 type SessionResult = import("@/lib/harness/report").SessionResult;
 type AiCallRecord = import("@/lib/learning/cost").AiCallRecord;
 
@@ -50,7 +50,8 @@ const personas = pick(PERSONAS, args.personas);
 const outcomes = pick(OUTCOMES, args.outcomes);
 const runs = Number(args.runs ?? DEFAULT_RUNS);
 const now = new Date();
-const cost = (calls: AiCallRecord[]) => calls.reduce((n, c) => n + estimatedCostUsd({ ...c, createdAt: now }), 0);
+const callCost = (c: AiCallRecord) => estimatedCostUsd({ ...c, createdAt: now });
+const cost = (calls: AiCallRecord[]) => calls.reduce((n, c) => n + callCost(c), 0);
 
 const jobs = outcomes.flatMap((outcome) => personas.flatMap((persona) => Array.from({ length: runs }, (_, run) => ({ outcome, persona, run }))));
 
@@ -81,12 +82,14 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
       factsTaught: played.facts.taught,
       factsStruggled: played.facts.struggled,
       detours: played.detours,
+      interactives: played.interactives,
+      teachingCalls: teachingCallTotals(tutorCalls, callCost),
       grade,
     };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     console.error(`failed ${tag}: ${error}`);
-    return { ...base, endedBy: "error", learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, grade: null, error };
+    return { ...base, endedBy: "error", learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, teachingCalls: teachingCallTotals(tutorCalls, callCost), grade: null, error };
   }
 }
 

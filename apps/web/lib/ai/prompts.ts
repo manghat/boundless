@@ -815,7 +815,7 @@ ${practiceSession(ctx)}`;
 // and a grader scoring the session. Never part of the product.
 // ---------------------------------------------------------------------------
 
-export const HARNESS_PROMPT_VERSION = "1.0.0";
+export const HARNESS_PROMPT_VERSION = "1.1.0";
 
 /** What the page asks the persona, in words. */
 function harnessAskText(ask: PageAsk): string {
@@ -850,7 +850,7 @@ export function harnessPersonaPrompt(persona: Persona, outcome: Outcome, ask: Pa
 
 /** The grader: reads the whole session, Broadly's hidden calls included, and scores it on the rubric. */
 export function harnessGradePrompt(input: { transcript: string; persona: Persona; outcome: Outcome }) {
-  return `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". A Fact that rests on something missing may step down first ("Detour: ..."): a foundation stop is taught, then the Fact is taken up again. Before the close the learner explains the goal in their own words; each Fact that explanation misses is taught again before they are asked again. Lines in [brackets] are Broadly's private reading of an answer.
+  return `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". A Fact that rests on something missing may step down first ("Detour: ..."): a foundation stop is taught, then the Fact is taken up again. Before the close the learner explains the goal in their own words; each Fact that explanation misses is taught again before they are asked again. A teaching may carry an interactive the learner operates on the page (a plot, stepper, sort-or-match or figure), shown as its spec in JSON; one that failed Broadly's own checks was dropped before the learner saw it, and the teaching shown in words. Lines in [brackets] are Broadly's private reading of an answer.
 
 Be strict and specific. Flag each instance once, under the item it best fits, citing the step. An empty list means you found none.
 

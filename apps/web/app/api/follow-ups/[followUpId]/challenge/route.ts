@@ -38,6 +38,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ followU
   const relatedIds = new Set(outcome.mapEdges.flatMap((e) => (e.from === node.id ? [e.to] : e.to === node.id ? [e.from] : [])));
 
   const stream = sharedTextStream(key, () => {
+    const startedAt = Date.now();
     const result = streamText({
       model: tutor().model("reason"),
       output: Output.object({ schema: transferChallenge }),
@@ -50,7 +51,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ followU
         round: followUp.round,
         ...background,
       }),
-      onEnd: (e) => recordAiCall(learner.id, "challenge", callRecordFromEnd(e)),
+      onEnd: (e) => recordAiCall(learner.id, "challenge", callRecordFromEnd(e, startedAt)),
     });
     return {
       textStream: result.textStream,

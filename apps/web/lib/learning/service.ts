@@ -1013,6 +1013,7 @@ export async function spendAiBudget(
           cachedInputTokens: sql`${aiUsage.cachedInputTokens} + ${call.cachedInputTokens}`,
           outputTokens: sql`${aiUsage.outputTokens} + ${call.outputTokens}`,
           searchQueries: sql`${aiUsage.searchQueries} + ${call.searchQueries}`,
+          ...(call.latencyMs === undefined ? {} : { latencyMs: sql`coalesce(${aiUsage.latencyMs}, 0) + ${call.latencyMs}` }),
         })
         .where(eq(aiUsage.id, id)),
     );
@@ -1096,8 +1097,9 @@ export async function recordAiCall(
   call: AiCallRecord,
   opts: { sessionId?: string | null } = {},
 ): Promise<void> {
+  const { name: _name, ...usage } = call;
   await quietly(
-    db.insert(aiUsage).values({ id: newId("use"), learnerId, kind, sessionId: opts.sessionId ?? null, ...call }),
+    db.insert(aiUsage).values({ id: newId("use"), learnerId, kind, sessionId: opts.sessionId ?? null, ...usage }),
   );
   await quietly(checkSystemSpend());
 }

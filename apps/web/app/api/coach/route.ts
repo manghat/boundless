@@ -44,6 +44,7 @@ export const POST = route(async (req: Request) => {
   const segmentContext =
     plan && segmentIndex != null ? planSummaryForCoach(plan, segmentIndex, ctx.resource?.understanding ?? null) : null;
 
+  const startedAt = Date.now();
   const result = streamText({
     model: tutor().model("coach"),
     instructions: coachSystemPrompt({
@@ -56,7 +57,7 @@ export const POST = route(async (req: Request) => {
     }),
     messages: turns,
     providerOptions: googleOptions({ thinkingConfig: { thinkingLevel: "low" } }),
-    onEnd: (e) => meter(callRecordFromEnd(e)),
+    onEnd: (e) => meter(callRecordFromEnd(e, startedAt)),
   });
 
   return createUIMessageStreamResponse({

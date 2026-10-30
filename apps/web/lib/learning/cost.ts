@@ -105,17 +105,40 @@ export function usageFromCall(input: { usage: SdkUsage; providerMetadata?: unkno
 }
 
 /** One model call as recorded: what it used and which model answered. */
-export type AiCallRecord = CallUsage & { model: string };
+export type AiCallRecord = CallUsage & {
+  model: string;
+  /**
+   * Wall-clock milliseconds from sending the request to the whole answer
+   * (the end of the stream, for a streamed call). Absent where the call
+   * wasn't timed.
+   */
+  latencyMs?: number;
+  /** The structured call's name (e.g. "teaching", "teachingcheck"), when it has one. Not stored. */
+  name?: string;
+};
 
-/** Reads an AI SDK `onEnd` event (from `streamText` or `generateText`) into a call record. */
-export function callRecordFromEnd(event: {
-  model: { modelId: string };
-  totalUsage: SdkUsage;
-  providerMetadata?: unknown;
-}): AiCallRecord {
+/** Milliseconds since `startedAt` (a `Date.now()` reading), never negative. */
+export function latencySince(startedAt: number, now: number = Date.now()): number {
+  return Math.max(0, Math.round(now - startedAt));
+}
+
+/**
+ * Reads an AI SDK `onEnd` event (from `streamText` or `generateText`) into a
+ * call record. `startedAt`, a `Date.now()` reading taken before the call,
+ * gives it its latency.
+ */
+export function callRecordFromEnd(
+  event: {
+    model: { modelId: string };
+    totalUsage: SdkUsage;
+    providerMetadata?: unknown;
+  },
+  startedAt?: number,
+): AiCallRecord {
   return {
     model: event.model.modelId,
     ...usageFromCall({ usage: event.totalUsage, providerMetadata: event.providerMetadata }),
+    ...(startedAt === undefined ? {} : { latencyMs: latencySince(startedAt) }),
   };
 }
 

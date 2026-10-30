@@ -60,6 +60,8 @@ export type PlayedSession = {
   facts: { taught: number; struggled: number };
   /** Foundation stops a detour put on the Route (skipped detours don't count). */
   detours: number;
+  /** Teachings shown, and how many carried an interactive, carried none, or had theirs dropped by the checks. */
+  interactives: InteractiveTally;
   /** The whole session, everything Broadly decided included, for the grader. */
   transcript: string;
 };
@@ -105,7 +107,56 @@ export async function playSession(input: {
     if (state === before) break;
   }
   const detours = (state.detours ?? []).filter((d) => d.status === "inserted").length;
-  return { state, endedBy, learnerTurns, tutorCalls, facts: factTally(state), detours, transcript: sessionTranscript(state) };
+  return { state, endedBy, learnerTurns, tutorCalls, facts: factTally(state), detours, interactives: interactiveTally(state), transcript: sessionTranscript(state) };
+}
+
+export type InteractiveTally = {
+  /** Steps whose teaching was shown. */
+  teachings: number;
+  /** Of those, the ones shown with an interactive. */
+  shown: number;
+  /** The ones the tutor gave no interactive (null is a normal answer). */
+  none: number;
+  /** The ones whose interactive failed a check and was dropped: taught in words. */
+  dropped: number;
+  /** Each drop's reason, in step order. */
+  dropReasons: string[];
+};
+
+/**
+ * What a step did about an interactive. Read loosely: `interactive` (on the
+ * step or its teaching) and `interactiveDropped` (a reason) are optional, and
+ * older steps have neither.
+ */
+export function stepInteractive(step: UntangleState["steps"][number]): { kind: "shown"; spec: unknown } | { kind: "dropped"; reason: string } | { kind: "none" } {
+  const dropped = field(step, "interactiveDropped");
+  if (dropped !== undefined && dropped !== null && dropped !== false) return { kind: "dropped", reason: dropReason(dropped) };
+  const spec = field(step, "interactive") ?? field(step.teaching, "interactive");
+  return spec === undefined || spec === null ? { kind: "none" } : { kind: "shown", spec };
+}
+
+function field(o: unknown, key: string): unknown {
+  return o !== null && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined;
+}
+
+function dropReason(d: unknown): string {
+  if (typeof d === "string") return d || "unspecified";
+  const reason = field(d, "reason") ?? field(d, "kind");
+  return typeof reason === "string" && reason ? reason : "unspecified";
+}
+
+function interactiveTally(state: UntangleState): InteractiveTally {
+  const tally: InteractiveTally = { teachings: 0, shown: 0, none: 0, dropped: 0, dropReasons: [] };
+  for (const s of state.steps) {
+    if (!s.teaching) continue;
+    tally.teachings++;
+    const i = stepInteractive(s);
+    if (i.kind === "dropped") {
+      tally.dropped++;
+      tally.dropReasons.push(i.reason);
+    } else tally[i.kind]++;
+  }
+  return tally;
 }
 
 function factTally(state: UntangleState): PlayedSession["facts"] {
@@ -223,6 +274,9 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
       const t = s.teaching;
       lines.push(`Broadly (teaching): ${t.resolution} ${t.fact} ${t.because}`);
       for (const m of t.steps) lines.push(`  - ${m.head}: ${m.body}`);
+      const interactive = stepInteractive(s);
+      if (interactive.kind === "shown") lines.push(`Broadly (interactive): ${JSON.stringify(interactive.spec)}`);
+      if (interactive.kind === "dropped") lines.push(`Broadly: The hands-on part didn't build, so here it is in words.${all ? ` [interactive dropped: ${interactive.reason}]` : ""}`);
       lines.push(`Broadly (check): ${t.check.question}`);
     }
     if (s.check) lines.push(`Learner: ${s.check.dontKnow ? "I don't know" : s.check.answer}${s.check.thinking ? ` (thinking: ${s.check.thinking})` : ""}`);

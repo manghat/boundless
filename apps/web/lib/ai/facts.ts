@@ -4,7 +4,7 @@ import { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
 import { factsPrompt } from "@/lib/ai/prompts";
 import { segmentFacts } from "@/lib/ai/understanding";
-import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
+import { latencySince, usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
 import type { FactExtraction } from "@/lib/learning/facts";
 import type { ResourceUnderstanding } from "@/lib/learning/schemas";
 
@@ -23,6 +23,7 @@ export async function extractFacts(
   video: { url: string; title: string; author: string | null },
   understanding: ResourceUnderstanding,
 ): Promise<{ extraction: FactExtraction; call: AiCallRecord }> {
+  const startedAt = Date.now();
   const { output, usage, providerMetadata } = await generateText({
     model: tutor().model("understand"),
     output: Output.object({ schema: factExtraction }),
@@ -39,5 +40,5 @@ export async function extractFacts(
       },
     ],
   });
-  return { extraction: output, call: { model: tutor().modelId("understand"), ...usageFromCall({ usage, providerMetadata }) } };
+  return { extraction: output, call: { model: tutor().modelId("understand"), latencyMs: latencySince(startedAt), ...usageFromCall({ usage, providerMetadata }) } };
 }
