@@ -2,19 +2,20 @@
 /**
  * PROTOTYPE (throwaway) — #221 "How does the lesson page move between questions, stops and detours?"
  *
- * Three variants of the Untangle lesson page on one route, switched with ?variant=A|B|C
+ * Four variants of the Untangle lesson page on one route, switched with ?variant=A|B|C|D
  * (← → keys work). The lesson is lifted here, so switching keeps your place.
  */
 import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { useLesson } from "./engine";
-import { VariantA, VariantB, VariantC } from "./variants";
+import { VariantA, VariantB, VariantC, VariantD } from "./variants";
 
 const VARIANTS = [
   { key: "A", name: "Pinned teaching", C: VariantA },
   { key: "B", name: "One stack, one spine", C: VariantB },
   { key: "C", name: "Thread and dock", C: VariantC },
+  { key: "D", name: "Stack + dock + stop moment", C: VariantD },
 ] as const;
 
 function Inner() {

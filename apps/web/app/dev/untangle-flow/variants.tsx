@@ -4,6 +4,7 @@
  *   A  Pinned teaching — the teaching stays put; questions swap in place under it; a stop ends with a held moment.
  *   B  One stack — today's column, but a fact's teaching and questions hang off one spine, with motion and dividers.
  *   C  Thread and dock — the lesson reads as a thread; the live question sits in a dock at the bottom of the screen.
+ *   D  B's stack, C's dock, A's stop-done moment — the combination picked after a first look.
  */
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -42,19 +43,14 @@ function Ended({ api }: { api: LessonApi }) {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * A · Pinned teaching
+ * The stop-done moment (A, D): a stop ending is held a moment before the next stop comes in. Enter skips it.
  * ---------------------------------------------------------------------------------------------- */
 
-export function VariantA({ api }: { api: LessonApi }) {
-  const { s } = api;
-  const reduced = useReducedMotion() ?? false;
-  const items = currentStopItems(s);
-  const live = liveItem(s);
-  const detour = isDetourStop(api, s.current);
+type StopDone = Extract<Item, { k: "stop-done" }>;
 
-  // A stop ending gets a held moment of its own before the next stop comes in. Enter skips it.
-  const lastDone = [...s.items].reverse().find((i) => i.k === "stop-done") as Extract<Item, { k: "stop-done" }> | undefined;
-  const [moment, setMoment] = useState<typeof lastDone | null>(null);
+function useStopMoment(api: LessonApi) {
+  const lastDone = [...api.s.items].reverse().find((i): i is StopDone => i.k === "stop-done");
+  const [moment, setMoment] = useState<StopDone | null>(null);
   const seen = useRef<number | null>(lastDone?.id ?? null);
   const doneId = lastDone?.id;
   useEffect(() => {
@@ -73,6 +69,50 @@ export function VariantA({ api }: { api: LessonApi }) {
       window.removeEventListener("keydown", k);
     };
   }, [moment]);
+  return moment;
+}
+
+function StopMomentCard({ api, moment, end, className }: { api: LessonApi; moment: StopDone; end: boolean; className?: string }) {
+  const reduced = useReducedMotion() ?? false;
+  const stepDown = isDetourStop(api, moment.stop);
+  return (
+    <motion.section
+      initial={{ opacity: 0, scale: reduced ? 1 : 0.97 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, y: reduced ? 0 : -24 }}
+      transition={{ duration: 0.4, ease }}
+      className={cn("grid min-h-[50vh] place-items-center", className)}
+      role="status"
+    >
+      <div className="max-w-md text-center">
+        <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.1, type: "spring", stiffness: 260, damping: 18 }} className={cn("mx-auto grid size-12 place-items-center rounded-full", moment.landed ? "bg-living text-paper" : "border border-rule text-ink-soft")}>
+          <Check className="size-6" aria-hidden />
+        </motion.span>
+        <p className="eyebrow mt-4">{stepDown ? "Step down done" : "Stop done"}</p>
+        <p className="display mt-1 text-display">{api.label(moment.stop)}</p>
+        {moment.kept ? <p className="mt-2 text-ui text-ink-soft">Fact kept: {moment.kept}</p> : <p className="mt-2 text-ui text-ink-soft">You moved on. It&apos;ll come back in practice.</p>}
+        {!end && (
+          <p className="mt-6 text-small text-ink-faint">
+            {stepDown ? `Back up to ${api.label(api.s.current)}…` : `Next: ${api.label(api.s.current)}…`} <span className="font-mono">↵</span>
+          </p>
+        )}
+      </div>
+    </motion.section>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * A · Pinned teaching
+ * ---------------------------------------------------------------------------------------------- */
+
+export function VariantA({ api }: { api: LessonApi }) {
+  const { s } = api;
+  const reduced = useReducedMotion() ?? false;
+  const items = currentStopItems(s);
+  const live = liveItem(s);
+  const detour = isDetourStop(api, s.current);
+
+  const moment = useStopMoment(api);
 
   const head = items.find((i) => i.k === "stop-start" || i.k === "detour-out");
   const stepIn = [...s.items].reverse().find((i) => i.k === "detour-in" && i.stop === s.current) as Extract<Item, { k: "detour-in" }> | undefined;
@@ -94,28 +134,7 @@ export function VariantA({ api }: { api: LessonApi }) {
       <main className="relative min-h-[70vh]">
         <AnimatePresence mode="wait" initial={false}>
           {moment ? (
-            <motion.section
-              key={`moment-${moment.id}`}
-              initial={{ opacity: 0, scale: reduced ? 1 : 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, y: reduced ? 0 : -24 }}
-              transition={{ duration: 0.4, ease }}
-              className="grid min-h-[50vh] place-items-center"
-            >
-              <div className="max-w-md text-center">
-                <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.1, type: "spring", stiffness: 260, damping: 18 }} className={cn("mx-auto grid size-12 place-items-center rounded-full", moment.landed ? "bg-living text-paper" : "border border-rule text-ink-soft")}>
-                  <Check className="size-6" aria-hidden />
-                </motion.span>
-                <p className="eyebrow mt-4">{isDetourStop(api, moment.stop) ? "Step down done" : "Stop done"}</p>
-                <p className="display mt-1 text-display">{api.label(moment.stop)}</p>
-                {moment.kept ? <p className="mt-2 text-ui text-ink-soft">Fact kept: {moment.kept}</p> : <p className="mt-2 text-ui text-ink-soft">You moved on. It&apos;ll come back in practice.</p>}
-                {!end && (
-                  <p className="mt-6 text-small text-ink-faint">
-                    {isDetourStop(api, moment.stop) ? `Back up to ${api.label(s.current)}…` : `Next: ${api.label(s.current)}…`} <span className="font-mono">↵</span>
-                  </p>
-                )}
-              </div>
-            </motion.section>
+            <StopMomentCard key={`moment-${moment.id}`} api={api} moment={moment} end={end} />
           ) : end ? (
             <Ended key="end" api={api} />
           ) : (
@@ -509,4 +528,111 @@ function ThreadItem({ it, api, live, docked }: { it: Item; api: LessonApi; live:
     default:
       return null;
   }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * D · B's stack, C's question dock, A's stop-done moment
+ * ---------------------------------------------------------------------------------------------- */
+
+export function VariantD({ api }: { api: LessonApi }) {
+  const { s } = api;
+  const reduced = useReducedMotion() ?? false;
+  const live = liveItem(s);
+  const segs = segments(api);
+  const moment = useStopMoment(api);
+  const end = s.items.at(-1)?.k === "end";
+  const docked = live?.k === "q" && !moment ? live : null;
+  const bottom = useRef<HTMLDivElement | null>(null);
+  const count = s.items.length;
+  // The newest line sits just above the dock. After a stop-done moment, the new stop scrolls in.
+  useEffect(() => {
+    if (moment) return;
+    bottom.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "end" });
+  }, [count, reduced, live?.id, moment]);
+  const lastId = lastQId(s.items);
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[17rem_minmax(0,44rem)]">
+      <Side api={api} />
+      <main className="relative">
+        {segs.map((seg, si) => {
+          const current = si === segs.length - 1;
+          // Held back while the stop-done moment shows, so the next stop arrives after it.
+          if (moment && current && seg.key > moment.id) return null;
+          return (
+            <section key={seg.key} className={cn("relative", seg.detour && "ml-8 rounded-r-[var(--radius-card)] bg-dusk-wash/40 py-3 pr-4")}>
+              {seg.detour && <span aria-hidden className="absolute -left-8 top-0 h-6 w-8 rounded-bl-xl border-b-2 border-l-2 border-dusk/40" />}
+              <motion.div initial={{ opacity: 0, y: reduced ? 0 : seg.detour ? 32 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}>
+                <SegHead seg={seg} api={api} />
+              </motion.div>
+              <ol className={cn("relative mt-4 space-y-6 border-l-2 pl-6", seg.detour ? "border-dusk/40" : "border-rule", !current && "opacity-70")}>
+                {seg.items.map((it) => (
+                  <motion.li
+                    key={it.id}
+                    initial={{ opacity: 0, y: reduced ? 0 : 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, ease }}
+                    className={cn("relative", (it.k === "stop-done" || it.k === "detour-in") && "-ml-[25px]")}
+                  >
+                    {it.k !== "stop-done" && it.k !== "detour-in" && it.k !== "end" && <span aria-hidden className={cn("absolute -left-[31px] top-1.5 size-2.5 rounded-full border-2 bg-paper", it === live ? "border-living" : "border-rule")} />}
+                    {it.k === "q" && it === docked ? (
+                      <div>
+                        <Eyebrow>{it.role === "contrast" ? "Try this one" : it.role === "own" ? "Check · in your own words" : "Check"}</Eyebrow>
+                        <p className="mt-1 text-small italic text-ink-faint">{it.mic ? "Straight on, with the mic open. The question's below." : "The question's below."}</p>
+                      </div>
+                    ) : (
+                      <StackItem it={it} api={api} live={it === live && it.k !== "q"} />
+                    )}
+                    {it.k === "q" && it.verdict && s.advancing && it.id === lastId && (
+                      <div className="mt-3">
+                        <AutoAdvance s={s} api={api} label="Next stop" />
+                      </div>
+                    )}
+                  </motion.li>
+                ))}
+              </ol>
+            </section>
+          );
+        })}
+        <div ref={bottom} className={docked ? "h-[32rem]" : "h-24"} />
+
+        {/* A's stop-done moment, held over the stack. */}
+        <AnimatePresence>
+          {moment && (
+            <motion.div key={moment.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="fixed inset-0 z-40 bg-paper/85 backdrop-blur-sm">
+              <div className="mx-auto grid h-full max-w-[88rem] gap-8 px-5 sm:px-8 lg:grid-cols-[17rem_minmax(0,44rem)]">
+                <div className="hidden lg:block" />
+                <StopMomentCard api={api} moment={moment} end={end} className="h-full" />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* C's dock: the question in hand, always in the same place at the bottom of the screen. */}
+      <AnimatePresence>
+        {docked && (
+          <motion.div
+            key={docked.id}
+            initial={{ y: reduced ? 0 : 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: reduced ? 0 : 40, opacity: 0 }}
+            transition={{ duration: 0.35, ease }}
+            className="pointer-events-none fixed inset-x-0 bottom-14 z-30"
+          >
+            <div className="mx-auto grid max-w-[88rem] gap-8 px-5 sm:px-8 lg:grid-cols-[17rem_minmax(0,44rem)]">
+              <div className="hidden lg:block" />
+              <div className="pointer-events-auto max-h-[62vh] overflow-y-auto rounded-[var(--radius-card)] border border-rule bg-paper-raised p-5 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)]">
+                <Eyebrow>{docked.role === "contrast" ? "Try this one" : docked.role === "own" ? "Check · in your own words" : "Check"}</Eyebrow>
+                <p className="display mt-1 text-lead">{docked.q}</p>
+                <div className="mt-3">
+                  <QuestionInput key={docked.id} item={docked} api={api} />
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }
