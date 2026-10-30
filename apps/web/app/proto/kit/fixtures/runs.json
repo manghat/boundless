@@ -1,0 +1,4568 @@
+{
+ "1-1": {
+  "fact": 1,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 749,
+  "inTok": 1482,
+  "ms": 7298,
+  "usd": 0.00392025,
+  "output": {
+   "resolution": "Picking points far apart gives you an overall average tilt across a wide stretch, but it washes out the curve's steepness at the exact spot you care about.",
+   "fact": "The derivative of f(x) is the limit of [f(x + h) − f(x)] / h as h shrinks toward zero.",
+   "because": "Pushing the second point closer and closer makes the secant line tilt until it matches the true steepness of the curve at that single point.",
+   "steps": [
+    {
+     "head": "Start wide",
+     "body": "Look at the orange line connecting x = 1 to x = 1 + h when h is 2. Notice how far its tilt is from the actual curve at the green dot."
+    },
+    {
+     "head": "Shrink the gap",
+     "body": "Slide h down toward 0.1 and watch the orange line snap closer to the real tangent line."
+    },
+    {
+     "head": "Check the slope readout",
+     "body": "As h heads toward 0, the secant slope readout stops swinging wildly and settles straight onto 2."
+    }
+   ],
+   "check": {
+    "question": "Why can't we simply set h directly to 0 to find the slope instead of letting it shrink toward 0?",
+    "vocab": [
+     "zero",
+     "divide"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Closing the gap between two points",
+    "caption": "Curve y = x^2 at x = 1. Slide h toward 0 to watch the secant line approach the tangent.",
+    "x": {
+     "label": "x",
+     "min": -0.5,
+     "max": 3.5
+    },
+    "y": {
+     "label": "y",
+     "min": -1,
+     "max": 9
+    },
+    "params": [
+     {
+      "name": "h",
+      "label": "gap h",
+      "min": 0.05,
+      "max": 2,
+      "step": 0.05,
+      "value": 1.5,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "x^2",
+      "label": "f(x) = x^2",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "1 + (2 + h)*(x - 1)",
+      "label": "line through both points",
+      "tone": "ember",
+      "dashed": false
+     },
+     {
+      "expr": "1 + 2*(x - 1)",
+      "label": "true tangent (slope = 2)",
+      "tone": "clay",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": 1,
+      "y": 1,
+      "label": "(1, f(1))",
+      "tone": "living"
+     },
+     {
+      "x": "1 + h",
+      "y": "(1 + h)^2",
+      "label": "(1+h, f(1+h))",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "secant slope",
+      "expr": "2 + h",
+      "unit": null,
+      "digits": 2
+     },
+     {
+      "label": "gap h",
+      "expr": "h",
+      "unit": null,
+      "digits": 2
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "1-3": {
+  "fact": 1,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 812,
+  "inTok": 1482,
+  "ms": 7864,
+  "usd": 0.0041565,
+  "output": {
+   "resolution": "Picking two points far apart gives you an overall average tilt across a wide stretch, but it smooths over the exact steepness at the spot you care about.",
+   "fact": "The derivative of f(x) is the limit of [f(x + h) − f(x)] / h as h shrinks toward zero.",
+   "because": "As the gap h between two sample points closes to nothing, the secant line between them swivels into the curve's exact instantaneous tangent line.",
+   "steps": [
+    {
+     "head": "Look at a wide gap",
+     "body": "With h at 2.0, the secant line cuts straight across the bowl, missing how flat the curve actually is near x = 1."
+    },
+    {
+     "head": "Shrink h toward 0",
+     "body": "Drag the h slider down toward 0.05. Watch the secant line snap directly onto the curve's tilt, settling right at a slope of 2."
+    }
+   ],
+   "check": {
+    "question": "Why can't we simply set h directly to 0 to find the slope at that exact instant?",
+    "vocab": [
+     "zero",
+     "divide"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Closing the gap to find the instantaneous slope",
+    "caption": "The curve is y = x^2. We track the slope from x = 1 to x = 1 + h.",
+    "x": {
+     "label": "x",
+     "min": 0,
+     "max": 3.5
+    },
+    "y": {
+     "label": "y",
+     "min": 0,
+     "max": 10
+    },
+    "params": [
+     {
+      "name": "h",
+      "label": "h (step size)",
+      "min": 0.05,
+      "max": 2,
+      "step": 0.05,
+      "value": 2,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "x^2",
+      "label": "f(x) = x^2",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "1 + ((1 + h)^2 - 1) / h * (x - 1)",
+      "label": "secant line",
+      "tone": "ember",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": 1,
+      "y": 1,
+      "label": "(1, 1)",
+      "tone": "ink"
+     },
+     {
+      "x": "1 + h",
+      "y": "(1 + h)^2",
+      "label": "(1+h, f(1+h))",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "gap h",
+      "expr": "h",
+      "unit": null,
+      "digits": 2
+     },
+     {
+      "label": "measured slope",
+      "expr": "((1 + h)^2 - 1) / h",
+      "unit": null,
+      "digits": 2
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "1-2": {
+  "fact": 1,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 906,
+  "inTok": 1482,
+  "ms": 8854,
+  "usd": 0.004509,
+  "output": {
+   "resolution": "Picking two points far apart gives you an average slope across a wide stretch, which misses all the bends in between. To capture the slope right at a single point, you do the opposite: bring the second point closer and closer until the gap vanishes.",
+   "fact": "The derivative of f(x) is the limit of [f(x + h) − f(x)] / h as h shrinks toward zero.",
+   "because": "A single point cannot define a slope on its own, so we measure the secant line between x and x + h and observe what value that slope approaches as the spacing h nears zero.",
+   "steps": [
+    {
+     "head": "Look at the wide gap",
+     "body": "Start with h at 2.0. The amber line cuts across the parabola between x = 1 and x = 3, giving a crude average slope of 4.0."
+    },
+    {
+     "head": "Nudge h toward zero",
+     "body": "Drag the slider h down toward 0.05. Notice how the second dot slides down the curve toward the fixed dot at x = 1."
+    },
+    {
+     "head": "Watch the slope settle",
+     "body": "As h shrinks, the secant line stops cutting through the bowl and hugs the curve at x = 1, stabilizing at a slope of exactly 2."
+    }
+   ],
+   "check": {
+    "question": "Why can't we simply plug in h = 0 directly into the formula [f(x + h) − f(x)] / h to find the slope at that exact moment?",
+    "vocab": [
+     "zero",
+     "divide"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Shrinking the gap h to find the tangent slope",
+    "caption": "Curve y = x^2 with fixed base point at x = 1 and moving point at 1 + h.",
+    "x": {
+     "label": "x",
+     "min": 0,
+     "max": 4
+    },
+    "y": {
+     "label": "y",
+     "min": 0,
+     "max": 10
+    },
+    "params": [
+     {
+      "name": "h",
+      "label": "h (step size)",
+      "min": 0.05,
+      "max": 2.5,
+      "step": 0.05,
+      "value": 2,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "x^2",
+      "label": "f(x) = x^2",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "1 + (2 + h) * (x - 1)",
+      "label": "secant line",
+      "tone": "ember",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": 1,
+      "y": 1,
+      "label": "(1, f(1))",
+      "tone": "living"
+     },
+     {
+      "x": "1 + h",
+      "y": "(1 + h)^2",
+      "label": "(1+h, f(1+h))",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Secant slope",
+      "expr": "2 + h",
+      "unit": null,
+      "digits": 2
+     },
+     {
+      "label": "Target slope (h -> 0)",
+      "expr": "2",
+      "unit": null,
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "2-2": {
+  "fact": 2,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 740,
+  "inTok": 1477,
+  "ms": 7531,
+  "usd": 0.00388275,
+  "output": {
+   "resolution": "It feels like a bigger square should dwarf the smaller two combined. But if you measure their exact areas, the big square doesn't overshoot—it matches them perfectly.",
+   "fact": "In a right triangle, the area of the square built on the hypotenuse exactly equals the sum of the areas of the squares on the other two sides.",
+   "because": "When you rearrange the right triangle into geometric dissections, the area spanning the longest side precisely absorbs the surface areas of the two shorter sides.",
+   "steps": [
+    {
+     "head": "Check the readouts",
+     "body": "Look at the area of Square A, Square B, and their sum."
+    },
+    {
+     "head": "Change the legs",
+     "body": "Slide leg a and leg b to change the triangle's shape."
+    },
+    {
+     "head": "Compare the totals",
+     "body": "Notice how Area C always stays dead even with Area A + Area B, no matter what proportions you pick."
+    }
+   ],
+   "check": {
+    "question": "If you build squares on the legs of a right triangle with areas of 9 square units and 16 square units, what would the area of the square on the longest side have to be, and why?",
+    "vocab": [
+     "25",
+     "sum",
+     "match",
+     "equal"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Squaring the Sides",
+    "caption": "Compare the area of square C against the combined area of squares A and B as you change the sides.",
+    "x": {
+     "label": "Side a",
+     "min": 0,
+     "max": 10
+    },
+    "y": {
+     "label": "Area",
+     "min": 0,
+     "max": 120
+    },
+    "params": [
+     {
+      "name": "a",
+      "label": "Leg a",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "value": 3,
+      "unit": null
+     },
+     {
+      "name": "b",
+      "label": "Leg b",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "value": 4,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "x^2 + b^2",
+      "label": "Combined Area (x^2 + b^2)",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "a",
+      "y": "a^2 + b^2",
+      "label": "Square C Area",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Area A (a^2)",
+      "expr": "a^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Area B (b^2)",
+      "expr": "b^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "A + B",
+      "expr": "a^2 + b^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Area C (c^2)",
+      "expr": "a^2 + b^2",
+      "unit": null,
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "2-3": {
+  "fact": 2,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 786,
+  "inTok": 1477,
+  "ms": 8310,
+  "usd": 0.00405525,
+  "output": {
+   "resolution": "It feels like a square built on that long slanted side should easily swallow both smaller squares whole. When you actually compare their areas side by side, the largest square matches the two smaller ones combined exactly.",
+   "fact": "In a right triangle, the area of the square on the hypotenuse equals the sum of the areas of the squares on the other two sides.",
+   "because": "The slanted square can be sliced and rearranged into two smaller squares whose sides match the triangle's legs.",
+   "steps": [
+    {
+     "head": "Look at the readouts",
+     "body": "Check the area of Square A, Square B, and their combined sum right now."
+    },
+    {
+     "head": "Adjust side a",
+     "body": "Drag slider a from 2 to 4 and watch how Area A and the Hypotenuse Area shift together."
+    },
+    {
+     "head": "Compare the totals",
+     "body": "Notice how no matter what legs you pick, Area A + Area B stays identical to the big square's area."
+    }
+   ],
+   "check": {
+    "question": "If you build squares on the sides of a right triangle with legs of length 6 and 8, what must the area of the square on the longest side be, and how do you know without measuring it?",
+    "vocab": [
+     "sum",
+     "area",
+     "legs"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Squares on a Right Triangle",
+    "caption": "Compare the area of the hypotenuse square to the sum of the two leg squares.",
+    "x": {
+     "label": "Leg a length",
+     "min": 1,
+     "max": 6
+    },
+    "y": {
+     "label": "Square Area",
+     "min": 0,
+     "max": 60
+    },
+    "params": [
+     {
+      "name": "a",
+      "label": "Leg a",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "value": 3,
+      "unit": null
+     },
+     {
+      "name": "b",
+      "label": "Leg b",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "value": 4,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "x^2 + b^2",
+      "label": "Hypotenuse Square Area (x^2 + b^2)",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "x^2",
+      "label": "Square A Area (x^2)",
+      "tone": "ember",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "a",
+      "y": "a^2 + b^2",
+      "label": "Hypotenuse Area",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Area A (a^2)",
+      "expr": "a^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Area B (b^2)",
+      "expr": "b^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Area A + Area B",
+      "expr": "a^2 + b^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Hypotenuse Area (c^2)",
+      "expr": "a^2 + b^2",
+      "unit": null,
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "2-1": {
+  "fact": 2,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 802,
+  "inTok": 1477,
+  "ms": 8490,
+  "usd": 0.00411525,
+  "output": {
+   "resolution": "It feels intuitive that the largest square would easily swallow both smaller ones, but the two smaller areas combine to fill it without a single pixel left over.",
+   "fact": "In a right triangle, the square built on the hypotenuse has an area exactly equal to the sum of the squares built on the other two sides.",
+   "because": "A right triangle's right angle forces its opposite side to grow at precisely the rate where its squared length equals the sum of the squares of the two legs.",
+   "steps": [
+    {
+     "head": "Adjust leg a",
+     "body": "Slide leg a and look at the readout for Area a²."
+    },
+    {
+     "head": "Adjust leg b",
+     "body": "Slide leg b and watch the readout for Area b² update alongside it."
+    },
+    {
+     "head": "Compare the totals",
+     "body": "Notice how the sum a² + b² precisely matches the hypotenuse area c², no matter how long or short either leg becomes."
+    }
+   ],
+   "check": {
+    "question": "If you build a square on the hypotenuse of a right triangle with legs of length 3 and 4, why must the area of that large square be exactly 25 rather than something larger or smaller?",
+    "vocab": [
+     "area",
+     "sum",
+     "legs"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Leg Squares vs Hypotenuse Square",
+    "caption": "Change the lengths of legs a and b to see how their squares compare with the square on hypotenuse c.",
+    "x": {
+     "label": "leg length",
+     "min": 0,
+     "max": 10
+    },
+    "y": {
+     "label": "area",
+     "min": 0,
+     "max": 120
+    },
+    "params": [
+     {
+      "name": "a",
+      "label": "leg a",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "value": 3,
+      "unit": null
+     },
+     {
+      "name": "b",
+      "label": "leg b",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "value": 4,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "x^2",
+      "label": "x^2 curve",
+      "tone": "clay",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "a",
+      "y": "a^2",
+      "label": "Square a²",
+      "tone": "ember"
+     },
+     {
+      "x": "b",
+      "y": "b^2",
+      "label": "Square b²",
+      "tone": "dusk"
+     },
+     {
+      "x": "sqrt(a^2 + b^2)",
+      "y": "a^2 + b^2",
+      "label": "Hypotenuse Square c²",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Area a²",
+      "expr": "a^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Area b²",
+      "expr": "b^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Sum (a² + b²)",
+      "expr": "a^2 + b^2",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Area c²",
+      "expr": "a^2 + b^2",
+      "unit": null,
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "3-3": {
+  "fact": 3,
+  "try": 3,
+  "ok": false,
+  "errors": [
+   "shape 1 (polygon) leaves the canvas at {\"a\":20}"
+  ],
+  "outTok": 1060,
+  "inTok": 1456,
+  "ms": 9107,
+  "usd": 0.005067,
+  "output": {
+   "resolution": "It feels intuitive that we would be physically closer to the fire in summer, but Earth is actually slightly farther from the Sun during Northern Hemisphere summer than in winter.",
+   "fact": "Earth's tilt makes sunlight strike a hemisphere more directly during its summer, so the same beam heats a smaller area.",
+   "because": "When sunlight hits the surface at a steep, nearly vertical angle, the light's energy concentrates onto a compact patch of ground rather than spreading thin across a slanted slope.",
+   "steps": [
+    {
+     "head": "Tilt toward summer",
+     "body": "Drag the angle slider toward 90° to simulate high summer noon, and watch the yellow beam land almost perpendicular to the surface."
+    },
+    {
+     "head": "Observe the ground patch",
+     "body": "Look at the lit area readout: at a direct 90° angle, the beam's width on the ground shrinks to its minimum size."
+    },
+    {
+     "head": "Tilt toward winter",
+     "body": "Slide the angle down to 20° to simulate low winter sun, and notice how the exact same width of beam stretches out over a huge swath of ground."
+    }
+   ],
+   "check": {
+    "question": "If Earth kept the exact same distance to the Sun all year but its tilt increased from 23.5° to 45°, what would happen to summer and winter temperatures, and why?",
+    "vocab": [
+     "tilt",
+     "spread",
+     "concentrated",
+     "angle"
+    ]
+   },
+   "interactive": {
+    "kind": "figure",
+    "title": "Sunbeam Concentration vs. Ground Angle",
+    "caption": "The incoming beam is always 40 units wide. Tilting the surface changes how much ground that same energy must cover.",
+    "width": 300,
+    "height": 220,
+    "params": [
+     {
+      "name": "a",
+      "label": "Sun elevation angle",
+      "min": 20,
+      "max": 90,
+      "step": 5,
+      "value": 30,
+      "unit": "°"
+     }
+    ],
+    "shapes": [
+     {
+      "type": "line",
+      "x1": 20,
+      "y1": 180,
+      "x2": 280,
+      "y2": 180,
+      "tone": "ink",
+      "dashed": false,
+      "arrow": false
+     },
+     {
+      "type": "polygon",
+      "points": [
+       [
+        "150 - 20 / sin(a * pi / 180)",
+        180
+       ],
+       [
+        "150 + 20 / sin(a * pi / 180)",
+        180
+       ],
+       [
+        "150 + 20 / sin(a * pi / 180) - 150 * cos(a * pi / 180)",
+        "180 - 150 * sin(a * pi / 180)"
+       ],
+       [
+        "150 - 20 / sin(a * pi / 180) - 150 * cos(a * pi / 180)",
+        "180 - 150 * sin(a * pi / 180)"
+       ]
+      ],
+      "tone": "ember",
+      "fill": true
+     },
+     {
+      "type": "line",
+      "x1": "150 - 20 / sin(a * pi / 180)",
+      "y1": 180,
+      "x2": "150 + 20 / sin(a * pi / 180)",
+      "y2": 180,
+      "tone": "living",
+      "dashed": false,
+      "arrow": false
+     },
+     {
+      "type": "text",
+      "x": 20,
+      "y": 200,
+      "text": "Ground surface",
+      "tone": "ink"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Lit footprint width",
+      "expr": "40 / sin(a * pi / 180)",
+      "unit": "px",
+      "digits": 1
+     },
+     {
+      "label": "Energy intensity",
+      "expr": "sin(a * pi / 180)",
+      "unit": "x",
+      "digits": 2
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "shape 1 (polygon) leaves the canvas at {\"a\":20}"
+   ]
+  }
+ },
+ "3-1": {
+  "fact": 3,
+  "try": 1,
+  "ok": false,
+  "errors": [
+   "shape 2 (polygon) leaves the canvas at {\"angle\":20}"
+  ],
+  "outTok": 1053,
+  "inTok": 1456,
+  "ms": 10486,
+  "usd": 0.00504075,
+  "output": {
+   "resolution": "It feels natural that being closer to the heat source would make summer hot, but Earth is actually closest to the Sun in January.",
+   "fact": "Earth's tilt makes sunlight strike a hemisphere more directly during its summer, so the same beam heats a smaller area.",
+   "because": "When sunlight hits the ground at a steep angle, its fixed amount of energy concentrates into a tight patch rather than smearing across a broad one.",
+   "steps": [
+    {
+     "head": "Tilt toward the Sun",
+     "body": "Drag the tilt slider to 90 degrees to point the ground straight at the incoming beam."
+    },
+    {
+     "head": "Watch the ground patch",
+     "body": "See how narrow the illuminated strip is on the ground line, concentrating the beam's energy."
+    },
+    {
+     "head": "Flatten the angle",
+     "body": "Slide the tilt down to 25 degrees like winter sun. The exact same beam of light spreads out across a much wider stretch of ground."
+    }
+   ],
+   "check": {
+    "question": "If distance doesn't cause our seasons, why does Australia experience freezing winter in July while North America swelters in July summer?",
+    "vocab": [
+     "tilt",
+     "spread",
+     "direct"
+    ]
+   },
+   "interactive": {
+    "kind": "figure",
+    "title": "Sunlight Concentration vs. Angle",
+    "caption": "A 50-pixel-wide light beam hitting the ground at different angles of elevation.",
+    "width": 360,
+    "height": 260,
+    "params": [
+     {
+      "name": "angle",
+      "label": "Sun elevation angle",
+      "min": 20,
+      "max": 90,
+      "step": 5,
+      "value": 90,
+      "unit": "°"
+     }
+    ],
+    "shapes": [
+     {
+      "type": "line",
+      "x1": 20,
+      "y1": 220,
+      "x2": 340,
+      "y2": 220,
+      "tone": "ink",
+      "dashed": false,
+      "arrow": false
+     },
+     {
+      "type": "text",
+      "x": 20,
+      "y": 240,
+      "text": "Ground surface",
+      "tone": "ink"
+     },
+     {
+      "type": "polygon",
+      "points": [
+       [
+        "180 - 25 / sin(angle * pi / 180) + 160 * cos(angle * pi / 180)",
+        "220 - 160 * sin(angle * pi / 180)"
+       ],
+       [
+        "180 + 25 / sin(angle * pi / 180) + 160 * cos(angle * pi / 180)",
+        "220 - 160 * sin(angle * pi / 180)"
+       ],
+       [
+        "180 + 25 / sin(angle * pi / 180)",
+        220
+       ],
+       [
+        "180 - 25 / sin(angle * pi / 180)",
+        220
+       ]
+      ],
+      "tone": "ember",
+      "fill": true
+     },
+     {
+      "type": "line",
+      "x1": "180 - 25 / sin(angle * pi / 180)",
+      "y1": 220,
+      "x2": "180 + 25 / sin(angle * pi / 180)",
+      "y2": 220,
+      "tone": "living",
+      "dashed": false,
+      "arrow": false
+     },
+     {
+      "type": "circle",
+      "cx": "180 - 25 / sin(angle * pi / 180)",
+      "cy": 220,
+      "r": 3,
+      "tone": "living",
+      "fill": true
+     },
+     {
+      "type": "circle",
+      "cx": "180 + 25 / sin(angle * pi / 180)",
+      "cy": 220,
+      "r": 3,
+      "tone": "living",
+      "fill": true
+     },
+     {
+      "type": "text",
+      "x": 130,
+      "y": 30,
+      "text": "Incoming sunlight beam",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Ground footprint width",
+      "expr": "50 / sin(angle * pi / 180)",
+      "unit": "px",
+      "digits": 1
+     },
+     {
+      "label": "Relative heat density",
+      "expr": "100 * sin(angle * pi / 180)",
+      "unit": "%",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "shape 2 (polygon) leaves the canvas at {\"angle\":20}"
+   ]
+  }
+ },
+ "3-2": {
+  "fact": 3,
+  "try": 2,
+  "ok": false,
+  "errors": [
+   "not JSON: JSON Parse error: Invalid number"
+  ],
+  "outTok": 1224,
+  "inTok": 1456,
+  "ms": 10497,
+  "usd": 0.005682,
+  "output": null
+ },
+ "4-1": {
+  "fact": 4,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 756,
+  "inTok": 1457,
+  "ms": 6796,
+  "usd": 0.00392775,
+  "output": {
+   "resolution": "A heavier bob does feel a stronger pull downward, but it also takes exactly that much more force to get moving.",
+   "fact": "A pendulum's swing time depends only on the length of its string, not on how heavy its bob is.",
+   "because": "Gravity pulls twice as hard on double the mass, but double the mass has twice the inertia to overcome, so the acceleration stays identical.",
+   "steps": [
+    {
+     "head": "Vary the mass",
+     "body": "Drag the mass slider from 1 kg up to 5 kg and watch the swing time readout."
+    },
+    {
+     "head": "Vary the length",
+     "body": "Now slide the string length L. Notice how the period curve shifts."
+    }
+   ],
+   "check": {
+    "question": "Two children sit on identical side-by-side swings: one weighs 20 kg and the other weighs 40 kg. If they are pulled back by the same small amount and released together, what happens?",
+    "vocab": [
+     "together",
+     "same",
+     "period",
+     "inertia"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Swing Period vs. Length",
+    "caption": "Period T = 2 * pi * sqrt(L / 9.8). Mass has no place in the formula.",
+    "x": {
+     "label": "Length L (m)",
+     "min": 0,
+     "max": 4
+    },
+    "y": {
+     "label": "Period T (s)",
+     "min": 0,
+     "max": 5
+    },
+    "params": [
+     {
+      "name": "m",
+      "label": "Bob Mass",
+      "min": 0.5,
+      "max": 5,
+      "step": 0.5,
+      "value": 1,
+      "unit": "kg"
+     },
+     {
+      "name": "L",
+      "label": "Length",
+      "min": 0.25,
+      "max": 3.5,
+      "step": 0.25,
+      "value": 1,
+      "unit": "m"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "2 * pi * sqrt(x / 9.8)",
+      "label": "Period T(L)",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "L",
+      "y": "2 * pi * sqrt(L / 9.8)",
+      "label": "Your pendulum",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Mass",
+      "expr": "m",
+      "unit": "kg",
+      "digits": 1
+     },
+     {
+      "label": "Period",
+      "expr": "2 * pi * sqrt(L / 9.8)",
+      "unit": "s",
+      "digits": 2
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "zod interactive.params.1.name: Invalid string: must match pattern /^[a-z][a-zA-Z0-9_]*$/"
+   ]
+  }
+ },
+ "4-3": {
+  "fact": 4,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 628,
+  "inTok": 1457,
+  "ms": 6894,
+  "usd": 0.00344775,
+  "output": {
+   "resolution": "A heavier bob does feel a stronger gravitational pull downward, but it also has twice as much inertia resisting any change in motion.",
+   "fact": "A pendulum's swing time depends entirely on its length, not its mass.",
+   "because": "Gravity pulls harder on a heavier mass, but that extra pull is exactly canceled out by the extra inertia needed to accelerate it.",
+   "steps": [
+    {
+     "head": "Vary mass",
+     "body": "Slide Mass from 100 g up to 500 g. Look at the Swing Period readout."
+    },
+    {
+     "head": "Vary length",
+     "body": "Now slide Length from 0.2 m to 1.5 m and watch how the swing time changes."
+    }
+   ],
+   "check": {
+    "question": "If an old grandfather clock is running a few minutes too slow each day, how should you adjust the pendulum to speed it up?",
+    "vocab": [
+     "length",
+     "shorten",
+     "mass"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Period vs. Pendulum Length",
+    "caption": "Changing mass leaves the swing time untouched; only string length changes it.",
+    "x": {
+     "label": "Length (m)",
+     "min": 0,
+     "max": 2
+    },
+    "y": {
+     "label": "Period (s)",
+     "min": 0,
+     "max": 3.5
+    },
+    "params": [
+     {
+      "name": "L",
+      "label": "Length",
+      "min": 0.2,
+      "max": 1.8,
+      "step": 0.1,
+      "value": 1,
+      "unit": "m"
+     },
+     {
+      "name": "M",
+      "label": "Mass",
+      "min": 100,
+      "max": 500,
+      "step": 50,
+      "value": 200,
+      "unit": "g"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "2 * pi * sqrt(x / 9.81)",
+      "label": "Period T = 2π√(L/g)",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "L",
+      "y": "2 * pi * sqrt(L / 9.81)",
+      "label": "Current Bob",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Swing Period",
+      "expr": "2 * pi * sqrt(L / 9.81)",
+      "unit": "s",
+      "digits": 2
+     },
+     {
+      "label": "Bob Mass",
+      "expr": "M",
+      "unit": "g",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "zod interactive.params.0.name: Invalid string: must match pattern /^[a-z][a-zA-Z0-9_]*$/",
+    "zod interactive.params.1.name: Invalid string: must match pattern /^[a-z][a-zA-Z0-9_]*$/"
+   ]
+  }
+ },
+ "4-2": {
+  "fact": 4,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 650,
+  "inTok": 1457,
+  "ms": 6908,
+  "usd": 0.00353025,
+  "output": {
+   "resolution": "It feels intuitive that a heavier weight falls harder and pulls the swing through faster. But gravity accelerates every falling object at the exact same rate regardless of weight.",
+   "fact": "A pendulum's period depends on its length, not its mass.",
+   "because": "A heavier bob feels a stronger gravitational pull, but it also has proportionally more inertia resisting that pull, leaving acceleration unchanged.",
+   "steps": [
+    {
+     "head": "Vary mass",
+     "body": "Slide Mass from 0.5 kg to 5.0 kg and watch the swing time readout."
+    },
+    {
+     "head": "Change length",
+     "body": "Now slide Length from 0.5 m up to 2.0 m to see what actually changes the period."
+    }
+   ],
+   "check": {
+    "question": "If you sit on a playground swing and then a friend twice your weight sits on an identical swing next to you, why do you both take the exact same time to complete each back-and-forth swing?",
+    "vocab": [
+     "gravity",
+     "inertia",
+     "acceleration",
+     "mass"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Period vs. Length and Mass",
+    "caption": "The curve tracks how period changes across different lengths. The dot shows your current pendulum.",
+    "x": {
+     "label": "Length (m)",
+     "min": 0,
+     "max": 2.5
+    },
+    "y": {
+     "label": "Period (s)",
+     "min": 0,
+     "max": 4
+    },
+    "params": [
+     {
+      "name": "L",
+      "label": "Length",
+      "min": 0.2,
+      "max": 2.2,
+      "step": 0.1,
+      "value": 1,
+      "unit": "m"
+     },
+     {
+      "name": "m",
+      "label": "Mass",
+      "min": 0.5,
+      "max": 5,
+      "step": 0.5,
+      "value": 1,
+      "unit": "kg"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "2 * pi * sqrt(x / 9.81)",
+      "label": "T = 2π√(L/g)",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "L",
+      "y": "2 * pi * sqrt(L / 9.81)",
+      "label": "Current pendulum",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Swing period",
+      "expr": "2 * pi * sqrt(L / 9.81)",
+      "unit": "s",
+      "digits": 2
+     },
+     {
+      "label": "Bob mass",
+      "expr": "m",
+      "unit": "kg",
+      "digits": 1
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "zod interactive.params.0.name: Invalid string: must match pattern /^[a-z][a-zA-Z0-9_]*$/"
+   ]
+  }
+ },
+ "5-3": {
+  "fact": 5,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 863,
+  "inTok": 1458,
+  "ms": 7940,
+  "usd": 0.00432975,
+  "output": {
+   "resolution": "Adding them up is right at the heart of it, but the neuron doesn't treat every input equally—and it doesn't leave the raw sum alone.",
+   "fact": "A neuron scales each input by a weight, adds them together with an extra bias, and runs that sum through a squash function called an activation.",
+   "because": "Scaling lets the neuron prioritize certain signals over others, the bias sets its resting threshold to fire, and the activation squashes the result into a clean bounded range.",
+   "steps": [
+    {
+     "head": "Check the raw sum",
+     "body": "Look at the readout for z. With the inputs fixed at 2, -1, and 3, slide weight w1 up and down to see how it scales just the first input."
+    },
+    {
+     "head": "Shift the threshold",
+     "body": "Change the bias b. Notice how it shifts the combined score z regardless of what the inputs are doing."
+    },
+    {
+     "head": "Watch the squash",
+     "body": "Look at the final output curve. Even when your combined score z blows up to large numbers, the activation function (here, a sigmoid) squashes the output neatly between 0 and 1."
+    }
+   ],
+   "check": {
+    "question": "Suppose all three weights are set to 0. What determines the neuron's final output, and why?",
+    "vocab": [
+     "bias",
+     "activation"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Inside a Single Neuron",
+    "caption": "Inputs are fixed at x₁ = 2, x₂ = -1, x₃ = 3. Sliders tune the weights and bias.",
+    "x": {
+     "label": "Combined score (z)",
+     "min": -6,
+     "max": 6
+    },
+    "y": {
+     "label": "Neuron output a = σ(z)",
+     "min": -0.2,
+     "max": 1.2
+    },
+    "params": [
+     {
+      "name": "w1",
+      "label": "Weight w₁",
+      "min": -2,
+      "max": 2,
+      "step": 0.5,
+      "value": 1,
+      "unit": null
+     },
+     {
+      "name": "w2",
+      "label": "Weight w₂",
+      "min": -2,
+      "max": 2,
+      "step": 0.5,
+      "value": 0.5,
+      "unit": null
+     },
+     {
+      "name": "b",
+      "label": "Bias b",
+      "min": -4,
+      "max": 4,
+      "step": 0.5,
+      "value": -1,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "1 / (1 + exp(-x))",
+      "label": "Activation curve σ(x)",
+      "tone": "dusk",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "w1 * 2 + w2 * -1 + 0.5 * 3 + b",
+      "y": "1 / (1 + exp(-(w1 * 2 + w2 * -1 + 0.5 * 3 + b)))",
+      "label": "Current state",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Weighted sum + bias (z)",
+      "expr": "w1 * 2 + w2 * -1 + 0.5 * 3 + b",
+      "unit": null,
+      "digits": 2
+     },
+     {
+      "label": "Final Output a = σ(z)",
+      "expr": "1 / (1 + exp(-(w1 * 2 + w2 * -1 + 0.5 * 3 + b)))",
+      "unit": null,
+      "digits": 2
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "5-2": {
+  "fact": 5,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 829,
+  "inTok": 1458,
+  "ms": 8662,
+  "usd": 0.00420225,
+  "output": {
+   "resolution": "You're spot on that addition is at the heart of it. But before adding, it scales each input by its own importance, shifts the total, and squashes the result.",
+   "fact": "A neuron's output is a weighted sum of its inputs plus a bias, passed through an activation function.",
+   "because": "Scaling each input gives some signals more influence than others, while the bias sets a baseline threshold and the activation shapes the output into a usable firing range.",
+   "steps": [
+    {
+     "head": "Notice the weights",
+     "body": "Look at the three inputs (2.0, -1.0, 3.0). Drag weight w1 up and down to see how it scales only the first input before the addition."
+    },
+    {
+     "head": "Shift the threshold",
+     "body": "Slide the bias b. Watch how it directly adds an offset to the sum, regardless of what the inputs are."
+    },
+    {
+     "head": "Watch the squash",
+     "body": "Look at the final readout. Even when the sum gets very large, the activation function (here, a sigmoid) smooths it into a number between 0 and 1."
+    }
+   ],
+   "check": {
+    "question": "Suppose a neuron has two inputs, both equal to zero. Why might its output still be something other than zero?",
+    "vocab": [
+     "bias",
+     "activation"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Inside a single neuron",
+    "caption": "The curve shows the final activation output as the total weighted sum changes.",
+    "x": {
+     "label": "sum (z)",
+     "min": -6,
+     "max": 6
+    },
+    "y": {
+     "label": "output a = sigmoid(z)",
+     "min": -0.1,
+     "max": 1.1
+    },
+    "params": [
+     {
+      "name": "w1",
+      "label": "w1 (for x1 = 2)",
+      "min": -2,
+      "max": 2,
+      "step": 0.5,
+      "value": 1,
+      "unit": null
+     },
+     {
+      "name": "w2",
+      "label": "w2 (for x2 = -1)",
+      "min": -2,
+      "max": 2,
+      "step": 0.5,
+      "value": -1,
+      "unit": null
+     },
+     {
+      "name": "b",
+      "label": "bias b",
+      "min": -4,
+      "max": 4,
+      "step": 0.5,
+      "value": 0,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "1 / (1 + exp(-x))",
+      "label": "activation: 1 / (1 + e^-z)",
+      "tone": "dusk",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "2*w1 - 1*w2 + 0.5*1 + b",
+      "y": "1 / (1 + exp(-(2*w1 - 1*w2 + 0.5*1 + b)))",
+      "label": "neuron output",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "weighted sum + bias (z)",
+      "expr": "2*w1 - 1*w2 + 0.5*1 + b",
+      "unit": null,
+      "digits": 2
+     },
+     {
+      "label": "neuron output",
+      "expr": "1 / (1 + exp(-(2*w1 - 1*w2 + 0.5*1 + b)))",
+      "unit": null,
+      "digits": 2
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "5-1": {
+  "fact": 5,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 818,
+  "inTok": 1458,
+  "ms": 8742,
+  "usd": 0.004161,
+  "output": {
+   "resolution": "Adding them up is the core of it, but the neuron gets to decide how much each input matters before doing that sum. It scales each input, nudges the total with an offset, and squeezes the result through a curve.",
+   "fact": "A neuron's output is a weighted sum of its inputs plus a bias, passed through an activation function.",
+   "because": "Scaling each input independently lets the neuron prioritize signals, the bias sets its resting threshold, and the activation function squashes the total into a bounded firing signal.",
+   "steps": [
+    {
+     "head": "Check the raw sum",
+     "body": "Look at the readout for z = w1*x1 + w2*x2 + b. Drag w1 to see how changing an input's weight amplifies or dims its voice in the sum."
+    },
+    {
+     "head": "Shift the threshold",
+     "body": "Drag b down to -4. Notice how the dot drops toward zero because the neuron needs stronger positive inputs to fire."
+    },
+    {
+     "head": "Watch the activation curve",
+     "body": "The green curve is the sigmoid activation: 1 / (1 + e^-z). It turns that raw sum z into a clean firing value between 0 and 1."
+    }
+   ],
+   "check": {
+    "question": "Suppose both inputs to a neuron are zero, but the neuron's output is still around 0.88. What part of the neuron's formula is responsible for that nonzero output?",
+    "vocab": [
+     "bias",
+     "activation"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Inside a Single Neuron",
+    "caption": "The inputs (x1=1, x2=2) are weighted and added to a bias, then squeezed by a sigmoid activation function.",
+    "x": {
+     "label": "raw sum (z)",
+     "min": -6,
+     "max": 6
+    },
+    "y": {
+     "label": "activation output",
+     "min": -0.1,
+     "max": 1.1
+    },
+    "params": [
+     {
+      "name": "w1",
+      "label": "weight 1",
+      "min": -2,
+      "max": 2,
+      "step": 0.1,
+      "value": 1,
+      "unit": null
+     },
+     {
+      "name": "w2",
+      "label": "weight 2",
+      "min": -2,
+      "max": 2,
+      "step": 0.1,
+      "value": 0.5,
+      "unit": null
+     },
+     {
+      "name": "b",
+      "label": "bias",
+      "min": -4,
+      "max": 4,
+      "step": 0.2,
+      "value": 0,
+      "unit": null
+     }
+    ],
+    "curves": [
+     {
+      "expr": "1 / (1 + exp(-x))",
+      "label": "sigmoid(z)",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "w1*1 + w2*2 + b",
+      "y": "1 / (1 + exp(-(w1*1 + w2*2 + b)))",
+      "label": "output",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "raw sum z",
+      "expr": "w1*1 + w2*2 + b",
+      "unit": null,
+      "digits": 2
+     },
+     {
+      "label": "neuron output",
+      "expr": "1 / (1 + exp(-(w1*1 + w2*2 + b)))",
+      "unit": null,
+      "digits": 2
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "7-3": {
+  "fact": 7,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 946,
+  "inTok": 1452,
+  "ms": 8093,
+  "usd": 0.0046365,
+  "output": {
+   "resolution": "Lower rent does bring in many more hopeful tenants looking for a place. But lowering the legal rent doesn't build new rooms—in fact, it convinces some owners not to rent theirs out.",
+   "fact": "A price ceiling set below the equilibrium price creates a shortage.",
+   "because": "At an artificially low rent, the number of apartments tenants want to rent exceeds the number of apartments landlords are willing to offer.",
+   "steps": [
+    {
+     "head": "Start at equilibrium",
+     "body": "Look at the rent cap set at $1,000. Demand equals supply at 50 apartments, so the shortage is 0."
+    },
+    {
+     "head": "Lower the rent cap",
+     "body": "Drag the Rent Cap slider down toward $600. Notice how the green point (renters wanting flats) slides right, while the amber point (flats actually offered) slides left."
+    },
+    {
+     "head": "Read the gap",
+     "body": "Check the Shortage readout: even though 70 households want an apartment at $600, only 30 are available to move into."
+    }
+   ],
+   "check": {
+    "question": "If a city sets a ceiling on bread prices well below the bakery's normal price, what happens to the line of shoppers at the bakery by the end of the day, and why?",
+    "vocab": [
+     "shortage",
+     "supply",
+     "demand",
+     "price ceiling"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Rental Housing Market",
+    "caption": "Lowering the rent cap increases demand while reducing available supply.",
+    "x": {
+     "label": "Apartments",
+     "min": 0,
+     "max": 100
+    },
+    "y": {
+     "label": "Rent ($)",
+     "min": 0,
+     "max": 2000
+    },
+    "params": [
+     {
+      "name": "cap",
+      "label": "Rent Cap",
+      "min": 400,
+      "max": 1000,
+      "step": 50,
+      "value": 1000,
+      "unit": "$"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "2000 - 20*x",
+      "label": "Demand (Tenants wanting flats)",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "20*x",
+      "label": "Supply (Landlords offering flats)",
+      "tone": "ember",
+      "dashed": false
+     },
+     {
+      "expr": "cap",
+      "label": "Rent Cap",
+      "tone": "dusk",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "(2000 - cap)/20",
+      "y": "cap",
+      "label": "Flats demanded",
+      "tone": "living"
+     },
+     {
+      "x": "cap/20",
+      "y": "cap",
+      "label": "Flats supplied",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Flats Demanded",
+      "expr": "(2000 - cap)/20",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Flats Supplied",
+      "expr": "cap/20",
+      "unit": null,
+      "digits": 0
+     },
+     {
+      "label": "Shortage (Unmet Need)",
+      "expr": "((2000 - cap)/20) - (cap/20)",
+      "unit": "flats",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "7-2": {
+  "fact": 7,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 921,
+  "inTok": 1452,
+  "ms": 8831,
+  "usd": 0.00454275,
+  "output": {
+   "resolution": "Capping rent does make apartments affordable to far more renters, exactly as you noticed. But landlords respond to that lower price by offering fewer apartments, not more.",
+   "fact": "A price ceiling set below equilibrium creates a shortage.",
+   "because": "Lowering the price raises the quantity buyers demand while lowering the quantity suppliers are willing to provide.",
+   "steps": [
+    {
+     "head": "Find the natural balance",
+     "body": "Set the rent cap slider to 1000. Notice that supply and demand meet at 50 apartments, leaving zero shortage."
+    },
+    {
+     "head": "Lower the cap",
+     "body": "Drag the rent cap down to 600. Look at what happens to the red dot (landlords offering flats) versus the blue dot (renters looking for flats)."
+    },
+    {
+     "head": "Read the gap",
+     "body": "Watch the Shortage readout grow as the number of available apartments drops while the crowd wanting one expands."
+    }
+   ],
+   "check": {
+    "question": "If a city sets a strict rent ceiling to help families, why might a family looking for a new home spend months searching without finding one?",
+    "vocab": [
+     "landlords",
+     "fewer",
+     "demand",
+     "shortage"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Apartment Market with a Rent Cap",
+    "caption": "When the price cap drops below the intersection, demand pulls away from supply.",
+    "x": {
+     "label": "Apartments (thousands)",
+     "min": 0,
+     "max": 100
+    },
+    "y": {
+     "label": "Monthly Rent ($)",
+     "min": 0,
+     "max": 1600
+    },
+    "params": [
+     {
+      "name": "cap",
+      "label": "Rent Cap ($)",
+      "min": 400,
+      "max": 1200,
+      "step": 50,
+      "value": 700,
+      "unit": "$"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "2000 - 20*x",
+      "label": "Demand (renters)",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "20*x",
+      "label": "Supply (landlords)",
+      "tone": "ember",
+      "dashed": false
+     },
+     {
+      "expr": "cap",
+      "label": "Rent Cap",
+      "tone": "dusk",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "cap / 20",
+      "y": "cap",
+      "label": "Flats offered",
+      "tone": "ember"
+     },
+     {
+      "x": "(2000 - cap) / 20",
+      "y": "cap",
+      "label": "Flats sought",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Available",
+      "expr": "cap / 20",
+      "unit": "k flats",
+      "digits": 0
+     },
+     {
+      "label": "Looking",
+      "expr": "(2000 - cap) / 20",
+      "unit": "k flats",
+      "digits": 0
+     },
+     {
+      "label": "Shortage",
+      "expr": "max(0, ((2000 - cap) / 20) - (cap / 20))",
+      "unit": "k flats",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "7-1": {
+  "fact": 7,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 994,
+  "inTok": 1452,
+  "ms": 9879,
+  "usd": 0.0048165,
+  "output": {
+   "resolution": "Capping rent does make apartments affordable to far more people, so demand surges. But it also changes how many flats landlords are willing to offer.",
+   "fact": "A price ceiling set below the equilibrium price creates a shortage because quantity demanded exceeds quantity supplied.",
+   "because": "Cheaper rent makes more tenants look for apartments while simultaneously discouraging landlords from building or renting them out.",
+   "steps": [
+    {
+     "head": "Find the natural balance",
+     "body": "Start with the rent cap slider at $1200, right where supply meets demand. Notice the shortage readout is 0."
+    },
+    {
+     "head": "Lower the ceiling",
+     "body": "Slide the rent cap down to $800. Watch how the green dot (apartments demanded) moves right while the amber dot (apartments supplied) pulls back to the left."
+    },
+    {
+     "head": "Compare the gap",
+     "body": "Look at the shortage readout: even though more people want a flat at $800, fewer flats are actually available than before the cap."
+    }
+   ],
+   "check": {
+    "question": "If a city sets a legal maximum rent on studio apartments well below market rates, why don't more families end up living in studios?",
+    "vocab": [
+     "supplied",
+     "landlords",
+     "fewer",
+     "shortage"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Supply and Demand under a Rent Ceiling",
+    "caption": "When rent is capped below equilibrium ($1200), demand rises but available supply shrinks.",
+    "x": {
+     "label": "Apartments (thousands)",
+     "min": 0,
+     "max": 100
+    },
+    "y": {
+     "label": "Monthly rent ($)",
+     "min": 400,
+     "max": 2000
+    },
+    "params": [
+     {
+      "name": "cap",
+      "label": "Rent Ceiling",
+      "min": 600,
+      "max": 1400,
+      "step": 50,
+      "value": 800,
+      "unit": "$"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "400 + 16*x",
+      "label": "Supply (Landlords)",
+      "tone": "ember",
+      "dashed": false
+     },
+     {
+      "expr": "2000 - 16*x",
+      "label": "Demand (Tenants)",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "cap",
+      "label": "Rent Cap",
+      "tone": "dusk",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "max(0, (cap - 400)/16)",
+      "y": "cap",
+      "label": "Supplied",
+      "tone": "ember"
+     },
+     {
+      "x": "min(100, (2000 - cap)/16)",
+      "y": "cap",
+      "label": "Demanded",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Flats supplied",
+      "expr": "round(max(0, (cap - 400)/16))",
+      "unit": "k",
+      "digits": 0
+     },
+     {
+      "label": "Flats demanded",
+      "expr": "round(min(100, (2000 - cap)/16))",
+      "unit": "k",
+      "digits": 0
+     },
+     {
+      "label": "Shortage",
+      "expr": "max(0, round(min(100, (2000 - cap)/16) - max(0, (cap - 400)/16)))",
+      "unit": "k",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "6-3": {
+  "fact": 6,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 1382,
+  "inTok": 1481,
+  "ms": 11241,
+  "usd": 0.00629325,
+  "output": {
+   "resolution": "Skipping ahead in tens cuts 1,000 down to 100 checks, but we can be vastly more aggressive by splitting the entire list in half instead of slicing off small chunks.",
+   "fact": "Binary search finds an item in a sorted list in about log₂(n) steps by halving the search range with each comparison.",
+   "because": "Because the list is ordered, checking the exact middle item eliminates half of the remaining candidates in a single question.",
+   "steps": [
+    {
+     "head": "Step through the stepper",
+     "body": "Click Next to search for 77 in a list of 15 sorted items."
+    },
+    {
+     "head": "Watch the eliminations",
+     "body": "Notice how each single check strikes out roughly half of all remaining candidates, settling the search in just 4 looks."
+    }
+   ],
+   "check": {
+    "question": "If your list had about 1,000,000 items instead of 1,000, roughly how many looks would binary search need?",
+    "vocab": [
+     "double",
+     "halving",
+     "twenty",
+     "log"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Finding 77 by Halving",
+    "caption": "Each check cuts the remaining candidates in half.",
+    "layout": "row",
+    "columns": null,
+    "states": [
+     {
+      "note": "Look 1: Check the middle item (40). 77 is larger, so rule out the entire left half.",
+      "items": [
+       {
+        "label": "3",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "8",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "15",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "22",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "31",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "35",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "39",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "40",
+        "sub": "mid",
+        "mark": "focus"
+       },
+       {
+        "label": "55",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "64",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "71",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "77",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "83",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "90",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "96",
+        "sub": null,
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Look 2: Only 7 candidates remain. Check their middle (77). We found it immediately!",
+      "items": [
+       {
+        "label": "3",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "8",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "15",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "22",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "31",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "35",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "39",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "40",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "55",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "64",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "71",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "77",
+        "sub": "found",
+        "mark": "done"
+       },
+       {
+        "label": "83",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "90",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "96",
+        "sub": null,
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Worst-case path: Even searching for an edge value like 83 takes at most 4 looks (log₂(16) = 4).",
+      "items": [
+       {
+        "label": "3",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "8",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "15",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "22",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "31",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "35",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "39",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "40",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "55",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "64",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "71",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "77",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "83",
+        "sub": "look 4",
+        "mark": "done"
+       },
+       {
+        "label": "90",
+        "sub": "look 3",
+        "mark": "out"
+       },
+       {
+        "label": "96",
+        "sub": null,
+        "mark": "out"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "6-1": {
+  "fact": 6,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 1723,
+  "inTok": 1481,
+  "ms": 13957,
+  "usd": 0.007572,
+  "output": {
+   "resolution": "Skipping in chunks of 10 would get you through a thousand items in around 100 looks, but cutting the list directly down the middle does something much more dramatic.",
+   "fact": "Binary search finds an item in a sorted list in about log₂(n) steps by halving the search range with every comparison.",
+   "because": "Each comparison cuts the remaining candidates by half, so 1,000 items shrink to 500, then 250, reaching a single item in just 10 checks.",
+   "steps": [
+    {
+     "head": "Step through the checks",
+     "body": "Click Next to see how checking the middle element eliminates an entire half of the list at once."
+    },
+    {
+     "head": "Watch the count",
+     "body": "Notice how a range of 15 numbers collapses to the target 42 in just 4 probes."
+    }
+   ],
+   "check": {
+    "question": "If your list grew from 1,000 numbers to about 1,000,000 numbers, roughly how many comparisons would binary search need?",
+    "vocab": [
+     "double",
+     "half",
+     "twenty",
+     "log"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Searching for 42 in a sorted list",
+    "caption": "Each look inspects the midpoint and cuts out half the candidates.",
+    "layout": "row",
+    "columns": null,
+    "states": [
+     {
+      "note": "Look 1: Check midpoint 27. 42 is higher, so rule out the entire left half.",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "5",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "9",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "13",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "18",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "21",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "27",
+        "sub": "mid",
+        "mark": "focus"
+       },
+       {
+        "label": "33",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "39",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "42",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "55",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "68",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "74",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "81",
+        "sub": null,
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Look 2: Check midpoint 55 of the remaining right half. 42 is lower.",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "5",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "9",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "13",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "18",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "21",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "27",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "33",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "39",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "42",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "55",
+        "sub": "mid",
+        "mark": "focus"
+       },
+       {
+        "label": "68",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "74",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "81",
+        "sub": null,
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Look 3: Only 33, 39, 42 remain. Midpoint is 39. 42 is higher.",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "5",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "9",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "13",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "18",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "21",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "27",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "33",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "39",
+        "sub": "mid",
+        "mark": "focus"
+       },
+       {
+        "label": "42",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "55",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "68",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "74",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "81",
+        "sub": null,
+        "mark": "out"
+       }
+      ]
+     },
+     {
+      "note": "Look 4: Found 42 in just 4 comparisons.",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "5",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "9",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "13",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "18",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "21",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "27",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "33",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "39",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "42",
+        "sub": "found",
+        "mark": "done"
+       },
+       {
+        "label": "55",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "68",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "74",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "81",
+        "sub": null,
+        "mark": "out"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "6-2": {
+  "fact": 6,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 1857,
+  "inTok": 1481,
+  "ms": 14130,
+  "usd": 0.0080745,
+  "output": {
+   "resolution": "Skipping ahead by tens gets you down to 100 checks, but we can do far better than checking every tenth item. If you test the exact middle instead, you eliminate half the list in a single look.",
+   "fact": "Binary search finds an item in a sorted list in about log₂(n) steps by halving the range each time.",
+   "because": "Checking the middle value reveals whether the target sits in the left half or the right half, instantly discarding the other half.",
+   "steps": [
+    {
+     "head": "Step forward",
+     "body": "Click Next to see how searching for 53 starts right in the middle."
+    },
+    {
+     "head": "Watch the discards",
+     "body": "Notice how each comparison turns an entire half of the remaining numbers grey at once."
+    },
+    {
+     "head": "Count the checks",
+     "body": "Follow along until 53 is found: a 16-item list takes just 4 checks."
+    }
+   ],
+   "check": {
+    "question": "If you double a sorted list from 1,000 items to 2,000 items, how many extra checks does binary search need to find an element?",
+    "vocab": [
+     "half",
+     "one"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Finding 53 in a 16-element sorted list",
+    "caption": "Each check cuts the remaining candidates in half.",
+    "layout": "row",
+    "columns": null,
+    "states": [
+     {
+      "note": "Check 1: Look at the middle element (38). Since 53 > 38, discard 38 and everything to its left.",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "7",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "12",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "19",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "31",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "35",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "38",
+        "sub": "mid",
+        "mark": "focus"
+       },
+       {
+        "label": "42",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "49",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "53",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "61",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "70",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "78",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "84",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "96",
+        "sub": null,
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Check 2: Look at the middle of the remaining upper half (61). Since 53 < 61, discard 61 and everything to its right.",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "7",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "12",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "19",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "31",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "35",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "38",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "42",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "49",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "53",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "61",
+        "sub": "mid",
+        "mark": "focus"
+       },
+       {
+        "label": "70",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "78",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "84",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "96",
+        "sub": null,
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Check 3: Only 3 candidates remain. Look at the middle (49). Since 53 > 49, discard 49 and 42.",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "7",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "12",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "19",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "31",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "35",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "38",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "42",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "49",
+        "sub": "mid",
+        "mark": "focus"
+       },
+       {
+        "label": "53",
+        "sub": null,
+        "mark": "plain"
+       },
+       {
+        "label": "61",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "70",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "78",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "84",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "96",
+        "sub": null,
+        "mark": "out"
+       }
+      ]
+     },
+     {
+      "note": "Check 4: Only 53 remains. Found in 4 steps (log₂(16) = 4).",
+      "items": [
+       {
+        "label": "2",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "7",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "12",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "19",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "24",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "31",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "35",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "38",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "42",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "49",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "53",
+        "sub": "found!",
+        "mark": "done"
+       },
+       {
+        "label": "61",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "70",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "78",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "84",
+        "sub": null,
+        "mark": "out"
+       },
+       {
+        "label": "96",
+        "sub": null,
+        "mark": "out"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "8-1": {
+  "fact": 8,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 680,
+  "inTok": 1463,
+  "ms": 6497,
+  "usd": 0.00364725,
+  "output": {
+   "resolution": "8% stays 8%, so it feels like the dollar growth should hold steady too. But 8% of a small pile and 8% of a huge pile are completely different amounts.",
+   "fact": "Compound interest grows faster over time because each period's interest itself earns interest.",
+   "because": "As past gains get added into the principal, the next percentage calculation runs on a larger total every single time.",
+   "steps": [
+    {
+     "head": "Find Year 1",
+     "body": "Look at the starting curve near Year 1. A $1,000 balance earns just $80 this year."
+    },
+    {
+     "head": "Slide the year forward",
+     "body": "Drag the slider to Year 30. Check the 'Growth this year' readout to see how much that same 8% produces once past interest is working too."
+    }
+   ],
+   "check": {
+    "question": "If you stopped reinvesting your returns and instead withdrew every year's 8% gain in cash, what would happen to how fast your account grows in year 30?",
+    "vocab": [
+     "constant",
+     "flat",
+     "linear",
+     "principal",
+     "same"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Growth of $1,000 at 8% per year",
+    "caption": "The curve gets steeper because the 8% applies to an ever-larger balance.",
+    "x": {
+     "label": "Year",
+     "min": 0,
+     "max": 35
+    },
+    "y": {
+     "label": "Balance ($)",
+     "min": 0,
+     "max": 15000
+    },
+    "params": [
+     {
+      "name": "yr",
+      "label": "Selected Year",
+      "min": 1,
+      "max": 35,
+      "step": 1,
+      "value": 1,
+      "unit": "yr"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "1000 * (1.08 ^ x)",
+      "label": "Compound Balance",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "1000 + 80 * x",
+      "label": "Without compounding (simple)",
+      "tone": "clay",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "yr",
+      "y": "1000 * (1.08 ^ yr)",
+      "label": "Current Balance",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Account Balance",
+      "expr": "1000 * (1.08 ^ yr)",
+      "unit": "$",
+      "digits": 0
+     },
+     {
+      "label": "Growth this year",
+      "expr": "(1000 * (1.08 ^ yr)) - (1000 * (1.08 ^ (yr - 1)))",
+      "unit": "$",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "9-3": {
+  "fact": 9,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 735,
+  "inTok": 1458,
+  "ms": 6739,
+  "usd": 0.00384975,
+  "output": {
+   "resolution": "Heat does speed up particle collisions at first, but enzymes are delicate proteins, not just simple molecules.",
+   "fact": "Enzyme activity rises with temperature up to an optimum, then falls sharply as the enzyme denatures.",
+   "because": "Excess thermal energy breaks the weak hydrogen and ionic bonds holding the active site together, preventing the substrate from fitting.",
+   "steps": [
+    {
+     "head": "Warm it up",
+     "body": "Slide Temperature from 10°C toward 40°C and watch the reaction rate climb as molecules collide with more kinetic energy."
+    },
+    {
+     "head": "Push past the optimum",
+     "body": "Slide past 40°C toward 60°C and notice how the curve plunges abruptly to zero rather than continuing upward."
+    }
+   ],
+   "check": {
+    "question": "Why does enzyme activity drop much faster after the peak than it rose before it?",
+    "vocab": [
+     "active site",
+     "denature",
+     "bonds"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Temperature vs. Enzyme Reaction Rate",
+    "caption": "Activity peaks at the optimum temperature, then crashes as active sites lose their shape.",
+    "x": {
+     "label": "Temperature (°C)",
+     "min": 0,
+     "max": 70
+    },
+    "y": {
+     "label": "Reaction Rate (a.u.)",
+     "min": 0,
+     "max": 100
+    },
+    "params": [
+     {
+      "name": "T",
+      "label": "Temperature",
+      "min": 10,
+      "max": 65,
+      "step": 1,
+      "value": 25,
+      "unit": "°C"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "max(0, 95 * exp(-0.5 * ((x - 40) / 12)^2) * (1 / (1 + exp((x - 45) / 2.5))))",
+      "label": "Reaction rate",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "T",
+      "y": "max(0, 95 * exp(-0.5 * ((T - 40) / 12)^2) * (1 / (1 + exp((T - 45) / 2.5))))",
+      "label": "Current state",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Rate",
+      "expr": "max(0, 95 * exp(-0.5 * ((T - 40) / 12)^2) * (1 / (1 + exp((T - 45) / 2.5))))",
+      "unit": "%",
+      "digits": 1
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "zod interactive.params.0.name: Invalid string: must match pattern /^[a-z][a-zA-Z0-9_]*$/"
+   ]
+  }
+ },
+ "9-2": {
+  "fact": 9,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 800,
+  "inTok": 1458,
+  "ms": 7160,
+  "usd": 0.0040935,
+  "output": {
+   "resolution": "Heat does speed up collisions between molecules, so the reaction accelerates at first. But because an enzyme is a fragile protein, excessive heat shakes its structure apart until it stops working altogether.",
+   "fact": "Enzyme activity rises with temperature up to an optimum, then falls sharply as the enzyme denatures.",
+   "because": "Higher thermal energy accelerates molecular collisions, but extreme heat breaks the bonds maintaining the active site's shape.",
+   "steps": [
+    {
+     "head": "Warm it up",
+     "body": "Drag the temperature slider from 10°C up to 40°C. Notice how the activity climbs steadily as substrates collide faster."
+    },
+    {
+     "head": "Find the peak",
+     "body": "Look at the peak around 40°C. That highest point is the enzyme's optimum temperature."
+    },
+    {
+     "head": "Push past the optimum",
+     "body": "Slide past 40°C toward 60°C. Watch how rapidly the reaction rate drops to zero as the protein denatures."
+    }
+   ],
+   "check": {
+    "question": "Why does the rate plummet so much more steeply on the right side of the peak than it rose on the left side?",
+    "vocab": [
+     "denature",
+     "active site",
+     "shape",
+     "bonds"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Temperature vs. Enzyme Reaction Rate",
+    "caption": "The curve balances increasing kinetic collisions against protein denaturation.",
+    "x": {
+     "label": "Temperature (°C)",
+     "min": 0,
+     "max": 70
+    },
+    "y": {
+     "label": "Reaction rate (a.u.)",
+     "min": 0,
+     "max": 100
+    },
+    "params": [
+     {
+      "name": "T",
+      "label": "T",
+      "min": 5,
+      "max": 65,
+      "step": 1,
+      "value": 25,
+      "unit": "°C"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "max(0, 100 * exp(-0.5 * ((x - 40) / 10)^2) * (1 / (1 + exp(0.5 * (x - 45)))))",
+      "label": "Reaction rate",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "T",
+      "y": "max(0, 100 * exp(-0.5 * ((T - 40) / 10)^2) * (1 / (1 + exp(0.5 * (T - 45)))))",
+      "label": "Current rate",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Rate",
+      "expr": "max(0, 100 * exp(-0.5 * ((T - 40) / 10)^2) * (1 / (1 + exp(0.5 * (T - 45)))))",
+      "unit": "%",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "zod interactive.params.0.name: Invalid string: must match pattern /^[a-z][a-zA-Z0-9_]*$/"
+   ]
+  }
+ },
+ "9-1": {
+  "fact": 9,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 696,
+  "inTok": 1458,
+  "ms": 7517,
+  "usd": 0.0037035,
+  "output": {
+   "resolution": "Heat does speed up collisions between molecules at first, so the reaction goes faster. But past a certain point, heat begins breaking down the enzyme itself.",
+   "fact": "Enzyme activity rises with temperature up to an optimum, then falls sharply as the enzyme denatures.",
+   "because": "Higher thermal energy increases collision rates until heat vibrates and breaks the delicate bonds holding the active site in shape.",
+   "steps": [
+    {
+     "head": "Warm it up",
+     "body": "Slide Temperature up toward 40 °C. Watch kinetic energy drive activity higher as collisions multiply."
+    },
+    {
+     "head": "Push past the peak",
+     "body": "Drag it past 45 °C toward 60 °C. Notice how quickly activity plunges compared to how gently it rose."
+    }
+   ],
+   "check": {
+    "question": "If you cool an enzyme back down from 60 °C to room temperature, why doesn't its reaction rate recover?",
+    "vocab": [
+     "shape",
+     "active site",
+     "denature",
+     "permanent"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Enzyme Activity vs. Temperature",
+    "caption": "Activity climbs with thermal energy, peaks at the optimum, then drops steeply as structure unravels.",
+    "x": {
+     "label": "Temperature (°C)",
+     "min": 0,
+     "max": 70
+    },
+    "y": {
+     "label": "Reaction rate (% max)",
+     "min": 0,
+     "max": 110
+    },
+    "params": [
+     {
+      "name": "T",
+      "label": "Temperature",
+      "min": 0,
+      "max": 70,
+      "step": 1,
+      "value": 20,
+      "unit": "°C"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "max(0, 100 * (x / 40)^2 * exp(2 * (1 - x / 40)))",
+      "label": "Activity curve",
+      "tone": "living",
+      "dashed": false
+     }
+    ],
+    "markers": [
+     {
+      "x": "T",
+      "y": "max(0, 100 * (T / 40)^2 * exp(2 * (1 - T / 40)))",
+      "label": "Current state",
+      "tone": "ember"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Reaction rate",
+      "expr": "round(max(0, 100 * (T / 40)^2 * exp(2 * (1 - T / 40))))",
+      "unit": "%",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": false,
+   "errors": [
+    "zod interactive.params.0.name: Invalid string: must match pattern /^[a-z][a-zA-Z0-9_]*$/"
+   ]
+  }
+ },
+ "8-3": {
+  "fact": 8,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 804,
+  "inTok": 1463,
+  "ms": 8012,
+  "usd": 0.00411225,
+  "output": {
+   "resolution": "8% stays 8% every year, but the dollar amount it calculates on keeps growing. That means each year's gain dwarfs the year before.",
+   "fact": "Compound interest grows faster over time because each period's interest itself earns interest.",
+   "because": "The 8% applies to your original deposit plus every dollar of growth you've accumulated so far.",
+   "steps": [
+    {
+     "head": "Compare the two curves",
+     "body": "Look at the straight amber line (simple 8% only on your initial $1,000) versus the green curve (8% compounded)."
+    },
+    {
+     "head": "Slide the year slider toward 30",
+     "body": "Watch the 'Gain this year' readout climb. In year 1, 8% pays $80; by year 30, that same 8% pays over $740 in a single year."
+    }
+   ],
+   "check": {
+    "question": "If you never add another dime after your first deposit, why does your money increase by more dollars in your 40s than it did in your 20s?",
+    "vocab": [
+     "base",
+     "previous",
+     "interest on interest",
+     "balance"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Compounding $1,000 at 8% Annual Return",
+    "caption": "The green curve bends upward because earlier gains join the principal to earn future gains.",
+    "x": {
+     "label": "Years",
+     "min": 0,
+     "max": 35
+    },
+    "y": {
+     "label": "Total Balance ($)",
+     "min": 0,
+     "max": 15000
+    },
+    "params": [
+     {
+      "name": "t",
+      "label": "Inspect Year",
+      "min": 1,
+      "max": 35,
+      "step": 1,
+      "value": 1,
+      "unit": "yr"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "1000 * pow(1.08, x)",
+      "label": "Compound (8%)",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "1000 + 80 * x",
+      "label": "Simple (8% on principal only)",
+      "tone": "ember",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "t",
+      "y": "1000 * pow(1.08, t)",
+      "label": "Compound Balance",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Current Total",
+      "expr": "1000 * pow(1.08, t)",
+      "unit": "$",
+      "digits": 0
+     },
+     {
+      "label": "Gain this year",
+      "expr": "1000 * pow(1.08, t) - 1000 * pow(1.08, t - 1)",
+      "unit": "$",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "8-2": {
+  "fact": 8,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 824,
+  "inTok": 1463,
+  "ms": 8181,
+  "usd": 0.00418725,
+  "output": {
+   "resolution": "The rate stays 8%, but what it multiplies keeps growing. That makes year 30 bring in vastly more dollars than year 1.",
+   "fact": "Compound interest grows faster over time because each period's interest itself earns interest.",
+   "because": "Each year's percentage applies to the original deposit plus all the accumulated interest that came before it.",
+   "steps": [
+    {
+     "head": "Compare the slope",
+     "body": "Look at the curve near Year 1, then follow it out to Year 30. The curve gets steeper every year."
+    },
+    {
+     "head": "Move the slider to Year 1",
+     "body": "Check the readout for 'Annual dollar gain'. On a $1,000 start, Year 1 adds just $80."
+    },
+    {
+     "head": "Slide out to Year 30",
+     "body": "Watch the yearly dollar gain jump to over $740, even though the rate is still 8%."
+    }
+   ],
+   "check": {
+    "question": "If you never deposit another penny after day one, why does an account earn more actual cash between age 49 and 50 than between age 20 and 21?",
+    "vocab": [
+     "interest on interest",
+     "principal",
+     "larger balance"
+    ]
+   },
+   "interactive": {
+    "kind": "plot",
+    "title": "Growth of $1,000 at 8% annual return",
+    "caption": "The percentage is fixed at 8%, but the dollars added each year accelerate.",
+    "x": {
+     "label": "Years",
+     "min": 0,
+     "max": 35
+    },
+    "y": {
+     "label": "Total Balance ($)",
+     "min": 0,
+     "max": 15000
+    },
+    "params": [
+     {
+      "name": "t",
+      "label": "Year",
+      "min": 1,
+      "max": 35,
+      "step": 1,
+      "value": 1,
+      "unit": "yr"
+     }
+    ],
+    "curves": [
+     {
+      "expr": "1000 * (1.08 ^ x)",
+      "label": "Account balance",
+      "tone": "living",
+      "dashed": false
+     },
+     {
+      "expr": "1000 + (80 * x)",
+      "label": "Without compounding (flat $80/yr)",
+      "tone": "clay",
+      "dashed": true
+     }
+    ],
+    "markers": [
+     {
+      "x": "t",
+      "y": "1000 * (1.08 ^ t)",
+      "label": "Selected Year",
+      "tone": "living"
+     }
+    ],
+    "readouts": [
+     {
+      "label": "Account balance",
+      "expr": "1000 * (1.08 ^ t)",
+      "unit": "$",
+      "digits": 0
+     },
+     {
+      "label": "Dollar gain this year",
+      "expr": "(1000 * (1.08 ^ t)) - (1000 * (1.08 ^ (t - 1)))",
+      "unit": "$",
+      "digits": 0
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "11-3": {
+  "fact": 11,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 417,
+  "inTok": 1457,
+  "ms": 5204,
+  "usd": 0.0026565,
+  "output": {
+   "resolution": "Keeping 'negro' unchanged seems natural from English, but Spanish adjectives mirror the exact form of the noun they describe.",
+   "fact": "Spanish adjectives agree with their noun in both gender and number.",
+   "because": "In Spanish, the ending of an adjective must adapt to match whether the noun is masculine, feminine, singular, or plural.",
+   "steps": [
+    {
+     "head": "Check the noun",
+     "body": "Look at each noun's ending to determine whether it is singular or plural, and masculine (-o/-os) or feminine (-a/-as)."
+    },
+    {
+     "head": "Pair the endings",
+     "body": "Match each noun phrase to the version of the adjective that copies both its gender and its number."
+    }
+   ],
+   "check": {
+    "question": "If 'the red car' is 'el carro rojo', how would you say 'the red apples' using 'las manzanas'?",
+    "vocab": [
+     "rojas",
+     "gender",
+     "plural"
+    ]
+   },
+   "interactive": {
+    "kind": "sortOrMatch",
+    "title": "Noun and Adjective Agreement",
+    "prompt": "Match each noun phrase with the correctly matched color:",
+    "mode": "match",
+    "order": null,
+    "pairs": [
+     {
+      "left": "el gato (singular masculine)",
+      "right": "negro"
+     },
+     {
+      "left": "los gatos (plural masculine)",
+      "right": "negros"
+     },
+     {
+      "left": "la casa (singular feminine)",
+      "right": "blanca"
+     },
+     {
+      "left": "las casas (plural feminine)",
+      "right": "blancas"
+     }
+    ],
+    "explain": "Adjectives change their endings (-o, -a, -os, -as) to match the gender and number of the noun they follow."
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "11-2": {
+  "fact": 11,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 426,
+  "inTok": 1457,
+  "ms": 5484,
+  "usd": 0.00269025,
+  "output": {
+   "resolution": "Leaving the word as 'negro' gives the color, but Spanish adjectives mirror the exact shape of whatever they describe.",
+   "fact": "Spanish adjectives agree with their noun in both gender and number.",
+   "because": "Spanish binds adjectives directly to their nouns, so an adjective shifts its ending to match masculine or feminine, singular or plural.",
+   "steps": [
+    {
+     "head": "Check the noun",
+     "body": "Look at the left column in the matcher to see whether the noun is singular or plural, masculine or feminine."
+    },
+    {
+     "head": "Pair the endings",
+     "body": "Match each noun phrase with the form of 'blanco' (white) that mirrors its exact ending."
+    }
+   ],
+   "check": {
+    "question": "If 'el perro' is masculine singular and means 'the dog', what exact form of 'rojo' (red) completes 'los perros ____' and why?",
+    "vocab": [
+     "plural",
+     "masculine",
+     "ending"
+    ]
+   },
+   "interactive": {
+    "kind": "sortOrMatch",
+    "title": "Matching Adjective Endings",
+    "prompt": "Match each noun phrase to the agreeing form of 'blanco' (white):",
+    "mode": "match",
+    "order": null,
+    "pairs": [
+     {
+      "left": "el gato (singular, masculine)",
+      "right": "blanco"
+     },
+     {
+      "left": "la casa (singular, feminine)",
+      "right": "blanca"
+     },
+     {
+      "left": "los gatos (plural, masculine)",
+      "right": "blancos"
+     },
+     {
+      "left": "las casas (plural, feminine)",
+      "right": "blancas"
+     }
+    ],
+    "explain": "The ending of the adjective (-o, -a, -os, -as) precisely echoes the gender and count of the noun."
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "11-1": {
+  "fact": 11,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 445,
+  "inTok": 1457,
+  "ms": 5710,
+  "usd": 0.0027615,
+  "output": {
+   "resolution": "Leaving 'negro' unchanged keeps it in its default masculine singular form, but Spanish expects the description to mirror what it describes.",
+   "fact": "Spanish adjectives must match the noun they describe in both gender (masculine or feminine) and number (singular or plural).",
+   "because": "Descriptive words borrow their grammatical ending directly from the noun they modify so the phrase holds together as a unit.",
+   "steps": [
+    {
+     "head": "Check the noun",
+     "body": "Look at the noun on the left to see whether it is feminine or masculine, and singular or plural."
+    },
+    {
+     "head": "Pair the match",
+     "body": "Match each noun with the version of the adjective that copies both of those traits onto its ending."
+    }
+   ],
+   "check": {
+    "question": "If 'zapato' (shoe) is masculine and you want to describe three of them as red using 'rojo', what ending would you put on 'rojo' and why?",
+    "vocab": [
+     "plural",
+     "gender",
+     "ending"
+    ]
+   },
+   "interactive": {
+    "kind": "sortOrMatch",
+    "title": "Matching Nouns and Adjectives",
+    "prompt": "Match each noun phrase with the form of the adjective that agrees with it:",
+    "mode": "match",
+    "order": null,
+    "pairs": [
+     {
+      "left": "el gato (masculine singular)",
+      "right": "negro"
+     },
+     {
+      "left": "la casa (feminine singular)",
+      "right": "negra"
+     },
+     {
+      "left": "los gatos (masculine plural)",
+      "right": "negros"
+     },
+     {
+      "left": "las casas (feminine plural)",
+      "right": "negras"
+     }
+    ],
+    "explain": "Because 'casas' is feminine and plural, 'negro' changes both its vowel (-a) and adds an -s to become 'negras'."
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "10-3": {
+  "fact": 10,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 872,
+  "inTok": 1474,
+  "ms": 8463,
+  "usd": 0.0043755,
+  "output": {
+   "resolution": "It feels natural that children wouldn't show a trait that neither parent shows. Yet parents can carry a hidden version of a gene without displaying it themselves, and pass it along.",
+   "fact": "When two carriers (Aa × Aa) have children, about one in four shows the recessive trait.",
+   "because": "Each parent independently flips a coin between their dominant 'A' and recessive 'a', yielding four equally likely pairs: AA, Aa, aA, and aa.",
+   "steps": [
+    {
+     "head": "Step through the grid",
+     "body": "Click through each state to see the four possible combinations the child can inherit."
+    },
+    {
+     "head": "Notice the hidden carrier copies",
+     "body": "Look at how 'a' slips silently through both parents into that bottom-right square."
+    }
+   ],
+   "check": {
+    "question": "If two carrier parents (Aa) already have three children who do not show the recessive trait, what is the probability that their fourth child will show it?",
+    "vocab": [
+     "independent",
+     "chance",
+     "probability",
+     "quarter",
+     "fourth",
+     "25%"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Inheritance from Two Carriers (Aa × Aa)",
+    "caption": "Each square represents 1 of 4 equally likely genetic combinations for a child.",
+    "layout": "grid",
+    "columns": 2,
+    "states": [
+     {
+      "note": "Parent 1 gives 'A', Parent 2 gives 'A'. The child does not have the recessive trait.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant",
+        "mark": "focus"
+       },
+       {
+        "label": "Aa",
+        "sub": "carrier",
+        "mark": "plain"
+       },
+       {
+        "label": "aA",
+        "sub": "carrier",
+        "mark": "plain"
+       },
+       {
+        "label": "aa",
+        "sub": "recessive trait",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Parent 1 gives 'A', Parent 2 gives 'a'. The dominant 'A' hides 'a', so they are an unaffected carrier.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "carrier",
+        "mark": "focus"
+       },
+       {
+        "label": "aA",
+        "sub": "carrier",
+        "mark": "plain"
+       },
+       {
+        "label": "aa",
+        "sub": "recessive trait",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Parent 1 gives 'a', Parent 2 gives 'A'. Again, 'A' masks 'a'—another unaffected carrier.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "carrier",
+        "mark": "done"
+       },
+       {
+        "label": "aA",
+        "sub": "carrier",
+        "mark": "focus"
+       },
+       {
+        "label": "aa",
+        "sub": "recessive trait",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Both parents pass 'a'. With no dominant 'A' to mask it, this 1 in 4 combination shows the trait.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "carrier",
+        "mark": "done"
+       },
+       {
+        "label": "aA",
+        "sub": "carrier",
+        "mark": "done"
+       },
+       {
+        "label": "aa",
+        "sub": "recessive trait",
+        "mark": "focus"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "10-1": {
+  "fact": 10,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 873,
+  "inTok": 1474,
+  "ms": 8631,
+  "usd": 0.00437925,
+  "output": {
+   "resolution": "It feels intuitive that parents who don't show a trait couldn't pass it down. But hidden versions of genes can silently travel together into the next generation.",
+   "fact": "When two carriers (Aa × Aa) have children, about one in four shows the recessive trait.",
+   "because": "Each parent independently passes down either their dominant allele (A) or their recessive allele (a) with equal 50% probability, yielding a 1-in-4 chance that a child receives 'aa'.",
+   "steps": [
+    {
+     "head": "Step through combinations",
+     "body": "Click Next to follow all four equally likely ways the parents' copies can pair up."
+    },
+    {
+     "head": "Spot the double recessive",
+     "body": "Notice that only the fourth box ends up with two small 'a' alleles, revealing the trait."
+    }
+   ],
+   "check": {
+    "question": "If two carrier parents have four children, why is it still possible that none of them end up showing the recessive condition?",
+    "vocab": [
+     "probability",
+     "independent",
+     "chance",
+     "random"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Punnett Square for Two Carriers (Aa × Aa)",
+    "caption": "Each parent randomly donates either allele 'A' or 'a'.",
+    "layout": "grid",
+    "columns": 2,
+    "states": [
+     {
+      "note": "Possibility 1: Child inherits 'A' from mom and 'A' from dad.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant (no trait)",
+        "mark": "focus"
+       },
+       {
+        "label": "?",
+        "sub": "unfilled",
+        "mark": "plain"
+       },
+       {
+        "label": "?",
+        "sub": "unfilled",
+        "mark": "plain"
+       },
+       {
+        "label": "?",
+        "sub": "unfilled",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Possibility 2: Child inherits 'A' from mom and 'a' from dad. The dominant 'A' masks 'a'.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant (no trait)",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "carrier (no trait)",
+        "mark": "focus"
+       },
+       {
+        "label": "?",
+        "sub": "unfilled",
+        "mark": "plain"
+       },
+       {
+        "label": "?",
+        "sub": "unfilled",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Possibility 3: Child inherits 'a' from mom and 'A' from dad. Again, 'A' masks 'a'.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant (no trait)",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "carrier (no trait)",
+        "mark": "done"
+       },
+       {
+        "label": "aA",
+        "sub": "carrier (no trait)",
+        "mark": "focus"
+       },
+       {
+        "label": "?",
+        "sub": "unfilled",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Possibility 4: Both parents pass their hidden 'a'. With no dominant allele, the trait shows!",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "dominant (no trait)",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "carrier (no trait)",
+        "mark": "done"
+       },
+       {
+        "label": "aA",
+        "sub": "carrier (no trait)",
+        "mark": "done"
+       },
+       {
+        "label": "aa",
+        "sub": "shows recessive trait",
+        "mark": "focus"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "10-2": {
+  "fact": 10,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 942,
+  "inTok": 1474,
+  "ms": 8950,
+  "usd": 0.004638,
+  "output": {
+   "resolution": "It feels intuitive that parents who don't show a trait couldn't pass it on, but hidden recessive versions can still travel quietly down the line. When two hidden copies pair up in a child, the trait finally appears.",
+   "fact": "When two carriers (Aa × Aa) have children, about one in four shows the recessive trait.",
+   "because": "Each parent independently passes down either the dominant allele (A) or the recessive allele (a) with equal chance, making the chance of receiving both recessive alleles one in four (1/2 × 1/2).",
+   "steps": [
+    {
+     "head": "Start at Step 1",
+     "body": "Look at the four equally likely combinations formed by the egg and sperm."
+    },
+    {
+     "head": "Step through each child",
+     "body": "Notice how receiving even one 'A' hides the trait, leaving the child unaffected."
+    },
+    {
+     "head": "Reach Step 4",
+     "body": "See the only case where the child gets 'a' from both parents, revealing the recessive trait."
+    }
+   ],
+   "check": {
+    "question": "If two carrier parents (Aa × Aa) have three children who all turn out completely free of the trait, what is the chance their fourth child will show it?",
+    "vocab": [
+     "chance",
+     "independent",
+     "recessive"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Inheritance from Two Carriers (Aa × Aa)",
+    "caption": "Each parent passes either 'A' or 'a' at random. Walk through the four outcomes.",
+    "layout": "grid",
+    "columns": 2,
+    "states": [
+     {
+      "note": "Outcome 1: Egg gives A, sperm gives A. The child has AA and does not have the trait.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "Unaffected (non-carrier)",
+        "mark": "focus"
+       },
+       {
+        "label": "Aa",
+        "sub": "Carrier",
+        "mark": "plain"
+       },
+       {
+        "label": "aA",
+        "sub": "Carrier",
+        "mark": "plain"
+       },
+       {
+        "label": "aa",
+        "sub": "Shows recessive trait",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Outcome 2: Egg gives A, sperm gives a. The dominant A masks the recessive a.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "Unaffected (non-carrier)",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "Carrier (hidden)",
+        "mark": "focus"
+       },
+       {
+        "label": "aA",
+        "sub": "Carrier",
+        "mark": "plain"
+       },
+       {
+        "label": "aa",
+        "sub": "Shows recessive trait",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Outcome 3: Egg gives a, sperm gives A. Just like outcome 2, dominant A masks recessive a.",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "Unaffected (non-carrier)",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "Carrier (hidden)",
+        "mark": "done"
+       },
+       {
+        "label": "aA",
+        "sub": "Carrier (hidden)",
+        "mark": "focus"
+       },
+       {
+        "label": "aa",
+        "sub": "Shows recessive trait",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Outcome 4: Egg gives a, sperm gives a. With no dominant A to mask it, the child shows the trait (1 out of 4).",
+      "items": [
+       {
+        "label": "AA",
+        "sub": "Unaffected (non-carrier)",
+        "mark": "done"
+       },
+       {
+        "label": "Aa",
+        "sub": "Carrier (hidden)",
+        "mark": "done"
+       },
+       {
+        "label": "aA",
+        "sub": "Carrier (hidden)",
+        "mark": "done"
+       },
+       {
+        "label": "aa",
+        "sub": "Shows recessive trait",
+        "mark": "focus"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "12-3": {
+  "fact": 12,
+  "try": 3,
+  "ok": true,
+  "errors": [],
+  "outTok": 524,
+  "inTok": 1472,
+  "ms": 5962,
+  "usd": 0.003069,
+  "output": {
+   "resolution": "Putting *tabemasu* right after *watashi* matches English sentence rhythm naturally. In Japanese, however, that action word gets pushed all the way to the finish line.",
+   "fact": "Japanese places the verb at the very end of the sentence (Subject–Object–Verb), unlike English, which places it between the subject and object.",
+   "because": "Japanese is a head-final language, meaning grammatical markers and core action verbs anchor the end of each clause.",
+   "steps": [
+    {
+     "head": "Step through English",
+     "body": "Look at how English places the verb 'eat' directly between 'I' and 'sushi'."
+    },
+    {
+     "head": "Advance to Japanese",
+     "body": "Click Next to see how Japanese waits until the object is named before stating the action 'tabemasu'."
+    }
+   ],
+   "check": {
+    "question": "If 'hon' means book and 'yomimasu' means read, how would a speaker structure the clause 'Ken reads a book'?",
+    "vocab": [
+     "Ken",
+     "hon",
+     "yomimasu",
+     "end"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Sentence Word Order: English vs. Japanese",
+    "caption": "Track where the action lands in each language.",
+    "layout": "row",
+    "columns": null,
+    "states": [
+     {
+      "note": "English: Subject → Verb → Object",
+      "items": [
+       {
+        "label": "I",
+        "sub": "Subject",
+        "mark": "plain"
+       },
+       {
+        "label": "eat",
+        "sub": "Verb",
+        "mark": "focus"
+       },
+       {
+        "label": "sushi",
+        "sub": "Object",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Japanese: Subject → Object → Verb",
+      "items": [
+       {
+        "label": "watashi",
+        "sub": "Subject (I)",
+        "mark": "plain"
+       },
+       {
+        "label": "sushi",
+        "sub": "Object (sushi)",
+        "mark": "plain"
+       },
+       {
+        "label": "tabemasu",
+        "sub": "Verb (eat)",
+        "mark": "focus"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "12-1": {
+  "fact": 12,
+  "try": 1,
+  "ok": true,
+  "errors": [],
+  "outTok": 543,
+  "inTok": 1472,
+  "ms": 6285,
+  "usd": 0.00314025,
+  "output": {
+   "resolution": "Putting *tabemasu* right after *watashi* feels natural because English keeps the action snug between you and the sushi. In Japanese, that action waits until the very close of the thought.",
+   "fact": "Japanese puts the verb at the end of the clause (subject–object–verb), where English puts it in the middle.",
+   "because": "Japanese grammar builds meaning by setting up the topic and details first, reserving the action for the final word that resolves the whole thought.",
+   "steps": [
+    {
+     "head": "Step through English",
+     "body": "Look at how English places the action *eat* right in the center, between *I* and *sushi*."
+    },
+    {
+     "head": "Advance to Japanese",
+     "body": "Click Next to see the Japanese sentence structure push the verb *tabemasu* all the way to the caboose position."
+    }
+   ],
+   "check": {
+    "question": "If you want to say 'Ken drinks tea' using Ken (Ken), ocha (tea), and nomimasu (drinks), how will the words line up, and why?",
+    "vocab": [
+     "verb",
+     "end"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "Sentence Word Order",
+    "caption": "Compare where the action lands in English versus Japanese.",
+    "layout": "row",
+    "columns": null,
+    "states": [
+     {
+      "note": "English puts the verb in the middle (Subject - Verb - Object).",
+      "items": [
+       {
+        "label": "I",
+        "sub": "Subject",
+        "mark": "plain"
+       },
+       {
+        "label": "eat",
+        "sub": "Verb",
+        "mark": "focus"
+       },
+       {
+        "label": "sushi",
+        "sub": "Object",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Japanese pushes the verb to the end (Subject - Object - Verb).",
+      "items": [
+       {
+        "label": "watashi",
+        "sub": "Subject (I)",
+        "mark": "plain"
+       },
+       {
+        "label": "sushi",
+        "sub": "Object (sushi)",
+        "mark": "plain"
+       },
+       {
+        "label": "tabemasu",
+        "sub": "Verb (eat)",
+        "mark": "focus"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ },
+ "12-2": {
+  "fact": 12,
+  "try": 2,
+  "ok": true,
+  "errors": [],
+  "outTok": 533,
+  "inTok": 1472,
+  "ms": 6655,
+  "usd": 0.00310275,
+  "output": {
+   "resolution": "Putting *tabemasu* right after *watashi* feels natural because that is how English builds thoughts. In Japanese, that action word waits until the very end.",
+   "fact": "Japanese places the verb at the end of the clause, following an SOV (subject–object–verb) order instead of English's SVO (subject–verb–object).",
+   "because": "Japanese syntax is head-final, meaning grammatical heads like verbs and prepositions consistently conclude the phrases they govern.",
+   "steps": [
+    {
+     "head": "Step through English",
+     "body": "Look at the starting frame where English locks the action verb right into the middle between the person and the food."
+    },
+    {
+     "head": "Advance to Japanese",
+     "body": "Click Next to see the verb slide to the final position, leaving the object right in the middle."
+    }
+   ],
+   "check": {
+    "question": "If you want to say 'Taro drinks tea' using Taro, ocha (tea), and nomimasu (drinks), how would you arrange those three words and why?",
+    "vocab": [
+     "verb",
+     "end",
+     "ocha",
+     "nomimasu"
+    ]
+   },
+   "interactive": {
+    "kind": "stepper",
+    "title": "English vs Japanese Clause Order",
+    "caption": "Notice where the action verb lives in each language.",
+    "layout": "row",
+    "columns": null,
+    "states": [
+     {
+      "note": "English: Subject - Verb - Object (SVO)",
+      "items": [
+       {
+        "label": "I",
+        "sub": "Subject",
+        "mark": "plain"
+       },
+       {
+        "label": "eat",
+        "sub": "Verb",
+        "mark": "focus"
+       },
+       {
+        "label": "sushi",
+        "sub": "Object",
+        "mark": "plain"
+       }
+      ]
+     },
+     {
+      "note": "Japanese: Subject - Object - Verb (SOV)",
+      "items": [
+       {
+        "label": "watashi",
+        "sub": "Subject",
+        "mark": "plain"
+       },
+       {
+        "label": "sushi",
+        "sub": "Object",
+        "mark": "plain"
+       },
+       {
+        "label": "tabemasu",
+        "sub": "Verb",
+        "mark": "focus"
+       }
+      ]
+     }
+    ]
+   },
+   "noInteractiveReason": null
+  },
+  "firstValidation": {
+   "ok": true,
+   "errors": []
+  }
+ }
+}
