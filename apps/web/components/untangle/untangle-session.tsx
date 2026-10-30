@@ -30,6 +30,8 @@ import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
 import { joinSpoken } from "@/lib/learning/speaking";
 import { PractiseOffer } from "@/components/practice/practise-offer";
 import { InteractiveView } from "@/lib/interactives/components/interactive-view";
+import type { SandboxFrameTarget } from "@/lib/interactives/html/flag";
+import { HtmlInteractiveSlot, useHtmlBuilds } from "./html-interactive";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
@@ -156,6 +158,7 @@ export function UntangleSession({
   outcomeHref,
   drafts = null,
   welcomeBack = null,
+  htmlFrame = null,
 }: {
   initial: UntangleState;
   region: RegionView;
@@ -164,8 +167,12 @@ export function UntangleSession({
   drafts?: UntangleDrafts | null;
   /** The "where were we" line, when picked up on a later day. */
   welcomeBack?: string | null;
+  /** Where a generated-HTML interactive runs (#247); null while the fallback is off, and then none shows. */
+  htmlFrame?: SandboxFrameTarget | null;
 }) {
   const [state, setState] = useState(initial);
+  const gaveUp = useHtmlBuilds(state, setState, htmlFrame);
+  const html = useMemo(() => ({ frame: htmlFrame, gaveUp }), [htmlFrame, gaveUp]);
   const [regionNow, setRegionNow] = useState(region);
   const [busy, setBusy] = useState(false);
   const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
@@ -227,6 +234,7 @@ export function UntangleSession({
                   live={i === state.steps.length - 1 && state.status === "lesson"}
                   busy={busy}
                   send={send}
+                  html={html}
                 />
               </div>
             ))}
@@ -436,9 +444,11 @@ type StepProps = {
   live: boolean;
   busy: boolean;
   send: (e: UntangleEvent) => void;
+  /** The generated-HTML fallback (#247): where its frame runs (null: off), and whether the page stopped waiting on a build. */
+  html?: { frame: SandboxFrameTarget | null; gaveUp: boolean };
 };
 
-function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
+function StepView({ state, step, index, drafts, live, busy, send, html }: StepProps) {
   const stop = currentRoute(state).find((s) => s.key === step.stopKey);
   const phase = phaseOf(step);
   const [hunch, setHunch] = useDraft(state.id, index, "hunch", drafts.hunch ?? "");
@@ -493,6 +503,7 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
       )}
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {step.teaching && <TeachingView step={step} />}
+      {step.teaching && html?.frame && <HtmlInteractiveSlot key={`html-${index}`} step={step} frame={html.frame} gaveUp={html.gaveUp} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
   );

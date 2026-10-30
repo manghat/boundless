@@ -1,6 +1,12 @@
 # Generated-HTML fallback (#247, spec #244, decisions on #243)
 
-Off by default. Phase 1 (this folder) builds, checks and meters a generated document; nothing calls it yet.
+Off by default. Phase 1 (this folder) builds, checks and meters a generated document. Phase 2 wires it into the Untangle:
+
+- `lib/ai/untangle-tutor.ts` marks a teaching `htmlPending` when the kit gave no widget (first teaching, or the interactive angle) and the flag is `fallback`.
+- `lib/learning/untangle-html-build.ts` `scheduleHtmlBuilds()`, called by `app/api/untangles/[untangleId]/route.ts` (`maxDuration` 90), builds each newly pending step in `after()`, admitted quietly with `tryAiBudget(learner, "interactive")` (`budget` drop when refused).
+- `lib/learning/untangle-html.ts` holds the step fields' pure logic. The step stores `htmlInteractive` (unwrapped) or `htmlDropped { reason, detail }`. `storeUntangleHtmlBuild` writes it without moving `rev`, under a row lock; `saveUntangleState` carries a stored build into a step saved from an older read.
+- `components/untangle/html-interactive.tsx`: the placeholder, `<SandboxFrame>`, or "Couldn’t build this one." The page polls `GET /api/untangles/:id` while a build is pending, folds in only the builds, and gives up after ~150 s.
+- Measured locally (2026-10-30, Chrome, gemini-3.8-flash): a whole build took 39–47 s and cost about $0.02.
 
 - `flag.ts`: `htmlInteractivesMode(env)` reads `BROADLY_INTERACTIVES_HTML=off|fallback` and `BROADLY_SANDBOX_ORIGIN`. Production refuses `fallback` without a separate https sandbox origin, and says why in `refused`.
 - `build.ts`: `buildHtmlInteractive({ fact, brief, record, headless?, env? })` returns `{ html }` or `{ dropped, detail }`, and never throws. It generates the document, scans it statically, runs it headless, and has Gemini judge three screenshots. Any failure drops it. Off means no model call.

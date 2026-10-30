@@ -18,6 +18,8 @@ const svc = vi.hoisted(() => ({
   acceptUntangleOffer: vi.fn(async () => {}),
   openRepairBeliefs: vi.fn(async () => [] as string[]),
   priorFactModels: vi.fn(async () => new Map()),
+  tryAiBudget: vi.fn(async (): Promise<((call: unknown) => Promise<void>) | null> => async () => {}),
+  storeHtmlBuild: vi.fn(async () => true),
 }));
 
 vi.mock("@/lib/learning/service", () => {
@@ -36,7 +38,12 @@ vi.mock("@/lib/learning/untangle-service", () => svc);
 const checkpoint = vi.hoisted(() => ({ scheduleCheckpoint: vi.fn() }));
 vi.mock("@/lib/learning/checkpoint-schedule", () => checkpoint);
 
-const { POST } = await import("./route");
+const scheduled = vi.hoisted(() => [] as (() => unknown)[]);
+vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/server")>()), after: (fn: () => unknown) => scheduled.push(fn) }));
+const html = vi.hoisted(() => ({ buildHtmlInteractive: vi.fn(async (): Promise<unknown> => ({ html: "<!doctype html><html></html>" })) }));
+vi.mock("@/lib/interactives/html/build", () => html);
+
+const { GET, POST } = await import("./route");
 
 const fact = (slug: string) => ({ slug, statement: `${slug}.`, premises: [], hunch: `${slug}?` });
 const lesson = (): UntangleState => ({
@@ -59,6 +66,8 @@ const send = (event: unknown) =>
 let lastActivityAt = new Date();
 beforeEach(() => {
   vi.clearAllMocks();
+  scheduled.length = 0;
+  vi.unstubAllEnvs();
   lastActivityAt = new Date();
   svc.getUntangle.mockImplementation(async () => ({ id: "unt_1", rev: 3, state: lesson(), lastActivityAt }));
 });
@@ -138,5 +147,102 @@ describe("POST /api/untangles/:id", () => {
     const body = (await res.json()) as { state: UntangleState };
     expect(svc.acceptUntangleOffer).toHaveBeenCalledWith("learner-1", expect.objectContaining({ offerSettled: "accepted" }));
     expect(body.state.steps[0]!.judgement?.misconception).toBeNull();
+  });
+});
+
+describe("the generated-HTML fallback (#247)", () => {
+  const runScheduled = async () => {
+    for (const fn of scheduled.splice(0)) await fn();
+  };
+  const savedState = () => (svc.saveUntangle.mock.calls.at(-1) as unknown as [string, unknown, UntangleState])[2];
+
+  it("with the flag off, schedules nothing and writes no new fields", async () => {
+    structuredTutor({ teaching: teachingAnswer });
+    const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
+    expect(scheduled).toHaveLength(0);
+    expect(Object.keys(body.state.steps[0]!)).not.toContain("htmlPending");
+    expect(Object.keys(savedState().steps[0]!)).not.toContain("htmlPending");
+    expect(svc.tryAiBudget).not.toHaveBeenCalled();
+  });
+
+  it("with the flag on and a kit widget on the teaching, schedules nothing", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    const { derivative } = await import("@/lib/interactives/fixtures/prototype");
+    structuredTutor({ teaching: () => ({ ...teachingAnswer(), interactive: derivative }) });
+    const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
+    expect(scheduled).toHaveLength(0);
+    expect(body.state.steps[0]!.htmlPending).toBeUndefined();
+  });
+
+  it("with the flag on and no kit widget, returns the words at once marked pending, then builds in the background and stores the build", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    structuredTutor({ teaching: teachingAnswer });
+    const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
+    expect(body.state.steps[0]!.teaching?.check.question).toBe("q?");
+    expect(body.state.steps[0]!.htmlPending).toBe(true);
+    expect(savedState().steps[0]!.htmlPending).toBe(true);
+    expect(html.buildHtmlInteractive).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(1);
+
+    await runScheduled();
+    expect(svc.tryAiBudget).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "interactive", { sessionId: "unt_1" });
+    expect(html.buildHtmlInteractive).toHaveBeenCalledWith(expect.objectContaining({ fact: "a.", record: expect.any(Function) }));
+    const brief = (html.buildHtmlInteractive.mock.calls[0] as unknown as [{ brief: string }])[0].brief;
+    expect(brief).toContain("f");
+    expect(brief).not.toContain("q?");
+    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 0, { html: "<!doctype html><html></html>" });
+  });
+
+  it("stores a dropped build with its reason and detail", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    html.buildHtmlInteractive.mockResolvedValueOnce({ dropped: "vision", detail: "labels overlap" });
+    structuredTutor({ teaching: teachingAnswer });
+    await send({ type: "hunch", text: "pick the biggest" });
+    await runScheduled();
+    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 0, { dropped: "vision", detail: "labels overlap" });
+  });
+
+  it("skips quietly when the learner's pool can't cover a build: no model call, no error", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    svc.tryAiBudget.mockResolvedValueOnce(null);
+    structuredTutor({ teaching: teachingAnswer });
+    const res = await send({ type: "hunch", text: "pick the biggest" });
+    expect(res.status).toBe(200);
+    await runScheduled();
+    expect(html.buildHtmlInteractive).not.toHaveBeenCalled();
+    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 0, { dropped: "budget", detail: expect.any(String) });
+  });
+
+  it("builds where Let me play with it found no widget", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    structuredTutor({ teaching: teachingAnswer });
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    const body = (await (await send({ type: "control", control: "play" })).json()) as { state: UntangleState };
+    const played = body.state.steps[1]!;
+    expect(played.angle).toBe("interactive");
+    expect(played.instead).not.toBeUndefined();
+    expect(played.htmlPending).toBe(true);
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it("doesn't build on a re-teach through another angle", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    structuredTutor({ teaching: teachingAnswer });
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    await send({ type: "control", control: "example" });
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it("serves the state for polling while a build is pending", async () => {
+    const pending = lesson();
+    pending.steps[0] = { ...pending.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer(), htmlInteractive: "<html></html>" };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: pending, lastActivityAt }));
+    const res = await GET(new Request("http://localhost/api/untangles/unt_1"), { params: Promise.resolve({ untangleId: "unt_1" }) });
+    const body = (await res.json()) as { state: UntangleState };
+    expect(body.state.steps[0]!.htmlInteractive).toBe("<html></html>");
   });
 });

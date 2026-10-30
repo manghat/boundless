@@ -10,7 +10,7 @@ import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import { startUntangle } from "./untangle";
-import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { saveUntangleDraft, saveUntangleState, storeUntangleHtmlBuild, storeUntangleWrites } from "./untangle-store";
 import { loadBarEvidence } from "./practice-store";
 
 const url = process.env.DEV_DATABASE_URL;
@@ -202,5 +202,33 @@ describe.skipIf(!safe)("a detour cancelled by a re-read", () => {
         if (!(e instanceof Rollback)) throw e;
       });
     expect(seen).toEqual({ concepts: ["softmax"], links: 1 });
+  }, 60_000);
+
+  it("stores a background HTML build without moving the session, and a step saved from an older read keeps it", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const step = { stopKey: "softmax", factSlug: "positive", hunch: { prompt: "?", answer: "" }, teaching: null, check: null, judgement: null, htmlPending: true as const };
+        const state = { ...startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] }), status: "lesson" as const, steps: [step] };
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+
+        const stored = await storeUntangleHtmlBuild(tx as MapDb, learnerId, state.id, 0, { html: "<html></html>" });
+        const again = await storeUntangleHtmlBuild(tx as MapDb, learnerId, state.id, 0, { dropped: "run", detail: "late" });
+        // The learner's step, read before the build landed, still marks it pending.
+        const saved = await saveUntangleState(tx as MapDb, learnerId, { id: state.id, rev: 0 }, { ...state, steps: [{ ...step, check: { answer: "a", thinking: "", gut: null, dontKnow: false } }] });
+        const [row] = await tx.select().from(schema.untangles).where(eq(schema.untangles.id, state.id));
+        const s = row!.state.steps[0]!;
+        seen = { stored, again, saved, rev: row!.rev, html: s.htmlInteractive, pending: s.htmlPending ?? null, answer: s.check?.answer };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+    expect(seen).toEqual({ stored: true, again: false, saved: true, rev: 1, html: "<html></html>", pending: null, answer: "a" });
   }, 60_000);
 });

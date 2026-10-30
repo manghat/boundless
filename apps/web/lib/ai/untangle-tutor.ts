@@ -17,6 +17,7 @@ import {
 // The kit's pure modules, not its index: that one also exports client components.
 import { checkInteractive, sampleValues } from "@/lib/interactives/checks";
 import { fromWire, type WireInteractive } from "@/lib/interactives/wire";
+import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
 import type { AiCallRecord } from "@/lib/learning/cost";
 import { applyFactCheck, applyTeachingCheck } from "@/lib/learning/fact-check";
 import {
@@ -102,11 +103,13 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
       const { interactive: wire, ...words } = await call("teaching", teaching, untangleTeachPrompt(ctx));
       const built = deterministic(wire ?? null, ctx.current?.angle ?? null);
       if (built.kind === "checked") return checkWithInteractive(ctx.goal, words, built.interactive);
-      // HTML fallback call site (#247; lib/interactives/html/README.md, "Phase 2"). `built.kind === "none"` is
-      // where the kit returned no widget: on a first teaching, or, with ctx.current.angle "interactive", where
-      // Let me play with it found none. When htmlInteractivesMode().mode is "fallback", the build starts here.
       const taught = await checkWords(ctx.goal, words);
-      return built.kind === "dropped" ? { ...taught, interactive: null, interactiveDropped: built.reason } : { ...taught, interactive: null };
+      if (built.kind === "dropped") return { ...taught, interactive: null, interactiveDropped: built.reason };
+      // The kit gave no widget, on a first teaching or where Let me play with it found none: with the
+      // generated-HTML fallback on, mark one to be built. The route builds it after the words are sent (#247).
+      const angle = ctx.current?.angle ?? null;
+      if ((angle === null || angle === "interactive") && htmlInteractivesMode().mode === "fallback") return { ...taught, interactive: null, htmlPending: true };
+      return { ...taught, interactive: null };
     },
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),
     readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),

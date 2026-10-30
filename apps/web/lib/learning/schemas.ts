@@ -548,7 +548,12 @@ export type Teaching = z.infer<typeof teaching>;
  * interactive that passed every check (null or absent: none), and, when one
  * was built and failed a check, why it was dropped.
  */
-export type TaughtTeaching = TeachingWords & { interactive?: Interactive | null; interactiveDropped?: string | null };
+export type TaughtTeaching = TeachingWords & {
+  interactive?: Interactive | null;
+  interactiveDropped?: string | null;
+  /** The kit gave no widget and the generated-HTML fallback is on: one is to be built in the background (#247). */
+  htmlPending?: boolean;
+};
 
 /** One fact-check pass over a teaching before it is shown: only the parts with an error come back, corrected. */
 export const teachingCheck = z.object({
@@ -812,6 +817,16 @@ export const untangleStep = z.object({
    * teaching took this angle instead (null: none was left, so it was taught its own way).
    */
   instead: teachingAngle.nullable().optional(),
+  /**
+   * The generated-HTML fallback (#247, behind BROADLY_INTERACTIVES_HTML): the
+   * kit gave no widget, so one is being built in the background. Cleared when
+   * the build is stored. Absent when the flag is off.
+   */
+  htmlPending: z.literal(true).optional(),
+  /** The generated-HTML interactive, as built (unwrapped: wrapped only when shown). */
+  htmlInteractive: z.string().optional(),
+  /** The generated-HTML build was dropped (or skipped: `budget`): why, with its detail. */
+  htmlDropped: z.object({ reason: z.string(), detail: z.string() }).optional(),
 });
 
 /**

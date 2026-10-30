@@ -8,8 +8,18 @@ import { admitAiSession, LearningError } from "@/lib/learning/service";
 import { acceptUntangleOffer, getUntangle } from "@/lib/learning/untangle-service";
 import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/untangle";
 import { runAndSave, untangleView } from "@/lib/learning/untangle-run";
+import { scheduleHtmlBuilds } from "@/lib/learning/untangle-html-build";
 
-export const maxDuration = 60;
+/** 90 s, not 60: a generated-HTML build (#247) runs here after the response, ~36 s of generation, a headless check and vision. */
+export const maxDuration = 90;
+
+/** The Untangle as it stands: the page polls this while a generated-HTML build is pending. No model work. */
+export const GET = route(async (_req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {
+  const learner = await requireLearner();
+  const { untangleId } = await ctx.params;
+  const row = await getUntangle(learner.id, untangleId);
+  return NextResponse.json({ state: untangleView(row.state) });
+});
 
 /** The events a learner sends. The rest (Edge Finding's parts, a planned Route, a teaching, a verdict, the close) come only from the tutor. */
 const learnerEvent = z.discriminatedUnion("type", [
@@ -47,6 +57,8 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ untangle
     await admitAiSession(learner, "untangle", { stepsLeft: stepsLeft(row.state) });
   }
   const state = await runAndSave(learner, row, event);
+  // A teaching the kit gave no widget, with the generated-HTML fallback on: built after the words are sent.
+  scheduleHtmlBuilds(learner, row.state, state);
   // Housekeeping (same-idea checks, due dates, offer readiness) runs after the session closes, never while the learner waits.
   if (row.state.status !== "closed" && state.status === "closed") scheduleCheckpoint(learner.id);
   if (event.type === "settle-offer" && state.offerSettled === "accepted" && row.state.offerSettled === null) {

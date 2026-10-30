@@ -547,9 +547,10 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
  * teaching took the next angle instead, and the step records which.
  */
 function taughtStep(state: UntangleState, step: UntangleStep, taught: TaughtTeaching, prior: FactModels): Partial<UntangleStep> {
-  const { interactive, interactiveDropped, ...teaching } = taught;
+  const { interactive, interactiveDropped, htmlPending, ...teaching } = taught;
   const patch: Partial<UntangleStep> = { teaching };
   if (interactive) patch.interactive = interactive;
+  if (htmlPending) patch.htmlPending = true;
   if (interactiveDropped) patch.interactiveDropped = interactiveDropped;
   if (step.angle === PLAY_ANGLE && !interactive && !interactiveDropped) {
     const m = untangleFactModels(state, prior).get(step.factSlug);
