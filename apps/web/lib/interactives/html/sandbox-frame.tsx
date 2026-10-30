@@ -14,7 +14,7 @@ const MAX_HEIGHT = 2000;
  * hydration. The frame's origin is opaque under the sandbox, so "*" is the
  * only target that reaches it.
  */
-export function greetFrame(win: Pick<Window, "postMessage"> | null, target: SandboxFrameTarget, doc: string): void {
+export function greetFrame(win: { postMessage(message: unknown, targetOrigin: string): void } | null, target: SandboxFrameTarget, doc: string): void {
   if (!win) return;
   if (target.kind === "origin") win.postMessage({ t: "doc", html: doc }, "*");
   win.postMessage("ping", "*");
