@@ -4,9 +4,22 @@
  */
 import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first-move";
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
-import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
+import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState, Verdict } from "@/lib/learning/schemas";
+import { choiceSet } from "@/lib/learning/options";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
-import { anotherGo, currentRoute, edgeQuestion, goalInHand, isDetourStop, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import {
+  anotherGo,
+  currentRoute,
+  edgeQuestion,
+  goalInHand,
+  isDetourStop,
+  phaseOf,
+  stopStatus,
+  type StopStatus,
+  type UntangleEvent,
+  type UntangleState,
+  type UntangleStep,
+} from "@/lib/learning/untangle";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 
 export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
@@ -180,7 +193,13 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
     case "confirm-route":
     case "hunch":
       return "teaching";
-    case "answer":
+    case "answer": {
+      const step = state.steps.at(-1);
+      if (event.pick === undefined || !step) return "judging";
+      // A pick is called in code: the judge reads only thinking. A miss without it goes straight to another go.
+      if (event.thinking.trim() && event.pick !== null) return "judging";
+      return instantCall(step, event.pick) ? "reteach" : null;
+    }
     case "contrast-answer":
       return "judging";
     case "dispute":
@@ -207,4 +226,17 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
     default:
       return null;
   }
+}
+
+/**
+ * The call a pick shows the moment it's made, before Broadly answers: a wrong
+ * pick is Not quite with its option's reply, and "I don't know" is the edge.
+ * Null for a right pick (thinking beside it may still lower it) or an open check.
+ */
+export function instantCall(step: UntangleStep, pick: number | null): { verdict: Verdict; reply: string } | null {
+  const set = step.teaching && choiceSet(step.teaching.check);
+  if (!set) return null;
+  if (pick === null) return { verdict: "edge", reply: "" };
+  const option = set.options[pick];
+  return option && pick !== set.right ? { verdict: "notquite", reply: option.reply } : null;
 }

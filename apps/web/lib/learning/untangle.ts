@@ -30,6 +30,7 @@ import type { z } from "zod";
 import { untangleFactModels, type FactModels } from "./learner-model";
 import { GOAL_EXPLAINS, nextMove, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
+import { callFromPick, choiceSet, MAX_OPTIONS, MIN_OPTIONS } from "./options";
 import type {
   checkAnswer,
   ContrastRead,
@@ -40,6 +41,7 @@ import type {
   Judgement,
   LearnerAsk,
   LearnerControl,
+  PickRead,
   UntangleJudgement,
   ProgressState,
   RouteFact,
@@ -93,10 +95,14 @@ export type UntangleEvent =
   /** The foundation stop for the detour being planned; `landed`: concept keys the learner has already landed, in any outcome. */
   | { type: "detour-planned"; stop: RouteStop; landed?: string[] }
   | { type: "confirm-route"; dropped?: string[] }
-  | { type: "hunch"; text: string }
+  /** A hunch: typed, or on a hunch with options the 0-based guess picked (null for "I don't know"). */
+  | { type: "hunch"; text: string; pick?: number | null }
   | { type: "taught"; teaching: Teaching }
-  | { type: "answer"; answer: string; thinking: string; gut: Gut | null; dontKnow?: boolean }
+  /** An answer to the check. On a check with options, `pick` is the 0-based option picked, or null for "I don't know". */
+  | { type: "answer"; answer: string; thinking: string; gut: Gut | null; dontKnow?: boolean; pick?: number | null }
   | { type: "judged"; judgement: UntangleJudgement }
+  /** The judge's read of the thinking beside a pick. */
+  | { type: "pick-judged"; read: PickRead }
   /** The learner's answer to a contrast question. */
   | { type: "contrast-answer"; text: string }
   | { type: "contrast-read"; read: ContrastRead }
@@ -240,6 +246,8 @@ export type UntangleTutor = {
   planFoundation(ctx: UntangleContext): Promise<RouteStop>;
   teachStep(ctx: UntangleContext): Promise<Teaching>;
   judge(ctx: UntangleContext): Promise<UntangleJudgement>;
+  /** Only when there is thinking beside a pick: may lower a right pick, credit a move, or confirm a wrong pick's idea. */
+  judgePick(ctx: UntangleContext): Promise<PickRead>;
   readContrast(ctx: UntangleContext): Promise<ContrastRead>;
   reread(ctx: UntangleContext): Promise<Judgement>;
   readGoal(ctx: UntangleContext): Promise<GoalRead>;
@@ -527,13 +535,19 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
   const step: UntangleStep = {
     stopKey: move.stopKey,
     factSlug: move.factSlug,
-    hunch: { prompt: fact.hunch, answer: move.again ? "" : null },
+    hunch: { prompt: fact.hunch, answer: move.again ? "" : null, ...(!move.again && hunchOptions(fact) ? { options: hunchOptions(fact)! } : {}) },
     teaching: null,
     check: null,
     judgement: null,
     ...(move.angle ? { angle: move.angle } : {}),
   };
   return done({ ...state, steps: [...state.steps, step] });
+}
+
+/** The guesses a hunch offers: its Fact's, when there are 2-4 distinct ones. Else the hunch is typed. */
+function hunchOptions(fact: RouteFact): string[] | null {
+  const options = (fact.hunchOptions ?? []).map((o) => o.trim()).filter((o, i, all) => o && all.findIndex((x) => looseText(x) === looseText(o)) === i);
+  return options.length >= MIN_OPTIONS && options.length <= MAX_OPTIONS ? options : null;
 }
 
 function withCurrent(state: UntangleState, patch: Partial<UntangleStep>): UntangleState {
@@ -580,6 +594,9 @@ function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict,
       cameToMindUnprompted: false,
       misconception,
       ...(step.angle ? { angle: step.angle } : {}),
+      ...(step.check && step.check.pick !== undefined
+        ? { pickedOption: step.check.pick === null ? null : step.check.answer, wrongIdea: misconception, answered: "options" as const }
+        : {}),
     },
   };
 }
@@ -644,8 +661,40 @@ function finishStep(state: UntangleState, prior: FactModels, misconception: stri
  * what comes next); a wrong idea seen once before earns a Repair Activity.
  */
 function judgedStep(state: UntangleState, raw: UntangleJudgement, prior: FactModels): Reduced {
+  return settledStep(state, settle(raw, state.steps.at(-1)!.check), prior);
+}
+
+/**
+ * The call from a pick (./options.ts), as a judgement: the option's reply, and
+ * the wrong idea only when recorded. `read` is the judge's, when there was
+ * thinking. No contrast question here: a wrong idea new to this Untangle is
+ * written down and the policy decides what comes next.
+ */
+function pickedStep(state: UntangleState, read: PickRead | null, prior: FactModels): Reduced {
   const step = state.steps.at(-1)!;
-  const judgement = settle(raw, step.check);
+  const set = choiceSet(step.teaching!.check)!;
+  const check = step.check!;
+  const call = callFromPick(set, { pick: check.pick ?? null, gut: check.gut, thinking: check.thinking }, read);
+  const judgement: StepJudgement = {
+    verdict: call.verdict,
+    held: call.verdict === "partly" ? ["The option you picked is right."] : [],
+    missing: call.missing,
+    creditedMove: call.creditedMove,
+    misconception: call.wrongIdea,
+    reply: call.reply,
+    quote: call.quote,
+    contrast: null,
+    repair: null,
+    ...(call.lost ? { lost: true } : {}),
+    ...(call.needsFoundation ? { needsFoundation: call.needsFoundation } : {}),
+  };
+  if (call.verdict === "edge") return finishStep(withCurrent(state, { judgement }), prior, null);
+  return settledStep(state, judgement, prior);
+}
+
+/** A settled judgement on the latest step: its wrong idea, if any, gets a contrast question, a Repair Activity, or is written down. */
+function settledStep(state: UntangleState, judgement: StepJudgement, prior: FactModels): Reduced {
+  const step = state.steps.at(-1)!;
   const judged = withCurrent(state, { judgement });
   const idea = judgement.misconception;
   if (!idea) return finishStep(judged, prior, null);
@@ -752,22 +801,44 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       const next = openNext({ ...state, status: "lesson", confirmed: true, dropped }, prior);
       return { state: next.state, stores: [{ kind: "join-region", stops: joined }, ...edgeStores(next.state, joined), ...next.stores] };
     }
-    case "hunch":
+    case "hunch": {
       if (state.status !== "lesson" || step?.phase !== "hunch") return unchanged(state);
-      return unchanged(withCurrent(state, { hunch: { ...step.hunch, answer: event.text.trim() } }));
+      const options = step.hunch.options;
+      if (event.pick === undefined || !options) return unchanged(withCurrent(state, { hunch: { ...step.hunch, answer: event.text.trim() } }));
+      if (event.pick !== null && !options[event.pick]) return unchanged(state);
+      return unchanged(withCurrent(state, { hunch: { ...step.hunch, answer: event.pick === null ? "" : options[event.pick]!, pick: event.pick } }));
+    }
     case "taught":
       if (step?.phase !== "teach") return unchanged(state);
       return unchanged(withCurrent(state, { teaching: event.teaching }));
     case "answer": {
       if (step?.phase !== "check") return unchanged(state);
+      const set = choiceSet(step.teaching!.check);
+      // A pick needs options; an open answer on an options check (an eval persona's, say) is judged as open answers are.
+      if (event.pick !== undefined) {
+        if (!set || (event.pick !== null && !set.options[event.pick])) return unchanged(state);
+        const check: CheckAnswer = {
+          answer: event.pick === null ? "" : set.options[event.pick]!.text,
+          thinking: event.thinking.trim(),
+          gut: event.gut,
+          dontKnow: event.pick === null,
+          pick: event.pick,
+        };
+        const answered = withCurrent(state, { check });
+        // The call comes from the pick: the judge reads only thinking, and never "I don't know".
+        return check.thinking && event.pick !== null ? unchanged(answered) : pickedStep(answered, null, prior);
+      }
       const check: CheckAnswer = { answer: event.answer.trim(), thinking: event.thinking.trim(), gut: event.gut, dontKnow: !!event.dontKnow };
       const answered = withCurrent(state, { check });
       if (!check.dontKnow) return unchanged(answered);
       return finishStep(withCurrent(answered, { judgement: { verdict: "edge", held: [], missing: [], creditedMove: null, misconception: null, reply: "", quote: null } }), prior, null);
     }
     case "judged":
-      if (step?.phase !== "judging") return unchanged(state);
+      if (step?.phase !== "judging" || step.check?.pick !== undefined) return unchanged(state);
       return judgedStep(state, event.judgement, prior);
+    case "pick-judged":
+      if (step?.phase !== "judging" || step.check?.pick === undefined) return unchanged(state);
+      return pickedStep(state, event.read, prior);
     case "control": {
       if (state.status !== "lesson" || !step) return unchanged(state);
       // Another way in only on a live check; Move on anyway and I'm lost wherever the step waits on the learner (or on a stalled teaching).
@@ -1023,6 +1094,7 @@ async function perform(work: UntangleWork, tutor: UntangleTutor, ctx: UntangleCo
     case "teach-step":
       return { type: "taught", teaching: await tutor.teachStep(ctx) };
     case "judge":
+      if (ctx.current?.check?.pick !== undefined) return { type: "pick-judged", read: await tutor.judgePick(ctx) };
       return { type: "judged", judgement: await tutor.judge(ctx) };
     case "read-contrast":
       return { type: "contrast-read", read: await tutor.readContrast(ctx) };

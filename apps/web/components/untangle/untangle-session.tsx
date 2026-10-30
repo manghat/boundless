@@ -23,7 +23,8 @@ import {
   type UntangleStep,
 } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
-import { edgeView, joinedRegion, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import { edgeView, instantCall, joinedRegion, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import { choiceSet } from "@/lib/learning/options";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
@@ -416,7 +417,9 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
       <div>
         <p className="eyebrow">Hunch · {stop?.label}</p>
         <p className="display mt-1 text-lead">{step.hunch.prompt}</p>
-        {phase === "hunch" && live ? (
+        {phase === "hunch" && live && step.hunch.options ? (
+          <HunchOptions options={step.hunch.options} busy={busy} send={send} />
+        ) : phase === "hunch" && live ? (
           <>
             <textarea
               autoFocus
@@ -441,7 +444,11 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
         ) : step.hunch.answer === null ? (
           phase === "done" && <p className="mt-2 text-small text-ink-faint">{SET_ASIDE(step)}</p>
         ) : (
-          step.hunch.answer && <p className="mt-2 text-small text-ink-faint">You guessed: “{step.hunch.answer}”</p>
+          step.hunch.answer ? (
+            <p className="mt-2 text-small text-ink-faint">You guessed: “{step.hunch.answer}”</p>
+          ) : (
+            step.hunch.pick === null && <p className="mt-2 text-small text-ink-faint">You said you didn&apos;t know. That&apos;s fine.</p>
+          )
         )}
       </div>
       )}
@@ -479,12 +486,19 @@ function TeachingView({ step }: { step: UntangleStep }) {
 function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) {
   const phase = phaseOf(step);
   const j = step.judgement;
+  const set = choiceSet(step.teaching!.check);
   return (
     <div>
-      <p className="eyebrow">Check · in your words</p>
+      <p className="eyebrow">{set ? "Check · pick one" : "Check · in your words"}</p>
       <p className="display mt-1 text-lead">{step.teaching!.check.question}</p>
       {phase === "check" && live ? (
-        <CheckForm state={state} step={step} index={index} drafts={drafts} busy={busy} send={send} />
+        set ? (
+          <OptionCheckForm state={state} step={step} index={index} drafts={drafts} busy={busy} send={send} />
+        ) : (
+          <CheckForm state={state} step={step} index={index} drafts={drafts} busy={busy} send={send} />
+        )
+      ) : set && step.check?.pick !== undefined ? (
+        <OptionList options={set.options.map((o) => o.text)} chosen={step.check.pick} right={j ? set.right : null} disabled />
       ) : (
         step.check &&
         !step.check.dontKnow && (
@@ -573,25 +587,7 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
     <div className="mt-3 space-y-4">
       <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(() => void submit())} rows={3} placeholder="A sentence or two." className={field} />
       <ThinkingBox id={`thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => void submit()} />
-      <fieldset>
-        <legend className="eyebrow">
-          Gut check <span className="normal-case tracking-normal text-ink-faint">· optional</span>
-        </legend>
-        <div className="mt-1 flex gap-2" role="radiogroup">
-          {GUTS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              role="radio"
-              aria-checked={gut === g.id}
-              onClick={() => setGut(gut === g.id ? null : g.id)}
-              className={cn("rounded-full border px-3 py-1 text-small transition-colors", gut === g.id ? "border-ink bg-paper-sunk text-ink" : "border-rule text-ink-soft hover:border-ink-faint")}
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <GutCheck gut={gut} onChange={setGut} />
       <div className="flex flex-wrap items-center gap-3">
         <Button size="lg" disabled={moving || answer.trim().length < 2} onClick={() => void submit()}>
           {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
@@ -601,6 +597,153 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
           I don&apos;t know
         </Button>
       </div>
+      <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} />
+    </div>
+  );
+}
+
+/** The Gut Check: optional, given before the verdict. */
+function GutCheck({ gut, onChange }: { gut: Gut | null; onChange: (g: Gut | null) => void }) {
+  return (
+    <fieldset>
+      <legend className="eyebrow">
+        Gut check <span className="normal-case tracking-normal text-ink-faint">· optional</span>
+      </legend>
+      <div className="mt-1 flex gap-2" role="radiogroup">
+        {GUTS.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            role="radio"
+            aria-checked={gut === g.id}
+            onClick={() => onChange(gut === g.id ? null : g.id)}
+            className={cn("rounded-full border px-3 py-1 text-small transition-colors", gut === g.id ? "border-ink bg-paper-sunk text-ink" : "border-rule text-ink-soft hover:border-ink-faint")}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Options to pick from. `chosen` is the one picked (null: "I don't know");
+ * `right`, once the call is in, marks the right one.
+ */
+function OptionList({
+  options,
+  chosen,
+  right = null,
+  disabled,
+  onChoose,
+}: {
+  options: string[];
+  chosen: number | null | undefined;
+  right?: number | null;
+  disabled: boolean;
+  onChoose?: (i: number) => void;
+}) {
+  return (
+    <div role="radiogroup" className="mt-3 grid gap-2">
+      {options.map((o, i) => (
+        <button
+          key={`${i}-${o}`}
+          type="button"
+          role="radio"
+          aria-checked={chosen === i}
+          disabled={disabled}
+          onClick={() => onChoose?.(i)}
+          className={cn(
+            "rounded-[var(--radius-control)] border px-3 py-2 text-left text-ui transition-colors",
+            chosen === i ? "border-ink bg-paper-sunk" : "border-rule",
+            !disabled && chosen !== i && "hover:border-ink-faint",
+            right === i && "border-living",
+            disabled && chosen !== i && right !== i && "text-ink-soft",
+          )}
+        >
+          {o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A hunch with guesses to pick from. Never judged. */
+function HunchOptions({ options, busy, send }: { options: string[]; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [chosen, setChosen] = useState<number | null>(null);
+  return (
+    <>
+      <OptionList options={options} chosen={chosen} disabled={busy} onChoose={(i) => setChosen(chosen === i ? null : i)} />
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button disabled={busy || chosen === null} onClick={() => chosen !== null && send({ type: "hunch", text: "", pick: chosen })}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          Show me
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => send({ type: "hunch", text: "", pick: null })}>
+          I don&apos;t know
+        </Button>
+        <span className="text-caption text-ink-faint">Hunches aren&apos;t judged and leave no mark.</span>
+      </div>
+      <div className="mt-3">
+        <ControlRow controls={AWAY} disabled={busy} onPress={(c) => send({ type: "control", control: c })} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * The live check with options: pick one (or "I don't know"), think out loud
+ * beside it (spoken by default, always editable), and the Gut Check. The pick
+ * makes the call; a wrong pick shows its option's reply at once.
+ */
+function OptionCheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "live">) {
+  const set = choiceSet(step.teaching!.check)!;
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [thinking, setThinkingState] = useDraft(state.id, index, "thinking", drafts.thinking ?? "");
+  const [gut, setGut] = useState<Gut | null>(null);
+  const [shown, setShown] = useState<ReturnType<typeof instantCall>>(null);
+  const latest = useRef(thinking);
+  const setThinking = (t: string) => {
+    latest.current = t;
+    setThinkingState(t);
+  };
+  const stop = currentRoute(state).find((s) => s.key === step.stopKey);
+  const terms = [step.teaching!.check.question, ...set.options.map((o) => o.text), step.teaching!.fact, stop?.label ?? "", state.outcomeLabel];
+  const voice = useThinkingOutLoud({ terms, onPhrase: (text, pauseMs) => setThinking(joinSpoken(latest.current, text, pauseMs)) });
+  const answer = async (pick: number | null) => {
+    await voice.stop();
+    setShown(instantCall(step, pick));
+    send({ type: "answer", answer: "", thinking: latest.current, gut, pick });
+  };
+  const control = async (c: LearnerControl) => {
+    await voice.stop();
+    send({ type: "control", control: c });
+  };
+  const moving = busy || voice.status === "transcribing";
+  return (
+    <div className="mt-3 space-y-4">
+      <OptionList options={set.options.map((o) => o.text)} chosen={chosen} disabled={moving || !!shown} onChoose={(i) => setChosen(chosen === i ? null : i)} />
+      <GutCheck gut={gut} onChange={setGut} />
+      <ThinkingBox id={`thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => chosen !== null && void answer(chosen)} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="lg" disabled={moving || chosen === null} onClick={() => chosen !== null && void answer(chosen)}>
+          {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          Submit
+        </Button>
+        <Button variant="ghost" disabled={moving} onClick={() => void answer(null)}>
+          I don&apos;t know
+        </Button>
+      </div>
+      {shown && (
+        <div className="space-y-2" role="status">
+          <p className="flex items-center gap-2">
+            <VerdictGlyph v={shown.verdict} />
+            <span className="display text-display">{VERDICT[shown.verdict]}</span>
+          </p>
+          {shown.reply && <p className="text-ui leading-relaxed">{shown.reply}</p>}
+        </div>
+      )}
       <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} />
     </div>
   );
