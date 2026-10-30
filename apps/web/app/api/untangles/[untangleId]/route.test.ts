@@ -12,7 +12,8 @@ vi.mock("@/lib/learner", () => {
 const svc = vi.hoisted(() => ({
   admitAiSession: vi.fn(async () => {}),
   getUntangle: vi.fn(),
-  saveUntangle: vi.fn(async () => {}),
+  /** Stores the state as given, and returns it as stored. */
+  saveUntangle: vi.fn(async (_learnerId: string, _row: unknown, next: UntangleState, _stores: unknown[]) => next),
   sessionMayContinue: vi.fn(async () => true),
   recordAiCall: vi.fn(async () => {}),
   acceptUntangleOffer: vi.fn(async () => {}),
@@ -191,6 +192,22 @@ describe("the generated-HTML fallback (#247)", () => {
     expect(brief).toContain("f");
     expect(brief).not.toContain("q?");
     expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 0, { html: "<!doctype html><html></html>" });
+  });
+
+  it("returns the state as stored, with a build that landed meanwhile carried over, never the pending one from before", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    structuredTutor({ judgement: () => ({ verdict: "partly", held: ["h"], missing: ["m"], creditedMove: null, misconception: null, reply: "r" }), teaching: teachingAnswer });
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer(), htmlPending: true };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    // The build landed between this request's read and its save: the store carries it over.
+    svc.saveUntangle.mockImplementationOnce(async (_l: string, _r: unknown, next: UntangleState) => {
+      const { htmlPending: _p, ...rest } = next.steps[0]!;
+      return { ...next, steps: [{ ...rest, htmlInteractive: "<html>built</html>" }, ...next.steps.slice(1)] };
+    });
+    const body = (await (await send({ type: "answer", answer: "a", thinking: "", gut: null })).json()) as { state: UntangleState };
+    expect(body.state.steps[0]!.htmlInteractive).toBe("<html>built</html>");
+    expect(body.state.steps[0]!.htmlPending).toBeUndefined();
   });
 
   it("stores a dropped build with its reason and detail", async () => {

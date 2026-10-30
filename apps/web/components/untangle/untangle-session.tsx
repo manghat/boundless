@@ -32,6 +32,7 @@ import { PractiseOffer } from "@/components/practice/practise-offer";
 import { InteractiveView } from "@/lib/interactives/components/interactive-view";
 import type { SandboxFrameTarget } from "@/lib/interactives/html/flag";
 import { HtmlInteractiveSlot, useHtmlBuilds } from "./html-interactive";
+import { carryHtmlBuilds } from "@/lib/learning/untangle-html";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
@@ -190,7 +191,9 @@ export function UntangleSession({
     if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
     // Stops that joined the region now draw as part of the map.
     if (!state.confirmed && body.state.confirmed) setRegionNow((r) => joinedRegion(r, body.state!));
-    setState(body.state);
+    // A build the page already polled in stays, though the response (saved before it landed) still marks it pending.
+    const next = body.state;
+    setState((cur) => carryHtmlBuilds(cur, next));
   };
 
   const map = useMemo(() => untangleMap(state, regionNow), [state, regionNow]);

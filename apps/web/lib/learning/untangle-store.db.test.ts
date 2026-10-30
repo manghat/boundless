@@ -62,7 +62,7 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
           .where(eq(schema.factEvidence.learnerId, learnerId));
         const progress = await tx.select().from(schema.progressStates).where(eq(schema.progressStates.learnerId, learnerId));
         const [row] = await tx.select().from(schema.untangles).where(eq(schema.untangles.id, state.id));
-        seen = { links, evidence: evidence.map((e) => ({ ...e, sessionId: e.sessionId === state.id })), progress: progress.length, first, stale, rev: row!.rev, status: row!.status };
+        seen = { links, evidence: evidence.map((e) => ({ ...e, sessionId: e.sessionId === state.id })), progress: progress.length, first: first?.status ?? null, stale, rev: row!.rev, status: row!.status };
         throw new Rollback();
       })
       .catch((e) => {
@@ -74,8 +74,8 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
       evidence: [{ statement: "Softmax makes every weight positive.", verdict: "partly", gut: "sure", sessionId: true }],
       // A check writes evidence; it never moves Progress State.
       progress: 0,
-      first: true,
-      stale: false,
+      first: "lesson",
+      stale: null,
       rev: 1,
       status: "lesson",
     });
@@ -223,12 +223,13 @@ describe.skipIf(!safe)("a detour cancelled by a re-read", () => {
         const saved = await saveUntangleState(tx as MapDb, learnerId, { id: state.id, rev: 0 }, { ...state, steps: [{ ...step, check: { answer: "a", thinking: "", gut: null, dontKnow: false } }] });
         const [row] = await tx.select().from(schema.untangles).where(eq(schema.untangles.id, state.id));
         const s = row!.state.steps[0]!;
-        seen = { stored, again, saved, rev: row!.rev, html: s.htmlInteractive, pending: s.htmlPending ?? null, answer: s.check?.answer };
+        seen = { stored, again, saved: saved?.steps[0]?.htmlInteractive ?? null, rev: row!.rev, html: s.htmlInteractive, pending: s.htmlPending ?? null, answer: s.check?.answer };
         throw new Rollback();
       })
       .catch((e) => {
         if (!(e instanceof Rollback)) throw e;
       });
-    expect(seen).toEqual({ stored: true, again: false, saved: true, rev: 1, html: "<html></html>", pending: null, answer: "a" });
+    // The state as stored, build carried over, comes back.
+    expect(seen).toEqual({ stored: true, again: false, saved: "<html></html>", rev: 1, html: "<html></html>", pending: null, answer: "a" });
   }, 60_000);
 });

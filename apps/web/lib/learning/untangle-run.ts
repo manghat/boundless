@@ -8,7 +8,7 @@ import { currentRoute, runUntangle, type UntangleEvent, type UntangleState } fro
 /**
  * The glue every Untangle route shares: run the engine on one event, metering
  * each model step against the session and checking its ceiling between steps,
- * then store what it produced.
+ * then store what it produced. Returns the state as stored.
  */
 export async function runAndSave(
   learner: { id: string; isOwner: boolean },
@@ -26,8 +26,8 @@ export async function runAndSave(
     mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
     outside: { openRepairs, landed: (keys) => landedConcepts(learner.id, keys), prior },
   });
-  if (state !== row.state) await saveUntangle(learner.id, row, state, stores);
-  return state;
+  // The state as stored: a background build that landed since the read is carried into it, never reverted to pending.
+  return state !== row.state ? saveUntangle(learner.id, row, state, stores) : state;
 }
 
 /** What the learner's page sees. A wrong idea Broadly suspects (and the repair it would set) stays server-side, as with Repair Activities, and so do the right answers to Edge Finding questions still ahead. */

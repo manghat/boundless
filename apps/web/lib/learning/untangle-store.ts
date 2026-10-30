@@ -128,8 +128,12 @@ export function readUntangleRow<R extends { state: unknown }>(row: R): R & { sta
   return { ...row, state: readUntangleState(row.state) };
 }
 
-/** Save the engine's next state if nobody moved the session since it was read. Returns whether it saved. */
-export async function saveUntangleState(db: MapDb, learnerId: string, row: { id: string; rev: number }, next: UntangleState): Promise<boolean> {
+/**
+ * Save the engine's next state if nobody moved the session since it was read.
+ * Returns the state as stored (with any build carried over), or null when it
+ * didn't save.
+ */
+export async function saveUntangleState(db: MapDb, learnerId: string, row: { id: string; rev: number }, next: UntangleState): Promise<UntangleState | null> {
   let state = next;
   // A generated-HTML build (#247) may have been stored since this state was read: carry it over, never lose it.
   // Only when a step waits on one, so with the fallback off this is the single update it always was.
@@ -139,7 +143,7 @@ export async function saveUntangleState(db: MapDb, learnerId: string, row: { id:
       .from(untangles)
       .where(and(eq(untangles.id, row.id), eq(untangles.learnerId, learnerId), eq(untangles.rev, row.rev)))
       .for("update");
-    if (!locked) return false;
+    if (!locked) return null;
     state = carryHtmlBuilds(readUntangleState(locked.state), next);
   }
   const saved = await db
@@ -147,7 +151,7 @@ export async function saveUntangleState(db: MapDb, learnerId: string, row: { id:
     .set({ state, status: state.status, rev: sql`${untangles.rev} + 1`, lastActivityAt: new Date(), updatedAt: new Date() })
     .where(and(eq(untangles.id, row.id), eq(untangles.learnerId, learnerId), eq(untangles.rev, row.rev)))
     .returning({ id: untangles.id });
-  return saved.length > 0;
+  return saved.length > 0 ? state : null;
 }
 
 /**
