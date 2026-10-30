@@ -4,10 +4,12 @@ import type { UntangleState, UntangleStep } from "./untangle";
  * The generated-HTML fallback (#247) as it sits on an Untangle's steps. Pure,
  * so the store, the route and the learner's page share it.
  *
- * A teaching the kit gave no widget is marked `htmlPending` (only with
- * `BROADLY_INTERACTIVES_HTML=fallback`). The build runs after the response;
- * its result lands on the step as `htmlInteractive` or `htmlDropped`, and the
- * mark goes. The build is written without moving the Untangle's `rev`, so a
+ * A teaching where Let me play with it found no kit widget is marked
+ * `htmlPending`, stamped `htmlPendingSince` (only with
+ * `BROADLY_INTERACTIVES_HTML=fallback`, and only by the route that builds).
+ * The build runs after the response; its result lands on the step as
+ * `htmlInteractive` or `htmlDropped`, and the mark goes. One pending past
+ * `HTML_BUILD_TIMEOUT_MS` reads as dropped (`timeout`). The build is written without moving the Untangle's `rev`, so a
  * learner's step never 409s against it; a step saved from an older read
  * carries the stored build over (`carryHtmlBuilds`) rather than losing it.
  */
