@@ -60,8 +60,8 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ untangle
   if (row.state.status !== "closed" && needsReadmission(row.lastActivityAt, new Date())) {
     await admitAiSession(learner, "untangle", { stepsLeft: stepsLeft(row.state) });
   }
-  const state = await runAndSave(learner, row, event);
-  // A teaching the kit gave no widget, with the generated-HTML fallback on: built after the words are sent.
+  const state = await runAndSave(learner, row, event, { htmlBuilds: true });
+  // Let me play with it found no kit widget, with the generated-HTML fallback on: built after the words are sent.
   scheduleHtmlBuilds(learner, row.state, state);
   // Housekeeping (same-idea checks, due dates, offer readiness) runs after the session closes, never while the learner waits.
   if (row.state.status !== "closed" && state.status === "closed") scheduleCheckpoint(learner.id);

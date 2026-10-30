@@ -736,6 +736,22 @@ describe("Teaching with an interactive (#246)", () => {
     expect(currentStep(state)).toMatchObject({ angle: "picture" });
   });
 
+  it("marks a generated-HTML build pending only for a caller that will build it (the untangle route), never otherwise", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    try {
+      structuredTutorWith({ teaching: () => ({ ...words, interactive: null }), teachingcheck: () => sound });
+      const { state } = await drive(fresh(), [...toTeach, { type: "control", control: "play" }]);
+      expect(currentStep(state)).toMatchObject({ angle: "interactive" });
+      expect(currentStep(state)?.htmlPending).toBeUndefined();
+
+      let built = (await drive(fresh(), toTeach)).state;
+      built = (await runUntangle(built, { type: "control", control: "play" }, { tutor: untangleTutor(undefined, { markHtmlPending: true }) })).state;
+      expect(currentStep(built)?.htmlPending).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("after a dropped interactive, re-teaches pass the interactive over, though Let me play with it still asks for it", async () => {
     const warn = quiet();
     structuredTutorWith({ teaching: () => ({ ...words, interactive: offCanvas }), teachingcheck: () => sound, judgement: () => judged("partly") });

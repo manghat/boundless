@@ -551,7 +551,10 @@ export type Teaching = z.infer<typeof teaching>;
 export type TaughtTeaching = TeachingWords & {
   interactive?: Interactive | null;
   interactiveDropped?: string | null;
-  /** The kit gave no widget and the generated-HTML fallback is on: one is to be built in the background (#247). */
+  /**
+   * Let me play with it found no kit widget, the generated-HTML fallback is on, and the caller builds:
+   * one is to be built in the background (#247). Only the untangle route's tutor marks it.
+   */
   htmlPending?: boolean;
 };
 

@@ -53,7 +53,17 @@ import type { UntangleTutor } from "@/lib/learning/untangle";
  * values worked out. Any failure, or a check that throws, drops it with no
  * retry: the words are shown, and the reason goes with the step.
  */
-export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}): UntangleTutor {
+export function untangleTutor(
+  record: (call: AiCallRecord) => Promise<void> | void = () => {},
+  opts: {
+    /**
+     * Mark a teaching `htmlPending` for a generated-HTML build (#247). Only the
+     * untangle route passes it, as only it schedules the build; any other
+     * caller (the harness, Practice planning) never marks one, so no step waits on a build that never comes.
+     */
+    markHtmlPending?: boolean;
+  } = {},
+): UntangleTutor {
   const call = <T,>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> => structuredCall({ name, schema, prompt, record });
 
   /** The words alone, fact-checked as before interactives. */
@@ -107,7 +117,7 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
       if (built.kind === "dropped") return { ...taught, interactive: null, interactiveDropped: built.reason };
       // The learner asked through Let me play with it and the kit found no widget: with the generated-HTML
       // fallback on, mark one to be built. Never for a first teaching. The route builds it after the words are sent (#247).
-      if (ctx.current?.played && htmlInteractivesMode().mode === "fallback") return { ...taught, interactive: null, htmlPending: true };
+      if (opts.markHtmlPending && ctx.current?.played && htmlInteractivesMode().mode === "fallback") return { ...taught, interactive: null, htmlPending: true };
       return { ...taught, interactive: null };
     },
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),

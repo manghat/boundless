@@ -15,8 +15,10 @@ export async function runAndSave(
   learner: { id: string; isOwner: boolean },
   row: { id: string; rev: number; state: UntangleState },
   event: UntangleEvent,
+  /** `htmlBuilds`: the caller schedules generated-HTML builds (`scheduleHtmlBuilds`), so a teaching may be marked pending for one. */
+  opts: { htmlBuilds?: boolean } = {},
 ): Promise<UntangleState> {
-  const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }));
+  const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }), { markHtmlPending: !!opts.htmlBuilds });
   // Read only if a model call follows the event.
   const openRepairs = () => openRepairBeliefs(learner.id, currentRoute(row.state).map((s) => s.key));
   // Once per request, and only once there is a Route to teach: the learner model from before this session.
