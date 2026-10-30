@@ -29,22 +29,48 @@ import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
 import { joinSpoken } from "@/lib/learning/speaking";
 import { PractiseOffer } from "@/components/practice/practise-offer";
+import { InteractiveView } from "@/lib/interactives/components/interactive-view";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
 /** What a re-teach says it's doing, per angle. No counts. */
 const ANGLE_LINE: Record<TeachingAngle, string> = {
   "worked-example": "This time with an example, numbers and all.",
+  interactive: "This time with something you can play with.",
   picture: "This time as a picture you can see.",
   analogy: "This time through something you already know.",
   derivation: "This time step by step, nothing skipped.",
   "contrasting-case": "This time side by side with a case where it breaks.",
 };
 
+/** The angle a teaching took when no hands-on version fit, as the honest note names it. */
+const ANGLE_NOUN: Record<TeachingAngle, string> = {
+  "worked-example": "an example",
+  interactive: "something to play with",
+  picture: "a picture",
+  analogy: "an analogy",
+  derivation: "a step-by-step version",
+  "contrasting-case": "a side-by-side case",
+};
+
+/**
+ * What a re-teach says it's doing. Asked for something to play with and
+ * none fit: the honest note. On the interactive angle the policy reached
+ * for itself, no "missing" line: just the angle it took instead.
+ */
+function againLine(state: UntangleState, index: number, step: UntangleStep): string {
+  if (step.angle === "interactive" && step.instead !== undefined) {
+    if (state.steps[index - 1]?.asked === "play")
+      return step.instead ? `No hands-on version for this one, here's ${ANGLE_NOUN[step.instead]} instead.` : "No hands-on version for this one, so here it is in words.";
+    return step.instead ? ANGLE_LINE[step.instead] : "Let's come at it another way.";
+  }
+  return step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way.";
+}
+
 /** The learner's controls on a live check: they own the pace. */
 const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
 
-/** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. */
+/** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. Never Let me play with it: that waits for a live check. */
 const AWAY = CONTROLS.filter((c) => c.id === "lost" || c.id === "move-on");
 
 /** A row of the learner's controls, offered instead of answering. */
@@ -68,7 +94,15 @@ function ControlRow({ controls, disabled, onPress }: { controls: typeof CONTROLS
 
 /** A check the learner set aside, as it reads afterwards. */
 const SET_ASIDE = (s: UntangleStep) =>
-  s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
+  s.movedOn
+    ? "You moved on. It'll come back in practice."
+    : s.lost
+      ? "You said you were lost here."
+      : s.asked === "example"
+        ? "You asked for an example."
+        : s.asked === "play"
+          ? "You asked for something to play with."
+          : "You asked for another way in.";
 
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
@@ -422,7 +456,7 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
       {again ? (
         <div>
           <p className="eyebrow">Another go · {stop?.label}</p>
-          <p className="mt-1 text-ui text-ink-soft">{step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way."}</p>
+          <p className="mt-1 text-ui text-ink-soft">{againLine(state, index, step)}</p>
         </div>
       ) : (
       <div>
@@ -468,6 +502,7 @@ function TeachingView({ step }: { step: UntangleStep }) {
   const t = step.teaching!;
   return (
     <div>
+      {step.interactiveDropped && <p className="mb-3 text-small text-ink-faint">The hands-on part didn&apos;t build, so here it is in words.</p>}
       <p className="text-small italic text-ink-soft">{t.resolution}</p>
       <p className="display mt-3 text-display">{t.fact}</p>
       <p className="mt-1 text-ui text-ink-soft">{t.because}</p>
@@ -484,6 +519,7 @@ function TeachingView({ step }: { step: UntangleStep }) {
           ))}
         </ol>
       )}
+      {step.interactive && <InteractiveView interactive={step.interactive} className="mt-5" />}
     </div>
   );
 }
