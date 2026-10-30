@@ -27,7 +27,13 @@ const learnerEvent = z.discriminatedUnion("type", [
     /** On a check with options: the 0-based option picked, or null for "I don't know". */
     pick: z.number().int().min(0).max(3).nullable().optional(),
   }),
-  z.object({ type: z.literal("contrast-answer"), text: z.string().max(4000) }),
+  /** On a contrast question with options: the 0-based pick (null for "I don't know") and the thinking beside it. */
+  z.object({
+    type: z.literal("contrast-answer"),
+    text: z.string().max(4000),
+    pick: z.number().int().min(0).max(3).nullable().optional(),
+    thinking: z.string().max(8000).optional(),
+  }),
   /** Explain it differently, Show me an example, I'm lost, Move on anyway. */
   z.object({ type: z.literal("control"), control: learnerControl }),
   z.object({ type: z.literal("dispute") }),

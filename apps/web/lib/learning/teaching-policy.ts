@@ -82,6 +82,16 @@ export type PolicyInput = {
         needsFoundation?: string | null;
         /** The judge read the check's answer as lost. */
         judgedLost?: boolean;
+        /**
+         * What the miss asks for next, on an options check: `check` after Partly or a
+         * contrast that broke the wrong idea (a fresh check on the same Fact, no new
+         * teaching). Absent: a re-teach, Another go.
+         */
+        followUp?: "check" | null;
+        /** The step was itself a fresh check: one that misses gets Another go, never a second fresh check. */
+        recheck?: boolean;
+        /** The angle the planning call after the miss proposed from the learner's thinking. Taken only if valid and untried. */
+        proposed?: string | null;
       })
     | null;
   /** The detours taken so far, oldest first. */
@@ -106,8 +116,11 @@ export type PolicyInput = {
 
 /** The next move. */
 export type Move =
-  /** Teach a Fact: its first teaching (`again` false, the tutor's own angle) or a re-teach from `angle`. Every teaching ends with its own check. */
-  | { kind: "teach"; stopKey: string; factSlug: string; angle: TeachingAngle | null; again: boolean }
+  /**
+   * Teach a Fact: its first teaching (`again` false, the tutor's own angle) or a re-teach from `angle`. Every teaching ends with its own check.
+   * `checkOnly`: no new teaching, only a fresh check on the same Fact (after Partly, or a contrast that broke the wrong idea).
+   */
+  | { kind: "teach"; stopKey: string; factSlug: string; angle: TeachingAngle | null; again: boolean; checkOnly?: true }
   /** Step down from a Fact that isn't landing: plan a foundation stop beneath it, for `need` (null: the plainest piece it rests on). */
   | { kind: "detour"; stopKey: string; factSlug: string; need: string | null }
   /** Before the close: the learner explains the goal in their own words. */
@@ -118,6 +131,12 @@ export type Move =
 /** The first angle this Fact hasn't been taught from, or null when they've all been tried. */
 export function nextAngle(tried: readonly TeachingAngle[], lost = false): TeachingAngle | null {
   return (lost ? LOST_ANGLE_ORDER : ANGLE_ORDER).find((a) => !tried.includes(a)) ?? null;
+}
+
+/** A proposed angle the policy takes: one from the closed set not yet tried on this Fact. */
+function validProposal(proposed: string | null | undefined, tried: readonly TeachingAngle[]): TeachingAngle | null {
+  const angle = ANGLE_ORDER.find((a) => a === proposed);
+  return angle && !tried.includes(angle) ? angle : null;
 }
 
 const onRoute = (input: PolicyInput, fact: string) => input.route.some((f) => f.factSlug === fact);
@@ -162,8 +181,10 @@ function again(input: PolicyInput): Move | null {
   if (openDetours(input).some((d) => d.factSlug === last.factSlug)) return null;
   const m = factModel(input.models, last.factSlug);
   if (m.grasp === "landed" && !last.asked) return null;
-  // Lost (the learner said so, or the judge read their answer that way): the most concrete angle left.
-  const angle = last.asked === "example" ? EXAMPLE_ANGLE : nextAngle(m.anglesTried, m.lost);
+  // Partly, or a wrong idea the contrast broke: the teaching stands, and a fresh check confirms it while it's fresh. Once.
+  if (last.followUp === "check" && !last.recheck && !last.asked) return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle: null, again: true, checkOnly: true };
+  // The model proposes from the thinking; the policy decides. Lost (the learner said so, or the judge read their answer that way): the most concrete angle left.
+  const angle = last.asked === "example" ? EXAMPLE_ANGLE : (validProposal(last.proposed, m.anglesTried) ?? nextAngle(m.anglesTried, m.lost));
   if (!angle) return null;
   return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle, again: true };
 }

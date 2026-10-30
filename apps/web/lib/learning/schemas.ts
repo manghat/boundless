@@ -654,8 +654,41 @@ export const pickRead = z.object({
     .string()
     .nullable()
     .describe("When the thinking shows a missing piece underneath this Fact that the Route doesn't teach before it: name it in a few words. Else null."),
+  repeats: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Only on a right pick: when the thinking repeats a wrong idea already listed as shown, that idea in exactly those words. Else null."),
 });
 export type PickRead = z.infer<typeof pickRead>;
+
+/**
+ * One contrast question for a wrong idea the learner's pick showed, written in
+ * one call with its options and the fix. The answer is read from the pick in
+ * code: the right option means the idea broke, any other that it held.
+ */
+export const contrastQuestion = z.object({
+  question: z.string().describe("One question setting the wrong idea against a case where it breaks. Never names the answer."),
+  options: z
+    .array(z.string())
+    .min(2)
+    .max(4)
+    .describe("2-4 short options alike in length and form: what really happens in the case, the one the wrong idea predicts, and at most two other real mistakes. Never all/none of the above."),
+  right: z.number().int().describe("0-based index of the option that is right in the case."),
+  fix: z.string().describe("The fix, shown once they've answered: two sentences at most, plain, setting the wrong idea against the case. Never judging them."),
+});
+export type ContrastQuestion = z.infer<typeof contrastQuestion>;
+
+/**
+ * The planning call after a miss, run only when there is thinking to read:
+ * an angle proposed for the next teaching, and one line on what the learner
+ * seems to believe. The teaching policy decides whether the angle stands.
+ */
+export const nextPlan = z.object({
+  angle: z.string().nullable().describe("The angle the next teaching should take, one from the list offered, the one that best meets what the thinking shows. Null when the thinking gives nothing to go on."),
+  belief: z.string().nullable().describe("One plain line on what the learner seems to believe about this Fact, from their own thinking. Null when it gives nothing to go on."),
+});
+export type NextPlan = z.infer<typeof nextPlan>;
 
 /** What the learner's answer to a contrast question showed, and the fix given on the spot. */
 export const contrastRead = z.object({
@@ -753,6 +786,8 @@ export const storedJudgement = untangleJudgement.extend({
   verdict,
   /** The check was right but for its wrong idea: shown Partly, and it lands if the contrast breaks the idea. */
   landsIfBroken: z.boolean().optional(),
+  /** A wrong pick recorded a wrong idea new to this Untangle: its contrast question (with options) is being written. */
+  contrastDue: z.boolean().optional(),
 });
 
 /** A learner's answer to a check or a practice problem. */
@@ -892,6 +927,12 @@ export const untangleStep = z.object({
   dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
   /** The angle this step's teaching took. Absent on steps from before angles. */
   angle: teachingAngle.optional(),
+  /** A fresh check on the same Fact with no new teaching (after Partly, or a contrast that broke): the teaching is the one before. */
+  recheck: z.boolean().optional(),
+  /** What the planning call after this step's miss read from the thinking: the proposed angle and the belief line. */
+  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable() }).optional(),
+  /** On a re-teach: what the learner seems to believe, from their thinking on the miss before. The teaching addresses it. */
+  belief: z.string().optional(),
   /** The learner said "I'm lost" on this step. */
   lost: z.boolean().optional(),
   /** The learner chose Move on anyway: the Fact stays shaky. */
