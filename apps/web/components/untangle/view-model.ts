@@ -15,6 +15,7 @@ import {
   isDetourStop,
   MAX_RECHECKS,
   phaseOf,
+  sameFact,
   stopStatus,
   type StopStatus,
   type UntangleEvent,
@@ -202,12 +203,14 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
       return instantCall(step, event.pick) ? "reteach" : null;
     }
     case "contrast-answer":
-      return "judging";
+      // A pick on a contrast with options is read in code: what comes next is a fresh check or another go.
+      return event.pick !== undefined ? "reteach" : "judging";
     case "report": {
       // Only a report on the live check sets off a call: its fresh check.
       const step = state.steps[event.step];
       const live = event.about === "check" && event.step === state.steps.length - 1 && !!step && phaseOf(step) === "check";
-      return live && (step.recheck?.setAside.length ?? 0) < MAX_RECHECKS ? "teaching" : null;
+      const used = state.steps.filter((s) => s.reported && step && sameFact(s, step)).length;
+      return live && used < MAX_RECHECKS ? "teaching" : null;
     }
     case "explain-goal":
       return "goal";
@@ -225,7 +228,7 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
       if (!step) return "teaching";
       const phase = phaseOf(step);
       if (phase === "teach") return anotherGo(state, state.steps.length - 1) ? "reteach" : "teaching";
-      return phase === "judging" || phase === "contrast-reading" ? "judging" : phase === "done" ? "moment" : null;
+      return phase === "judging" || phase === "contrast-writing" || phase === "contrast-reading" ? "judging" : phase === "done" ? "moment" : null;
     }
     default:
       return null;
@@ -243,4 +246,23 @@ export function instantCall(step: UntangleStep, pick: number | null): { verdict:
   if (pick === null) return { verdict: "edge", reply: "" };
   const option = set.options[pick];
   return option && pick !== set.right ? { verdict: "notquite", reply: option.reply } : null;
+}
+
+/** The question after a miss, where the learner's thinking is their reflection and listening is on. */
+export type AfterAMiss = "contrast" | "fresh-check" | "another-go";
+
+/**
+ * What step `i` asks right after a miss, if it does: its contrast question
+ * (with options), a fresh check with no new teaching, or another go at the
+ * Fact after a check that missed. Null on anything else.
+ */
+export function afterAMiss(state: UntangleState, i: number): AfterAMiss | null {
+  const step = state.steps[i];
+  if (!step) return null;
+  if (step.contrast?.options?.length && step.contrast.answer === null) return "contrast";
+  // A fresh check after a report isn't after a miss.
+  if (step.recheck) return state.steps[i - 1]?.reported ? null : "fresh-check";
+  const before = state.steps.slice(0, i).findLast((s) => s.factSlug === step.factSlug && s.stopKey === step.stopKey);
+  const missed = before?.judgement && before.judgement.verdict !== "it";
+  return missed && anotherGo(state, i) ? "another-go" : null;
 }

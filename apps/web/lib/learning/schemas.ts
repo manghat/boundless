@@ -499,13 +499,34 @@ export const factCheck = z.object({
 });
 export type FactCheck = z.infer<typeof factCheck>;
 
-/** One Edge Finding question: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
-export const edgeQuestion = z.object({
+/** One option on an Edge Finding question as the model writes it: no reply, since Edge Finding never answers back. */
+export const edgeOption = z.object({
+  wrongIdea: z.string().nullable().describe("For a wrong option, the wrong idea it stands for, named first in a few plain words; null on the right one."),
+  text: z.string().describe("The option, written from its wrong idea (or from the Fact, on the right one)."),
+});
+
+/** One Edge Finding question, as the model writes it: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
+export const plannedEdgeQuestion = z.object({
   factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
   fact: z.string().describe("The Fact probed, one true claim in plain words."),
   question: z.string().describe("A concrete question whose answer shows whether the learner holds the Fact. Never a trick."),
-  options: z.array(z.string()).min(2).max(4).describe("2-4 short options. The wrong ones are the likeliest wrong ideas."),
+  options: z
+    .array(edgeOption)
+    .min(2)
+    .max(4)
+    .describe("2-4 options, alike in length and grammar: the right one, and one per real wrong idea, each tagged with it."),
   answer: z.number().int().describe("Index into options of the right one."),
+});
+export type PlannedEdgeQuestion = z.infer<typeof plannedEdgeQuestion>;
+
+/**
+ * One Edge Finding question as stored and asked: the options as text, in
+ * shuffled order, with `wrongIdeas` beside them (null at the right one).
+ * `wrongIdeas` is absent on a plan from before options were tagged.
+ */
+export const edgeQuestion = plannedEdgeQuestion.extend({
+  options: z.array(z.string()).min(2).max(4),
+  wrongIdeas: z.array(z.string().nullable()).optional(),
 });
 export type EdgeQuestion = z.infer<typeof edgeQuestion>;
 
@@ -520,8 +541,14 @@ export const edgePart = z.object({
 });
 export type EdgePart = z.infer<typeof edgePart>;
 
+export const plannedEdgePart = edgePart.extend({
+  questions: z.array(plannedEdgeQuestion).min(1).max(2).describe("First a foundation question, then a harder one."),
+});
+export type PlannedEdgePart = z.infer<typeof plannedEdgePart>;
+
+/** The Edge Finding plan as the model writes it. */
 export const edgePlan = z.object({
-  parts: z.array(edgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
+  parts: z.array(plannedEdgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
 });
 export type EdgePlan = z.infer<typeof edgePlan>;
 
@@ -643,8 +670,41 @@ export const pickRead = z.object({
     .string()
     .nullable()
     .describe("When the thinking shows a missing piece underneath this Fact that the Route doesn't teach before it: name it in a few words. Else null."),
+  repeats: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Only on a right pick: when the thinking repeats a wrong idea already listed as shown, that idea in exactly those words. Else null."),
 });
 export type PickRead = z.infer<typeof pickRead>;
+
+/**
+ * One contrast question for a wrong idea the learner's pick showed, written in
+ * one call with its options and the fix. The answer is read from the pick in
+ * code: the right option means the idea broke, any other that it held.
+ */
+export const contrastQuestion = z.object({
+  question: z.string().describe("One question setting the wrong idea against a case where it breaks. Never names the answer."),
+  options: z
+    .array(z.string())
+    .min(2)
+    .max(4)
+    .describe("2-4 short options alike in length and form: what really happens in the case, the one the wrong idea predicts, and at most two other real mistakes. Never all/none of the above."),
+  right: z.number().int().describe("0-based index of the option that is right in the case."),
+  fix: z.string().describe("The fix, shown once they've answered: two sentences at most, plain, setting the wrong idea against the case. Never judging them."),
+});
+export type ContrastQuestion = z.infer<typeof contrastQuestion>;
+
+/**
+ * The planning call after a miss, run only when there is thinking to read:
+ * an angle proposed for the next teaching, and one line on what the learner
+ * seems to believe. The teaching policy decides whether the angle stands.
+ */
+export const nextPlan = z.object({
+  angle: z.string().nullable().describe("The angle the next teaching should take, one from the list offered, the one that best meets what the thinking shows. Null when the thinking gives nothing to go on."),
+  belief: z.string().nullable().describe("One plain line on what the learner seems to believe about this Fact, from their own thinking. Null when it gives nothing to go on."),
+});
+export type NextPlan = z.infer<typeof nextPlan>;
 
 /** What the learner's answer to a contrast question showed, and the fix given on the spot. */
 export const contrastRead = z.object({
@@ -742,6 +802,8 @@ export const storedJudgement = untangleJudgement.extend({
   verdict,
   /** The check was right but for its wrong idea: shown Partly, and it lands if the contrast breaks the idea. */
   landsIfBroken: z.boolean().optional(),
+  /** A wrong pick recorded a wrong idea new to this Untangle: its contrast question (with options) is being written. */
+  contrastDue: z.boolean().optional(),
 });
 
 /** A learner's answer to a check or a practice problem. */
@@ -881,13 +943,18 @@ export const untangleStep = z.object({
   /** Retired ("I think I'm right" and its re-read): kept so stored steps still read, and shown read-only. */
   dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
   /**
-   * Checks a Report a problem set aside on this step, unanswered and with no
-   * evidence, oldest first; `waiting` while the fresh check on the same Fact
-   * is written. The teaching itself stays as shown.
+   * Report a problem set this step's check aside before it was answered: no
+   * evidence, and a fresh check on the same Fact (a `recheck` step) followed.
    */
-  recheck: z.object({ setAside: z.array(storedCheck.extend({ reason: problemReason })), waiting: z.boolean() }).optional(),
+  reported: problemReason.optional(),
   /** The angle this step's teaching took. Absent on steps from before angles. */
   angle: teachingAngle.optional(),
+  /** A fresh check on the same Fact with no new teaching (after Partly, or a contrast that broke): the teaching is the one before. */
+  recheck: z.boolean().optional(),
+  /** What the planning call after this step's miss read from the thinking: the proposed angle and the belief line. */
+  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable() }).optional(),
+  /** On a re-teach: what the learner seems to believe, from their thinking on the miss before. The teaching addresses it. */
+  belief: z.string().optional(),
   /** The learner said "I'm lost" on this step. */
   lost: z.boolean().optional(),
   /** The learner chose Move on anyway: the Fact stays shaky. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
 import type { MapNode } from "@/lib/learning/schemas";
-import { edgeView, firstMoveCard, instantCall, joinedRegion, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
+import { afterAMiss, edgeView, firstMoveCard, instantCall, joinedRegion, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
 
 describe("what an Untangle waits on", () => {
   it("names the model work each move sets off", () => {
@@ -263,5 +263,48 @@ describe("a check with options", () => {
     expect(untangleWait({ type: "answer", answer: "", thinking: "hmm, because", gut: null, pick: 0 }, state)).toBe("judging");
     expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: null, pick: 1 }, state)).toBe("reteach");
     expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: null, pick: 0 }, state)).toBeNull();
+  });
+});
+
+describe("after a miss (#232)", () => {
+  const options = [
+    { text: "Every weight is positive", wrongIdea: null, reply: "Yes." },
+    { text: "Only the biggest keeps weight", wrongIdea: "one winner", reply: "No." },
+  ];
+  const teaching = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "Which?", vocab: [], options, right: 0 } };
+  const missed = (contrast?: object): UntangleState => {
+    const state = lesson();
+    state.steps = [
+      {
+        stopKey: "softmax",
+        factSlug: "s-1",
+        hunch: { prompt: "?", answer: "" },
+        teaching,
+        check: { answer: "Only the biggest keeps weight", thinking: "", gut: "sure", dontKnow: false, pick: 1 },
+        judgement: { ...judged, verdict: "notquite", misconception: "one winner", contrastDue: true },
+        ...(contrast ? { contrast: { question: "Scores 3 and 3?", answer: null, outcome: null, fix: "Equal shares.", options: ["Half each", "All to one"], right: 0, ...contrast } } : {}),
+      },
+    ];
+    return state;
+  };
+
+  it("a pick on the contrast is read in code, so the wait is for what comes next, never a judge", () => {
+    expect(untangleWait({ type: "contrast-answer", text: "", pick: 0 }, missed({}))).toBe("reteach");
+    expect(untangleWait({ type: "contrast-answer", text: "Half each" }, lesson())).toBe("judging");
+  });
+
+  it("on Carry on while the contrast is being written, says it's on the answer", () => {
+    expect(untangleWait({ type: "resume" }, missed())).toBe("judging");
+  });
+
+  it("names the question after a miss, where listening is on: the contrast, a fresh check, or another go", () => {
+    expect(afterAMiss(missed({}), 0)).toBe("contrast");
+    const fresh = missed({ answer: "Half each", pick: 0, outcome: "broke" });
+    fresh.steps.push({ stopKey: "softmax", factSlug: "s-1", hunch: { prompt: "?", answer: "" }, teaching, check: null, judgement: null, recheck: true });
+    expect(afterAMiss(fresh, 1)).toBe("fresh-check");
+    const again = missed({ answer: "All to one", pick: 1, outcome: "held" });
+    again.steps.push({ stopKey: "softmax", factSlug: "s-1", hunch: { prompt: "?", answer: "" }, teaching, check: null, judgement: null, angle: "picture" });
+    expect(afterAMiss(again, 1)).toBe("another-go");
+    expect(afterAMiss(lesson(), 1)).toBeNull();
   });
 });

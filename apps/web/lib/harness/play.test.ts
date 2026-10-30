@@ -63,6 +63,9 @@ function fakeTutor(verdicts: Judgement[], reads: GoalRead[] = []): UntangleTutor
     judge: async () => verdicts[n++] ?? said("it"),
     judgePick: async () => ({ rightForWrongReason: false, wrongIdeaHeld: false, missing: null, creditedMove: null, quote: null, lost: false, needsFoundation: null }),
     readContrast: async () => ({ broke: true, fix: "See how it flips." }),
+    writeCheck: async (ctx) => ctx.current!.recheckOf!,
+    writeContrast: async () => ({ question: "And in July?", options: ["Summer", "Winter"], right: 0, fix: "See how it flips." }),
+    planNext: async () => ({ angle: null, belief: null }),
     readGoal: async () => reads[r++] ?? LANDED,
     teachableMoment: async () => ({ lean: "You leaned on distance.", start: "Next starts there." }),
   };

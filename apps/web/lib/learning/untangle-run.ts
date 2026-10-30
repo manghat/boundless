@@ -46,7 +46,9 @@ export function untangleView(state: UntangleState): UntangleState {
       const options = s.teaching?.check.options;
       const teaching = options ? { ...s.teaching!, check: { ...s.teaching!.check, options: options.map((o) => ({ ...o, wrongIdea: null })) } } : s.teaching;
       const judgement = s.judgement ? { ...s.judgement, misconception: null, repair: null, contrast: null } : s.judgement;
-      return { ...s, teaching, judgement };
+      // A contrast's fix shows once it is answered.
+      const contrast = s.contrast && s.contrast.outcome === null ? { ...s.contrast, fix: null } : s.contrast;
+      return { ...s, teaching, judgement, ...(s.contrast !== undefined ? { contrast } : {}) };
     }),
   };
 }

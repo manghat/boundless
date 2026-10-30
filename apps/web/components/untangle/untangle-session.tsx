@@ -22,7 +22,7 @@ import {
   type UntangleStep,
 } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
-import { edgeView, instantCall, joinedRegion, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import { afterAMiss, edgeView, instantCall, joinedRegion, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { choiceSet } from "@/lib/learning/options";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
@@ -43,6 +43,9 @@ const ANGLE_LINE: Record<TeachingAngle, string> = {
 
 /** The learner's controls on a live check: they own the pace. */
 const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
+
+/** Said where the question after a miss arrives with listening on: the thinking there is the learner's reflection. */
+const LISTENING_NOTE = "Listening's on. Say what you make of it as you choose.";
 
 /** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. */
 const AWAY = CONTROLS.filter((c) => c.id === "lost" || c.id === "move-on");
@@ -68,7 +71,7 @@ function ControlRow({ controls, disabled, onPress }: { controls: typeof CONTROLS
 
 /** A check the learner set aside, as it reads afterwards. */
 const SET_ASIDE = (s: UntangleStep) =>
-  s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
+  s.reported ? "You reported a problem with this question. It won't count." : s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
 
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
@@ -407,7 +410,14 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
             : `Back to ${stop?.label}, with ${detour.foundation} under you now.`}
         </p>
       )}
-      {again ? (
+      {step.recheck ? (
+        <div>
+          <p className="eyebrow">One more check · {stop?.label}</p>
+          <p className="mt-1 text-ui text-ink-soft">
+            {state.steps[index - 1]?.reported ? "Thanks for flagging that one. It won't count. Here's a fresh question on the same idea." : "Same idea, a fresh question, while it's fresh."}
+          </p>
+        </div>
+      ) : again ? (
         <div>
           <p className="eyebrow">Another go · {stop?.label}</p>
           <p className="mt-1 text-ui text-ink-soft">{step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way."}</p>
@@ -451,11 +461,12 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
         )}
       </div>
       )}
-      {step.teaching && <TeachingView step={step} />}
-      {step.teaching && <ReportProblem step={index} about="teaching" busy={busy} send={send} />}
-      {step.recheck?.waiting && <p className="text-small text-ink-faint">Thanks. That question is set aside and won&apos;t count. A fresh one on the same idea is coming.</p>}
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
-      {step.teaching && !step.recheck?.waiting && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
+      {/* After a miss, I'm lost stays on offer while the next question is on its way. */}
+      {phase === "teach" && live && again && <ControlRow controls={AWAY.filter((c) => c.id === "lost")} disabled={busy} onPress={(c) => send({ type: "control", control: c })} />}
+      {step.teaching && !step.recheck && <TeachingView step={step} />}
+      {step.teaching && !step.recheck && <ReportProblem step={index} about="teaching" busy={busy} send={send} />}
+      {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
   );
 }
@@ -543,7 +554,6 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
   return (
     <div>
       <p className="eyebrow">{set ? "Check · pick one" : "Check · in your words"}</p>
-      {step.recheck?.setAside.length ? <p className="mt-1 text-small text-ink-faint">A fresh question, since you reported the last one.</p> : null}
       <p className="display mt-1 text-lead">{step.teaching!.check.question}</p>
       {phase === "check" && live ? (
         set ? (
@@ -562,7 +572,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
         )
       )}
       {!step.check && phase === "done" && <p className="mt-2 text-small text-ink-faint">{SET_ASIDE(step)}</p>}
-      {phase === "judging" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
+      {(phase === "judging" || phase === "contrast-writing") && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {j && (
         <div className="mt-4 space-y-2" role="status">
           <p className="flex items-center gap-2">
@@ -769,8 +779,10 @@ function OptionCheckForm({ state, step, index, drafts, busy, send }: Omit<StepPr
     send({ type: "control", control: c });
   };
   const moving = busy || voice.status === "transcribing";
+  const afterMiss = afterAMiss(state, index);
   return (
     <div className="mt-3 space-y-4">
+      {afterMiss && <p className="text-small text-ink-soft">{LISTENING_NOTE}</p>}
       <OptionList options={set.options.map((o) => o.text)} chosen={chosen} disabled={moving || !!shown} onChoose={(i) => setChosen(chosen === i ? null : i)} />
       <GutCheck gut={gut} onChange={setGut} />
       <ThinkingBox id={`thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => chosen !== null && void answer(chosen)} />
@@ -823,26 +835,36 @@ function ThinkingBox({ id, voice, value, onChange, onEnter: go }: { id: string; 
   );
 }
 
-/** One contrast question for a wrong idea, then the fix on the spot. */
+/** One contrast question for a wrong idea, then the fix on the spot. With options, the pick reads it: right broke the idea, anything else held it. */
 function ContrastView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
   const [text, setText] = useState("");
   const c = step.contrast!;
   const submit = () => text.trim() && send({ type: "contrast-answer", text });
+  const options = c.options?.length ? c.options : null;
   return (
     <div className="mt-3 border-l-2 border-rule pl-3">
-      <p className="eyebrow">Try this one</p>
+      <p className="eyebrow">{options ? "Try this one · pick one" : "Try this one"}</p>
       <p className="text-ui">{c.question}</p>
       {c.answer === null && live && phaseOf(step) === "contrast" ? (
-        <div className="mt-2 space-y-2">
-          <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={field} />
-          <Button disabled={busy || !text.trim()} onClick={submit}>
-            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-            Answer
-          </Button>
-          <ControlRow controls={AWAY} disabled={busy} onPress={(control) => send({ type: "control", control })} />
-        </div>
+        options ? (
+          <ContrastOptionsForm state={state} step={step} options={options} busy={busy} send={send} />
+        ) : (
+          <div className="mt-2 space-y-2">
+            <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={field} />
+            <Button disabled={busy || !text.trim()} onClick={submit}>
+              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              Answer
+            </Button>
+            <ControlRow controls={AWAY} disabled={busy} onPress={(control) => send({ type: "control", control })} />
+          </div>
+        )
       ) : c.answer === null && (step.movedOn || step.lost) ? (
         <p className="mt-1 text-small text-ink-faint">{SET_ASIDE(step)}</p>
+      ) : options ? (
+        <>
+          <OptionList options={options} chosen={c.pick} right={c.outcome ? (c.right ?? null) : null} disabled />
+          {c.pick === null && <p className="mt-1 text-small text-ink-faint">You said you didn&apos;t know. That&apos;s fine.</p>}
+        </>
       ) : (
         c.answer && (
           <p className="mt-1 text-ui text-ink-soft">
@@ -854,6 +876,50 @@ function ContrastView({ state, step, live, busy, send }: { state: UntangleState;
         <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
       )}
       {c.fix && <p className="mt-2 text-ui leading-relaxed">{c.fix}</p>}
+    </div>
+  );
+}
+
+/**
+ * The live contrast question with options: listening is on as it arrives, so
+ * what the learner says here is their reflection on the miss. The pick makes
+ * the read; the thinking goes to whatever is planned next.
+ */
+function ContrastOptionsForm({ state, step, options, busy, send }: { state: UntangleState; step: UntangleStep; options: string[]; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [thinking, setThinkingState] = useState("");
+  const latest = useRef(thinking);
+  const setThinking = (t: string) => {
+    latest.current = t;
+    setThinkingState(t);
+  };
+  const stop = currentRoute(state).find((s) => s.key === step.stopKey);
+  const terms = [step.contrast!.question, ...options, step.teaching?.fact ?? "", stop?.label ?? "", state.outcomeLabel];
+  const voice = useThinkingOutLoud({ terms, onPhrase: (text, pauseMs) => setThinking(joinSpoken(latest.current, text, pauseMs)) });
+  const answer = async (pick: number | null) => {
+    await voice.stop();
+    send({ type: "contrast-answer", text: "", pick, thinking: latest.current });
+  };
+  const control = async (c: LearnerControl) => {
+    await voice.stop();
+    send({ type: "control", control: c });
+  };
+  const moving = busy || voice.status === "transcribing";
+  return (
+    <div className="mt-2 space-y-3">
+      <p className="text-small text-ink-soft">{LISTENING_NOTE}</p>
+      <OptionList options={options} chosen={chosen} disabled={moving} onChoose={(i) => setChosen(chosen === i ? null : i)} />
+      <ThinkingBox id={`contrast-thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => chosen !== null && void answer(chosen)} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={moving || chosen === null} onClick={() => chosen !== null && void answer(chosen)}>
+          {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          Answer
+        </Button>
+        <Button variant="ghost" disabled={moving} onClick={() => void answer(null)}>
+          I don&apos;t know
+        </Button>
+      </div>
+      <ControlRow controls={AWAY} disabled={moving} onPress={(c) => void control(c)} />
     </div>
   );
 }
