@@ -1,0 +1,1 @@
+ALTER TABLE "broadly"."ai_usage" ADD COLUMN "latency_ms" integer;

@@ -6,6 +6,7 @@ Plays learner personas against the real Untangle tutor and scores every session,
 - **Driver**: `apps/web/lib/harness/play.ts` runs the Untangle engine in memory (reducer and real tutor). No database is touched; the script clears every `*DATABASE_URL` before loading anything.
 - **Models**: a persona model answers Edge Finding, hunches, checks and contrast questions in character; a grader model reads the whole transcript (Broadly's private reading included) and scores it. Their cost is reported apart from the tutor's.
 - **Report**: Markdown, one row per session, totals, tutor cost per struggling Fact, and each session's findings by step.
+- **Interactives** (spec #244): the rubric scores *Interactive wrong/leaks* (an interactive shown that is wrong, doesn't show the Fact, or gives away the hunch's or check's answer). A second table counts, per session, the teachings shown with an interactive, with none (null) and with one dropped by the checks, and gives latency and cost per teaching for the call that wrote it (`teaching`) and its fact-check (`teachingcheck`). Below it: the interactive rate and null rate (of teachings), and the drop rate (of interactives the tutor gave) with the drop reasons. Latency comes from the `latencyMs` on every call record.
 
 ## Run it
 
@@ -30,5 +31,7 @@ Doesn't regress means, against [the baseline](untangle-baseline.md):
 - Re-teaches, when there are any, use a new angle.
 - No session ends `stuck`, `turn-cap` or `error` that didn't before.
 - Tutor cost per struggling Fact is called out in the PR when it rises.
+
+The interactives' check is held to about +1 s and +$0.001 per teaching over the fact-check without them (#242). Reports from before harness prompt version 1.1.0 have no latency, so measure that overhead against a run of the same harness on the last prompt version without interactives.
 
 The grader and the personas are models, so a single run is noisy: when a count moves by one, re-run the sessions concerned (`--personas`, `--outcomes`, `--runs`) before calling it. When the cases in `cases.ts` change, record a new baseline: old reports no longer compare.

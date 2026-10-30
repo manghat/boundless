@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import type { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
 import { practiceJudgePrompt, practiceMomentPrompt, practiceProblemPrompt } from "@/lib/ai/prompts";
-import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
+import { latencySince, usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
 import { judgement, practiceProblem, teachableMoment } from "@/lib/learning/schemas";
 import type { PracticeTutor } from "@/lib/learning/practice";
 
@@ -14,13 +14,14 @@ import type { PracticeTutor } from "@/lib/learning/practice";
  */
 export function practiceTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}): PracticeTutor {
   async function call<T>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> {
+    const startedAt = Date.now();
     const { output, usage, providerMetadata } = await generateText({
       model: tutor().model("reason"),
       output: Output.object({ schema, name }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       prompt,
     });
-    await record({ model: tutor().modelId("reason"), ...usageFromCall({ usage, providerMetadata }) });
+    await record({ model: tutor().modelId("reason"), name, latencyMs: latencySince(startedAt), ...usageFromCall({ usage, providerMetadata }) });
     return output;
   }
   return {

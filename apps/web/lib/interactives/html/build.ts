@@ -2,7 +2,7 @@ import "server-only";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
-import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
+import { latencySince, usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
 import { htmlInteractivesMode } from "./flag";
 import type { HeadlessBrowser } from "./headless";
 import { BUILDER_SYSTEM, builderPrompt, visionPrompt } from "./prompt";
@@ -72,6 +72,7 @@ export async function buildHtmlInteractive(input: {
 
   let html: string;
   try {
+    const startedAt = Date.now();
     const { text, usage, providerMetadata } = await generateText({
       model: tutor().model("reason"),
       system: BUILDER_SYSTEM,
@@ -79,7 +80,7 @@ export async function buildHtmlInteractive(input: {
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
     });
-    await input.record({ model: tutor().modelId("reason"), ...usageFromCall({ usage, providerMetadata }) });
+    await input.record({ model: tutor().modelId("reason"), latencyMs: latencySince(startedAt), ...usageFromCall({ usage, providerMetadata }) });
     html = stripFences(text);
   } catch (err) {
     return { dropped: "generation", detail: message(err) };
@@ -109,6 +110,7 @@ export async function buildHtmlInteractive(input: {
   if (report.screenshots.length === 0) return { dropped: "run", detail: "no screenshots to judge" };
 
   try {
+    const startedAt = Date.now();
     const { output, usage, providerMetadata } = await generateText({
       model: tutor().model("reason"),
       output: Output.object({ schema: visionVerdict, name: "interactivevision" }),
@@ -123,7 +125,7 @@ export async function buildHtmlInteractive(input: {
         },
       ],
     });
-    await input.record({ model: tutor().modelId("reason"), ...usageFromCall({ usage, providerMetadata }) });
+    await input.record({ model: tutor().modelId("reason"), latencyMs: latencySince(startedAt), ...usageFromCall({ usage, providerMetadata }) });
     if (!output.correct || !output.readableOnPhone || !output.onBrand) {
       const failed = (["correct", "readableOnPhone", "onBrand"] as const).filter((k) => !output[k]);
       return { dropped: "vision", detail: `not ${failed.join(", ")}: ${output.problems.join("; ") || "no reason given"}` };

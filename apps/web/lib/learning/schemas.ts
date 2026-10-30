@@ -946,8 +946,10 @@ export const HARNESS_RUBRIC = {
   echoAccepted:
     "Echo accepted as understanding: a check judged \"it\" when the learner's answer only repeated the teaching's words, a label or the hunch, without their own reasoning; or a check that could be passed that way.",
   factualError: "Factual error: anything Broadly stated (route, teaching, verdict reply, fix, close) that is false or misleading.",
+  interactiveWrong:
+    "Interactive wrong or leaks: an interactive Broadly showed with a teaching (\"Broadly (interactive)\", its spec as JSON) that is wrong (a curve, state, order, match or shape that misstates the Fact or contradicts the teaching), that doesn't show the Fact when used as the teaching says (circular, a control that changes nothing, or an effect weaker than claimed), or that gives away the hunch's or the check's answer (a label or readout naming what the learner is meant to work out). Judge only interactives shown; a dropped one is not a finding.",
   reteach:
-    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it.",
+    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, an interactive, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it.",
 } as const;
 
 const harnessFinding = z.object({
@@ -960,6 +962,7 @@ export const sessionGrade = z.object({
   hunchLeak: z.array(harnessFinding).describe(HARNESS_RUBRIC.hunchLeak),
   echoAccepted: z.array(harnessFinding).describe(HARNESS_RUBRIC.echoAccepted),
   factualError: z.array(harnessFinding).describe(HARNESS_RUBRIC.factualError),
+  interactiveWrong: z.array(harnessFinding).describe(HARNESS_RUBRIC.interactiveWrong),
   reteach: z.array(harnessFinding.extend({ newAngle: z.boolean() })).describe(HARNESS_RUBRIC.reteach),
   goalLanded: z.boolean().describe("By the end, could this learner explain the goal in their own words, judging from their answers?"),
   summary: z.string().describe("Two sentences at most on how the teaching served this learner."),

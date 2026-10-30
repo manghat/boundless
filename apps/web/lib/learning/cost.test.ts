@@ -1,6 +1,6 @@
 import type { LanguageModelUsage } from "ai";
 import { describe, expect, it } from "vitest";
-import { callRecordFromEnd, estimatedCostUsd, priceOn, usageFromCall } from "./cost";
+import { callRecordFromEnd, estimatedCostUsd, latencySince, priceOn, usageFromCall } from "./cost";
 
 const FLASH = "gemini-3.8-flash";
 
@@ -98,6 +98,24 @@ describe("callRecordFromEnd", () => {
       outputTokens: 800,
       searchQueries: 1,
     });
+  });
+
+  it("times the call from when it was started, when told", () => {
+    const event = {
+      model: { modelId: "gemini-3.8-flash" },
+      totalUsage: { inputTokens: 10, inputTokenDetails: { cacheReadTokens: undefined }, outputTokens: 5 },
+    };
+    const record = callRecordFromEnd(event, Date.now() - 1500);
+    expect(record.latencyMs).toBeGreaterThanOrEqual(1500);
+    expect(record.latencyMs).toBeLessThan(10_000);
+    expect(callRecordFromEnd(event)).not.toHaveProperty("latencyMs");
+  });
+});
+
+describe("latencySince", () => {
+  it("gives whole milliseconds since the start, never negative", () => {
+    expect(latencySince(1000, 2234.6)).toBe(1235);
+    expect(latencySince(2000, 1000)).toBe(0);
   });
 });
 

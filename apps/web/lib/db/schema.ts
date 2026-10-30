@@ -376,6 +376,12 @@ export const aiUsage = broadly.table(
     /** Output tokens, thinking included. */
     outputTokens: integer("output_tokens").notNull().default(0),
     searchQueries: integer("search_queries").notNull().default(0),
+    /**
+     * Wall-clock milliseconds the model call took (to the end of the stream,
+     * for a streamed one), summed when a request's row adds up several calls.
+     * Null where it wasn't timed, and on rows from before latency was recorded.
+     */
+    latencyMs: integer("latency_ms"),
     /** The Untangle or Practice Session the call belongs to, when there is one. */
     sessionId: text("session_id"),
     createdAt: createdAt(),
