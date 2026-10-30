@@ -78,7 +78,7 @@ describe("POST /api/outcomes/:id/untangles (Start from the ground)", () => {
       const state = startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, opts);
       return { id: state.id, rev: 0, state, lastActivityAt: new Date() };
     });
-    const q = { factSlug: "positive", fact: "Weights are positive.", question: "Can a weight be negative?", options: ["Yes", "No"], answer: 1 };
+    const q = { factSlug: "positive", fact: "Weights are positive.", question: "What sign does a weight have?", options: [{ text: "Negative", wrongIdea: "weights can be any sign" }, { text: "Positive", wrongIdea: null }], answer: 1 };
     const { calls } = structuredTutor({ edge: () => ({ parts: [{ ...stops[0], questions: [q] }] }) });
     const res = await POST(new Request("http://localhost/api/outcomes/out_1/untangles", { method: "POST", body: JSON.stringify({ move: "find-your-edge" }) }), {
       params: Promise.resolve({ outcomeId: "out_1" }),

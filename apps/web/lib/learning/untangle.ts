@@ -173,7 +173,7 @@ export type UntangleContext = {
    * `knows` is the part as the planner reads it: held, their edge, don't know (every answer was
    * "I don't know", so the Route starts beneath it), or null when nothing was asked.
    */
-  edge: (PartLocation & { knows: PartKnowing; answers: { question: string; chose: string; right: boolean | null; thinking: string }[] })[];
+  edge: (PartLocation & { knows: PartKnowing; answers: { question: string; chose: string; right: boolean | null; wrongIdea: string | null; thinking: string }[] })[];
   current: {
     stop: { key: string; label: string; definition: string };
     fact: RouteFact;
@@ -626,7 +626,7 @@ function edgeStores(state: UntangleState, joined: RouteStop[]): UntangleStore[] 
   const on = new Set(joined.map((s) => s.key));
   return edgeEvidence(state.edge)
     .filter((e) => on.has(e.partKey))
-    .flatMap(({ partKey, fact, verdict }): UntangleStore[] => [
+    .flatMap(({ partKey, fact, verdict, pickedOption, wrongIdea }): UntangleStore[] => [
       { kind: "keep-fact", stopKey: partKey, fact },
       {
         kind: "write-evidence",
@@ -642,6 +642,9 @@ function edgeStores(state: UntangleState, joined: RouteStop[]): UntangleStore[] 
           cameToMindUnprompted: false,
           misconception: null,
           diagnostic: true,
+          pickedOption,
+          wrongIdea,
+          answered: "options",
         },
       },
     ]);
@@ -1020,7 +1023,9 @@ function edgeContext(edge: EdgeFinding | null | undefined): UntangleContext["edg
     const answers = edge.answers.flatMap((a) => {
       const q = a.partKey === loc.key ? part.questions.find((q) => q.factSlug === a.factSlug) : undefined;
       if (!q) return [];
-      return [{ question: q.question, chose: a.choice === null ? "I don't know" : (q.options[a.choice] ?? ""), right: a.choice === null ? null : a.choice === q.answer, thinking: a.thinking }];
+      const right = a.choice === null ? null : a.choice === q.answer;
+      const wrongIdea = right === false ? q.wrongIdeas?.[a.choice!]?.trim() || null : null;
+      return [{ question: q.question, chose: a.choice === null ? "I don't know" : (q.options[a.choice] ?? ""), right, wrongIdea, thinking: a.thinking }];
     });
     const knows: PartKnowing =
       loc.located === "holds" ? "held" : !answers.length ? null : answers.every((a) => a.right === null) ? "dont-know" : "edge";
