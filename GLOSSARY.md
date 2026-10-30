@@ -204,6 +204,10 @@ _Avoid_: Mastery, score, strength, level
 One of a closed set of ways to teach a fact: a worked example with numbers, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for the next angle not yet tried, so a re-teach never repeats one.
 _Avoid_: Style, mode, approach (unqualified)
 
+**Interactive**:
+Something Broadly builds for one fact, during a teaching, for the learner to operate rather than read: a slider to sweep, a process to step through, a figure to drag. It teaches; using it is never learning evidence. Its static sibling is a precise **visual**, a figure that is drawn exactly rather than described in words. The learner can ask for one (*Let me play with it*), apart from *Show me an example*, which stays a worked example. "Fiddle" is the alternative name, still to be decided in the UI.
+_Avoid_: Demo (collides with Demonstration Segment), widget, simulation (unqualified)
+
 **Lost**:
 The learner can't get a foothold on a fact: they said so (*I'm lost*, at a hunch, a check or a contrast question), or the judge read an answer that way because nothing in it engages the fact. A lost learner is taught from the most concrete angle left, and the first time also steps down a **detour**. It stays on the fact until it lands.
 _Avoid_: Confused, stuck, struggling (as a state)
