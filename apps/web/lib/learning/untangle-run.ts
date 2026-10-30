@@ -26,7 +26,8 @@ export async function runAndSave(
     mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
     outside: { openRepairs, landed: (keys) => landedConcepts(learner.id, keys), prior },
   });
-  if (state !== row.state) await saveUntangle(learner.id, row, state, stores);
+  // A report changes nothing in the state but is still stored.
+  if (state !== row.state || stores.length) await saveUntangle(learner.id, row, state, stores);
   return state;
 }
 

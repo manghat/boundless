@@ -36,7 +36,7 @@ import type {
 import type { AiCallKind } from "@/lib/learning/budget";
 import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
 import type { PracticeState } from "@/lib/learning/practice";
-import type { EvidenceAnswered, Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
+import type { EvidenceAnswered, Gut, ProblemAbout, ProblemReason, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
 
@@ -697,6 +697,31 @@ export const untangles = broadly.table(
     updatedAt: updatedAt(),
   },
   (t) => [index("untangles_learner").on(t.learnerId), index("untangles_outcome").on(t.outcomeId)],
+);
+
+/**
+ * A learner's Report a problem on an Untangle step's check or teaching. Never
+ * changes a verdict; kept so the owner can find faulty questions later. The
+ * snapshot is the check's question and options as shown when reported.
+ */
+export const problemReports = broadly.table(
+  "problem_reports",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    untangleId: text("untangle_id")
+      .notNull()
+      .references(() => untangles.id, { onDelete: "cascade" }),
+    stepIndex: integer("step_index").notNull(),
+    about: text("about").$type<ProblemAbout>().notNull(),
+    reason: text("reason").$type<ProblemReason>().notNull(),
+    note: text("note"),
+    snapshot: jsonb("snapshot").$type<{ question: string; options: string[] | null }>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("problem_reports_untangle").on(t.untangleId), index("problem_reports_reason").on(t.reason)],
 );
 
 /**

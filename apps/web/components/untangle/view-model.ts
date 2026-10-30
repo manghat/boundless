@@ -13,6 +13,7 @@ import {
   edgeQuestion,
   goalInHand,
   isDetourStop,
+  MAX_RECHECKS,
   phaseOf,
   stopStatus,
   type StopStatus,
@@ -202,8 +203,12 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
     }
     case "contrast-answer":
       return "judging";
-    case "dispute":
-      return "reread";
+    case "report": {
+      // Only a report on the live check sets off a call: its fresh check.
+      const step = state.steps[event.step];
+      const live = event.about === "check" && event.step === state.steps.length - 1 && !!step && phaseOf(step) === "check";
+      return live && (step.recheck?.setAside.length ?? 0) < MAX_RECHECKS ? "teaching" : null;
+    }
     case "explain-goal":
       return "goal";
     case "goal-stop":
@@ -214,7 +219,6 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
       if (state.status === "finding") return "edge";
       if (state.status === "planning") return "route";
       if (state.status === "closed") return "moment";
-      if (state.steps.some((s) => s.dispute?.status === "asked")) return "reread";
       const goal = goalInHand(state);
       if (goal) return goal.answer === null ? null : "goal";
       const step = state.steps.at(-1);
