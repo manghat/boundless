@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   AI_WINDOW_MS,
   DAILY_POOL_USD,
+  METERED_KINDS,
   SEARCH_QUERY_DAILY_CAP,
   admitCall,
   admitSession,
   budgetMessage,
+  callEstimateUsd,
   mayTakeNextStep,
   roomLeftWords,
   sessionEstimateUsd,
@@ -98,6 +100,31 @@ describe("admitCall", () => {
   });
   it("never limits the owner", () => {
     expect(admitCall({ isOwner: true, kind: "find", spentUsd: 100, searchQueriesUsed: 10_000, at: after })).toEqual({ ok: true });
+  });
+});
+
+describe("an interactive (generated-HTML build)", () => {
+  const learner = { isOwner: false, searchQueriesUsed: 0 };
+
+  it("draws from the daily pool", () => {
+    expect(METERED_KINDS).toContain("interactive");
+  });
+  it("is estimated at the prototype's measured ~$0.021 build plus the vision check, erring high", () => {
+    const est = callEstimateUsd("interactive", before);
+    expect(est).toBeGreaterThan(0.021);
+    expect(est).toBeLessThan(0.035);
+  });
+  it("is admitted on its own estimate, not a coach turn's", () => {
+    const spentUsd = DAILY_POOL_USD - callEstimateUsd("coach", after) * 1.5;
+    expect(admitCall({ ...learner, kind: "coach", spentUsd, at: after })).toEqual({ ok: true });
+    expect(admitCall({ ...learner, kind: "interactive", spentUsd, at: after })).toEqual({ ok: false, reason: "pool" });
+  });
+  it("is admitted while its estimate fits", () => {
+    const spentUsd = DAILY_POOL_USD - callEstimateUsd("interactive", after) * 1.01;
+    expect(admitCall({ ...learner, kind: "interactive", spentUsd, at: after })).toEqual({ ok: true });
+  });
+  it("never limits the owner", () => {
+    expect(admitCall({ isOwner: true, kind: "interactive", spentUsd: 100, searchQueriesUsed: 0, at: after })).toEqual({ ok: true });
   });
 });
 
