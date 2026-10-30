@@ -178,6 +178,32 @@ describe("buildHtmlInteractive", () => {
     }
   });
 
+  it.each([
+    "window.top.document.body.remove()",
+    "top.location = 'https://x.example'",
+    "parent.location.href = 'x'",
+    "location.href = 'x'",
+    "window.location = 'x'",
+    "document.location='x'",
+    "location.assign('x')",
+    "location.replace('x')",
+    "window.parent.document.title='x'",
+  ])("drops a document that reaches for the top frame or navigates: %s", async (bad) => {
+    tutor({ doc: DOC.replace("</script>", `;${bad}</script>`) });
+    const h = headless();
+    expect(await build({ headless: h.browser }).result).toEqual({ dropped: "unsafe", detail: expect.stringContaining("navigation") });
+  });
+
+  it.each([
+    ["prose that says top", DOC.replace("Shrink h</h1>", "Shrink h</h1><p>Read the curve from the top. Then compare it on top.</p>")],
+    ["a bounding box's top", DOC.replace("</script>", ";var r=document.body.getBoundingClientRect();console.log(r.top.toFixed(1), rect && rect.top)</script>")],
+    ["a style's top", DOC.replace("</script>", ";document.body.style.top='0px';var o={top:1};o.top.valueOf()</script>")],
+    ["reading where it is", DOC.replace("</script>", ";var here=location.hash;var same=location.href==='about:srcdoc'</script>")],
+  ])("doesn't take %s for navigation", async (_, doc) => {
+    tutor({ doc });
+    expect(await build().result).toEqual({ html: doc });
+  });
+
   it("drops a document with a side-stripe accent border", async () => {
     tutor({ doc: DOC.replace("<h1 ", '<div style="border-left: 4px solid var(--living)">note</div><h1 ') });
     expect(await build().result).toMatchObject({ dropped: "style" });
