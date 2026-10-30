@@ -13,10 +13,10 @@ export const LENGTH_CUE_RATIO = 1.3;
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 4;
 
-/** A check's options as the code check reads them: absent on an open-answer check. */
-export type OptionCheck = { options?: CheckOption[]; right?: number };
+/** A check's options as the code check reads them: absent on an open-answer check. Edge Finding's options have no reply. */
+export type OptionCheck = { options?: { text: string; wrongIdea: string | null }[]; right?: number };
 /** A check that has its options. */
-export type ChoiceSet = Required<OptionCheck>;
+export type ChoiceSet = { options: CheckOption[]; right: number };
 
 /** `two-right`: the teaching fact-check found other than exactly one right option. */
 export type OptionFault = "count" | "right" | "length-cue" | "untagged" | "duplicate" | "all-none" | "two-right";
@@ -41,7 +41,7 @@ export function optionSetFaults(check: OptionCheck): OptionFault[] {
 }
 
 /** The options in a fresh order (Fisher–Yates), the right index following its option. */
-export function shuffleOptions<T, C extends { options: T[]; right: number }>(check: C, random: () => number = Math.random): C {
+export function shuffleOptions<C extends { options: unknown[]; right: number }>(check: C, random: () => number = Math.random): C {
   const order = check.options.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -78,7 +78,7 @@ export function openCheck(t: Teaching): Teaching {
 }
 
 /** The check's options, when it has a set to pick from. Null on an open-answer check. */
-export function choiceSet(check: OptionCheck): ChoiceSet | null {
+export function choiceSet(check: { options?: CheckOption[]; right?: number }): ChoiceSet | null {
   return check.options?.length && check.right !== undefined ? { options: check.options, right: check.right } : null;
 }
 

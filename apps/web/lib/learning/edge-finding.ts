@@ -10,7 +10,8 @@
  * any point. The Untangle engine drives it (see ./untangle.ts).
  */
 import type { z } from "zod";
-import type { edgeAnswer, edgeFinding, EdgePart, EdgeQuestion, MapConfidence, RouteFact, RouteStop, Verdict } from "./schemas";
+import { optionSetFaults, shuffleOptions, type OptionFault } from "./options";
+import type { edgeAnswer, edgeFinding, EdgePart, EdgeQuestion, MapConfidence, PlannedEdgePart, PlannedEdgeQuestion, RouteFact, RouteStop, Verdict } from "./schemas";
 
 export const EDGE_QUESTION_CAP = 8;
 const PART_CAP = 4;
@@ -37,6 +38,28 @@ export type OverallConfidence = MapConfidence;
 
 export function startEdgeFinding(): EdgeFinding {
   return { parts: null, answers: [], skipped: false };
+}
+
+/** What makes a planned question's option set unfair to ask: the same code check a teaching's check passes (./options.ts). */
+export function edgeQuestionFaults(q: PlannedEdgeQuestion): OptionFault[] {
+  return optionSetFaults({ options: q.options, right: q.answer });
+}
+
+/**
+ * The model's plan as stored: each question whose option set is fair, its
+ * options shuffled (the right answer following its option) and kept as text
+ * with their wrong-idea tags beside them. A faulty question is dropped, and a
+ * part left with none goes.
+ */
+export function storedEdgePlan(parts: PlannedEdgePart[], random: () => number = Math.random): EdgePart[] {
+  return parts.flatMap((part) => {
+    const questions = part.questions.flatMap((q): EdgeQuestion[] => {
+      if (edgeQuestionFaults(q).length) return [];
+      const { options, right } = shuffleOptions({ options: q.options, right: q.answer }, random);
+      return [{ ...q, options: options.map((o) => o.text), wrongIdeas: options.map((o, i) => (i === right ? null : o.wrongIdea)), answer: right }];
+    });
+    return questions.length ? [{ ...part, questions }] : [];
+  });
 }
 
 /** Keys and Fact slugs unique, right answers that exist, at most PART_CAP parts. Probe slugs are prefixed so they never meet a Route Fact's. */
@@ -140,22 +163,35 @@ function probedFact(q: EdgeQuestion): RouteFact {
   return { slug: q.factSlug, statement: q.fact, premises: [], hunch: q.question };
 }
 
-/** Each answer as evidence on the Fact it probed: right is "it", wrong "not quite", "I don't know" the edge. */
-export function edgeEvidence(edge: EdgeFinding): { partKey: string; fact: RouteFact; verdict: Verdict }[] {
+/** One answer as evidence: the call, the option picked (null for "I don't know"), and a wrong pick's wrong idea (null when untagged or not wrong). */
+export type EdgeEvidence = { partKey: string; fact: RouteFact; verdict: Verdict; pickedOption: string | null; wrongIdea: string | null };
+
+/** Each answer as evidence on the Fact it probed: right is "it", wrong "not quite" with its option's wrong idea, "I don't know" the edge. */
+export function edgeEvidence(edge: EdgeFinding): EdgeEvidence[] {
   return edge.answers.flatMap((a) => {
     const part = edge.parts?.find((p) => p.key === a.partKey);
     const q = part && questionOf(part, a);
     if (!q) return [];
     const verdict: Verdict = a.choice === null ? "edge" : a.choice === q.answer ? "it" : "notquite";
-    return [{ partKey: a.partKey, fact: probedFact(q), verdict }];
+    const pickedOption = a.choice === null ? null : (q.options[a.choice] ?? null);
+    const wrongIdea = verdict === "notquite" ? q.wrongIdeas?.[a.choice!]?.trim() || null : null;
+    return [{ partKey: a.partKey, fact: probedFact(q), verdict, pickedOption, wrongIdea }];
   });
 }
 
-/** What the learner's page may see: no right answer to a question not yet answered. */
+/** What the learner's page may see: no right answer, and no wrong-idea tags, on a question not yet answered. */
 export function edgeForLearner(edge: EdgeFinding): EdgeFinding {
   const asked = new Set(edge.answers.map((a) => a.factSlug));
   return {
     ...edge,
-    parts: edge.parts?.map((p) => ({ ...p, questions: p.questions.map((q) => (asked.has(q.factSlug) ? q : { ...q, answer: -1 })) })) ?? null,
+    parts:
+      edge.parts?.map((p) => ({
+        ...p,
+        questions: p.questions.map((q) => {
+          if (asked.has(q.factSlug)) return q;
+          const { wrongIdeas: _hidden, ...ahead } = q;
+          return { ...ahead, answer: -1 };
+        }),
+      })) ?? null,
   };
 }
