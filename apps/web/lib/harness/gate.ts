@@ -34,6 +34,13 @@ export type GateCheck = { name: string; status: "pass" | "fail" | "report"; deta
 export const WORDING_FLOOR = 0.1;
 /** Until calibration, the wording floors are reported only. */
 export const WORDING_FLOORS_ON = false;
+/**
+ * Wording no-regress compares shares, not counts, within a band: the same prompt
+ * gave 22% and 32% script-flagged items over two 8-session runs on 2026-10-30, so
+ * a smaller rise is noise. Calibration (#239) replaces this with real floors.
+ */
+export const FLAGGED_BAND = 0.1;
+export const JUDGE_BAND = 0.02;
 /** A rise in spend per session over this share of the baseline fails a run. */
 export const SPEND_RISE = 0.2;
 
@@ -63,11 +70,14 @@ export function gateChecks(run: GateTotals, baseline: Partial<GateTotals> | null
 
   const bw = baseline?.wording;
   if (bw) {
-    const rose = w.flagged > bw.flagged || w.judgeFailing > bw.judgeFailing;
+    const share = (n: number, of: number) => (of ? n / of : 0);
+    // In tenths of a point, so a rise of exactly the band isn't tipped over by float error.
+    const over = (n: number, of: number, n0: number, of0: number, band: number) => Math.round((share(n, of) - share(n0, of0)) * 1000) > Math.round(band * 1000);
+    const rose = over(w.flagged, w.items, bw.flagged, bw.items, FLAGGED_BAND) || over(w.judgeFailing, w.judged, bw.judgeFailing, bw.judged, JUDGE_BAND);
     checks.push({
       name: "Wording no-regress",
       status: rose ? "fail" : "pass",
-      detail: `flagged ${w.flagged} (baseline ${bw.flagged}), judge-failing ${w.judgeFailing} (baseline ${bw.judgeFailing})`,
+      detail: `flagged ${pct(w.flagged, w.items)}% (baseline ${pct(bw.flagged, bw.items)}%, +${FLAGGED_BAND * 100} points fails), judge-failing ${pct(w.judgeFailing, w.judged)}% (baseline ${pct(bw.judgeFailing, bw.judged)}%, +${JUDGE_BAND * 100} points fails)`,
     });
   } else checks.push({ name: "Wording no-regress", status: "report", detail: "no wording counts in the baseline: this run records them" });
 

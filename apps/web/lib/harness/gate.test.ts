@@ -40,10 +40,12 @@ describe("the gate", () => {
     expect(status(gateChecks(totals({ sessions: 10, tutorCostUsd: 1.2 }), totals()), "Spend per session")).toBe("pass");
   });
 
-  it("fails when flagged or judge-failing items rise against the baseline", () => {
-    const run = totals({ wording: { ...totals().wording, flagged: 6 } });
-    expect(status(gateChecks(run, totals()), "Wording no-regress")).toBe("fail");
-    const judged = totals({ wording: { ...totals().wording, judgeFailing: 5 } });
+  it("fails when the flagged or judge-failing share rises past its band against the baseline", () => {
+    // Baseline: 5 of 100 flagged, 4 of 50 judge-failing. Bands: +10 points flagged, +2 points judge-failing.
+    expect(status(gateChecks(totals({ wording: { ...totals().wording, flagged: 15 } }), totals()), "Wording no-regress")).toBe("pass");
+    expect(status(gateChecks(totals({ wording: { ...totals().wording, flagged: 16 } }), totals()), "Wording no-regress")).toBe("fail");
+    expect(status(gateChecks(totals({ wording: { ...totals().wording, judgeFailing: 5 } }), totals()), "Wording no-regress")).toBe("pass");
+    const judged = totals({ wording: { ...totals().wording, judgeFailing: 6 } });
     expect(status(gateChecks(judged, totals()), "Wording no-regress")).toBe("fail");
   });
 

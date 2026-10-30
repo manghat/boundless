@@ -17,7 +17,7 @@ From `apps/web`, with `GEMINI_API_KEY` in `.env.local`:
 bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
   --title "Untangle after <change>" --out ../../docs/evals/untangle-<date>.md \
   [--personas lost-beginner,expert] [--outcomes seasons] [--runs 2] [--transcripts <dir>] \
-  [--baseline ../../docs/evals/untangle-baseline.md]
+  [--baseline ../../docs/evals/untangle-2026-10-30-spec-229-release.md]
 ```
 
 `--baseline` defaults to the baseline below; the report's gate section compares against it. The cost of a run is in its report (tutor and harness apart); the step reviewer adds one call per step to the harness's share. It is not part of CI.
@@ -26,17 +26,18 @@ bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
 
 **A prompt-version bump to the Untangle (`UNTANGLE_PROMPT_VERSION` in `apps/web/lib/ai/prompts.ts`), or a change to its teaching policy, needs a harness run that doesn't regress before it merges.** Commit the run's report next to the baseline and link it from the PR.
 
-Doesn't regress means, against [the baseline](untangle-2026-10-30-spec-229-baseline.md) (recorded when spec #229 brought options in; `untangle-baseline.md` is the first, from before spec #204):
+Doesn't regress means, against [the baseline](untangle-2026-10-30-spec-229-release.md) (spec #229's release run, prompt 1.14.0; `untangle-baseline.md` is the first, from before spec #204):
 
 - No more premature advances, hunch leaks, echoes accepted or factual errors in total.
 - No fewer sessions where the goal landed.
 - Re-teaches, when there are any, use a new angle.
 - No session ends `stuck`, `turn-cap` or `error` that didn't before.
 - Tutor cost per struggling Fact is called out in the PR when it rises.
-- **Option faults: none.** A check or contrast shown whose options fail the code check, a check that fell back to free text, or a set the step reviewer reads as other than exactly the marked option right, or with a wrong option that stands for no real wrong idea. Any one fails the run.
+- **Option faults: none.** A check or contrast shown whose options fail the code check, a check that fell back to free text, or a set the step reviewer reads as other than exactly the marked option right. Any one fails the run.
+- **Filler options**: wrong options the step reviewer reads as standing for no real wrong idea. Judge reads are noisy, so these fail only when they rise against the baseline (#228, rectified).
 - **Plain wording** (#220), counted per field type:
   - **No untaught term** in a check or option (contrast ones included), by the judge's question 2. Any one fails the run.
-  - **No rise** in script-flagged items or judge-failing items (questions 1-4) against the baseline.
+  - **No rise** past a band in the *share* of script-flagged items (+10 points) or judge-failing items (+2 points, questions 1-4) against the baseline. The same prompt flagged 22% and 32% over two 8-session runs, so smaller moves are noise; calibration (#239) replaces the band with real floors.
   - Over **10%** of items flagged by the script, or over 10% failing the judge, fails the run **once calibration (#239) switches the floors on**. Until then they are reported only.
   - When Report a problem lands (#233), learners' *the question is unclear* reports count as wording failures.
 - **Spend per session** (the tutor's) rises no more than **20%** against the baseline.

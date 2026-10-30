@@ -7,7 +7,7 @@
  *   bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
  *     [--personas lost-beginner,expert] [--outcomes seasons] [--runs 1] \
  *     [--out ../../docs/evals/untangle-<date>.md] [--transcripts <dir>] [--title "…"] \
- *     [--baseline ../../docs/evals/untangle-baseline.md]
+ *     [--baseline ../../docs/evals/untangle-2026-10-30-spec-229-release.md]
  *
  * Needs only GEMINI_API_KEY. The Untangle runs in memory (reducer and real
  * tutor); no database is touched, and database URLs are cleared before
@@ -130,7 +130,7 @@ await Promise.all(
   }),
 );
 
-const baselinePath = args.baseline ?? join(import.meta.dirname, "../../../docs/evals/untangle-baseline.md");
+const baselinePath = args.baseline ?? join(import.meta.dirname, "../../../docs/evals/untangle-2026-10-30-spec-229-release.md");
 const baseline = existsSync(baselinePath) ? { label: baselinePath.split("/").pop()!, totals: baselineTotals(readFileSync(baselinePath, "utf8")) } : undefined;
 const report = renderReport(results, {
   baseline,
