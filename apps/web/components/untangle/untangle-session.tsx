@@ -6,7 +6,7 @@ import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
+import { LEARNER_CONTROL_LABEL, learnerControl, type Gut, type LearnerControl, type Verdict } from "@/lib/learning/schemas";
 import {
   anotherGo,
   currentRoute,
@@ -23,7 +23,7 @@ import {
   type UntangleStep,
 } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
-import { edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import { againLine, edgeView, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
@@ -36,40 +36,6 @@ import { carryHtmlBuilds } from "@/lib/learning/untangle-html";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
-/** What a re-teach says it's doing, per angle. No counts. */
-const ANGLE_LINE: Record<TeachingAngle, string> = {
-  "worked-example": "This time with an example, numbers and all.",
-  interactive: "This time with something you can play with.",
-  picture: "This time as a picture you can see.",
-  analogy: "This time through something you already know.",
-  derivation: "This time step by step, nothing skipped.",
-  "contrasting-case": "This time side by side with a case where it breaks.",
-};
-
-/** The angle a teaching took when no hands-on version fit, as the honest note names it. */
-const ANGLE_NOUN: Record<TeachingAngle, string> = {
-  "worked-example": "an example",
-  interactive: "something to play with",
-  picture: "a picture",
-  analogy: "an analogy",
-  derivation: "a step-by-step version",
-  "contrasting-case": "a side-by-side case",
-};
-
-/**
- * What a re-teach says it's doing. Asked for something to play with and
- * none fit: the honest note. On the interactive angle the policy reached
- * for itself, no "missing" line: just the angle it took instead.
- */
-function againLine(state: UntangleState, index: number, step: UntangleStep): string {
-  if (step.angle === "interactive" && step.instead !== undefined) {
-    if (state.steps[index - 1]?.asked === "play")
-      return step.instead ? `No hands-on version for this one, here's ${ANGLE_NOUN[step.instead]} instead.` : "No hands-on version for this one, so here it is in words.";
-    return step.instead ? ANGLE_LINE[step.instead] : "Let's come at it another way.";
-  }
-  return step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way.";
-}
-
 /** The learner's controls on a live check: they own the pace. */
 const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
 
