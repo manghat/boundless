@@ -173,6 +173,8 @@ describe("POST /api/untangles/:id", () => {
       teaching: teachingAnswer,
       contrastquestion: () => ({ question: "And here?", options: ["This", "That"], right: 0, fix: "The fix." }),
       freshcheck: () => teachingAnswer().check,
+      // The thinking on the contrast is read before the fresh check: it may ask for own words (#238).
+      nextplan: () => ({ angle: null, belief: null, ownWords: false }),
     });
     const checking = lesson();
     checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };

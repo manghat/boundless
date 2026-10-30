@@ -681,12 +681,18 @@ export type ContrastQuestion = z.infer<typeof contrastQuestion>;
 
 /**
  * The planning call after a miss, run only when there is thinking to read:
- * an angle proposed for the next teaching, and one line on what the learner
- * seems to believe. The teaching policy decides whether the angle stands.
+ * an angle proposed for the next teaching, one line on what the learner
+ * seems to believe, and whether the next check is asked in their own words.
+ * The teaching policy decides whether the angle stands; code caps own words.
  */
 export const nextPlan = z.object({
   angle: z.string().nullable().describe("The angle the next teaching should take, one from the list offered, the one that best meets what the thinking shows. Null when the thinking gives nothing to go on."),
   belief: z.string().nullable().describe("One plain line on what the learner seems to believe about this Fact, from their own thinking. Null when it gives nothing to go on."),
+  ownWords: z
+    .boolean()
+    .nullable()
+    .optional()
+    .describe("True to ask the next check in the learner's own words instead of options: only when offered, and only when the miss is about why, not which. Else false."),
 });
 export type NextPlan = z.infer<typeof nextPlan>;
 
@@ -930,7 +936,7 @@ export const untangleStep = z.object({
   /** A fresh check on the same Fact with no new teaching (after Partly, or a contrast that broke): the teaching is the one before. */
   recheck: z.boolean().optional(),
   /** What the planning call after this step's miss read from the thinking: the proposed angle and the belief line. */
-  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable() }).optional(),
+  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable(), ownWords: z.boolean().optional() }).optional(),
   /** On a re-teach: what the learner seems to believe, from their thinking on the miss before. The teaching addresses it. */
   belief: z.string().optional(),
   /** The learner said "I'm lost" on this step. */

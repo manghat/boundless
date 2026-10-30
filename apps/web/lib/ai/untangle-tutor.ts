@@ -51,6 +51,8 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
   };
   /** The option set is checked in code: a fair one is shuffled and kept; an unfair one is written again once, then the check goes open. */
   const fairTeaching = async (ctx: UntangleContext, write: () => Promise<Teaching>): Promise<Teaching> => {
+    // An own-words check is asked open: its options are never shown, so they aren't written again.
+    if (ctx.current?.ownWords) return openCheck((await checkedTeaching(ctx, write)).taught);
     let last: Teaching | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const { taught, faults } = await checkedTeaching(ctx, write);
