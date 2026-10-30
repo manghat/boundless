@@ -61,6 +61,7 @@ function fakeTutor(verdicts: Judgement[], reads: GoalRead[] = []): UntangleTutor
       check: { question: `Why does ${ctx.current!.fact.slug} matter?`, vocab: [] },
     }),
     judge: async () => verdicts[n++] ?? said("it"),
+    judgePick: async () => ({ rightForWrongReason: false, wrongIdeaHeld: false, missing: null, creditedMove: null, quote: null, lost: false, needsFoundation: null }),
     readContrast: async () => ({ broke: true, fix: "See how it flips." }),
     reread: async () => said("it"),
     readGoal: async () => reads[r++] ?? LANDED,

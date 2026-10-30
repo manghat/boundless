@@ -37,7 +37,16 @@ function tutorWith(parts = PARTS, route: RouteStop[] = [STOP]) {
   return structuredTutor({
     edge: () => ({ parts }),
     route: () => ({ stops: route }),
-    teaching: (n) => ({ resolution: "Close.", fact: `Fact ${n + 1}`, because: "Because.", steps: [], check: { question: `Question ${n + 1}?`, vocab: [] } }),
+    teaching: (n) => ({ resolution: "Close.", fact: `Fact ${n + 1}`, because: "Because.", steps: [], check: {
+        question: `Question ${n + 1}?`,
+        vocab: [],
+        options: [
+          { wrongIdea: null, text: "The right one", reply: "Yes." },
+          { wrongIdea: "a wrong idea", text: "A wrong one", reply: "No." },
+        ],
+        right: 0,
+      },
+    }),
     judgement: () => ({ verdict: "it", held: [], missing: [], creditedMove: null, misconception: null, reply: "Yes." }),
     moment: () => ({ lean: "x", start: "y" }),
   });

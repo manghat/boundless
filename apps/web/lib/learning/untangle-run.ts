@@ -30,11 +30,22 @@ export async function runAndSave(
   return state;
 }
 
-/** What the learner's page sees. A wrong idea Broadly suspects (and the repair it would set) stays server-side, as with Repair Activities, and so do the right answers to Edge Finding questions still ahead. */
+/**
+ * What the learner's page sees. A wrong idea Broadly suspects (and the repair
+ * it would set) stays server-side, as with Repair Activities, and so do the
+ * wrong ideas a check's options are tagged with, and the right answers to Edge
+ * Finding questions still ahead. A check's right option and replies do reach
+ * the page, so a wrong pick's reply shows at once.
+ */
 export function untangleView(state: UntangleState): UntangleState {
   return {
     ...state,
     ...(state.edge ? { edge: edgeForLearner(state.edge) } : {}),
-    steps: state.steps.map((s) => (s.judgement ? { ...s, judgement: { ...s.judgement, misconception: null, repair: null, contrast: null } } : s)),
+    steps: state.steps.map((s) => {
+      const options = s.teaching?.check.options;
+      const teaching = options ? { ...s.teaching!, check: { ...s.teaching!.check, options: options.map((o) => ({ ...o, wrongIdea: null })) } } : s.teaching;
+      const judgement = s.judgement ? { ...s.judgement, misconception: null, repair: null, contrast: null } : s.judgement;
+      return { ...s, teaching, judgement };
+    }),
   };
 }

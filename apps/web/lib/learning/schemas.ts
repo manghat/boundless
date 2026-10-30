@@ -431,6 +431,11 @@ export const routeFact = z.object({
   statement: z.string().describe("One true claim, in plain words, that this step teaches."),
   premises: z.array(z.string()).describe("Slugs of earlier Facts on this Route this one rests on. Empty if none."),
   hunch: z.string().describe("A question asked before teaching, inviting a guess at this Fact. Concrete, never a trick, and never containing or implying its answer."),
+  hunchOptions: z
+    .array(z.string())
+    .max(4)
+    .optional()
+    .describe("2-4 short guesses to offer for the hunch, alike in length and form, none marked right: the likeliest real guesses, never all/none of the above."),
 });
 export type RouteFact = z.infer<typeof routeFact>;
 
@@ -471,6 +476,7 @@ export const factCheck = z.object({
       z.object({
         slug: z.string().describe("The slug of the Fact whose hunch gives its answer away, exactly as given."),
         hunch: z.string().describe("The hunch rewritten as a concrete question that invites a real guess, containing and implying no answer."),
+        options: z.array(z.string()).max(4).optional().describe("2-4 short guesses to offer for the rewritten hunch, alike in length and form."),
       }),
     )
     .describe("Hunches that contain or plainly imply their own answer, rewritten. Empty when every hunch is fair."),
@@ -519,11 +525,27 @@ export const teaching = z.object({
   check: z.object({
     question: z
       .string()
-      .describe("An open question, answered in a sentence or two, that shows whether the Fact landed. Never names the answer, and can't be passed by repeating the teaching: asks why, for a prediction on a new case, or for it in their own words."),
+      .describe("A question with options that shows whether the Fact landed. Never names the answer, and can't be passed by matching the teaching's words: asks why, or for a prediction on a new case."),
     vocab: z.array(z.string()).describe("Terms the learner may use in their answer."),
+    options: z
+      .array(
+        z.object({
+          wrongIdea: z
+            .string()
+            .nullable()
+            .describe("Written first. On a wrong option: the real wrong idea it stands for, in a few plain words. Null on the right option."),
+          text: z.string().describe("The option, written from its wrong idea (or the Fact): alike in length and grammar to the others."),
+          reply: z.string().describe("Two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead."),
+        }),
+      )
+      .min(2)
+      .max(4)
+      .describe("2-4 options, 3 by default: one right, and one wrong option per real wrong idea, never filler. Never all/none of the above."),
+    right: z.number().int().describe("0-based index of the right option."),
   }),
 });
-export type Teaching = z.infer<typeof teaching>;
+/** A teaching as the model writes it: its check always has options. */
+export type TeachingOutput = z.infer<typeof teaching>;
 
 /** One fact-check pass over a teaching before it is shown: only the parts with an error come back, corrected. */
 export const teachingCheck = z.object({
@@ -535,6 +557,16 @@ export const teachingCheck = z.object({
     .max(4)
     .nullable()
     .describe("Every step, in order, with each error corrected and the rest word for word, when any step has an error; null when all are correct."),
+  oneRight: z
+    .boolean()
+    .optional()
+    .describe("True when exactly one of the check's options is right as written, and it is the one marked right. False when none is, another is, or more than one is."),
+  options: z
+    .array(z.object({ text: z.string(), reply: z.string() }))
+    .max(4)
+    .nullable()
+    .optional()
+    .describe("Every option of the check, in order, with each error in its text or reply corrected and the rest word for word, when any has an error; null when all are correct."),
 });
 export type TeachingCheck = z.infer<typeof teachingCheck>;
 
@@ -574,6 +606,29 @@ export const untangleJudgement = judgement.extend({
     .describe("When the answer shows a missing piece underneath this Fact, one the Fact rests on and the Route doesn't teach before it: name it in a few words. Else null."),
 });
 export type UntangleJudgement = z.infer<typeof untangleJudgement>;
+
+/**
+ * The judge's read of the thinking beside a pick, only when there is thinking.
+ * It can lower a right pick to Partly, credit a move, or confirm a wrong pick's
+ * idea is really held; the call itself comes from the pick, in code.
+ */
+export const pickRead = z.object({
+  rightForWrongReason: z
+    .boolean()
+    .describe("Only on a right pick: true when the thinking shows they got there by a wrong reason or a wrong idea. False otherwise, and always false on a wrong pick or when the thinking only shows uncertainty."),
+  wrongIdeaHeld: z
+    .boolean()
+    .describe("Only on a wrong pick: true when the thinking shows they really believe the wrong idea tagged on the option they picked. False when they were unsure between options or reasoned toward something else."),
+  missing: z.string().nullable().describe("On a right pick for a wrong reason: what their reasoning missed, in one plain sentence. Else null."),
+  creditedMove: z.string().nullable().describe("One specific move from their thinking worth crediting, or null."),
+  quote: z.string().nullable().describe("A few of the learner's own words from their thinking, copied exactly, when quoting them back helps. Else null."),
+  lost: z.boolean().describe("True when the thinking shows they are lost on this Fact: they say so, or nothing in it engages with the Fact."),
+  needsFoundation: z
+    .string()
+    .nullable()
+    .describe("When the thinking shows a missing piece underneath this Fact that the Route doesn't teach before it: name it in a few words. Else null."),
+});
+export type PickRead = z.infer<typeof pickRead>;
 
 /** What the learner's answer to a contrast question showed, and the fix given on the spot. */
 export const contrastRead = z.object({
@@ -662,6 +717,8 @@ const storedCheck = teaching.shape.check.extend({
   right: z.number().int().min(0).optional(),
 });
 const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })), check: storedCheck });
+/** A teaching as stored and shown: its check has options, or (before options, or after the code check failed twice) is open. */
+export type Teaching = z.infer<typeof storedTeaching>;
 const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
 
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */

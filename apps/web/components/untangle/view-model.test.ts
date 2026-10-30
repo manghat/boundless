@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
 import type { MapNode } from "@/lib/learning/schemas";
-import { edgeView, firstMoveCard, joinedRegion, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
+import { edgeView, firstMoveCard, instantCall, joinedRegion, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
 
 describe("what an Untangle waits on", () => {
   it("names the model work each move sets off", () => {
@@ -231,5 +231,37 @@ describe("Edge Finding's view", () => {
 
   it("is nothing on an Untangle that didn't find its edge", () => {
     expect(edgeView(context())).toBeNull();
+  });
+});
+
+describe("a check with options", () => {
+  const options = [
+    { text: "Right one", wrongIdea: null, reply: "Yes, because." },
+    { text: "Wrong one", wrongIdea: null, reply: "No: here's why." },
+  ];
+  const optionStep = () => {
+    const state = lesson();
+    const teaching = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [], options, right: 0 } };
+    state.steps = [...state.steps.slice(0, -1), { ...state.steps.at(-1)!, teaching, check: null, judgement: null }];
+    return state;
+  };
+
+  it("shows a wrong pick's call and its option's reply at once, before Broadly answers", () => {
+    const step = optionStep().steps.at(-1)!;
+    expect(instantCall(step, 1)).toEqual({ verdict: "notquite", reply: "No: here's why." });
+    expect(instantCall(step, null)).toEqual({ verdict: "edge", reply: "" });
+  });
+
+  it("waits on Broadly for a right pick, which thinking may still lower, and for an open check", () => {
+    const state = optionStep();
+    expect(instantCall(state.steps.at(-1)!, 0)).toBeNull();
+    expect(instantCall(lesson().steps.at(-1)!, 1)).toBeNull();
+  });
+
+  it("says it's judging only when there is thinking beside a pick, and re-teaching after a miss without it", () => {
+    const state = optionStep();
+    expect(untangleWait({ type: "answer", answer: "", thinking: "hmm, because", gut: null, pick: 0 }, state)).toBe("judging");
+    expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: null, pick: 1 }, state)).toBe("reteach");
+    expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: null, pick: 0 }, state)).toBeNull();
   });
 });
