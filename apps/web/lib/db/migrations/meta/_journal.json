@@ -190,6 +190,13 @@
       "when": 1793189334453,
       "tag": "0026_fact_evidence_angle_moved_on",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1793354676664,
+      "tag": "0027_fact_evidence_options",
+      "breakpoints": true
     }
   ]
 }

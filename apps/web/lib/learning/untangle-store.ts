@@ -50,6 +50,9 @@ export async function storeUntangleWrites(db: MapDb, learnerId: string, state: U
         misconception: e.misconception,
         angle: e.angle ?? null,
         movedOn: !!e.movedOn,
+        pickedOption: e.pickedOption ?? null,
+        wrongIdea: e.wrongIdea ?? null,
+        answered: e.answered ?? null,
       });
     }
   }

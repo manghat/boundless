@@ -171,6 +171,44 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
       ["recall", false],
     ]);
   }, 60_000);
+
+  it("keeps the picked option, the recorded wrong idea and how the check was answered, and leaves them empty on older evidence", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+        const evidence = { factSlug: "positive", stopKey: "softmax", outcomeId, mode: "recall" as const, verdict: "notquite" as const, gut: "sure" as const, hintRung: 0 as const, recent: true, cameToMindUnprompted: false, misconception: null };
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "keep-fact", stopKey: "softmax", fact },
+          { kind: "write-evidence", evidence: { ...evidence, pickedOption: "Negative, like the score", wrongIdea: "the weight keeps the score's sign", answered: "options" } },
+          { kind: "write-evidence", evidence: { ...evidence, verdict: "it", answered: "own-words" } },
+          { kind: "write-evidence", evidence: { ...evidence, verdict: "partly" } },
+        ]);
+        seen = (
+          await tx
+            .select({ verdict: schema.factEvidence.verdict, pickedOption: schema.factEvidence.pickedOption, wrongIdea: schema.factEvidence.wrongIdea, answered: schema.factEvidence.answered })
+            .from(schema.factEvidence)
+            .where(eq(schema.factEvidence.learnerId, learnerId))
+        ).sort((a, b) => a.verdict.localeCompare(b.verdict));
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual([
+      { verdict: "it", pickedOption: null, wrongIdea: null, answered: "own-words" },
+      { verdict: "notquite", pickedOption: "Negative, like the score", wrongIdea: "the weight keeps the score's sign", answered: "options" },
+      { verdict: "partly", pickedOption: null, wrongIdea: null, answered: null },
+    ]);
+  }, 60_000);
 });
 
 describe.skipIf(!safe)("a detour cancelled by a re-read", () => {
