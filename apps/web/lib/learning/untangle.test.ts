@@ -871,7 +871,7 @@ describe("Foundation detours", () => {
     expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "judgement", "foundation"]);
     expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("What a ratio of two amounts means");
     expect(currentRoute(state).map((s) => s.key)).toEqual(["ratios", "softmax", "queries-keys"]);
-    expect(stores).toContainEqual({ kind: "join-region", stops: [expect.objectContaining({ key: "ratios" })], detour: true });
+    expect(stores).toContainEqual({ kind: "join-region", stops: [expect.objectContaining({ key: "ratios" })], detour: true, under: "softmax" });
     expect(currentStep(state)).toMatchObject({ stopKey: "ratios", factSlug: "ratio-compares", phase: "hunch" });
     expect(detourAt(state, state.steps.length - 1)).toEqual({ kind: "into", need: "What a ratio of two amounts means", from: "Softmax" });
 

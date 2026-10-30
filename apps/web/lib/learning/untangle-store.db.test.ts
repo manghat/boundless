@@ -211,6 +211,35 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
   }, 60_000);
 });
 
+describe.skipIf(!safe)("a detour joining the map", () => {
+  it("links its stop beneath the stop it stepped down from", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        const ratios = { key: "ratios", label: "Ratios", definition: "d", why: "w", role: "prerequisite" as const, facts: [] };
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "join-region", stops: [ratios], detour: true, under: "softmax" },
+        ]);
+        const concepts = await tx.select({ id: schema.learnerConcepts.id, key: schema.learnerConcepts.key }).from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId));
+        const keyOf = (id: string) => concepts.find((c) => c.id === id)?.key;
+        const edges = await tx.select().from(schema.conceptEdges).where(eq(schema.conceptEdges.learnerId, learnerId));
+        seen = edges.map((e) => [keyOf(e.fromConceptId), e.type, keyOf(e.toConceptId)]);
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+    expect(seen).toEqual([["ratios", "prerequisite", "softmax"]]);
+  }, 60_000);
+});
+
 describe.skipIf(!safe)("a detour cancelled by a re-read", () => {
   it("takes the stop it put on the map back off, but never a stop that was there already", async () => {
     const db = drizzle(sql!, { schema });
