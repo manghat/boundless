@@ -105,10 +105,9 @@ export function untangleTutor(record: (call: AiCallRecord) => Promise<void> | vo
       if (built.kind === "checked") return checkWithInteractive(ctx.goal, words, built.interactive);
       const taught = await checkWords(ctx.goal, words);
       if (built.kind === "dropped") return { ...taught, interactive: null, interactiveDropped: built.reason };
-      // The kit gave no widget, on a first teaching or where Let me play with it found none: with the
-      // generated-HTML fallback on, mark one to be built. The route builds it after the words are sent (#247).
-      const angle = ctx.current?.angle ?? null;
-      if ((angle === null || angle === "interactive") && htmlInteractivesMode().mode === "fallback") return { ...taught, interactive: null, htmlPending: true };
+      // The learner asked through Let me play with it and the kit found no widget: with the generated-HTML
+      // fallback on, mark one to be built. Never for a first teaching. The route builds it after the words are sent (#247).
+      if (ctx.current?.played && htmlInteractivesMode().mode === "fallback") return { ...taught, interactive: null, htmlPending: true };
       return { ...taught, interactive: null };
     },
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),

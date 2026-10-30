@@ -159,13 +159,20 @@ describe("the generated-HTML fallback (#247)", () => {
     for (const fn of scheduled.splice(0)) await fn();
   };
   const savedState = () => (svc.saveUntangle.mock.calls.at(-1) as unknown as [string, unknown, UntangleState])[2];
+  /** The learner presses Let me play with it on a live check; the re-teach is step 1. */
+  const play = async () => {
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    return send({ type: "control", control: "play" });
+  };
 
   it("with the flag off, schedules nothing and writes no new fields", async () => {
     structuredTutor({ teaching: teachingAnswer });
-    const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
+    const body = (await (await play()).json()) as { state: UntangleState };
     expect(scheduled).toHaveLength(0);
-    expect(Object.keys(body.state.steps[0]!)).not.toContain("htmlPending");
-    expect(Object.keys(savedState().steps[0]!)).not.toContain("htmlPending");
+    expect(Object.keys(body.state.steps[1]!)).not.toContain("htmlPending");
+    expect(Object.keys(savedState().steps[1]!)).not.toContain("htmlPending");
     expect(svc.tryAiBudget).not.toHaveBeenCalled();
   });
 
@@ -173,18 +180,30 @@ describe("the generated-HTML fallback (#247)", () => {
     vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
     const { derivative } = await import("@/lib/interactives/fixtures/prototype");
     structuredTutor({ teaching: () => ({ ...teachingAnswer(), interactive: derivative }) });
-    const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
+    const body = (await (await play()).json()) as { state: UntangleState };
     expect(scheduled).toHaveLength(0);
-    expect(body.state.steps[0]!.htmlPending).toBeUndefined();
+    expect(body.state.steps[1]!.htmlPending).toBeUndefined();
   });
 
-  it("with the flag on and no kit widget, returns the words at once marked pending, then builds in the background and stores the build", async () => {
+  it("never builds for a first teaching, though the kit gave no widget: the learner didn't ask to play", async () => {
     vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
     structuredTutor({ teaching: teachingAnswer });
     const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
     expect(body.state.steps[0]!.teaching?.check.question).toBe("q?");
-    expect(body.state.steps[0]!.htmlPending).toBe(true);
-    expect(savedState().steps[0]!.htmlPending).toBe(true);
+    expect(body.state.steps[0]!.htmlPending).toBeUndefined();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it("where Let me play with it found no widget, returns the words at once marked pending, then builds in the background and stores the build", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    structuredTutor({ teaching: teachingAnswer });
+    const body = (await (await play()).json()) as { state: UntangleState };
+    const played = body.state.steps[1]!;
+    expect(played.angle).toBe("interactive");
+    expect(played.instead).not.toBeUndefined();
+    expect(played.teaching?.check.question).toBe("q?");
+    expect(played.htmlPending).toBe(true);
+    expect(savedState().steps[1]!.htmlPending).toBe(true);
     expect(html.buildHtmlInteractive).not.toHaveBeenCalled();
     expect(scheduled).toHaveLength(1);
 
@@ -194,7 +213,7 @@ describe("the generated-HTML fallback (#247)", () => {
     const brief = (html.buildHtmlInteractive.mock.calls[0] as unknown as [{ brief: string }])[0].brief;
     expect(brief).toContain("f");
     expect(brief).not.toContain("q?");
-    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 0, { html: "<!doctype html><html></html>" });
+    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 1, { html: "<!doctype html><html></html>" });
   });
 
   it("returns the state as stored, with a build that landed meanwhile carried over, never the pending one from before", async () => {
@@ -217,17 +236,17 @@ describe("the generated-HTML fallback (#247)", () => {
     vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
     structuredTutor({ teaching: teachingAnswer });
     const before = Date.now();
-    const body = (await (await send({ type: "hunch", text: "pick the biggest" })).json()) as { state: UntangleState };
-    const since = Date.parse(body.state.steps[0]!.htmlPendingSince!);
+    const body = (await (await play()).json()) as { state: UntangleState };
+    const since = Date.parse(body.state.steps[1]!.htmlPendingSince!);
     expect(since).toBeGreaterThanOrEqual(before - 1000);
-    expect(savedState().steps[0]!.htmlPendingSince).toBe(body.state.steps[0]!.htmlPendingSince);
+    expect(savedState().steps[1]!.htmlPendingSince).toBe(body.state.steps[1]!.htmlPendingSince);
     expect(maxDuration).toBe(300);
   });
 
   it("closes the build's meter once it's done, and when the build throws", async () => {
     vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
     structuredTutor({ teaching: teachingAnswer });
-    await send({ type: "hunch", text: "pick the biggest" });
+    await play();
     await runScheduled();
     expect(html.buildHtmlInteractive).toHaveBeenCalledWith(expect.objectContaining({ record: meter.record }));
     expect(meter.close).toHaveBeenCalledTimes(1);
@@ -235,10 +254,10 @@ describe("the generated-HTML fallback (#247)", () => {
     meter.close.mockClear();
     html.buildHtmlInteractive.mockRejectedValueOnce(new Error("killed"));
     structuredTutor({ teaching: teachingAnswer });
-    await send({ type: "hunch", text: "pick the biggest" });
+    await play();
     await runScheduled();
     expect(meter.close).toHaveBeenCalledTimes(1);
-    expect(svc.storeHtmlBuild).toHaveBeenLastCalledWith("learner-1", "unt_1", 0, { dropped: "run", detail: expect.stringContaining("killed") });
+    expect(svc.storeHtmlBuild).toHaveBeenLastCalledWith("learner-1", "unt_1", 1, { dropped: "run", detail: expect.stringContaining("killed") });
   });
 
   it("reads a build pending for over five minutes as dropped for time", async () => {
@@ -255,34 +274,20 @@ describe("the generated-HTML fallback (#247)", () => {
     vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
     html.buildHtmlInteractive.mockResolvedValueOnce({ dropped: "vision", detail: "labels overlap" });
     structuredTutor({ teaching: teachingAnswer });
-    await send({ type: "hunch", text: "pick the biggest" });
+    await play();
     await runScheduled();
-    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 0, { dropped: "vision", detail: "labels overlap" });
+    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 1, { dropped: "vision", detail: "labels overlap" });
   });
 
   it("skips quietly when the learner's pool can't cover a build: no model call, no error", async () => {
     vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
     svc.tryAiBudget.mockResolvedValueOnce(null);
     structuredTutor({ teaching: teachingAnswer });
-    const res = await send({ type: "hunch", text: "pick the biggest" });
+    const res = await play();
     expect(res.status).toBe(200);
     await runScheduled();
     expect(html.buildHtmlInteractive).not.toHaveBeenCalled();
-    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 0, { dropped: "budget", detail: expect.any(String) });
-  });
-
-  it("builds where Let me play with it found no widget", async () => {
-    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
-    structuredTutor({ teaching: teachingAnswer });
-    const checking = lesson();
-    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
-    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
-    const body = (await (await send({ type: "control", control: "play" })).json()) as { state: UntangleState };
-    const played = body.state.steps[1]!;
-    expect(played.angle).toBe("interactive");
-    expect(played.instead).not.toBeUndefined();
-    expect(played.htmlPending).toBe(true);
-    expect(scheduled).toHaveLength(1);
+    expect(svc.storeHtmlBuild).toHaveBeenCalledWith("learner-1", "unt_1", 1, { dropped: "budget", detail: expect.any(String) });
   });
 
   it("doesn't build on a re-teach through another angle", async () => {

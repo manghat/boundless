@@ -2,7 +2,7 @@
 
 Off by default. Phase 1 (this folder) builds, checks and meters a generated document. Phase 2 wires it into the Untangle:
 
-- `lib/ai/untangle-tutor.ts` marks a teaching `htmlPending` when the kit gave no widget (first teaching, or the interactive angle) and the flag is `fallback`.
+- `lib/ai/untangle-tutor.ts` marks a teaching `htmlPending` only when the learner asked through *Let me play with it*, the kit found no widget, and the flag is `fallback`. Never for a first teaching: a paid build is for a learner who asked to play. (This narrows decision #243-2, which also allowed a first teaching the kit gave no widget.)
 - `lib/learning/untangle-html-build.ts` `scheduleHtmlBuilds()`, called by `app/api/untangles/[untangleId]/route.ts` (`maxDuration` 300), builds the newly pending step (at most one per request) in `after()`, admitted quietly with `tryAiBudget(learner, "interactive")` (`budget` drop when refused). Its meter is held: the `ai_usage` row is written at the build's estimate and settled to the real usage in one write when it closes, so a build cut off stays charged at the estimate, never half-metered.
 - `lib/learning/untangle-html.ts` holds the step fields' pure logic. The step stores `htmlInteractive` (unwrapped) or `htmlDropped { reason, detail }`. A pending step carries `htmlPendingSince`; past `HTML_BUILD_TIMEOUT_MS` (5 min) it reads as dropped (`timeout`), on the server (`untangleView`) and the page alike. `storeUntangleHtmlBuild` writes it without moving `rev`, under a row lock; `saveUntangleState` carries a stored build into a step saved from an older read, and returns the state as stored.
 - `components/untangle/html-interactive.tsx`: the placeholder, `<SandboxFrame>`, or "Couldn’t build this one." The page polls `GET /api/untangles/:id` while a build is pending, folds in only the builds, and stops once each pending build has timed out.
@@ -17,7 +17,7 @@ Off by default. Phase 1 (this folder) builds, checks and meters a generated docu
 
 ## Phase 2: wiring it into the Untangle
 
-1. **When:** the kit returns `null` for a teaching, or `play` finds no widget, and `htmlInteractivesMode().mode === "fallback"`. When it's off, don't touch anything: the app behaves as it did.
+1. **When:** `play` finds no widget, and `htmlInteractivesMode().mode === "fallback"`. Not for a first teaching the kit gave no widget. When it's off, don't touch anything: the app behaves as it did.
 2. **Admit quietly:** use `admitCall({ kind: "interactive", ... })` against the learner's spend. When it refuses, skip the build without a 429 or an `AiBudgetReached` event. `spendAiBudget` throws on refusal, so add a non-throwing variant in `lib/learning/service.ts` that returns `null` instead of a meter. Owners are never refused.
 3. **Build in the background:** call it from the untangle route inside `after()` (from `next/server`), once the words have been sent. Pass the meter as `record`. Use the stored Fact as `fact`, and as `brief` say what the teaching wanted the learner to do. Set the route's `maxDuration` to at least 90 s: generation takes ~36 s, the check ~5 s, and vision a few more.
 4. **Store:** put `{ html }` on the Untangle step as an optional field, or the drop reason with its detail (`interactiveDropped`). Store the unwrapped document; wrap it only when it's shown, so CSP or token fixes apply to old builds too.
