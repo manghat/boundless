@@ -17,8 +17,8 @@
  * it stepped down from is taken up again. A Fact steps down once, and
  * detours nest only so deep.
  */
-import { factModel, type FactModels } from "./learner-model";
-import { teachingAngle, type LearnerAsk, type TeachingAngle } from "./schemas";
+import { anglesTaught, factModel, type FactModels } from "./learner-model";
+import { teachingAngle, type Interactive, type LearnerAsk, type TeachingAngle } from "./schemas";
 
 // ---------------------------------------------------------------------------
 // The policy's constants, in one place.
@@ -31,10 +31,36 @@ export const ANGLE_ORDER: readonly TeachingAngle[] = teachingAngle.options;
  * The order for a learner who is lost (they said so, or the judge read an
  * answer that way): the most concrete angles first, the derivation last.
  */
-export const LOST_ANGLE_ORDER: readonly TeachingAngle[] = ["worked-example", "picture", "analogy", "contrasting-case", "derivation"];
+export const LOST_ANGLE_ORDER: readonly TeachingAngle[] = ["worked-example", "interactive", "picture", "analogy", "contrasting-case", "derivation"];
 
 /** The angle Show me an example asks for, even when it's been tried. */
 export const EXAMPLE_ANGLE: TeachingAngle = "worked-example";
+
+/** The angle Let me play with it asks for, even when it's been tried. */
+export const PLAY_ANGLE: TeachingAngle = "interactive";
+
+/**
+ * Asked for the interactive angle, with no widget that fits the Fact: the
+ * angle the teaching takes instead, the next not yet tried past the
+ * interactive. Null when none is left: it is taught its own way.
+ */
+export function fallbackAngle(tried: readonly TeachingAngle[], lost = false): TeachingAngle | null {
+  return nextAngle([...tried, PLAY_ANGLE], lost);
+}
+
+/** The angles a step's teaching counts as tried (a dropped interactive doesn't): the learner model's rule, here with the rest of the policy. */
+export { anglesTaught };
+
+/**
+ * Whether a teaching from `angle` may carry this interactive: a first
+ * teaching (angle null, and only when operating it is the reasoning step) and
+ * the interactive angle take any widget; the picture angle only a static
+ * figure (a figure with params belongs to the interactive angle); the rest none.
+ */
+export function interactiveAllowed(angle: TeachingAngle | null, w: Interactive): boolean {
+  if (angle === null || angle === PLAY_ANGLE) return true;
+  return angle === "picture" && w.kind === "figure" && !w.params.length;
+}
 
 /** A Fact whose checks have missed this many times steps down to a foundation, even when the judge named none. */
 export const DETOUR_AFTER_CHECKS = 3;
@@ -162,8 +188,8 @@ function again(input: PolicyInput): Move | null {
   if (openDetours(input).some((d) => d.factSlug === last.factSlug)) return null;
   const m = factModel(input.models, last.factSlug);
   if (m.grasp === "landed" && !last.asked) return null;
-  // Lost (the learner said so, or the judge read their answer that way): the most concrete angle left.
-  const angle = last.asked === "example" ? EXAMPLE_ANGLE : nextAngle(m.anglesTried, m.lost);
+  // Show me an example and Let me play with it ask for their angle. Lost (the learner said so, or the judge read their answer that way): the most concrete angle left.
+  const angle = last.asked === "example" ? EXAMPLE_ANGLE : last.asked === "play" ? PLAY_ANGLE : nextAngle(m.anglesTried, m.lost);
   if (!angle) return null;
   return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle, again: true };
 }

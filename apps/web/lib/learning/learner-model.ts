@@ -87,6 +87,17 @@ export function factModels(events: readonly FactEvent[], start: FactModels = new
 }
 
 /**
+ * The angles a step's teaching counts as tried: the angle it took, and the
+ * one it took instead when no widget fit the interactive angle. An
+ * interactive that was built and dropped doesn't count: that angle is still
+ * untried, though the teaching's words were shown.
+ */
+export function anglesTaught(step: { angle?: TeachingAngle; instead?: TeachingAngle | null; interactiveDropped?: string }): TeachingAngle[] {
+  if (step.angle === "interactive" && step.interactiveDropped) return [];
+  return [step.angle, step.instead].filter((a): a is TeachingAngle => !!a);
+}
+
+/**
  * An Untangle's Fact events, by Route slug, in the order they happened: Edge
  * Finding's answers first (diagnostic), then each step's teaching (with its
  * angle), "I'm lost", check, contrast and Move on anyway.
@@ -100,7 +111,10 @@ export function untangleFactEvents(state: UntangleState): FactEvent[] {
     ...state.steps.flatMap((s): FactEvent[] => {
       const fact = s.factSlug;
       const out: FactEvent[] = [];
-      if (s.teaching) out.push({ kind: "taught", fact, angle: s.angle ?? null });
+      if (s.teaching) {
+        const angles = anglesTaught(s);
+        out.push(...(angles.length ? angles : [null]).map((angle): FactEvent => ({ kind: "taught", fact, angle })));
+      }
       if (s.lost) out.push({ kind: "lost", fact });
       const j = s.judgement;
       if (j) {
