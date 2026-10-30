@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { untangleState } from "./schemas";
 import { startUntangle, type UntangleState, type UntangleStep } from "./untangle";
-import { carryHtmlBuilds, HTML_BUILD_TIMEOUT_MS, htmlBrief, newHtmlBuild, settleStaleHtmlBuilds, stampHtmlPending, withHtmlBuild } from "./untangle-html";
+import { carryHtmlBuilds, foldHtmlBuilds, HTML_BUILD_TIMEOUT_MS, htmlBrief, newHtmlBuild, settleStaleHtmlBuilds, stampHtmlPending, withHtmlBuild } from "./untangle-html";
 
 const teaching = { resolution: "r", fact: "Softmax makes every weight positive.", because: "Exponentials are positive.", steps: [{ head: "Push a score down", body: "Its weight shrinks but stays above zero." }], check: { question: "Can a weight be zero?", vocab: [] } };
 const step = (extra: Partial<UntangleStep> = {}): UntangleStep => ({ stopKey: "softmax", factSlug: "a", hunch: { prompt: "a?", answer: "" }, teaching, check: null, judgement: null, ...extra });
@@ -74,6 +74,20 @@ describe("the generated-HTML fallback on an Untangle's steps", () => {
     expect(carried.steps[1]).toEqual(next.steps[1]);
     // Nothing to carry: the same state back.
     expect(carryHtmlBuilds(withSteps(step({ htmlPending: true })), next)).toBe(next);
+  });
+
+  it("folds a light poll's builds into the page's state: only onto steps still pending, and nothing else", () => {
+    const cur = withSteps(step({ htmlPending: true, htmlPendingSince: "2026-10-30T09:59:00.000Z" }), step({ htmlPending: true }), step({ check: { answer: "mine", thinking: "", gut: null, dontKnow: false } }));
+    const folded = foldHtmlBuilds(cur, [
+      { step: 0, html: "<html></html>" },
+      { step: 1, pending: true },
+      { step: 2, dropped: "run", detail: "not this one" },
+    ]);
+    expect(folded.steps[0]).toMatchObject({ htmlInteractive: "<html></html>" });
+    expect(folded.steps[0]!.htmlPending).toBeUndefined();
+    expect(folded.steps[1]).toEqual(cur.steps[1]);
+    expect(folded.steps[2]).toEqual(cur.steps[2]);
+    expect(foldHtmlBuilds(cur, [{ step: 1, pending: true }])).toBe(cur);
   });
 
   it("briefs the build from the Fact and the teaching's moves, never the check's question", () => {

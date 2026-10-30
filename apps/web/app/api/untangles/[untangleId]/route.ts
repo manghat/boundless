@@ -9,6 +9,7 @@ import { acceptUntangleOffer, getUntangle } from "@/lib/learning/untangle-servic
 import { needsReadmission, stepsLeft, type UntangleEvent } from "@/lib/learning/untangle";
 import { runAndSave, untangleView } from "@/lib/learning/untangle-run";
 import { scheduleHtmlBuilds } from "@/lib/learning/untangle-html-build";
+import { htmlBuildsOf } from "@/lib/learning/untangle-html";
 
 /**
  * 300 s: the tutor's steps, then one generated-HTML build (#247) after the
@@ -17,11 +18,24 @@ import { scheduleHtmlBuilds } from "@/lib/learning/untangle-html-build";
  */
 export const maxDuration = 300;
 
-/** The Untangle as it stands: the page polls this while a generated-HTML build is pending. No model work. */
-export const GET = route(async (_req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {
+/**
+ * The Untangle as it stands. No model work. `?builds=2,3`: only those steps'
+ * generated-HTML builds (pending, built or dropped), which is what the page
+ * polls while a build is pending, rather than the whole state each time.
+ */
+export const GET = route(async (req: Request, ctx: { params: Promise<{ untangleId: string }> }) => {
   const learner = await requireLearner();
   const { untangleId } = await ctx.params;
   const row = await getUntangle(learner.id, untangleId);
+  const builds = new URL(req.url).searchParams.get("builds");
+  if (builds !== null) {
+    const steps = builds
+      .split(",")
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 0)
+      .slice(0, 50);
+    return NextResponse.json({ builds: htmlBuildsOf(untangleView(row.state), steps) });
+  }
   return NextResponse.json({ state: untangleView(row.state) });
 });
 

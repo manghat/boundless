@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import type { SandboxFrameTarget } from "@/lib/interactives/html/flag";
 import { SandboxFrame } from "@/lib/interactives/html/sandbox-frame";
 import type { UntangleState, UntangleStep } from "@/lib/learning/untangle";
-import { carryHtmlBuilds, htmlBuildTimedOut } from "@/lib/learning/untangle-html";
+import { foldHtmlBuilds, htmlBuildTimedOut, type HtmlBuildView } from "@/lib/learning/untangle-html";
 
 /** Drops the learner never needs to hear about: skipped for their pool, or the fallback turned off mid-build. */
 const QUIET_DROPS = new Set(["budget", "off"]);
@@ -39,11 +39,12 @@ export function HtmlInteractiveSlot({ step, frame, now }: { step: UntangleStep; 
 const POLL_MS = 5000;
 
 /**
- * While a step waits on a generated-HTML build, ask the server for the
- * Untangle every few seconds and fold in only the builds (never the rest,
- * so a step in flight isn't undone). Stops once none is pending, or every
- * pending one has waited past `HTML_BUILD_TIMEOUT_MS`. Returns the time the
- * page last looked, for `HtmlInteractiveSlot`.
+ * While a step waits on a generated-HTML build, ask the server for just those
+ * steps' builds (`?builds=…`) a few seconds after each answer, never two at
+ * once, and fold them in (never the rest, so a step in flight isn't undone).
+ * Stops once none is pending, or every pending one has waited past
+ * `HTML_BUILD_TIMEOUT_MS`. Returns the time the page last looked, for
+ * `HtmlInteractiveSlot`.
  */
 export function useHtmlBuilds(state: UntangleState, setState: (f: (s: UntangleState) => UntangleState) => void, frame: SandboxFrameTarget | null): Date {
   const [now, setNow] = useState(() => new Date());
@@ -53,16 +54,20 @@ export function useHtmlBuilds(state: UntangleState, setState: (f: (s: UntangleSt
   useEffect(() => {
     if (!pending) return;
     let stopped = false;
-    const timer = setInterval(async () => {
-      const res = await fetch(`/api/untangles/${state.id}`).catch(() => null);
-      const body = (await res?.json().catch(() => null)) as { state?: UntangleState } | null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      const res = await fetch(`/api/untangles/${state.id}?builds=${waitingOn}`).catch(() => null);
+      const body = (await res?.json().catch(() => null)) as { builds?: HtmlBuildView[] } | null;
       if (stopped) return;
-      if (res?.ok && body?.state) setState((cur) => carryHtmlBuilds(body.state!, cur));
+      if (res?.ok && Array.isArray(body?.builds)) setState((cur) => foldHtmlBuilds(cur, body.builds!));
       setNow(new Date());
-    }, POLL_MS);
+      // The next poll only once this one has answered: slow answers never pile up.
+      timer = setTimeout(poll, POLL_MS);
+    };
+    timer = setTimeout(poll, POLL_MS);
     return () => {
       stopped = true;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [pending, waitingOn, state.id, setState]);
   return now;

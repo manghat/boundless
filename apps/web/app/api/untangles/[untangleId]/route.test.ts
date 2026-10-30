@@ -300,6 +300,27 @@ describe("the generated-HTML fallback (#247)", () => {
     expect(scheduled).toHaveLength(0);
   });
 
+  it("serves only the asked-for steps' builds when polled lightly, with a build pending too long read as dropped", async () => {
+    const polled = lesson();
+    const taught = { ...polled.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    polled.steps = [
+      { ...taught, htmlInteractive: "<html>built</html>" },
+      { ...taught, htmlPending: true, htmlPendingSince: new Date().toISOString() },
+      { ...taught, htmlPending: true, htmlPendingSince: new Date(Date.now() - 6 * 60 * 1000).toISOString() },
+      { ...taught, htmlInteractive: "<html>not asked for</html>" },
+    ];
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: polled, lastActivityAt }));
+    const res = await GET(new Request("http://localhost/api/untangles/unt_1?builds=0,1,2,9"), { params: Promise.resolve({ untangleId: "unt_1" }) });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toEqual({
+      builds: [
+        { step: 0, html: "<html>built</html>" },
+        { step: 1, pending: true },
+        { step: 2, dropped: "timeout", detail: expect.any(String) },
+      ],
+    });
+  });
+
   it("serves the state for polling while a build is pending", async () => {
     const pending = lesson();
     pending.steps[0] = { ...pending.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer(), htmlInteractive: "<html></html>" };

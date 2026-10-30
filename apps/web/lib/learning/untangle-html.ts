@@ -87,6 +87,33 @@ export function carryHtmlBuilds(from: UntangleState, into: UntangleState): Untan
   return out;
 }
 
+/** One step's build as a light poll serves it (`GET /api/untangles/:id?builds=…`): still pending, built, or dropped. */
+export type HtmlBuildView = { step: number } & ({ pending: true } | { html: string } | { dropped: string; detail: string });
+
+/** The builds of steps `wanted` that wait on one or have one: no other field of the step, and nothing for steps that never had a build. */
+export function htmlBuildsOf(state: UntangleState, wanted: readonly number[]): HtmlBuildView[] {
+  return [...new Set(wanted)]
+    .sort((a, b) => a - b)
+    .flatMap((i): HtmlBuildView[] => {
+      const s = state.steps[i];
+      if (!s) return [];
+      if (s.htmlPending) return [{ step: i, pending: true }];
+      const build = buildOf(s);
+      return build ? [{ step: i, ...build }] : [];
+    });
+}
+
+/** `cur`, with each built or dropped build in `builds` stored on its step if that step still waits on one. The same state back when nothing changes. */
+export function foldHtmlBuilds(cur: UntangleState, builds: readonly HtmlBuildView[]): UntangleState {
+  let out = cur;
+  for (const b of builds) {
+    if ("pending" in b) continue;
+    const { step, ...result } = b;
+    out = withHtmlBuild(out, step, result) ?? out;
+  }
+  return out;
+}
+
 /** What the interactive should let the learner do: the teaching's Fact and moves. Never the check's question, which it must not answer. */
 export function htmlBrief(step: UntangleStep): string {
   const t = step.teaching;
