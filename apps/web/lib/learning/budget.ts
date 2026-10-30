@@ -3,7 +3,8 @@
  * hours. Teaching sessions (Untangle, Practice Session) are admitted at their
  * start on estimated spend and never cut off mid-step; a per-session ceiling is
  * checked between steps. Coach turns and finder searches draw from the same
- * pool, and search queries have their own cap. Videos, speaking minutes and
+ * pool, and search queries have their own cap. So does a generated-HTML
+ * interactive, when that fallback is on: one build, admitted on its own estimate. Videos, speaking minutes and
  * identity keep their own allowances. The owner is costed but never capped.
  *
  * Pure: the service gathers spend from `ai_usage` and enforces the decisions.
@@ -27,11 +28,11 @@ export const SESSION_CEILING_FACTOR = 2;
 /** The teaching sessions admitted against the pool. */
 export type SessionKind = "untangle" | "practice";
 
-/** The requests that draw from the pool one call at a time. */
-export type AiUsageKind = "coach" | "find";
+/** The requests that draw from the pool one call at a time. An `interactive` is one generated-HTML build: generation plus its vision check. */
+export type AiUsageKind = "coach" | "find" | "interactive";
 
 /** Every kind of `ai_usage` row that draws from the pool. */
-export const METERED_KINDS = ["coach", "find", "untangle", "practice"] as const;
+export const METERED_KINDS = ["coach", "find", "untangle", "practice", "interactive"] as const;
 
 /** Every kind of AI call recorded on `ai_usage`. The unmetered ones are recorded for cost only. */
 export type AiCallKind = (typeof METERED_KINDS)[number] | "understand" | "facts" | "plan" | "assess" | "challenge" | "identity";
@@ -49,8 +50,16 @@ const usage = (inputTokens: number, outputTokens: number, searchQueries = 0): Ca
 /** A typical step of each session, uncached so the estimate errs high. */
 const STEP_USAGE: Record<SessionKind, CallUsage> = { untangle: usage(4000, 500), practice: usage(3500, 350) };
 
-/** A typical single call of each pool-drawing request. */
-const CALL_USAGE: Record<AiUsageKind, CallUsage> = { coach: usage(6000, 600), find: usage(3000, 800, 4) };
+/**
+ * A typical single call of each pool-drawing request. An interactive is a
+ * build (prototype B, #224: ~1,150 in, ~5,300 out, thinking included) plus a
+ * vision check of three screenshots (~2,500 in, ~400 out), rounded up.
+ */
+const CALL_USAGE: Record<AiUsageKind, CallUsage> = {
+  coach: usage(6000, 600),
+  find: usage(3000, 800, 4),
+  interactive: usage(4000, 6000),
+};
 
 const costAt = (u: CallUsage, at: Date) => estimatedCostUsd({ ...u, model: DEFAULT_PRICED_MODEL, createdAt: at });
 
@@ -59,7 +68,7 @@ export function sessionEstimateUsd(kind: SessionKind, at: Date, stepsLeft = SESS
   return costAt(STEP_USAGE[kind], at) * Math.max(0, stepsLeft);
 }
 
-/** Estimated dollars for one coach turn or one find. */
+/** Estimated dollars for one coach turn, find or interactive build. */
 export function callEstimateUsd(kind: AiUsageKind, at: Date): number {
   return costAt(CALL_USAGE[kind], at);
 }
@@ -88,7 +97,7 @@ export function mayTakeNextStep(input: { isOwner: boolean; kind: SessionKind; sp
   return input.spentInSessionUsd < SESSION_CEILING_FACTOR * sessionEstimateUsd(input.kind, input.at);
 }
 
-/** Whether one coach turn or find may draw from the pool. */
+/** Whether one coach turn, find or interactive build may draw from the pool. */
 export function admitCall(input: {
   isOwner: boolean;
   kind: AiUsageKind;
