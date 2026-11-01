@@ -410,7 +410,7 @@ function policyInput(state: UntangleState, prior: FactModels): PolicyInput {
           needsFoundation: step.judgement?.needsFoundation ?? null,
           judgedLost: !!step.judgement?.lost,
           followUp: followUpOf(step),
-          recheck: !!step.recheck,
+          recheck: freshCheckSpent(state, state.steps.length - 1),
           proposed: step.plan?.angle ?? null,
         }
       : null,
@@ -845,11 +845,13 @@ function controlled(state: UntangleState, control: LearnerControl, prior: FactMo
  * evidence. On the live, unanswered check (up to MAX_RECHECKS times a Fact),
  * the check is set aside, unanswered and with no evidence, and a fresh check
  * on the same Fact follows: a `recheck` step, whose call writes only a check
- * for the teaching already shown.
+ * for the teaching already shown. It stands in for the reported check, own
+ * words and all. A step's teaching and its check are each reported once:
+ * another report on the same one is ignored.
  */
 function reported(state: UntangleState, event: Extract<UntangleEvent, { type: "report" }>): Reduced {
   const s = state.steps[event.step];
-  if ((state.status !== "lesson" && state.status !== "closed") || !s?.teaching) return unchanged(state);
+  if ((state.status !== "lesson" && state.status !== "closed") || !s?.teaching || s.reportedOn?.includes(event.about)) return unchanged(state);
   const check = s.teaching.check;
   const report: ProblemReport = {
     stepIndex: event.step,
@@ -860,8 +862,8 @@ function reported(state: UntangleState, event: Extract<UntangleEvent, { type: "r
     options: check.options?.map((o) => o.text) ?? null,
   };
   const stores: UntangleStore[] = [{ kind: "report-problem", report }];
-  const live = event.about === "check" && state.status === "lesson" && event.step === state.steps.length - 1 && phaseOf(s) === "check";
-  if (!live || state.steps.filter((x) => x.reported && sameFact(x, s)).length >= MAX_RECHECKS) return { state, stores };
+  const noted = patchStep(state, event.step, { reportedOn: [...(s.reportedOn ?? []), event.about] });
+  if (!reportOpensRecheck(state, event)) return { state: noted, stores };
   const fresh: UntangleStep = {
     stopKey: s.stopKey,
     factSlug: s.factSlug,
@@ -871,12 +873,37 @@ function reported(state: UntangleState, event: Extract<UntangleEvent, { type: "r
     judgement: null,
     ...(s.angle ? { angle: s.angle } : {}),
     recheck: true,
+    ...(s.ownWords ? { ownWords: true } : {}),
   };
-  const set = withCurrent(state, { reported: event.reason });
+  const set = withCurrent(noted, { reported: event.reason });
   return { state: { ...set, steps: [...set.steps, fresh] }, stores };
 }
 
+/** A report on step `step`'s `about` sets off a fresh check: it is on the live, unanswered check, and the Fact has fresh checks by report left. */
+export function reportOpensRecheck(state: UntangleState, event: { step: number; about: ProblemAbout }): boolean {
+  const s = state.steps[event.step];
+  const live = !!s?.teaching && event.about === "check" && state.status === "lesson" && event.step === state.steps.length - 1 && phaseOf(s) === "check";
+  return live && state.steps.filter((x) => x.reported && sameFact(x, s)).length < MAX_RECHECKS;
+}
 
+/**
+ * Step `i` stands in for a reported check: the fresh check Report a problem
+ * asked for, right after the step it set aside. It isn't a Partly's fresh
+ * check, unless the step it stands in for was one.
+ */
+export function replacesReported(state: UntangleState, i: number): boolean {
+  const s = state.steps[i];
+  const before = state.steps[i - 1];
+  return !!s?.recheck && !!before?.reported && sameFact(before, s);
+}
+
+/** Step `i` is the one fresh check a Partly (or a contrast that broke) gets, or stands in for it after a report. */
+function freshCheckSpent(state: UntangleState, i: number): boolean {
+  if (!state.steps[i]?.recheck) return false;
+  return replacesReported(state, i) ? freshCheckSpent(state, i - 1) : true;
+}
+
+/** Patch step `i`, wherever it is. */
 function patchStep(state: UntangleState, i: number, patch: Partial<UntangleStep>): UntangleState {
   const steps = [...state.steps];
   steps[i] = { ...steps[i]!, ...patch };

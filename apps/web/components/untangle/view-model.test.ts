@@ -7,7 +7,7 @@ describe("what an Untangle waits on", () => {
   it("names the model work each move sets off", () => {
     expect(untangleWait({ type: "confirm-route" }, context())).toBe("teaching");
     expect(untangleWait({ type: "hunch", text: "" }, lesson())).toBe("teaching");
-    expect(untangleWait({ type: "answer", answer: "a", thinking: "", gut: null }, lesson())).toBe("judging");
+    expect(untangleWait({ type: "answer", answer: "a", thinking: "", gut: null }, openCheck())).toBe("judging");
     expect(untangleWait({ type: "report", step: 0, about: "teaching", reason: "teaching-wrong", note: "" }, lesson())).toBeNull();
     expect(untangleWait({ type: "edge-skip" }, context())).toBe("route");
     expect(untangleWait({ type: "control", control: "differently" }, lesson())).toBe("reteach");
@@ -57,6 +57,14 @@ const lesson = (): UntangleState => ({
     { stopKey: "softmax", factSlug: "s-1", hunch: { prompt: "?", answer: null }, teaching: null, check: null, judgement: null },
   ],
 });
+
+/** The lesson with its latest step on an open-answer check. */
+const openCheck = (): UntangleState => {
+  const state = lesson();
+  const teaching = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [] } };
+  state.steps = [...state.steps.slice(0, -1), { ...state.steps.at(-1)!, hunch: { prompt: "?", answer: "" }, teaching }];
+  return state;
+};
 
 const goal: MapNode = { id: "goal", label: "Explain attention", description: "Explain attention", role: "goal", bloom: "apply", coverage: "covered" };
 const held: MapNode = { id: "dot-product", label: "Dot product", description: "w", role: "prerequisite", bloom: "apply", coverage: "covered" };
@@ -242,7 +250,7 @@ describe("a check with options", () => {
   const optionStep = () => {
     const state = lesson();
     const teaching = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [], options, right: 0 } };
-    state.steps = [...state.steps.slice(0, -1), { ...state.steps.at(-1)!, teaching, check: null, judgement: null }];
+    state.steps = [...state.steps.slice(0, -1), { ...state.steps.at(-1)!, hunch: { prompt: "?", answer: "" }, teaching, check: null, judgement: null }];
     return state;
   };
 
@@ -258,11 +266,29 @@ describe("a check with options", () => {
     expect(instantCall(lesson().steps.at(-1)!, 1)).toBeNull();
   });
 
-  it("says it's judging only when there is thinking beside a pick, and re-teaching after a miss without it", () => {
+  it("says it's judging only when there is thinking beside a pick, and otherwise names what the server does next", () => {
     const state = optionStep();
     expect(untangleWait({ type: "answer", answer: "", thinking: "hmm, because", gut: null, pick: 0 }, state)).toBe("judging");
-    expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: null, pick: 1 }, state)).toBe("reteach");
+    // A guess records no wrong idea: Another go.
+    expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: "guessing", pick: 1 }, state)).toBe("reteach");
+    // A wrong pick that isn't a guess records its option's wrong idea (hidden from the page): its contrast question is written next.
+    expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: "sure", pick: 1 }, state)).toBe("judging");
+    // A right pick with no thinking lands the Fact: the next one opens on its hunch, which waits on the learner.
     expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: null, pick: 0 }, state)).toBeNull();
+  });
+
+  it("a right pick that lands the last Fact, with the goal explained, waits on the teachable moment", () => {
+    const state = optionStep();
+    state.steps = [{ ...state.steps.at(-1)!, stopKey: "queries-keys", factSlug: "queries-keys-1" }];
+    state.dropped = ["dot-product", "softmax"];
+    state.goal = [{ afterStep: 0, answer: "It fits.", read: { landed: true, missed: [], reply: "That holds." } }];
+    expect(untangleWait({ type: "answer", answer: "", thinking: "", gut: null, pick: 0 }, state)).toBe("moment");
+  });
+
+  it("says a fresh check is coming only for a report that opens one", () => {
+    const state = optionStep();
+    expect(untangleWait({ type: "report", step: 1, about: "check", reason: "unclear", note: "" }, state)).toBe("teaching");
+    expect(untangleWait({ type: "report", step: 1, about: "teaching", reason: "teaching-wrong", note: "" }, state)).toBeNull();
   });
 });
 

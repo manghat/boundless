@@ -953,9 +953,11 @@ export const untangleStep = z.object({
    * evidence, and a fresh check on the same Fact (a `recheck` step) followed.
    */
   reported: problemReason.optional(),
+  /** What the learner has reported a problem with on this step. Each is stored once: a second report on it is ignored. */
+  reportedOn: z.array(problemAbout).optional(),
   /** The angle this step's teaching took. Absent on steps from before angles. */
   angle: teachingAngle.optional(),
-  /** A fresh check on the same Fact with no new teaching (after Partly, or a contrast that broke): the teaching is the one before. */
+  /** A fresh check on the same Fact with no new teaching (after Partly, a contrast that broke, or in place of a reported check): the teaching is the one before. */
   recheck: z.boolean().optional(),
   /** What the planning call after this step's miss read from the thinking: the proposed angle and the belief line. */
   plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable(), ownWords: z.boolean().optional() }).optional(),
