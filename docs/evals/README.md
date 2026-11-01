@@ -18,7 +18,7 @@ From `apps/web`, with `GEMINI_API_KEY` in `.env.local`:
 bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
   --title "Untangle after <change>" --out ../../docs/evals/untangle-<date>.md \
   [--personas lost-beginner,expert] [--outcomes seasons] [--runs 2] [--transcripts <dir>] \
-  [--baseline ../../docs/evals/untangle-2026-10-30-spec-229-release.md]
+  [--baseline ../../docs/evals/untangle-2026-11-01-spec-229-merged-244.md]
 ```
 
 `--baseline` defaults to the baseline below; the report's gate section compares against it. The cost of a run is in its report (tutor and harness apart); the step reviewer adds one call per step to the harness's share. It is not part of CI.
@@ -27,7 +27,7 @@ bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
 
 **A prompt-version bump to the Untangle (`UNTANGLE_PROMPT_VERSION` in `apps/web/lib/ai/prompts.ts`), or a change to its teaching policy, needs a harness run that doesn't regress before it merges.** Commit the run's report next to the baseline and link it from the PR.
 
-Doesn't regress means, against [the baseline](untangle-2026-10-30-spec-229-release.md) (spec #229's release run, prompt 1.14.0; `untangle-baseline.md` is the first, from before spec #204):
+Doesn't regress means, against [the baseline](untangle-2026-11-01-spec-229-merged-244.md) (spec #229 merged with #244, prompt 1.15.0; `untangle-baseline.md` is the first, from before spec #204):
 
 - No more premature advances, hunch leaks, echoes accepted or factual errors in total.
 - No fewer sessions where the goal landed.
