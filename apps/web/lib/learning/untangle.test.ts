@@ -478,6 +478,17 @@ describe("Explaining the goal before the close", () => {
     expect(offerAtClose(state)).toEqual({ to: "engaged", stopKeys: ["softmax", "queries-keys"] });
   });
 
+  it("reads the explanation against stops already demonstrated too, and reopens a Fact there it gets wrong", async () => {
+    const reads = [{ landed: false, missed: ["softmax-sums-to-one"], reply: "The sharing out isn't there yet." }, landedGoal];
+    const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
+    const { state } = await drive(fresh({ softmax: "demonstrated" }), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, answer(), explain("Bigger scores win.")]);
+
+    expect(JSON.stringify(calls.find((c) => c.name === "goal")!.prompt)).toContain("[softmax-sums-to-one]");
+    expect(state.status).toBe("lesson");
+    expect(state.goal![0]!.read?.missed).toEqual(["softmax-sums-to-one"]);
+    expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-sums-to-one" });
+  });
+
   it("closes when the learner chooses to stop instead of explaining", async () => {
     const { calls } = scripted();
     let { state } = await drive(fresh(), allLanded);

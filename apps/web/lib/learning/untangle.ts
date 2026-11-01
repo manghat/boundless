@@ -368,6 +368,17 @@ function teachable(state: UntangleState): { stop: RouteStop; fact: RouteFact }[]
     .flatMap((stop) => stop.facts.map((fact) => ({ stop, fact })));
 }
 
+/**
+ * The chain of Facts the goal rests on, for reading the learner's explanation
+ * of it: every stop not dropped, including ones found held or already
+ * demonstrated, since an explanation can show a wrong idea there after all.
+ */
+function goalChain(state: UntangleState): { stop: RouteStop; fact: RouteFact }[] {
+  return currentRoute(state)
+    .filter((stop) => !state.dropped.includes(stop.key))
+    .flatMap((stop) => stop.facts.map((fact) => ({ stop, fact })));
+}
+
 /** The Facts not yet taught at all, in Route order. */
 function schedule(state: UntangleState): { stop: RouteStop; fact: RouteFact }[] {
   const done = new Set(state.steps.map((s) => `${s.stopKey}/${s.factSlug}`));
@@ -460,7 +471,7 @@ function goalPolicy(state: UntangleState): NonNullable<PolicyInput["goal"]> {
     landed: !!read?.landed,
     stopped: goes.some((g) => g.stopped),
     reopen: read
-      ? teachable(state)
+      ? goalChain(state)
           .filter(({ fact }) => read.missed.includes(fact.slug) && !since.some((s) => s.factSlug === fact.slug))
           .map(({ stop, fact }) => ({ stopKey: stop.key, factSlug: fact.slug }))
       : [],
@@ -1063,7 +1074,7 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     case "goal-read": {
       if (state.status !== "lesson" || pendingWork(state, prior) !== "read-goal") return unchanged(state);
       // Only Facts on the Route can be reopened; a read that names none of them carries the goal.
-      const route = new Set(teachable(state).map(({ fact }) => fact.slug));
+      const route = new Set(goalChain(state).map(({ fact }) => fact.slug));
       const missed = event.read.missed.filter((slug, i, all) => route.has(slug) && all.indexOf(slug) === i);
       const read: GoalRead = { landed: event.read.landed || !missed.length, missed: event.read.landed ? [] : missed, reply: event.read.reply };
       return openNext(patchGoal(state, { read }), prior);
@@ -1239,7 +1250,7 @@ function nextPlanContext(state: UntangleState, models: FactModels, factOf: (s: U
 function goalCheckContext(state: UntangleState): UntangleContext["goalCheck"] {
   const g = goalInHand(state);
   if (!g?.answer) return null;
-  const facts = teachable(state).map(({ stop, fact }) => ({ slug: fact.slug, stop: stop.label, statement: fact.statement }));
+  const facts = goalChain(state).map(({ stop, fact }) => ({ slug: fact.slug, stop: stop.label, statement: fact.statement }));
   const statement = (slug: string) => facts.find((f) => f.slug === slug)?.statement ?? slug;
   return {
     facts,
