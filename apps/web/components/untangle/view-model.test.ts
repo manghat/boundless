@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { startUntangle, type UntangleState } from "@/lib/learning/untangle";
+import { startUntangle, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
 import type { MapNode } from "@/lib/learning/schemas";
-import { edgeView, firstMoveCard, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
+import { againLine, edgeView, firstMoveCard, routeRail, untangleContinue, untangleMap, untangleWait } from "./view-model";
 
 describe("what an Untangle waits on", () => {
   it("names the model work each move sets off", () => {
@@ -197,5 +197,33 @@ describe("Edge Finding's view", () => {
 
   it("is nothing on an Untangle that didn't find its edge", () => {
     expect(edgeView(context())).toBeNull();
+  });
+});
+
+describe("what a re-teach says it's doing", () => {
+  const go = (factSlug: string, extra: Partial<UntangleStep> = {}): UntangleStep => ({
+    stopKey: factSlug === "dot-product-1" ? "dot-product" : "softmax",
+    factSlug,
+    hunch: { prompt: "?", answer: "" },
+    teaching: null,
+    check: null,
+    judgement: null,
+    ...extra,
+  });
+  const on = (...steps: UntangleStep[]): UntangleState => ({ ...lesson(), steps });
+
+  it("names the angle a re-teach took", () => {
+    const s = on(go("s-1", { asked: "example" }), go("s-1", { angle: "worked-example" }));
+    expect(againLine(s, 1, s.steps[1]!)).toBe("This time with an example, numbers and all.");
+  });
+
+  it("says plainly there's no hands-on version when the learner asked to play at this Fact, though a detour came between", () => {
+    const s = on(go("s-1", { asked: "play" }), go("dot-product-1"), go("s-1", { angle: "interactive", instead: "picture" }));
+    expect(againLine(s, 2, s.steps[2]!)).toBe("No hands-on version for this one, here's a picture instead.");
+  });
+
+  it("doesn't, when the go just before was a play pressed at another Fact", () => {
+    const s = on(go("s-1", { judgement: judged }), go("dot-product-1", { asked: "play" }), go("s-1", { angle: "interactive", instead: "picture" }));
+    expect(againLine(s, 2, s.steps[2]!)).toBe("This time as a picture you can see.");
   });
 });

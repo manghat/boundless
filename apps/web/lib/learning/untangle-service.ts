@@ -7,7 +7,8 @@ import { loadLearnerMapView, storeAcceptance } from "./learner-map-store";
 import { acceptInRegion } from "./learner-map-read";
 import { landedConceptKeys, loadUntangleFactModels } from "./learner-model-store";
 import { currentRoute, offerAtClose, startUntangle, type DraftField, type UntangleGap, type UntangleState, type UntangleStore } from "./untangle";
-import { loadOpenRepairBeliefs, readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { loadOpenRepairBeliefs, readUntangleRow, saveUntangleDraft, saveUntangleState, storeUntangleHtmlBuild, storeUntangleWrites } from "./untangle-store";
+import type { HtmlBuildResult } from "./untangle-html";
 import { storeUntangleShakyDue } from "./due-store";
 import { heldCold, type PracticeState } from "./practice";
 import { readPracticeRow } from "./practice-store";
@@ -74,14 +75,20 @@ export async function createUntangle(learnerId: string, outcomeId: string, opts:
   return row!;
 }
 
-/** Store one step: what it wrote to the map and evidence, and the next state. 409 if another tab moved it first. */
-export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id" | "rev">, next: UntangleState, stores: UntangleStore[]) {
-  await db.transaction(async (tx) => {
+/**
+ * Store one step: what it wrote to the map and evidence, and the next state.
+ * Returns the state as stored, which may carry a background build that landed
+ * meanwhile. 409 if another tab moved it first.
+ */
+export async function saveUntangle(learnerId: string, row: Pick<UntangleRow, "id" | "rev">, next: UntangleState, stores: UntangleStore[]): Promise<UntangleState> {
+  return db.transaction(async (tx) => {
     await storeUntangleWrites(tx, learnerId, next, stores);
     // Due dates move only when a step settles or is moved past: that is when evidence is written.
     if (stores.some((s) => s.kind === "write-evidence")) await storeUntangleShakyDue(tx, learnerId, next, new Date());
-    if (!(await saveUntangleState(tx, learnerId, row, next))) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
+    const stored = await saveUntangleState(tx, learnerId, row, next);
+    if (!stored) throw new LearningError("This Untangle moved on in another tab. Reload to pick it up.", 409);
     if (stores.some((s) => s.kind === "join-region")) await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, next.outcomeId));
+    return stored;
   });
 }
 
@@ -99,6 +106,11 @@ export async function priorFactModels(learnerId: string, state: UntangleState) {
 /** The concepts the learner model shows landed, in any outcome: a foundation detour onto one is skipped. */
 export async function landedConcepts(learnerId: string, conceptKeys: string[]) {
   return landedConceptKeys(db, learnerId, conceptKeys);
+}
+
+/** Store a background generated-HTML build on its step (#247), without moving the session. */
+export async function storeHtmlBuild(learnerId: string, untangleId: string, step: number, result: HtmlBuildResult) {
+  return storeUntangleHtmlBuild(db, learnerId, untangleId, step, result);
 }
 
 /** Keep a typed draft for the step in hand, so a closed tab loses nothing. */

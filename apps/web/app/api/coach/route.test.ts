@@ -86,6 +86,7 @@ describe("POST /api/coach", () => {
         cachedInputTokens: 0,
         outputTokens: 10,
         searchQueries: 0,
+        latencyMs: expect.any(Number),
       }),
     );
   });

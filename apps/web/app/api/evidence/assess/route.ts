@@ -45,6 +45,7 @@ export const POST = route(async (req: Request) => {
   const nodeIds = new Set(ctx.nodes.map((n) => n.id));
   const evidenceId = newId("evd");
 
+  const startedAt = Date.now();
   const result = streamText({
     model: tutor().model("reason"),
     output: Output.object({ schema: evidenceAssessment }),
@@ -57,7 +58,7 @@ export const POST = route(async (req: Request) => {
       guidance: ctx.guidance,
       followUp: ctx.followUp,
     }),
-    onEnd: (e) => recordAiCall(learner.id, "assess", callRecordFromEnd(e)),
+    onEnd: (e) => recordAiCall(learner.id, "assess", callRecordFromEnd(e, startedAt)),
   });
 
   after(async () => {

@@ -4,12 +4,47 @@
  */
 import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first-move";
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
-import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
+import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState, TeachingAngle } from "@/lib/learning/schemas";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
-import { anotherGo, currentRoute, edgeQuestion, goalInHand, isDetourStop, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
+import { anotherGo, askedToPlay, currentRoute, edgeQuestion, goalInHand, isDetourStop, phaseOf, stopStatus, type StopStatus, type UntangleEvent, type UntangleState, type UntangleStep } from "@/lib/learning/untangle";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 
 export type RegionView = { nodes: MapNode[]; edges: MapEdge[]; progress: MapProgress };
+
+/** What a re-teach says it's doing, per angle. No counts. */
+const ANGLE_LINE: Record<TeachingAngle, string> = {
+  "worked-example": "This time with an example, numbers and all.",
+  interactive: "This time with something you can play with.",
+  picture: "This time as a picture you can see.",
+  analogy: "This time through something you already know.",
+  derivation: "This time step by step, nothing skipped.",
+  "contrasting-case": "This time side by side with a case where it breaks.",
+};
+
+/** The angle a teaching took when no hands-on version fit, as the honest note names it. */
+const ANGLE_NOUN: Record<TeachingAngle, string> = {
+  "worked-example": "an example",
+  interactive: "something to play with",
+  picture: "a picture",
+  analogy: "an analogy",
+  derivation: "a step-by-step version",
+  "contrasting-case": "a side-by-side case",
+};
+
+/**
+ * What a re-teach says it's doing. Asked for something to play with (the
+ * previous go at this Fact, as the tutor reads it: `askedToPlay`) and none
+ * fit: the honest note. On the interactive angle the policy reached for
+ * itself, no "missing" line: just the angle it took instead.
+ */
+export function againLine(state: UntangleState, index: number, step: UntangleStep): string {
+  if (step.angle === "interactive" && step.instead !== undefined) {
+    if (askedToPlay(state, index))
+      return step.instead ? `No hands-on version for this one, here's ${ANGLE_NOUN[step.instead]} instead.` : "No hands-on version for this one, so here it is in words.";
+    return step.instead ? ANGLE_LINE[step.instead] : "Let's come at it another way.";
+  }
+  return step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way.";
+}
 
 export type UntangleMap = {
   nodes: MapNode[];

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
+const { derivative, seasonsBeam } = await import("@/lib/interactives/fixtures/prototype");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt } = await import("./untangle");
 type Judgement = import("./schemas").UntangleJudgement;
@@ -443,8 +444,8 @@ describe("Untangle", () => {
         kind: "write-evidence",
         evidence: { factSlug: "softmax-positive", misconception: "softmax picks a winner.", angle: "worked-example" },
       });
-      // Still not landed: a third go, from the next angle.
-      expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-positive", angle: "picture" });
+      // Still not landed: a third go, from the next angle: the interactive, second in the order.
+      expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-positive", angle: "interactive" });
     });
   });
 });
@@ -650,6 +651,132 @@ describe("Fact-checking every teaching before it is shown (#204 gate: eˣ)", () 
   });
 });
 
+describe("Teaching with an interactive (#246)", () => {
+  const toTeach = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "" }];
+  const words = { resolution: "Close.", fact: "Fact 1", because: "Because.", steps: [{ head: "Slide", body: "Move gap h toward 0." }], check: { question: "Question?", vocab: [] } };
+  const sound = { problems: [], resolution: null, because: null, steps: null, interactiveProblems: [] };
+  /** The off-canvas seasons beam, its polygon points as the model writes them on the wire. */
+  const offCanvas = {
+    ...seasonsBeam,
+    shapes: (seasonsBeam.shapes as Record<string, unknown>[]).map((s) => (s.type === "polygon" ? { ...s, points: (s.points as unknown[][]).map(([x, y]) => ({ x, y })) } : s)),
+  };
+  const quiet = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  it("shows an interactive that passes the deterministic checks and the teaching check, checked against worked-out sample values", async () => {
+    const { calls } = structuredTutorWith({ teaching: () => ({ ...words, interactive: derivative }), teachingcheck: () => sound });
+    const { state } = await drive(fresh(), toTeach);
+    expect(currentStep(state)).toMatchObject({ phase: "check", interactive: { kind: "plot", title: derivative.title } });
+    expect(currentStep(state)?.interactiveDropped).toBeUndefined();
+    expect(currentStep(state)?.teaching).toEqual(words);
+    const prompt = JSON.stringify(calls.at(-1)!.prompt);
+    expect(calls.at(-1)!.name).toBe("teachingcheck");
+    expect(prompt).toContain("h at min");
+    expect(prompt).toContain("secant slope");
+  });
+
+  it("drops an interactive that fails a deterministic check before the teaching check sees it, and records why", async () => {
+    const warn = quiet();
+    const { calls } = structuredTutorWith({ teaching: () => ({ ...words, interactive: offCanvas }), teachingcheck: () => sound });
+    const { state } = await drive(fresh(), toTeach);
+    expect(currentStep(state)?.interactive).toBeUndefined();
+    expect(currentStep(state)?.interactiveDropped).toMatch(/canvas/);
+    expect(currentStep(state)?.teaching).toEqual(words);
+    expect(JSON.stringify(calls.at(-1)!.prompt)).not.toContain(String(seasonsBeam.title));
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("drops an interactive the teaching check finds a problem with, with no retry, keeping the corrected words", async () => {
+    const warn = quiet();
+    const { calls } = structuredTutorWith({
+      teaching: () => ({ ...words, interactive: derivative }),
+      teachingcheck: () => ({ ...sound, problems: ["Wrong because."], because: "Right because.", interactiveProblems: ["The readout names the slope it is meant to let the learner find."] }),
+    });
+    const { state } = await drive(fresh(), toTeach);
+    expect(currentStep(state)?.interactive).toBeUndefined();
+    expect(currentStep(state)?.interactiveDropped).toContain("names the slope");
+    expect(currentStep(state)?.teaching?.because).toBe("Right because.");
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "teachingcheck"]);
+    warn.mockRestore();
+  });
+
+  it("drops the interactive and keeps the teaching as taught when the teaching check throws", async () => {
+    const warn = quiet();
+    structuredTutorWith({ teaching: () => ({ ...words, interactive: derivative }), teachingcheck: () => "not a check" });
+    const { state } = await drive(fresh(), toTeach);
+    expect(currentStep(state)?.interactive).toBeUndefined();
+    expect(currentStep(state)?.interactiveDropped).toMatch(/check/);
+    expect(currentStep(state)?.teaching).toEqual(words);
+    warn.mockRestore();
+  });
+
+  it("asks a teaching with no interactive the plain teaching check", async () => {
+    const { calls } = structuredTutorWith({ teaching: () => ({ ...words, interactive: null }), teachingcheck: () => ({ problems: [], resolution: null, because: null, steps: null }) });
+    const { state } = await drive(fresh(), toTeach);
+    expect(currentStep(state)).toMatchObject({ phase: "check", teaching: words });
+    expect(currentStep(state)?.interactive).toBeUndefined();
+    expect(currentStep(state)?.interactiveDropped).toBeUndefined();
+    expect(JSON.stringify(calls.at(-1)!.prompt)).not.toContain("Interactive");
+  });
+
+  it("Let me play with it re-teaches through the interactive angle", async () => {
+    const { calls } = structuredTutorWith({ teaching: (n) => ({ ...words, interactive: n ? derivative : null }), teachingcheck: () => sound });
+    const { state } = await drive(fresh(), [...toTeach, { type: "control", control: "play" }]);
+    expect(state.steps[0]).toMatchObject({ asked: "play", check: null });
+    expect(currentStep(state)).toMatchObject({ phase: "check", angle: "interactive", interactive: { kind: "plot" } });
+    expect(JSON.stringify(calls.findLast((c) => c.name === "teaching")!.prompt)).toContain("Let me play with it");
+  });
+
+  it("when no widget fits, teaches through the next angle instead, and counts both as tried", async () => {
+    const { calls } = structuredTutorWith({ teaching: () => ({ ...words, interactive: null }), teachingcheck: () => sound, judgement: () => judged("partly") });
+    let { state } = await drive(fresh(), [...toTeach, { type: "control", control: "play" }]);
+    expect(currentStep(state)).toMatchObject({ angle: "interactive", instead: "worked-example" });
+    expect(JSON.stringify(calls.findLast((c) => c.name === "teaching")!.prompt)).toContain("worked example with real numbers");
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ angle: "picture" });
+  });
+
+  it("marks a generated-HTML build pending only for a caller that will build it (the untangle route), never otherwise", async () => {
+    vi.stubEnv("BROADLY_INTERACTIVES_HTML", "fallback");
+    try {
+      structuredTutorWith({ teaching: () => ({ ...words, interactive: null }), teachingcheck: () => sound });
+      const { state } = await drive(fresh(), [...toTeach, { type: "control", control: "play" }]);
+      expect(currentStep(state)).toMatchObject({ angle: "interactive" });
+      expect(currentStep(state)?.htmlPending).toBeUndefined();
+
+      let built = (await drive(fresh(), toTeach)).state;
+      built = (await runUntangle(built, { type: "control", control: "play" }, { tutor: untangleTutor(undefined, { markHtmlPending: true }) })).state;
+      expect(currentStep(built)?.htmlPending).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("after a dropped interactive, re-teaches pass the interactive over, though Let me play with it still asks for it", async () => {
+    const warn = quiet();
+    structuredTutorWith({ teaching: () => ({ ...words, interactive: offCanvas }), teachingcheck: () => sound, judgement: () => judged("partly") });
+    let { state } = await drive(fresh(), [...toTeach, { type: "control", control: "play" }]);
+    expect(currentStep(state)).toMatchObject({ angle: "interactive", interactiveDropped: expect.any(String) });
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ angle: "worked-example" });
+    ({ state } = await drive(state, [answer()]));
+    expect(currentStep(state)).toMatchObject({ angle: "picture" });
+    ({ state } = await drive(state, [{ type: "control", control: "play" }]));
+    expect(currentStep(state)).toMatchObject({ angle: "interactive" });
+    warn.mockRestore();
+  });
+
+  it("strips a widget from an angle that may not carry one, without counting it as a drop", async () => {
+    const warn = quiet();
+    structuredTutorWith({ teaching: (n) => ({ ...words, interactive: n ? derivative : null }), teachingcheck: () => sound });
+    const { state } = await drive(fresh(), [...toTeach, { type: "control", control: "example" }]);
+    expect(currentStep(state)).toMatchObject({ angle: "worked-example", phase: "check" });
+    expect(currentStep(state)?.interactive).toBeUndefined();
+    expect(currentStep(state)?.interactiveDropped).toBeUndefined();
+    warn.mockRestore();
+  });
+});
+
 describe("Never moving on until a Fact lands", () => {
   const toCheck = [{ type: "start" as const }, { type: "confirm-route" as const }, { type: "hunch" as const, text: "biggest wins" }];
 
@@ -659,10 +786,10 @@ describe("Never moving on until a Fact lands", () => {
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "worked-example", hunch: { answer: "" } });
     expect(currentStep(state)?.teaching?.check.question).toBe("Question 2?");
     ({ state } = await drive(state, [answer()]));
-    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "picture" });
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "interactive", instead: "picture" });
     ({ state } = await drive(state, [answer()]));
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "hunch" });
-    expect(state.steps.map((s) => s.angle ?? null)).toEqual([null, "worked-example", "picture", null]);
+    expect(state.steps.map((s) => s.angle ?? null)).toEqual([null, "worked-example", "interactive", null]);
     expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "judgement", "teaching", "judgement", "teaching", "judgement"]);
   });
 
@@ -700,7 +827,7 @@ describe("Never moving on until a Fact lands", () => {
     ({ state } = await drive(state, [{ type: "control", control: "example" }]));
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "worked-example" });
     ({ state } = await drive(state, [{ type: "control", control: "differently" }]));
-    expect(currentStep(state)).toMatchObject({ angle: "picture" });
+    expect(currentStep(state)).toMatchObject({ angle: "interactive" });
     expect(calls.filter((c) => c.name === "judgement")).toHaveLength(0);
   });
 
@@ -716,9 +843,9 @@ describe("Never moving on until a Fact lands", () => {
     ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "worked-example" });
     expect(untangleContext(state).current).toMatchObject({ lost: true, earlier: [{ asked: "lost", answer: null }] });
-    // Stepped down once already: I'm lost now re-teaches from the next concrete angle.
+    // Stepped down once already: I'm lost now re-teaches from the next concrete angle, the interactive.
     ({ state } = await drive(state, [{ type: "control", control: "lost" }]));
-    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "picture" });
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", phase: "check", angle: "interactive" });
   });
 
   it("keeps the judge's lost and needsFoundation on the step", async () => {
@@ -760,8 +887,8 @@ describe("Never moving on until a Fact lands", () => {
     const prior = factModels([{ kind: "taught", fact: "softmax-positive", angle: "worked-example" }, { kind: "checked", fact: "softmax-positive", verdict: "notquite", misconception: null }]);
     let state = fresh();
     for (const e of [...toCheck, answer()]) state = (await runUntangle(state, e, { tutor: untangleTutor(), outside: { prior } })).state;
-    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "picture" });
-    expect(untangleContext(state, { prior }).current?.angle).toBe("picture");
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "interactive" });
+    expect(untangleContext(state, { prior }).current?.angle).toBe("interactive");
   });
 
   it("takes another way in only on a live check, but Move on anyway and I'm lost at the hunch too", async () => {

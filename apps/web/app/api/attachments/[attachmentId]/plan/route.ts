@@ -39,6 +39,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
   );
 
   const stream = sharedTextStream(key, () => {
+    const startedAt = Date.now();
     const result = streamText({
       model: tutor().model("reason"),
       output: Output.object({ schema: outcomePlan }),
@@ -52,7 +53,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
         ledgerConcepts,
         focus: attachment.focus,
       }),
-      onEnd: (e) => recordAiCall(learner.id, "plan", callRecordFromEnd(e)),
+      onEnd: (e) => recordAiCall(learner.id, "plan", callRecordFromEnd(e, startedAt)),
     });
     return {
       textStream: result.textStream,

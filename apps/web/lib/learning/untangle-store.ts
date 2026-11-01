@@ -11,6 +11,7 @@ import { taughtFactKey } from "./learner-map";
 import { writeToLearnerMap, type MapDb } from "./learner-map-store";
 import type { DraftField, UntangleState, UntangleStore } from "./untangle";
 import { untangleState } from "./schemas";
+import { carryHtmlBuilds, withHtmlBuild, type HtmlBuildResult } from "./untangle-html";
 
 export async function storeUntangleWrites(db: MapDb, learnerId: string, state: UntangleState, stores: UntangleStore[]) {
   for (const s of stores) {
@@ -127,12 +128,54 @@ export function readUntangleRow<R extends { state: unknown }>(row: R): R & { sta
   return { ...row, state: readUntangleState(row.state) };
 }
 
-/** Save the engine's next state if nobody moved the session since it was read. Returns whether it saved. */
-export async function saveUntangleState(db: MapDb, learnerId: string, row: { id: string; rev: number }, state: UntangleState): Promise<boolean> {
+/**
+ * Save the engine's next state if nobody moved the session since it was read.
+ * Returns the state as stored (with any build carried over), or null when it
+ * didn't save.
+ */
+export async function saveUntangleState(db: MapDb, learnerId: string, row: { id: string; rev: number }, next: UntangleState): Promise<UntangleState | null> {
+  let state = next;
+  // A generated-HTML build (#247) may have been stored since this state was read: carry it over, never lose it.
+  // Only when a step waits on one, so with the fallback off this is the single update it always was.
+  if (next.steps.some((s) => s.htmlPending)) {
+    const [locked] = await db
+      .select({ state: untangles.state })
+      .from(untangles)
+      .where(and(eq(untangles.id, row.id), eq(untangles.learnerId, learnerId), eq(untangles.rev, row.rev)))
+      .for("update");
+    if (!locked) return null;
+    state = carryHtmlBuilds(readUntangleState(locked.state), next);
+  }
   const saved = await db
     .update(untangles)
     .set({ state, status: state.status, rev: sql`${untangles.rev} + 1`, lastActivityAt: new Date(), updatedAt: new Date() })
     .where(and(eq(untangles.id, row.id), eq(untangles.learnerId, learnerId), eq(untangles.rev, row.rev)))
     .returning({ id: untangles.id });
-  return saved.length > 0;
+  return saved.length > 0 ? state : null;
+}
+
+/**
+ * Store a generated-HTML build (#247) on step `step`, if it still waits for
+ * one. Leaves `rev` alone, so the learner's next step never 409s against a
+ * background build; the row lock orders it against a step being saved, which
+ * carries it over (`saveUntangleState`). Returns whether it stored it.
+ */
+export async function storeUntangleHtmlBuild(
+  db: MapDb,
+  learnerId: string,
+  untangleId: string,
+  step: number,
+  result: HtmlBuildResult,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ state: untangles.state })
+      .from(untangles)
+      .where(and(eq(untangles.id, untangleId), eq(untangles.learnerId, learnerId)))
+      .for("update");
+    const next = row && withHtmlBuild(readUntangleState(row.state), step, result);
+    if (!next) return false;
+    await tx.update(untangles).set({ state: next, updatedAt: new Date() }).where(and(eq(untangles.id, untangleId), eq(untangles.learnerId, learnerId)));
+    return true;
+  });
 }

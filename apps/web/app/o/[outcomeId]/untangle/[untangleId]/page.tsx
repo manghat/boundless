@@ -7,6 +7,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { GuestGate } from "@/components/shell/guest-gate";
 import { UntangleSession } from "@/components/untangle/untangle-session";
 import { untangleView } from "@/lib/learning/untangle-run";
+import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
 import { needsReadmission, whereWereWe } from "@/lib/learning/untangle";
 
 type Params = { params: Promise<{ outcomeId: string; untangleId: string }> };
@@ -25,6 +26,7 @@ export default async function UntanglePage({ params }: Params) {
   if (!found) notFound();
   const [row, outcome] = found;
   if (row.outcomeId !== outcome.id) notFound();
+  const html = htmlInteractivesMode();
 
   return (
     <AppShell learner={learner} active={{ kind: "outcome", id: outcome.id }} focus>
@@ -34,6 +36,7 @@ export default async function UntanglePage({ params }: Params) {
         outcomeHref={`/o/${outcome.id}`}
         drafts={row.drafts}
         welcomeBack={needsReadmission(row.lastActivityAt, new Date()) ? whereWereWe(row.state) : null}
+        htmlFrame={html.mode === "fallback" ? html.frame : null}
       />
     </AppShell>
   );
