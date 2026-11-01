@@ -100,7 +100,7 @@ const field =
 const dockField = cn(field, "bg-paper py-1.5");
 
 /** The pause after That's it or Move on anyway, shown as a quiet progress line. */
-const ADVANCE_MS = 2600;
+const ADVANCE_MS = 1500;
 /** How long the stop-done card stays before the next stop comes in. */
 const MOMENT_MS = 2600;
 
