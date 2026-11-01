@@ -26,7 +26,7 @@ export async function runAndSave(
     mayContinue: () => sessionMayContinue(learner, "untangle", row.id),
     outside: { openRepairs, landed: (keys) => landedConcepts(learner.id, keys), prior },
   });
-  // A report changes nothing in the state but is still stored.
+  // An event that changes nothing and stores nothing (a report sent twice, say) saves nothing.
   if (state !== row.state || stores.length) await saveUntangle(learner.id, row, state, stores);
   return state;
 }

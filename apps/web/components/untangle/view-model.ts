@@ -5,7 +5,7 @@
 import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first-move";
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
 import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState, Verdict } from "@/lib/learning/schemas";
-import { choiceSet } from "@/lib/learning/options";
+import { callFromPick, choiceSet } from "@/lib/learning/options";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
 import {
   anotherGo,
@@ -13,8 +13,11 @@ import {
   edgeQuestion,
   goalInHand,
   isDetourStop,
-  MAX_RECHECKS,
+  pendingWork,
   phaseOf,
+  reduce,
+  replacesReported,
+  reportOpensRecheck,
   sameFact,
   stopStatus,
   type StopStatus,
@@ -195,23 +198,15 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
     case "confirm-route":
     case "hunch":
       return "teaching";
-    case "answer": {
-      const step = state.steps.at(-1);
-      if (event.pick === undefined || !step) return "judging";
-      // A pick is called in code: the judge reads only thinking. A miss without it goes straight to another go.
-      if (event.thinking.trim() && event.pick !== null) return "judging";
-      return instantCall(step, event.pick) ? "reteach" : null;
-    }
+    case "answer":
+      // The engine's own reducer says what follows: the judge (thinking beside a pick, or an open answer), a contrast question, another go, or the next Fact.
+      return waitOn(reduce(withStandInIdeas(state), event).state);
     case "contrast-answer":
       // A pick on a contrast with options is read in code: what comes next is a fresh check or another go.
       return event.pick !== undefined ? "reteach" : "judging";
-    case "report": {
+    case "report":
       // Only a report on the live check sets off a call: its fresh check.
-      const step = state.steps[event.step];
-      const live = event.about === "check" && event.step === state.steps.length - 1 && !!step && phaseOf(step) === "check";
-      const used = state.steps.filter((s) => s.reported && step && sameFact(s, step)).length;
-      return live && used < MAX_RECHECKS ? "teaching" : null;
-    }
+      return reportOpensRecheck(state, event) ? "teaching" : null;
     case "explain-goal":
       return "goal";
     case "goal-stop":
@@ -235,6 +230,46 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
   }
 }
 
+/** The model work `state` waits on, as the line the waiting indicator says. Null when it waits on the learner. */
+function waitOn(state: UntangleState): WaitContext | null {
+  switch (pendingWork(state)) {
+    case "find-edge":
+      return "edge";
+    case "plan-route":
+      return "route";
+    case "teach-step":
+      return anotherGo(state, state.steps.length - 1) ? "reteach" : "teaching";
+    case "plan-detour":
+    case "plan-next":
+      return "reteach";
+    case "judge":
+    case "write-contrast":
+    case "read-contrast":
+      return "judging";
+    case "read-goal":
+      return "goal";
+    case "write-moment":
+      return "moment";
+    default:
+      return null;
+  }
+}
+
+/**
+ * The state with a stand-in for each wrong option's wrong idea on the live
+ * check. The page never sees them (`untangleView`), but a fair option set
+ * tags every wrong option, so the stand-in lets the reducer follow a wrong
+ * pick as the server will. Wrong ideas from earlier steps are hidden too, so
+ * a repeat reads as new here (a contrast question) where the server goes on.
+ */
+function withStandInIdeas(state: UntangleState): UntangleState {
+  const step = state.steps.at(-1);
+  const set = step?.teaching && choiceSet(step.teaching.check);
+  if (!step?.teaching || !set) return state;
+  const options = set.options.map((o, i) => (i === set.right || o.wrongIdea ? o : { ...o, wrongIdea: `the idea behind option ${i + 1}` }));
+  return { ...state, steps: [...state.steps.slice(0, -1), { ...step, teaching: { ...step.teaching, check: { ...step.teaching.check, options } } }] };
+}
+
 /**
  * The call a pick shows the moment it's made, before Broadly answers: a wrong
  * pick is Not quite with its option's reply, and "I don't know" is the edge.
@@ -242,10 +277,9 @@ export function untangleWait(event: UntangleEvent, state: UntangleState): WaitCo
  */
 export function instantCall(step: UntangleStep, pick: number | null): { verdict: Verdict; reply: string } | null {
   const set = step.teaching && choiceSet(step.teaching.check);
-  if (!set) return null;
-  if (pick === null) return { verdict: "edge", reply: "" };
-  const option = set.options[pick];
-  return option && pick !== set.right ? { verdict: "notquite", reply: option.reply } : null;
+  if (!set || pick === set.right || (pick !== null && !set.options[pick])) return null;
+  const { verdict, reply } = callFromPick(set, { pick, gut: null, thinking: "" }, null);
+  return { verdict, reply };
 }
 
 /** The question after a miss, where the learner's thinking is their reflection and listening is on. */
@@ -261,7 +295,7 @@ export function afterAMiss(state: UntangleState, i: number): AfterAMiss | null {
   if (!step) return null;
   if (step.contrast?.options?.length && step.contrast.answer === null) return "contrast";
   // A fresh check after a report isn't after a miss.
-  if (step.recheck) return state.steps[i - 1]?.reported ? null : "fresh-check";
+  if (step.recheck) return replacesReported(state, i) ? null : "fresh-check";
   const before = state.steps.slice(0, i).findLast((s) => s.factSlug === step.factSlug && s.stopKey === step.stopKey);
   const missed = before?.judgement && before.judgement.verdict !== "it";
   return missed && anotherGo(state, i) ? "another-go" : null;

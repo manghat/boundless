@@ -231,6 +231,15 @@ describe("writeLearnerMap: an Untangle", () => {
     expect(again.edges).toEqual([]);
   });
 
+  it("never links a detour's stop beneath one it already sits above: no two-concept cycle", () => {
+    const first = writeLearnerMap(emptyLearnerMap(), route([stop("softmax"), stop("ratios")]), counter());
+    const before = applied(emptyLearnerMap(), first);
+    const id = (key: string) => before.concepts.find((c) => c.key === key)!.id;
+    const joined = { ...before, edges: [{ id: "edg_x", fromConceptId: id("softmax"), toConceptId: id("ratios"), type: "prerequisite" as const, source: before.concepts[0]!.source }] };
+    const out = writeLearnerMap(joined, { kind: "untangle-route", outcomeId: "out_g", untangleId: "unt_1", stops: [stop("ratios", "prerequisite")], detour: true, under: "softmax" }, counter());
+    expect(out.edges).toEqual([]);
+  });
+
   it("leaves a link the outcome already has as it was", () => {
     const first = writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter());
     const again = writeLearnerMap(applied(emptyLearnerMap(), first), route([stop("softmax", "prerequisite")]), counter());

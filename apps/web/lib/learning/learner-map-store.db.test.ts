@@ -165,4 +165,28 @@ describe.skipIf(!safe)("learner map writer on the dev database", () => {
     expect(seen).toMatchObject({ inB: { state: "demonstrated", goal: undefined }, afterReopen: "engaged", goal: "engaged" });
     expect((seen!.inB as { alsoIn: { label: string }[] }).alsoIn.map((o) => o.label)).toEqual(["A"]);
   }, 60_000);
+
+  it("a detour never links a stop beneath one it already sits above: the stored edges are read, so no two-concept cycle", async () => {
+    const db = drizzle(sql!, { schema });
+    let edges: { from: string; to: string }[] | null = null;
+    const stop = (key: string) => ({ key, label: key, definition: `${key} defined.`, why: `why ${key}`, role: "prerequisite" as const, facts: [] });
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "Test", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain softmax", calibration: { familiarity: "new", intent: "curious", path: "thorough" }, mapNodes: [], mapEdges: [] });
+        const detour = (key: string, under: string) => ({ kind: "untangle-route" as const, outcomeId, untangleId: "unt_1", stops: [stop(key)], detour: true as const, under });
+        await writeToLearnerMap(tx, learnerId, { kind: "untangle-route", outcomeId, untangleId: "unt_1", stops: [stop("softmax"), stop("ratios")] });
+        await writeToLearnerMap(tx, learnerId, detour("softmax", "ratios"));
+        await writeToLearnerMap(tx, learnerId, detour("ratios", "softmax"));
+        const keys = new Map((await tx.select().from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId))).map((c) => [c.id, c.key]));
+        edges = (await tx.select().from(schema.conceptEdges).where(eq(schema.conceptEdges.learnerId, learnerId))).map((e) => ({ from: keys.get(e.fromConceptId)!, to: keys.get(e.toConceptId)! }));
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+    expect(edges).toEqual([{ from: "softmax", to: "ratios" }]);
+  }, 60_000);
 });
