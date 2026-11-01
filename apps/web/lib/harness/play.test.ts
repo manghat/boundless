@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { playSession, type Learner, type LearnerAsk } from "./play";
+import { playSession, sessionTranscript, stepInteractive, type Learner, type LearnerAsk } from "./play";
+import type { UntangleState } from "@/lib/learning/untangle";
 import type { UntangleTutor } from "@/lib/learning/untangle";
 import type { GoalRead, RouteStop, UntangleJudgement as Judgement } from "@/lib/learning/schemas";
 
@@ -233,5 +234,43 @@ describe("playSession", () => {
 
     const contrast = learner.asked.find((a) => a.kind === "contrast")!;
     expect(contrast.soFar).not.toContain("closer to the sun is summer");
+  });
+});
+
+describe("interactives in a played session", () => {
+  type Step = UntangleState["steps"][number];
+  const TEACHING = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [] } };
+  const step = (extra: Record<string, unknown> = {}, teachingExtra: Record<string, unknown> = {}): Step =>
+    ({ stopKey: "s", factSlug: "f", hunch: { prompt: "h", answer: null }, teaching: { ...TEACHING, ...teachingExtra }, check: null, judgement: null, ...extra }) as unknown as Step;
+  const PLOT = { kind: "plot", expr: "x^2" };
+
+  it("reads a step's interactive loosely: on the step or its teaching, dropped with a reason, or none", () => {
+    expect(stepInteractive(step())).toEqual({ kind: "none" });
+    expect(stepInteractive(step({}, { interactive: null }))).toEqual({ kind: "none" });
+    expect(stepInteractive(step({}, { interactive: PLOT }))).toEqual({ kind: "shown", spec: PLOT });
+    expect(stepInteractive(step({ interactive: PLOT }))).toEqual({ kind: "shown", spec: PLOT });
+    expect(stepInteractive(step({ interactiveDropped: "check" }, { interactive: PLOT }))).toEqual({ kind: "dropped", reason: "check" });
+    expect(stepInteractive(step({ interactiveDropped: { reason: "deterministic", detail: "off-canvas" } }))).toEqual({ kind: "dropped", reason: "deterministic" });
+    expect(stepInteractive(step({ interactiveDropped: {} }))).toEqual({ kind: "dropped", reason: "unspecified" });
+  });
+
+  it("counts every teaching as having no interactive when the tutor gives none", async () => {
+    const run = await playSession({ outcome: OUTCOME, learner: scriptedLearner(), tutor: fakeTutor([said("it"), said("it")]) });
+
+    expect(run.interactives).toEqual({ teachings: 2, shown: 0, none: 2, dropped: 0, dropReasons: [] });
+    expect(run.transcript).not.toContain("Broadly (interactive)");
+  });
+
+  it("shows an interactive in the transcript, and a dropped one in words, its reason to the grader alone", async () => {
+    const run = await playSession({ outcome: OUTCOME, learner: scriptedLearner(), tutor: fakeTutor([said("it"), said("it")]) });
+    const [first, second] = run.state.steps;
+    const state = { ...run.state, steps: [{ ...first!, teaching: { ...first!.teaching!, interactive: PLOT } }, { ...second!, interactiveDropped: "check" }] } as unknown as UntangleState;
+
+    const grader = sessionTranscript(state);
+    const learner = sessionTranscript(state, { asLearner: true });
+    expect(grader).toContain(`Broadly (interactive): ${JSON.stringify(PLOT)}`);
+    expect(grader).toContain("Broadly: The hands-on part didn't build, so here it is in words. [interactive dropped: check]");
+    expect(learner).toContain("The hands-on part didn't build, so here it is in words.");
+    expect(learner).not.toContain("[interactive dropped");
   });
 });

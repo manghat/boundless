@@ -44,13 +44,14 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
 
   const stream = sharedTextStream(`understand:${resource.id}`, () => {
     void markUnderstanding(resource.id, "understanding");
+    const startedAt = Date.now();
     const result = streamText({
       model: tutor().model("understand"),
       output: Output.object({ schema: modelUnderstanding }),
       providerOptions: {
         google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } },
       },
-      onEnd: (e) => recordAiCall(learner.id, "understand", callRecordFromEnd(e)),
+      onEnd: (e) => recordAiCall(learner.id, "understand", callRecordFromEnd(e, startedAt)),
       messages: [
         {
           role: "user",

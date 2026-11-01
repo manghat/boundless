@@ -72,7 +72,7 @@ export function contrastSet(c: ContrastQuestion, random: () => number = Math.ran
 }
 
 /** The teaching with its check made open: the free-text check, for when its option set failed the code check twice. */
-export function openCheck(t: Teaching): Teaching {
+export function openCheck<T extends Teaching>(t: T): T {
   const { options: _options, right: _right, ...check } = t.check;
   return { ...t, check };
 }

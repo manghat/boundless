@@ -10,7 +10,7 @@ import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import { startUntangle } from "./untangle";
-import { saveUntangleDraft, saveUntangleState, storeUntangleWrites } from "./untangle-store";
+import { saveUntangleDraft, saveUntangleState, storeUntangleHtmlBuild, storeUntangleWrites } from "./untangle-store";
 import { loadBarEvidence } from "./practice-store";
 
 const url = process.env.DEV_DATABASE_URL;
@@ -62,7 +62,7 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
           .where(eq(schema.factEvidence.learnerId, learnerId));
         const progress = await tx.select().from(schema.progressStates).where(eq(schema.progressStates.learnerId, learnerId));
         const [row] = await tx.select().from(schema.untangles).where(eq(schema.untangles.id, state.id));
-        seen = { links, evidence: evidence.map((e) => ({ ...e, sessionId: e.sessionId === state.id })), progress: progress.length, first, stale, rev: row!.rev, status: row!.status };
+        seen = { links, evidence: evidence.map((e) => ({ ...e, sessionId: e.sessionId === state.id })), progress: progress.length, first: first?.status ?? null, stale, rev: row!.rev, status: row!.status };
         throw new Rollback();
       })
       .catch((e) => {
@@ -74,8 +74,8 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
       evidence: [{ statement: "Softmax makes every weight positive.", verdict: "partly", gut: "sure", sessionId: true }],
       // A check writes evidence; it never moves Progress State.
       progress: 0,
-      first: true,
-      stale: false,
+      first: "lesson",
+      stale: null,
       rev: 1,
       status: "lesson",
     });
@@ -286,5 +286,34 @@ describe.skipIf(!safe)("a problem report", () => {
         snapshot: { question: "Which is true?", options: ["Every weight is positive", "Only the biggest keeps weight"] },
       }),
     ]);
+  }, 60_000);
+
+  it("stores a background HTML build without moving the session, and a step saved from an older read keeps it", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const step = { stopKey: "softmax", factSlug: "positive", hunch: { prompt: "?", answer: "" }, teaching: null, check: null, judgement: null, htmlPending: true as const };
+        const state = { ...startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] }), status: "lesson" as const, steps: [step] };
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+
+        const stored = await storeUntangleHtmlBuild(tx as MapDb, learnerId, state.id, 0, { html: "<html></html>" });
+        const again = await storeUntangleHtmlBuild(tx as MapDb, learnerId, state.id, 0, { dropped: "run", detail: "late" });
+        // The learner's step, read before the build landed, still marks it pending.
+        const saved = await saveUntangleState(tx as MapDb, learnerId, { id: state.id, rev: 0 }, { ...state, steps: [{ ...step, check: { answer: "a", thinking: "", gut: null, dontKnow: false } }] });
+        const [row] = await tx.select().from(schema.untangles).where(eq(schema.untangles.id, state.id));
+        const s = row!.state.steps[0]!;
+        seen = { stored, again, saved: saved?.steps[0]?.htmlInteractive ?? null, rev: row!.rev, html: s.htmlInteractive, pending: s.htmlPending ?? null, answer: s.check?.answer };
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+    // The state as stored, build carried over, comes back.
+    expect(seen).toEqual({ stored: true, again: false, saved: "<html></html>", rev: 1, html: "<html></html>", pending: null, answer: "a" });
   }, 60_000);
 });

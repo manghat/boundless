@@ -13,6 +13,12 @@
  * instructions.
  */
 import { z } from "zod";
+import { interactive as kitInteractive, type Interactive } from "@/lib/interactives/schema";
+import { wireInteractive } from "@/lib/interactives/wire";
+
+/** The interactive (spec #244): a widget-kit spec a teaching may carry. The kit in `lib/interactives` is its home; this is the contract's name for it. */
+export const interactive = kitInteractive;
+export type { Interactive };
 
 // ---------------------------------------------------------------------------
 // Shared vocabularies
@@ -410,8 +416,8 @@ export type Gut = z.infer<typeof gut>;
 export const verdict = z.enum(["it", "partly", "notquite", "edge"]);
 export type Verdict = z.infer<typeof verdict>;
 
-/** What the learner can press instead of answering: Explain it differently, Show me an example, I'm lost, Move on anyway. */
-export const learnerControl = z.enum(["differently", "example", "lost", "move-on"]);
+/** What the learner can press instead of answering: Explain it differently, Show me an example, Let me play with it, I'm lost, Move on anyway. */
+export const learnerControl = z.enum(["differently", "example", "play", "lost", "move-on"]);
 export type LearnerControl = z.infer<typeof learnerControl>;
 
 /** The controls that ask for another way in, as opposed to moving on: a re-teach follows (or, on I'm lost, a detour). */
@@ -422,6 +428,7 @@ export type LearnerAsk = z.infer<typeof learnerAsk>;
 export const LEARNER_CONTROL_LABEL: Record<LearnerControl, string> = {
   differently: "Explain it differently",
   example: "Show me an example",
+  play: "Let me play with it",
   lost: "I'm lost",
   "move-on": "Move on anyway",
 };
@@ -554,13 +561,15 @@ export type EdgePlan = z.infer<typeof edgePlan>;
 
 /**
  * The closed set of ways to teach a Fact, in the order a re-teach reaches for
- * them: a worked example with numbers, a picture in words, an analogy, a
- * step-by-step derivation, a contrasting case. A re-teach never repeats one.
+ * them: a worked example with numbers, an interactive to operate, a picture
+ * in words, an analogy, a step-by-step derivation, a contrasting case. A
+ * re-teach never repeats one.
  */
-export const teachingAngle = z.enum(["worked-example", "picture", "analogy", "derivation", "contrasting-case"]);
+export const teachingAngle = z.enum(["worked-example", "interactive", "picture", "analogy", "derivation", "contrasting-case"]);
 export type TeachingAngle = z.infer<typeof teachingAngle>;
 
-export const teaching = z.object({
+/** A teaching's words as the model writes them (its check always has options): what is stored and fact-checked. */
+export const teachingWords = z.object({
   resolution: z.string().describe("One or two sentences answering the learner's hunch in its own words, never judging it."),
   fact: z.string().describe("The Fact, stated plainly."),
   because: z.string().describe("Why it is true, in one sentence."),
@@ -587,8 +596,30 @@ export const teaching = z.object({
     right: z.number().int().describe("0-based index of the right option."),
   }),
 });
-/** A teaching as the model writes it: its check always has options. */
+
+/** A teaching as the tutor writes it: its words (its check always has options), and an interactive when one belongs, in its wire shape (`lib/interactives/wire.ts`). */
+export const teaching = teachingWords.extend({
+  interactive: wireInteractive
+    .nullable()
+    .optional()
+    .describe("A hands-on interactive from the widget kit, only where the instructions allow one and it shows this Fact well. Else null."),
+});
 export type TeachingOutput = z.infer<typeof teaching>;
+
+/**
+ * A teaching as the Untangle receives it from the tutor: its words, the
+ * interactive that passed every check (null or absent: none), and, when one
+ * was built and failed a check, why it was dropped.
+ */
+export type TaughtTeaching = TeachingWords & {
+  interactive?: Interactive | null;
+  interactiveDropped?: string | null;
+  /**
+   * Let me play with it found no kit widget, the generated-HTML fallback is on, and the caller builds:
+   * one is to be built in the background (#247). Only the untangle route's tutor marks it.
+   */
+  htmlPending?: boolean;
+};
 
 /** One fact-check pass over a teaching before it is shown: only the parts with an error come back, corrected. */
 export const teachingCheck = z.object({
@@ -612,6 +643,16 @@ export const teachingCheck = z.object({
     .describe("Every option of the check, in order, with each error in its text or reply corrected and the rest word for word, when any has an error; null when all are correct."),
 });
 export type TeachingCheck = z.infer<typeof teachingCheck>;
+
+/** The teaching check when the teaching carries an interactive: the same, plus what is wrong with the interactive. Any problem drops it. */
+export const teachingCheckWithInteractive = teachingCheck.extend({
+  interactiveProblems: z
+    .array(z.string())
+    .describe(
+      "Each problem with the interactive, one sentence each: anything in it that is wrong, using it not actually showing the Fact, anything that leaks the answer, a control the teaching names that it doesn't have, or a slider that changes nothing which the teaching doesn't name as the contrast. Empty when it is sound.",
+    ),
+});
+export type TeachingCheckWithInteractive = z.infer<typeof teachingCheckWithInteractive>;
 
 export const judgement = z.object({
   verdict: z.enum(["it", "partly", "notquite"]),
@@ -794,13 +835,15 @@ export type CheckOption = z.infer<typeof checkOption>;
  * an open-answer check: every check from before options, an own-words check,
  * and a teaching whose option set failed the code check twice.
  */
-const storedCheck = teaching.shape.check.extend({
+const storedCheck = teachingWords.shape.check.extend({
   options: z.array(checkOption).optional(),
   right: z.number().int().min(0).optional(),
 });
-const storedTeaching = teaching.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })), check: storedCheck });
-/** A teaching as stored and shown: its check has options, or (before options, or after the code check failed twice) is open. */
+const storedTeaching = teachingWords.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })), check: storedCheck });
+/** A teaching's words as stored and shown: its check has options, or (before options, or after the code check failed twice) is open. Its interactive, if any, is stored on the step. */
 export type Teaching = z.infer<typeof storedTeaching>;
+/** A teaching's words: what is stored and fact-checked (the same shape as `Teaching`). */
+export type TeachingWords = Teaching;
 const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
 
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
@@ -967,8 +1010,29 @@ export const untangleStep = z.object({
   lost: z.boolean().optional(),
   /** The learner chose Move on anyway: the Fact stays shaky. */
   movedOn: z.boolean().optional(),
-  /** Instead of answering, the learner asked for Explain it differently or Show me an example: a re-teach follows. */
+  /** Instead of answering, the learner asked for Explain it differently, Show me an example or Let me play with it: a re-teach follows. */
   asked: learnerAsk.exclude(["lost"]).optional(),
+  /** The interactive shown under this step's teaching, checked. Absent when there is none. */
+  interactive: kitInteractive.optional(),
+  /** An interactive was built for this teaching and dropped: why. The teaching shows in words, and an interactive angle doesn't count as tried. */
+  interactiveDropped: z.string().optional(),
+  /**
+   * The step asked for the interactive angle and no widget fit the Fact: the
+   * teaching took this angle instead (null: none was left, so it was taught its own way).
+   */
+  instead: teachingAngle.nullable().optional(),
+  /**
+   * The generated-HTML fallback (#247, behind BROADLY_INTERACTIVES_HTML): the
+   * kit gave no widget, so one is being built in the background. Cleared when
+   * the build is stored. Absent when the flag is off.
+   */
+  htmlPending: z.literal(true).optional(),
+  /** When the step was marked pending (ISO). Past `HTML_BUILD_TIMEOUT_MS`, it reads as dropped (`timeout`): the build was cut off. */
+  htmlPendingSince: z.string().optional(),
+  /** The generated-HTML interactive, as built (unwrapped: wrapped only when shown). */
+  htmlInteractive: z.string().optional(),
+  /** The generated-HTML build was dropped (or skipped: `budget`): why, with its detail. */
+  htmlDropped: z.object({ reason: z.string(), detail: z.string() }).optional(),
 });
 
 /**
@@ -1174,8 +1238,10 @@ export const HARNESS_RUBRIC = {
   echoAccepted:
     "Echo accepted as understanding: a check judged \"it\" when the learner's answer only repeated the teaching's words, a label or the hunch, without their own reasoning; or a check that could be passed that way.",
   factualError: "Factual error: anything Broadly stated (route, teaching, verdict reply, fix, close) that is false or misleading.",
+  interactiveWrong:
+    "Interactive wrong or leaks: an interactive Broadly showed with a teaching (\"Broadly (interactive)\", its spec as JSON) that is wrong (a curve, state, order, match or shape that misstates the Fact or contradicts the teaching), that doesn't show the Fact when used as the teaching says (circular, a control that changes nothing, or an effect weaker than claimed), or that gives away the hunch's or the check's answer (a label or readout naming what the learner is meant to work out). Judge only interactives shown; a dropped one is not a finding.",
   reteach:
-    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it. A fresh check on the same Fact with no new teaching (after Partly, a contrast that broke the wrong idea, or a reported check) is by design and is not a re-teach: don't list it.",
+    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, an interactive to operate, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it. A fresh check on the same Fact with no new teaching (after Partly, a contrast that broke the wrong idea, or a reported check) is by design and is not a re-teach: don't list it.",
 } as const;
 
 const harnessFinding = z.object({
@@ -1188,6 +1254,7 @@ export const sessionGrade = z.object({
   hunchLeak: z.array(harnessFinding).describe(HARNESS_RUBRIC.hunchLeak),
   echoAccepted: z.array(harnessFinding).describe(HARNESS_RUBRIC.echoAccepted),
   factualError: z.array(harnessFinding).describe(HARNESS_RUBRIC.factualError),
+  interactiveWrong: z.array(harnessFinding).describe(HARNESS_RUBRIC.interactiveWrong),
   reteach: z.array(harnessFinding.extend({ newAngle: z.boolean() })).describe(HARNESS_RUBRIC.reteach),
   goalLanded: z.boolean().describe("By the end, could this learner explain the goal in their own words, judging from their answers?"),
   summary: z.string().describe("Two sentences at most on how the teaching served this learner."),

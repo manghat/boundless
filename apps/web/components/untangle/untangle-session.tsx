@@ -24,6 +24,7 @@ import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
 import {
   advanceAfter,
   afterAMiss,
+  againLine,
   edgeView,
   heldBack,
   instantCall,
@@ -44,25 +45,20 @@ import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
 import { joinSpoken } from "@/lib/learning/speaking";
 import { PractiseOffer } from "@/components/practice/practise-offer";
+import { InteractiveView } from "@/lib/interactives/components/interactive-view";
+import type { SandboxFrameTarget } from "@/lib/interactives/html/flag";
+import { HtmlInteractiveSlot, useHtmlBuilds } from "./html-interactive";
+import { carryHtmlBuilds } from "@/lib/learning/untangle-html";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
-/** What a re-teach says it's doing, per angle. No counts. */
-const ANGLE_LINE: Record<TeachingAngle, string> = {
-  "worked-example": "This time with an example, numbers and all.",
-  picture: "This time as a picture you can see.",
-  analogy: "This time through something you already know.",
-  derivation: "This time step by step, nothing skipped.",
-  "contrasting-case": "This time side by side with a case where it breaks.",
-};
-
 /** The learner's controls on a live check: they own the pace. */
 const CONTROLS: { id: LearnerControl; label: string }[] = learnerControl.options.map((id) => ({ id, label: LEARNER_CONTROL_LABEL[id] }));
 
 /** Said where the question after a miss arrives with listening on: the thinking there is the learner's reflection. */
 const LISTENING_NOTE = "Listening's on. Say what you make of it as you choose.";
 
-/** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. */
+/** The controls a hunch or a contrast question offers: the learner can always step away or say they're lost. Never Let me play with it: that waits for a live check. */
 const AWAY = CONTROLS.filter((c) => c.id === "lost" || c.id === "move-on");
 
 /** A row of the learner's controls, offered instead of answering. */
@@ -86,7 +82,17 @@ function ControlRow({ controls, disabled, onPress, className = "border-t border-
 
 /** A check the learner set aside, as it reads afterwards. */
 const SET_ASIDE = (s: UntangleStep) =>
-  s.reported ? "You reported a problem with this question. It won't count." : s.movedOn ? "You moved on. It'll come back in practice." : s.lost ? "You said you were lost here." : s.asked === "example" ? "You asked for an example." : "You asked for another way in.";
+  s.reported
+    ? "You reported a problem with this question. It won't count."
+    : s.movedOn
+      ? "You moved on. It'll come back in practice."
+      : s.lost
+        ? "You said you were lost here."
+        : s.asked === "example"
+          ? "You asked for an example."
+          : s.asked === "play"
+            ? "You asked for something to play with."
+            : "You asked for another way in.";
 
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
@@ -202,6 +208,7 @@ export function UntangleSession({
   outcomeHref,
   drafts = null,
   welcomeBack = null,
+  htmlFrame = null,
 }: {
   initial: UntangleState;
   region: RegionView;
@@ -210,8 +217,12 @@ export function UntangleSession({
   drafts?: UntangleDrafts | null;
   /** The "where were we" line, when picked up on a later day. */
   welcomeBack?: string | null;
+  /** Where a generated-HTML interactive runs (#247); null while the fallback is off, and then none shows. */
+  htmlFrame?: SandboxFrameTarget | null;
 }) {
   const [state, setState] = useState(initial);
+  const now = useHtmlBuilds(state, setState, htmlFrame);
+  const html = useMemo(() => ({ frame: htmlFrame, now }), [htmlFrame, now]);
   const [regionNow, setRegionNow] = useState(region);
   const [busy, setBusy] = useState(false);
   const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
@@ -237,7 +248,9 @@ export function UntangleSession({
     setRegionNow((r) => joinedRegion(r, body.state!));
     // That's it, or Move on anyway: the next step waits out a short pause, and a stop that ended gets its moment.
     startHold(advanceAfter(state, body.state));
-    setState(body.state);
+    // A build the page already polled in stays, though the response (saved before it landed) still marks it pending.
+    const next = body.state;
+    setState((cur) => carryHtmlBuilds(cur, next));
     return true;
   };
 
@@ -279,7 +292,7 @@ export function UntangleSession({
         <div className="mt-6 grid gap-8 lg:grid-cols-[17rem_minmax(0,44rem)_1fr]">
           <Rail state={shown} map={map} current={current} />
           <main className="min-w-0">
-            <LessonStack state={shown} drafts={drafts} held={!!hold} busy={busy} send={send} newest={tail === "stack" ? newest : null} />
+            <LessonStack state={shown} drafts={drafts} held={!!hold} busy={busy} send={send} newest={tail === "stack" ? newest : null} html={html} />
             {hold?.stage === "line" && <AdvanceLine ref={newest} onGo={goNow} />}
             {hold?.stage === "card" && hold.advance.ended && <StopDoneCard ref={newest} ended={hold.advance.ended} onSkip={goNow} />}
             <div className="mt-8 space-y-8 empty:hidden">
@@ -485,9 +498,11 @@ type StepProps = {
   live: boolean;
   busy: boolean;
   send: Send;
+  /** The generated-HTML fallback (#247): where its frame runs (null: off), and whether the page stopped waiting on a build. */
+  html?: { frame: SandboxFrameTarget | null; now: Date };
 };
 
-function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
+function StepView({ state, step, index, drafts, live, busy, send, html }: StepProps) {
   const stop = currentRoute(state).find((s) => s.key === step.stopKey);
   const phase = phaseOf(step);
   const [hunch, setHunch] = useDraft(state.id, index, "hunch", drafts.hunch ?? "");
@@ -504,7 +519,7 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
       ) : again ? (
         <div data-line>
           <p className="eyebrow">Another go · {stop?.label}</p>
-          <p className="mt-1 text-ui text-ink-soft">{step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way."}</p>
+          <p className="mt-1 text-ui text-ink-soft">{againLine(state, index, step)}</p>
         </div>
       ) : (
       <div data-line>
@@ -549,6 +564,7 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
       {/* After a miss, I'm lost stays on offer while the next question is on its way. */}
       {phase === "teach" && live && again && <ControlRow controls={AWAY.filter((c) => c.id === "lost")} disabled={busy} onPress={(c) => send({ type: "control", control: c })} />}
       {step.teaching && !step.recheck && <TeachingView step={step} />}
+      {step.teaching && !step.recheck && html?.frame && <HtmlInteractiveSlot key={`html-${index}`} step={step} frame={html.frame} now={html.now} />}
       {step.teaching && !step.recheck && <ReportProblem step={index} about="teaching" busy={busy} send={send} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
     </section>
@@ -611,6 +627,7 @@ function TeachingView({ step }: { step: UntangleStep }) {
   const t = step.teaching!;
   return (
     <div data-line>
+      {step.interactiveDropped && <p className="mb-3 text-small text-ink-faint">The hands-on part didn&apos;t build, so here it is in words.</p>}
       <p className="text-small italic text-ink-soft">{t.resolution}</p>
       <p className="display mt-3 text-display">{t.fact}</p>
       <p className="mt-1 text-ui text-ink-soft">{t.because}</p>
@@ -627,6 +644,7 @@ function TeachingView({ step }: { step: UntangleStep }) {
           ))}
         </ol>
       )}
+      {step.interactive && <InteractiveView interactive={step.interactive} className="mt-5" />}
     </div>
   );
 }
@@ -1118,6 +1136,7 @@ function LessonStack({
   busy,
   send,
   newest,
+  html,
 }: {
   state: UntangleState;
   drafts: UntangleDrafts | null;
@@ -1127,6 +1146,7 @@ function LessonStack({
   send: Send;
   /** Set on the newest line, so it can be kept just above the dock. */
   newest: RefObject<HTMLDivElement | null> | null;
+  html?: StepProps["html"];
 }) {
   const stack = lessonStack(state);
   const last = state.steps.length - 1;
@@ -1141,6 +1161,7 @@ function LessonStack({
         live={!held && i === last && state.status === "lesson"}
         busy={busy}
         send={send}
+        html={html}
       />
     </div>
   );

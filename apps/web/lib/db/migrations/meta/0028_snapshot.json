@@ -1,6 +1,6 @@
 {
-  "id": "65fdc564-9032-4bfc-a6d7-a405ebff19a8",
-  "prevId": "bf2f9616-0f2a-4b6a-986f-30b683fb18c8",
+  "id": "3742860b-b4f2-4758-8a9f-6849fc557ecb",
+  "prevId": "85bc44c2-359e-4ec0-a2d4-a215a18e13d5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -167,6 +167,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "latency_ms": {
+          "name": "latency_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "session_id": {
           "name": "session_id",

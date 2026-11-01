@@ -1,5 +1,5 @@
 {
-  "id": "bf2f9616-0f2a-4b6a-986f-30b683fb18c8",
+  "id": "85bc44c2-359e-4ec0-a2d4-a215a18e13d5",
   "prevId": "e1fea744-6ff1-4d43-8fdc-f9db30621956",
   "version": "7",
   "dialect": "postgresql",
@@ -167,6 +167,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "latency_ms": {
+          "name": "latency_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "session_id": {
           "name": "session_id",
@@ -1062,24 +1068,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "picked_option": {
-          "name": "picked_option",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "wrong_idea": {
-          "name": "wrong_idea",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "answered": {
-          "name": "answered",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",

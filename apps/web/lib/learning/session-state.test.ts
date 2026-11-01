@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { derivative } from "@/lib/interactives/fixtures/prototype";
+import { interactive } from "./schemas";
 import { readPracticeState } from "./practice-store";
 import { readUntangleState } from "./untangle-store";
 import type { PracticeState } from "./practice";
@@ -74,6 +76,29 @@ const untangle: UntangleState = {
       judgement: { ...judgement, verdict: "edge" },
       contrast: { question: "q", answer: null, outcome: null, fix: null },
       dispute: { status: "asked", reply: null },
+      angle: "interactive",
+      interactive: interactive.parse(derivative),
+    },
+    {
+      stopKey: "softmax",
+      factSlug: "sum-one",
+      hunch: { prompt: "What do they add up to?", answer: "" },
+      teaching: { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } },
+      check: null,
+      judgement: null,
+      angle: "interactive",
+      interactiveDropped: "teachingcheck: the readout is wrong",
+      asked: "play",
+    },
+    {
+      stopKey: "softmax",
+      factSlug: "sum-one",
+      hunch: { prompt: "What do they add up to?", answer: "" },
+      teaching: { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } },
+      check: null,
+      judgement: null,
+      angle: "interactive",
+      instead: "picture",
     },
   ],
   moment: null,
@@ -105,8 +130,14 @@ describe("stored session state, read back", () => {
 
   it("an older Untangle, without the later fields, still loads", () => {
     const old = older(untangle, ["edge", "gaps", "heldCold"]);
-    old.steps = [older(untangle.steps[0]!, ["contrast", "dispute"])];
+    old.steps = [older(untangle.steps[0]!, ["contrast", "dispute", "interactive"])];
     expect(readUntangleState(old)).toEqual(old);
+  });
+
+  it("an Untangle from before interactives, its angles and controls as they were then, still loads", () => {
+    const step = older(untangle.steps[0]!, ["interactive", "interactiveDropped", "instead"]);
+    const before = { ...untangle, steps: [{ ...step, angle: "picture" }, { ...step, angle: "contrasting-case", asked: "example" }] };
+    expect(readUntangleState(JSON.parse(JSON.stringify(before)))).toEqual(before);
   });
 
   it("a state past the model's size limits still loads: stored state isn't held to what the model may write", () => {

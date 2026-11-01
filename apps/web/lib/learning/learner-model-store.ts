@@ -44,7 +44,7 @@ export async function loadUntangleFactModels(db: MapDb, learnerId: string, untan
   for (const slug of slugs) {
     const id = kept.find((f) => f.key === keyOf(slug))?.id;
     const m = id && byId.get(factOf(id));
-    if (m) out.set(slug, { fact: slug, grasp: m.grasp, openWrongIdeas: m.openWrongIdeas, anglesTried: m.anglesTried, lost: m.lost, missing: m.missing, checks: m.checks });
+    if (m) out.set(slug, { fact: slug, grasp: m.grasp, openWrongIdeas: m.openWrongIdeas, anglesTried: m.anglesTried, interactiveDropped: m.interactiveDropped, lost: m.lost, missing: m.missing, checks: m.checks });
   }
   return out;
 }

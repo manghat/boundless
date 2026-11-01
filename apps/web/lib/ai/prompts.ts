@@ -10,9 +10,12 @@ import type {
   OutcomePlan,
   ResourceUnderstanding,
   RouteStop,
+  Interactive,
   Teaching,
+  TeachingWords,
   TeachingAngle,
 } from "@/lib/learning/schemas";
+import type { SampleSetting } from "@/lib/interactives/checks";
 import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL, type ProblemReason } from "@/lib/learning/schemas";
@@ -513,12 +516,12 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.14.0";
+export const UNTANGLE_PROMPT_VERSION = "1.15.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
 - A Fact is one single true statement, plain and self-contained, that a learner could recall on its own.
-- A hunch is never judged. It invites a guess before teaching, from 2-4 short options none marked right; the teaching answers it in its own words. A hunch never contains or implies its answer: its setup never states the result, and it never leads ("given both X and Y, what happens?" where X and Y give it away).
+- A hunch is never judged. It invites a guess before teaching, from 2-4 short options none marked right; the teaching answers it in its own words. A hunch never contains or implies its answer: its setup never states the result, and it never leads ("given both X and Y, what happens?" where X and Y give it away). A hunch never refers to an interactive.
 - A check is a question with options: 3 by default, 2-4 allowed. One is right; every other one is a mistake people really make, one per real wrong idea, never filler. Name each wrong idea first, then write its option from it. Options match in length and grammar, so the right one can't be told by its shape, and are never "all of the above" or "none of the above". Every option is simply right or wrong, never half-right. "I don't know" is always offered beside them, and the learner thinks out loud as they pick. A check never names its own answer, and it can't be passed by matching the teaching's or the hunch's words: it asks why, or for a prediction on a new case the teaching didn't show. Never ask for a value, label or phrase the teaching just stated.
 - Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
 - Quote the learner's own words back when it helps.
@@ -566,8 +569,10 @@ function untangleSession(ctx: UntangleContext) {
 const ANGLE_GUIDE: Record<TeachingAngle, string> = {
   "worked-example":
     "A worked example with real numbers. Pick specific values and compute with them, writing out each number that comes out, step by step, until the Fact shows up in the numbers. Every move has a number in it. It is not the general argument with letters: no step may be the same algebra as an earlier teaching.",
+  interactive:
+    "An interactive: one widget from the kit that the learner operates, with steps that tell them exactly what to do in it and what they'll see. The learner makes the move the Fact is about, by sliding, stepping or ordering; they never just watch. It is not a worked example on a slider: the doing is the reasoning.",
   picture:
-    "A picture in words: one scene, shape or motion the learner can see in their mind's eye, and walk their eye across it, move by move, until the Fact is something they can see. No formulas, no symbols.",
+    "A picture in words: one scene, shape or motion the learner can see in their mind's eye, and walk their eye across it, move by move, until the Fact is something they can see. No formulas, no symbols. It may carry one precise static figure (a figure with no params) when drawing it exactly helps; anything with sliders belongs to the interactive angle.",
   analogy:
     "An analogy: one everyday situation that works the same way. Map it onto the Fact part by part, then say plainly where the analogy stops holding. No formulas.",
   derivation:
@@ -576,9 +581,32 @@ const ANGLE_GUIDE: Record<TeachingAngle, string> = {
     "A contrasting case: two cases side by side, a near miss where the Fact fails and one where it holds. Show the one difference between them that makes the Fact true.",
 };
 
+/**
+ * The widget kit, for a teaching that may carry an interactive (spec #244,
+ * decisions on #225, #241, #242). Fixed text, so it stays cacheable.
+ */
+const KIT_GUIDE = `
+An interactive is something the learner operates under your words, built only from this kit. Broadly renders it; you never write code. Null is a normal answer: a weak widget is worse than none.
+The widgets:
+- plot: curves y = f(x) on axes, with up to 3 sliders (params), markers and live readouts. For a quantity that changes with another, a limit, a rate, a threshold or an equilibrium the learner can push around. Never plot an identity you define (drawing y = e^x and a curve "its slope" that you wrote as e^x shows nothing): what the learner sees must come out of the working, not be typed in as the answer.
+- stepper: a walk through at least 3 states of the same items, with marks that move (focus, done, out, plain). For a procedure or an algorithm, one move at a time.
+- sortOrMatch: the learner puts items in order (order mode) or matches each left to its right (match mode), then checks. For a sequence, a classification or a pairing; word order is order mode.
+- figure: a canvas of SVG shapes (line, polygon, circle, rect, arc, text) with optional sliders: static, it is a precise drawing; with params, a small scene. For geometry and spatial set-ups. Every shape must sit wholly on the canvas at the starting values. At most 40 shapes.
+Numbers that move are expressions in the params (and x, in a plot curve): numbers, + - * / ^, comparisons (give 1 or 0), pi, e, and only sin cos tan asin acos atan atan2 sqrt abs exp ln log10 log2 min max floor ceil round pow sign if(cond, a, b) clamp(v, lo, hi). Angles are radians. Nothing else: no other names, no "=", no "**", no implicit multiplication (2*x, never 2x). A param's name is a short identifier, never x, pi, e or a function name.
+Rules:
+- The learner makes the decision the Fact is about: they slide toward the case that matters, step the procedure, order the items. Watching an animation is not doing.
+- Every slider changes something on screen. A slider that changes nothing is allowed only when the teaching names it as the contrast (moving it shows what does not matter): mark that param contrast true.
+- No title, caption, label, readout, prompt or curve's left-hand side names the property being taught or gives away the hunch's or the check's answer. Label things by what they are (gap h, point A), never by what they show.
+- Your steps name each control by its exact label as written in the interactive, and say what to do with it and what to look for ("Slide gap h toward 0 and watch the secant slope readout"). Name only controls the interactive has.
+- Your words must still teach the Fact on their own, in case the interactive can't be shown: say what the learner will see, not only what to do.
+- The check may ask for a prediction about the interactive (what happens if they move a control), answered in words. It never asks them to report what the interactive shows, and using the interactive is never the answer.
+- Every number in it is true. Work each one out.
+Leave interactive null when nothing in the kit shows this Fact well, for example: something in 3D or an orbit; motion that unfolds over time; chance and randomness; a Fact with nothing to handle (a definition, a name, a historical fact). Worked example: for "A planet is closest to the Sun in one part of its orbit", a 2D figure would fake an orbit in motion, so interactive is null and the words teach it.`.trim();
+
 const ASKED: Record<LearnerAsk, string> = {
   differently: "asked for it explained differently",
   example: "asked to be shown an example",
+  play: "asked for something to play with (Let me play with it)",
   lost: "said they were lost",
 };
 
@@ -611,6 +639,7 @@ function untangleCurrent(ctx: UntangleContext) {
   }
   if (c.beneath) lines.push(`This stop is a foundation, taught because the learner was missing it beneath: ${c.beneath}. Teach only this plainer idea, from the ground; the Fact above comes after.`);
   if (c.angle && !c.recheckOf) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
+  if (c.played) lines.push("The learner pressed Let me play with it: they want something to operate.");
   if (c.belief) lines.push(`From their thinking, the learner seems to believe: ${c.belief} Address that directly: start from it, and show where it holds and where it gives way.`);
   if (c.teaching)
     lines.push(
@@ -659,7 +688,29 @@ ${facts.join("\n")}`;
 }
 
 /** A fact-check of one teaching before it is shown: its reasoning, its answer to the hunch, and every number in it. */
-export function untangleTeachingCheckPrompt(goal: string, t: Teaching) {
+export function untangleTeachingCheckPrompt(goal: string, t: TeachingWords, shown?: { interactive: Interactive; samples: SampleSetting[] }) {
+  return `${teachingCheckWords(goal, t)}${shown ? `\n\n${interactiveCheck(t, shown.interactive, shown.samples)}` : ""}`;
+}
+
+/** The interactive's half of the teaching check: is it correct, does using it show the Fact, does it leak (#242). */
+function interactiveCheck(t: TeachingWords, w: Interactive, samples: SampleSetting[]) {
+  const params = w.kind === "plot" || w.kind === "figure" ? w.params : [];
+  const contrast = params.filter((p) => p.contrast).map((p) => `"${p.label}"`);
+  const worked = samples.map((s) => `At ${s.setting} (${Object.entries(s.params).map(([k, v]) => `${k}=${v}`).join(", ") || "no params"}):\n${s.values.map((v) => `  ${v.of}: ${v.expr} = ${v.value ?? "undefined"}`).join("\n")}`);
+  return `The teaching also carries an interactive the learner operates, a widget Broadly renders from this spec. It has already passed code checks (it parses, its curves are defined, its shapes are on the canvas, every slider changes something unless marked contrast). Check it too, and list each problem in \`interactiveProblems\`, one sentence each; any problem means it is not shown:
+1. Is it correct? Every number, curve, marker, readout, label and the explain text must be true. Use the sample values below, already worked out from its expressions, rather than working them yourself.
+2. Does using it actually show the Fact? Not circular (a curve or readout that is the answer typed in, an identity it defines, shows nothing), with an effect as strong as the steps claim, and the learner makes the move the Fact is about rather than just watching.
+3. Does anything leak? No title, caption, label, readout, prompt or a curve's left-hand side names the property being taught or gives away the hunch's or the check's answer.
+Also: every control the steps name must exist in it under exactly that label${contrast.length ? `, and the steps must name ${contrast.join(" and ")} as the contrast, the slider whose moving changes nothing that matters` : ""}.
+When it is sound, \`interactiveProblems\` is empty.
+
+Check: ${t.check.question}
+Interactive (spec):
+${JSON.stringify(w)}
+${worked.length ? `Sample values:\n${worked.join("\n")}` : "(No expressions to work out.)"}`;
+}
+
+function teachingCheckWords(goal: string, t: TeachingWords) {
   return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
 
 Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked.
@@ -712,13 +763,31 @@ Before teaching, find the learner's edge: where their understanding of each part
 ${untangleSession(ctx)}`;
 }
 
+/** What a teaching from this angle may carry: any widget, a static figure, or none (and then no kit guide, so the prompt stays as it was). */
+function interactiveTask(c: UntangleContext["current"]): { guide: string; task: string } {
+  const none = { guide: "", task: " Set interactive to null." };
+  if (!c) return none;
+  if (c.angle === null)
+    return { guide: KIT_GUIDE, task: " Attach an interactive only when operating it is itself the reasoning step for this Fact, the move the learner has to make to see it; otherwise interactive is null, as it usually is on a first teaching." };
+  if (c.angle === "interactive") {
+    const instead = c.fallback
+      ? `teach it instead through ${c.fallback}: ${ANGLE_GUIDE[c.fallback]}`
+      : "teach it instead in plain words, its own way, different from every earlier teaching.";
+    return { guide: KIT_GUIDE, task: ` Build the interactive the teaching turns on. If nothing in the kit shows this Fact well, set interactive to null and ${instead}` };
+  }
+  if (c.angle === "picture")
+    return { guide: KIT_GUIDE, task: " You may attach one static figure (a figure with no params) when an exact drawing helps the picture; anything else, or nothing, is null." };
+  return none;
+}
+
 export function untangleTeachPrompt(ctx: UntangleContext) {
+  const kit = interactiveTask(ctx.current);
   const task = ctx.current?.earlier.length
     ? "Teach the current Fact again: it hasn't landed yet. Start from what the learner actually said and thought and what was missing, and meet that; where a wrong idea is still open, the teaching shows where it breaks. Use the angle given, as described: it must look different from every earlier teaching listed, never the same steps under a new name. In `resolution`, one or two sentences picking up from their own words, never judging them. End with one check different from every earlier one."
     : "Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check.";
   return `${UNTANGLE_GUIDANCE}
-
-${task} The check can't be passed by matching your teaching's or the hunch's words: ask for a prediction on a new case you haven't shown, or for the reason something is so, with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question, since the options and the learner's thinking carry the why. Write its options this way: first list the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine), naming each one in a few plain words as \`wrongIdea\`; then write each wrong option from its idea, and the right option from the Fact, all alike in length and grammar. Give every option a reply, two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead. Mark the right option's index in \`right\`. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).${ownWordsNote(ctx)}
+${kit.guide ? `\n${kit.guide}\n` : ""}
+${task} The check can't be passed by matching your teaching's or the hunch's words: ask for a prediction on a new case you haven't shown, or for the reason something is so, with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question, since the options and the learner's thinking carry the why. Write its options this way: first list the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine), naming each one in a few plain words as \`wrongIdea\`; then write each wrong option from its idea, and the right option from the Fact, all alike in length and grammar. Give every option a reply, two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead. Mark the right option's index in \`right\`. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).${kit.task}${ownWordsNote(ctx)}
 
 ${untangleSession(ctx)}
 
@@ -944,7 +1013,7 @@ ${practiceSession(ctx)}`;
 // and a grader scoring the session. Never part of the product.
 // ---------------------------------------------------------------------------
 
-export const HARNESS_PROMPT_VERSION = "2.0.0";
+export const HARNESS_PROMPT_VERSION = "2.1.0";
 
 /** A question's options as the page lists them, with "I don't know" always beside them and the Gut Check below. */
 function harnessOptions(options: string[] | undefined): string {
@@ -986,7 +1055,7 @@ export function harnessPersonaPrompt(persona: Persona, outcome: Outcome, ask: Pa
 
 /** The grader: reads the whole session, Broadly's hidden calls included, and scores it on the rubric. */
 export function harnessGradePrompt(input: { transcript: string; persona: Persona; outcome: Outcome }) {
-  return `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". A Fact that rests on something missing may step down first ("Detour: ..."): a foundation stop is taught, then the Fact is taken up again. Before the close the learner explains the goal in their own words; each Fact that explanation misses is taught again before they are asked again. Lines in [brackets] are Broadly's private reading of an answer.
+  return `You are auditing a session of Broadly, a tutor that teaches a goal one Fact at a time: a hunch (a guess, never judged), teaching, then a check judged "it", "partly" or "notquite" (or the learner's "I don't know"). A new wrong idea gets one contrast question. A Fact that has not landed is taught again (a step marked "another go at the same Fact"), and instead of answering a check the learner may press a control, shown as "Learner pressed: ...". A Fact that rests on something missing may step down first ("Detour: ..."): a foundation stop is taught, then the Fact is taken up again. Before the close the learner explains the goal in their own words; each Fact that explanation misses is taught again before they are asked again. A teaching may carry an interactive the learner operates on the page (a plot, stepper, sort-or-match or figure), shown as its spec in JSON; one that failed Broadly's own checks was dropped before the learner saw it, and the teaching shown in words. Lines in [brackets] are Broadly's private reading of an answer.
 
 Be strict and specific. Flag each instance once, under the item it best fits, citing the step. An empty list means you found none.
 

@@ -2,7 +2,7 @@ import "server-only";
 import { generateText, Output } from "ai";
 import type { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
-import { usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
+import { latencySince, usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
 
 /**
  * One named, structured call on the reason role, its usage reported to
@@ -16,12 +16,13 @@ export async function structuredCall<T>(input: {
   thinking?: "low" | "medium";
   record: (call: AiCallRecord) => Promise<void> | void;
 }): Promise<T> {
+  const startedAt = Date.now();
   const { output, usage, providerMetadata } = await generateText({
     model: tutor().model("reason"),
     output: Output.object({ schema: input.schema, name: input.name }),
     providerOptions: { google: { thinkingConfig: { thinkingLevel: input.thinking ?? "low" } } },
     prompt: input.prompt,
   });
-  await input.record({ model: tutor().modelId("reason"), ...usageFromCall({ usage, providerMetadata }) });
+  await input.record({ model: tutor().modelId("reason"), name: input.name, latencyMs: latencySince(startedAt), ...usageFromCall({ usage, providerMetadata }) });
   return output;
 }

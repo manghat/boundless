@@ -27,8 +27,8 @@
  */
 import { answerEdge, cleanEdgePlan, edgeDone, edgeEvidence, heldParts, locateParts, nextQuestion, startEdgeFinding, type EdgeFinding, type PartLocation } from "./edge-finding";
 import type { z } from "zod";
-import { untangleFactModels, type FactModels } from "./learner-model";
-import { ANGLE_ORDER, GOAL_EXPLAINS, LOST_ANGLE_ORDER, nextMove, type Move, type PolicyInput } from "./teaching-policy";
+import { anglesTaught, untangleFactModels, type FactModels } from "./learner-model";
+import { ANGLE_ORDER, anglesForOrder, fallbackAngle, GOAL_EXPLAINS, LOST_ANGLE_ORDER, nextMove, PLAY_ANGLE, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
 import { callFromPick, choiceSet, contrastSet, MAX_OPTIONS, MIN_OPTIONS, openCheck } from "./options";
 import type {
@@ -52,7 +52,9 @@ import type {
   routeVersion,
   RouteStop,
   storedJudgement,
+  TaughtTeaching,
   Teaching,
+  TeachingWords,
   TeachingAngle,
   TeachableMoment,
   untangleGap,
@@ -100,7 +102,7 @@ export type UntangleEvent =
   | { type: "confirm-route"; dropped?: string[] }
   /** A hunch: typed, or on a hunch with options the 0-based guess picked (null for "I don't know"). */
   | { type: "hunch"; text: string; pick?: number | null }
-  | { type: "taught"; teaching: Teaching }
+  | { type: "taught"; teaching: TaughtTeaching }
   /** An answer to the check. On a check with options, `pick` is the 0-based option picked, or null for "I don't know". */
   | { type: "answer"; answer: string; thinking: string; gut: Gut | null; dontKnow?: boolean; pick?: number | null }
   | { type: "judged"; judgement: UntangleJudgement }
@@ -115,7 +117,7 @@ export type UntangleEvent =
   | { type: "contrast-read"; read: ContrastRead }
   /**
    * Instead of answering the check: Explain it differently, Show me an example
-   * or I'm lost (a re-teach follows), or Move on anyway (the Fact stays shaky).
+   * Let me play with it or I'm lost (a re-teach follows), or Move on anyway (the Fact stays shaky).
    */
   | { type: "control"; control: LearnerControl }
   /**
@@ -202,7 +204,7 @@ export type UntangleContext = {
     stop: { key: string; label: string; definition: string };
     fact: RouteFact;
     hunchAnswer: string | null;
-    teaching: Teaching | null;
+    teaching: TeachingWords | null;
     check: CheckAnswer | null;
     /** Set while a contrast question is out: the wrong idea it sets against a case where it breaks. */
     contrast: { wrongIdea: string; question: string; answer: string | null } | null;
@@ -214,6 +216,10 @@ export type UntangleContext = {
     belief: string | null;
     /** The check is asked in the learner's own words: open, with no options shown. */
     ownWords: boolean;
+    /** On the interactive angle: the angle to teach through instead when no widget fits (null: none left, teach it its own way). Else null. */
+    fallback: TeachingAngle | null;
+    /** The learner pressed Let me play with it for this teaching. */
+    played: boolean;
     /** Earlier goes at this Fact in this Untangle, oldest first. Empty on a first teaching. */
     earlier: (FactGo & {
       /** What that go taught: its angle (null for the Fact's first teaching) and its moves, so a re-teach doesn't redo them. */
@@ -302,7 +308,7 @@ export type UntangleTutor = {
   planRoute(ctx: UntangleContext): Promise<RouteStop[]>;
   /** One foundation stop beneath the Fact in `ctx.foundation`. */
   planFoundation(ctx: UntangleContext): Promise<RouteStop>;
-  teachStep(ctx: UntangleContext): Promise<Teaching>;
+  teachStep(ctx: UntangleContext): Promise<TaughtTeaching>;
   /** A fresh check on the Fact with no new teaching: `ctx.current.recheckOf` with only its check written anew. */
   writeCheck(ctx: UntangleContext): Promise<Teaching>;
   judge(ctx: UntangleContext): Promise<UntangleJudgement>;
@@ -387,6 +393,16 @@ function schedule(state: UntangleState): { stop: RouteStop; fact: RouteFact }[] 
 
 /** The same Fact on the same stop: steps, detours and moves all name a Fact this way. */
 export const sameFact = (a: FactRef, b: FactRef) => a.factSlug === b.factSlug && a.stopKey === b.stopKey;
+
+/**
+ * Whether the learner pressed Let me play with it for step `i`'s teaching:
+ * the previous go at the same Fact asked for it (a detour may come between).
+ * The tutor's context and the page's note both read it from here.
+ */
+export function askedToPlay(state: Pick<UntangleState, "steps">, i: number): boolean {
+  const step = state.steps[i];
+  return !!step && state.steps.slice(0, i).findLast((s) => sameFact(s, step))?.asked === "play";
+}
 type FactRef = { stopKey: string; factSlug: string };
 
 /** Step `i` is another go at a Fact an earlier step already taught. */
@@ -671,6 +687,24 @@ function hunchOptions(fact: RouteFact): string[] | null {
   return options.length >= MIN_OPTIONS && options.length <= MAX_OPTIONS ? options : null;
 }
 
+/**
+ * A teaching arrives: its words, the interactive that passed every check, or
+ * why one was dropped. On the interactive angle with no widget at all, the
+ * teaching took the next angle instead, and the step records which.
+ */
+function taughtStep(state: UntangleState, step: UntangleStep, taught: TaughtTeaching, prior: FactModels): Partial<UntangleStep> {
+  const { interactive, interactiveDropped, htmlPending, ...teaching } = taught;
+  const patch: Partial<UntangleStep> = { teaching };
+  if (interactive) patch.interactive = interactive;
+  if (htmlPending) patch.htmlPending = true;
+  if (interactiveDropped) patch.interactiveDropped = interactiveDropped;
+  if (step.angle === PLAY_ANGLE && !interactive && !interactiveDropped) {
+    const m = untangleFactModels(state, prior).get(step.factSlug);
+    patch.instead = fallbackAngle(m?.anglesTried ?? [], m?.lost ?? false);
+  }
+  return patch;
+}
+
 function withCurrent(state: UntangleState, patch: Partial<UntangleStep>): UntangleState {
   const steps = [...state.steps];
   steps[steps.length - 1] = { ...steps[steps.length - 1]!, ...patch };
@@ -701,6 +735,8 @@ function settle(raw: UntangleJudgement, check: CheckAnswer | null): StepJudgemen
 }
 
 function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict, misconception: string | null): UntangleStore {
+  // The angle the words last took: the one taken instead when no widget fit; none when the interactive was dropped.
+  const angle = anglesTaught(step).at(-1);
   return {
     kind: "write-evidence",
     evidence: {
@@ -714,7 +750,7 @@ function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict,
       recent: true,
       cameToMindUnprompted: false,
       misconception,
-      ...(step.angle ? { angle: step.angle } : {}),
+      ...(angle ? { angle } : {}),
       ...(step.check && step.ownWords
         ? { pickedOption: null, wrongIdea: misconception, answered: "own-words" as const }
         : step.check && step.check.pick !== undefined
@@ -989,7 +1025,7 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     case "taught":
       if (step?.phase !== "teach") return unchanged(state);
       // An own-words check is answered in the learner's words: no options to pick from.
-      return unchanged(withCurrent(state, { teaching: step.ownWords ? openCheck(event.teaching) : event.teaching }));
+      return unchanged(withCurrent(state, taughtStep(state, step, step.ownWords ? openCheck(event.teaching) : event.teaching, prior)));
     case "answer": {
       if (step?.phase !== "check") return unchanged(state);
       const set = choiceSet(step.teaching!.check);
@@ -1159,9 +1195,11 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             recheckOf: step.recheck ? (earlier.findLast((s) => s.teaching)?.teaching ?? null) : null,
             belief: step.belief ?? null,
             ownWords: !!step.ownWords,
+            fallback: step.angle === PLAY_ANGLE ? fallbackAngle(model?.anglesTried ?? [], model?.lost ?? false) : null,
+            played: askedToPlay(state, state.steps.length - 1),
             earlier: earlier.map((s) => ({
               ...factGo(s),
-              taught: s.teaching ? { angle: s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
+              taught: s.teaching ? { angle: s.instead ?? s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
             })),
             wrongIdeas: model?.openWrongIdeas ?? [],
             lost: model?.lost ?? false,
@@ -1243,7 +1281,9 @@ function nextPlanContext(state: UntangleState, models: FactModels, factOf: (s: U
   const move = moveAfter(state, prior);
   if (!planWanted(state, move) || move.kind !== "teach") return null;
   const m = models.get(last.factSlug);
-  const angles = (m?.lost ? LOST_ANGLE_ORDER : ANGLE_ORDER).filter((a) => !m?.anglesTried.includes(a));
+  // A dropped interactive counts as tried for the order (`anglesForOrder`), so it isn't offered again.
+  const tried = m ? anglesForOrder(m) : [];
+  const angles = (m?.lost ? LOST_ANGLE_ORDER : ANGLE_ORDER).filter((a) => !tried.includes(a));
   return { fact: fact.statement, goes: state.steps.filter((s) => sameFact(s, last)).map(factGo), angles, freshCheck: !!move.checkOnly, ownWords: ownWordsOpen(state, move) };
 }
 

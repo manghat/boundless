@@ -1,4 +1,4 @@
-import type { FactCheck, RouteStop, Teaching, TeachingCheck } from "./schemas";
+import type { FactCheck, RouteStop, TeachingCheck, TeachingWords } from "./schemas";
 
 /**
  * A Route with its fact-check applied: corrected statements and hunches
@@ -37,7 +37,7 @@ export function applyFactCheck(stops: RouteStop[], check: FactCheck): RouteStop[
  * ones (an option keeps its wrong-idea tag; a corrected list that doesn't
  * match the options one for one is ignored). Nothing changes when it found none.
  */
-export function applyTeachingCheck<T extends Teaching>(t: T, check: TeachingCheck): T {
+export function applyTeachingCheck<T extends TeachingWords>(t: T, check: TeachingCheck): T {
   if (!check.problems.length) return t;
   const steps = check.steps?.filter((s) => s.head.trim() || s.body.trim());
   const fixed = check.options;
