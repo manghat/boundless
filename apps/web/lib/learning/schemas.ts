@@ -590,8 +590,7 @@ export const teachingWords = z.object({
           reply: z.string().describe("Two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead."),
         }),
       )
-      .min(2)
-      .max(4)
+      // No min/max here: with the interactive beside it, the bounds push the schema past what Gemini accepts ("invalid argument"). optionSetFaults checks the count.
       .describe("2-4 options, 3 by default: one right, and one wrong option per real wrong idea, never filler. Never all/none of the above."),
     right: z.number().int().describe("0-based index of the right option."),
   }),
