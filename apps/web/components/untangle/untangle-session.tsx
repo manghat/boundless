@@ -220,8 +220,8 @@ export function UntangleSession({
   const newest = useRef<HTMLDivElement | null>(null);
   const dock = useRef<HTMLDivElement | null>(null);
 
-  const send = async (event: UntangleEvent) => {
-    if (busy) return;
+  const send: Send = async (event) => {
+    if (busy) return false;
     setBusy(true);
     setWaitingOn(untangleWait(event, state));
     setError(null);
@@ -229,12 +229,16 @@ export function UntangleSession({
     const body = (await res?.json().catch(() => null)) as { state?: UntangleState; error?: string } | null;
     setBusy(false);
     setWaitingOn(null);
-    if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+    if (!res?.ok || !body?.state) {
+      setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+      return false;
+    }
     // Stops that joined the region (at confirm, or a detour's mid-session) now draw as part of the map.
     setRegionNow((r) => joinedRegion(r, body.state!));
     // That's it, or Move on anyway: the next step waits out a short pause, and a stop that ended gets its moment.
     startHold(advanceAfter(state, body.state));
     setState(body.state);
+    return true;
   };
 
   const map = useMemo(() => untangleMap(state, regionNow), [state, regionNow]);
@@ -470,6 +474,9 @@ function Rail({ state, map, current }: { state: UntangleState; map: ReturnType<t
   );
 }
 
+/** Send one event: true once the server has taken it, false when it failed or another was already on its way. */
+type Send = (e: UntangleEvent) => Promise<boolean>;
+
 type StepProps = {
   state: UntangleState;
   step: UntangleStep;
@@ -477,7 +484,7 @@ type StepProps = {
   drafts: UntangleDrafts["fields"];
   live: boolean;
   busy: boolean;
-  send: (e: UntangleEvent) => void;
+  send: Send;
 };
 
 function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
@@ -553,7 +560,7 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
  * an optional note. It never changes a verdict; on the live check, a fresh
  * check on the same idea follows.
  */
-function ReportProblem({ step, about, busy, send, className = "mt-2" }: { step: number; about: ProblemAbout; busy: boolean; send: (e: UntangleEvent) => void; className?: string }) {
+function ReportProblem({ step, about, busy, send, className = "mt-2" }: { step: number; about: ProblemAbout; busy: boolean; send: Send; className?: string }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const [reason, setReason] = useState<ProblemReason>(about === "teaching" ? "teaching-wrong" : "unclear");
@@ -565,9 +572,9 @@ function ReportProblem({ step, about, busy, send, className = "mt-2" }: { step: 
         Report a problem
       </button>
     );
-  const submit = () => {
-    send({ type: "report", step, about, reason, note });
-    setSent(true);
+  // Thanks only once it is stored; if it didn't go through, the form stays open with what they wrote, to send again.
+  const submit = async () => {
+    if (await send({ type: "report", step, about, reason, note })) setSent(true);
   };
   return (
     <form
@@ -575,7 +582,7 @@ function ReportProblem({ step, about, busy, send, className = "mt-2" }: { step: 
       aria-label={`Report a problem with this ${about}`}
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        void submit();
       }}
     >
       <fieldset className="space-y-1">
@@ -863,7 +870,7 @@ function OptionList({
 }
 
 /** A hunch with guesses to pick from. Never judged. */
-function HunchOptions({ options, busy, send }: { options: string[]; busy: boolean; send: (e: UntangleEvent) => void }) {
+function HunchOptions({ options, busy, send }: { options: string[]; busy: boolean; send: Send }) {
   const [chosen, setChosen] = useState<number | null>(null);
   return (
     <>
@@ -907,7 +914,8 @@ function OptionCheckForm({ state, step, index, drafts, busy, send }: Omit<StepPr
   const answer = async (pick: number | null) => {
     await voice.stop();
     setShown(instantCall(step, pick));
-    send({ type: "answer", answer: "", thinking: latest.current, gut, pick });
+    // Not taken (it failed, or another request was on its way): the call shown goes, and the pick can be made again.
+    if (!(await send({ type: "answer", answer: "", thinking: latest.current, gut, pick }))) setShown(null);
   };
   const control = async (c: LearnerControl) => {
     await voice.stop();
@@ -968,7 +976,7 @@ function ThinkingBox({ id, voice, value, onChange, onEnter: go }: { id: string; 
 const contrastEyebrow = (step: UntangleStep) => (step.contrast?.options?.length ? "Try this one · pick one" : "Try this one");
 
 /** One contrast question for a wrong idea, then the fix on the spot. With options, the pick reads it: right broke the idea, anything else held it. */
-function ContrastView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+function ContrastView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: Send }) {
   const c = step.contrast!;
   const options = c.options?.length ? c.options : null;
   return (
@@ -1009,7 +1017,7 @@ function ContrastView({ state, step, live, busy, send }: { state: UntangleState;
  * what the learner says here is their reflection on the miss. The pick makes
  * the read; the thinking goes to whatever is planned next.
  */
-function ContrastOptionsForm({ state, step, options, busy, send }: { state: UntangleState; step: UntangleStep; options: string[]; busy: boolean; send: (e: UntangleEvent) => void }) {
+function ContrastOptionsForm({ state, step, options, busy, send }: { state: UntangleState; step: UntangleStep; options: string[]; busy: boolean; send: Send }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const [thinking, setThinkingState] = useState("");
   const latest = useRef(thinking);
@@ -1043,7 +1051,7 @@ function ContrastOptionsForm({ state, step, options, busy, send }: { state: Unta
 }
 
 /** The live contrast question with no options: a line in the learner's words. */
-function ContrastTextForm({ busy, send }: { busy: boolean; send: (e: UntangleEvent) => void }) {
+function ContrastTextForm({ busy, send }: { busy: boolean; send: Send }) {
   const [text, setText] = useState("");
   const submit = () => text.trim() && send({ type: "contrast-answer", text });
   return (
@@ -1062,7 +1070,7 @@ function ContrastTextForm({ busy, send }: { busy: boolean; send: (e: UntangleEve
  * in a compact panel fixed to the bottom of the lesson column. It swaps in
  * place as the question changes; the stack keeps a placeholder where it sits.
  */
-function Dock({ ref, state, drafts, busy, send }: { ref: RefObject<HTMLDivElement | null>; state: UntangleState; drafts: UntangleDrafts | null; busy: boolean; send: (e: UntangleEvent) => void }) {
+function Dock({ ref, state, drafts, busy, send }: { ref: RefObject<HTMLDivElement | null>; state: UntangleState; drafts: UntangleDrafts | null; busy: boolean; send: Send }) {
   const index = state.steps.length - 1;
   const step = state.steps[index];
   if (state.status !== "lesson" || !step?.teaching) return null;
@@ -1116,7 +1124,7 @@ function LessonStack({
   /** The pause after That's it holds: nothing in the stack is live. */
   held: boolean;
   busy: boolean;
-  send: (e: UntangleEvent) => void;
+  send: Send;
   /** Set on the newest line, so it can be kept just above the dock. */
   newest: RefObject<HTMLDivElement | null> | null;
 }) {
@@ -1266,14 +1274,14 @@ function StopDoneCard({ ref, ended, onSkip }: { ref: RefObject<HTMLDivElement | 
 }
 
 /** The goes at explaining the goal asked after `at` steps: the learner's words, then what Broadly made of them. */
-function GoalGoes({ state, at, busy, send }: { state: UntangleState; at: number; busy: boolean; send: (e: UntangleEvent) => void }) {
+function GoalGoes({ state, at, busy, send }: { state: UntangleState; at: number; busy: boolean; send: Send }) {
   const goes = (state.goal ?? []).filter((g) => g.afterStep === at);
   if (!goes.length) return null;
   const inHand = goalInHand(state);
   return goes.map((g, i) => <GoalGo key={i} state={state} go={g} live={g === inHand && state.status === "lesson"} busy={busy} send={send} />);
 }
 
-function GoalGo({ state, go, live, busy, send }: { state: UntangleState; go: NonNullable<UntangleState["goal"]>[number]; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
+function GoalGo({ state, go, live, busy, send }: { state: UntangleState; go: NonNullable<UntangleState["goal"]>[number]; live: boolean; busy: boolean; send: Send }) {
   const [text, setText] = useState("");
   const submit = () => text.trim() && send({ type: "explain-goal", text });
   return (
@@ -1350,7 +1358,7 @@ function BackToVideo({ state }: { state: UntangleState }) {
 }
 
 /** The close: one teachable moment that moves forward, and an offer of engaged at most, the learner's to take. */
-function Close({ state, busy, send, outcomeHref }: { state: UntangleState; busy: boolean; send: (e: UntangleEvent) => void; outcomeHref: string }) {
+function Close({ state, busy, send, outcomeHref }: { state: UntangleState; busy: boolean; send: Send; outcomeHref: string }) {
   const offer = offerAtClose(state);
   const labels = offer ? currentRoute(state).filter((s) => offer.stopKeys.includes(s.key)).map((s) => s.label) : [];
   return (
