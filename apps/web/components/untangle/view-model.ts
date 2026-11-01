@@ -266,3 +266,194 @@ export function afterAMiss(state: UntangleState, i: number): AfterAMiss | null {
   const missed = before?.judgement && before.judgement.verdict !== "it";
   return missed && anotherGo(state, i) ? "another-go" : null;
 }
+
+type UntangleDetour = NonNullable<UntangleState["detours"]>[number];
+
+/** A step in the lesson stack, by its index in the Untangle's steps. */
+export type StackStep = { kind: "step"; index: number };
+
+/**
+ * A Detour inside the stop it stepped down from: its steps, and once the
+ * lesson has come back up, the stop it came back up to.
+ */
+export type StackDetour = {
+  kind: "detour";
+  stopKey: string;
+  label: string;
+  /** The missing piece as the judge named it, if it did. */
+  need: string | null;
+  /** The stop it stepped down from. */
+  from: string;
+  steps: StackStep[];
+  /** Set once a later step is back on the stop it stepped down from: the "Back up to …" line. */
+  backUpTo: string | null;
+  kept: string[];
+};
+
+export type StackStop = {
+  kind: "stop";
+  stopKey: string;
+  label: string;
+  /** Where the stop sits on the Route; null for a stop that isn't numbered there (a foundation stop). */
+  n: number | null;
+  of: number;
+  entries: (StackStep | StackDetour)[];
+  /** Something came after it: its divider stays in the stack as the record. */
+  ended: boolean;
+  /** The stop's Facts kept here, each once. */
+  kept: string[];
+  /** Its last step was set aside with Move on anyway. */
+  movedOn: boolean;
+};
+
+export type StackSection = StackStop | { kind: "goal"; at: number };
+
+/** The Facts of `stopKey` kept by the steps at `at` (checked, whatever the call), as statements, each once and in Route order. */
+function keptOn(state: UntangleState, stopKey: string, at: number[]): string[] {
+  const stop = currentRoute(state).find((s) => s.key === stopKey);
+  const kept = new Set(at.map((i) => state.steps[i]!).filter((s) => s.stopKey === stopKey && s.judgement).map((s) => s.factSlug));
+  return (stop?.facts ?? []).filter((f) => kept.has(f.slug)).map((f) => f.statement);
+}
+
+/** The inserted detour step `i` belongs to, if any: on its stop, from where it began until the Fact it stepped down from is taken up again. */
+function detourOf(state: UntangleState, i: number): UntangleDetour | null {
+  const step = state.steps[i];
+  if (!step) return null;
+  const mine = (state.detours ?? []).filter((d) => d.status === "inserted" && d.stop === step.stopKey && i >= d.at);
+  for (const d of mine.reverse()) {
+    const back = state.steps.findIndex((s, j) => j >= d.at && sameFact(s, d));
+    if (back < 0 || i < back) return d;
+  }
+  return null;
+}
+
+/**
+ * The lesson as one stack: a section per stop, holding its steps in order,
+ * with a Detour as a block inside the stop it stepped down from. A go at
+ * explaining the goal is a section of its own, where it was asked.
+ */
+export function lessonStack(state: UntangleState): StackSection[] {
+  const route = currentRoute(state);
+  const label = (key: string) => route.find((s) => s.key === key)?.label ?? key;
+  const numbered = route.filter((s) => !state.dropped.includes(s.key) && !isDetourStop(state, s.key));
+  const numberOf = (key: string) => {
+    const at = numbered.findIndex((s) => s.key === key);
+    return at < 0 ? null : at + 1;
+  };
+  const section = (key: string, entries: StackStop["entries"]): StackStop => ({
+    kind: "stop",
+    stopKey: key,
+    label: label(key),
+    n: numberOf(key),
+    of: numbered.length,
+    entries,
+    ended: false,
+    kept: [],
+    movedOn: false,
+  });
+  const out: StackSection[] = [];
+  const goalAt = (at: number) => {
+    if ((state.goal ?? []).some((g) => g.afterStep === at)) out.push({ kind: "goal", at });
+  };
+
+  state.steps.forEach((step, i) => {
+    goalAt(i);
+    const entry: StackStep = { kind: "step", index: i };
+    const last = out.at(-1);
+    const host = last?.kind === "stop" ? last : null;
+    const open = host?.entries.at(-1);
+    const detour = detourOf(state, i);
+    if (detour) {
+      if (open?.kind === "detour" && open.stopKey === step.stopKey && open.backUpTo === null) return void open.steps.push(entry);
+      const block: StackDetour = { kind: "detour", stopKey: step.stopKey, label: label(step.stopKey), need: detour.need, from: label(detour.stopKey), steps: [entry], backUpTo: null, kept: [] };
+      if (host?.stopKey === detour.stopKey) host.entries.push(block);
+      else out.push(section(detour.stopKey, [block]));
+      return;
+    }
+    if (host?.stopKey === step.stopKey) {
+      if (open?.kind === "detour" && open.backUpTo === null) open.backUpTo = label(step.stopKey);
+      return void host.entries.push(entry);
+    }
+    out.push(section(step.stopKey, [entry]));
+  });
+  goalAt(state.steps.length);
+
+  out.forEach((s, k) => {
+    if (s.kind !== "stop") return;
+    s.ended = k < out.length - 1 || state.status === "closed";
+    const own = s.entries.flatMap((e) => (e.kind === "step" ? [e.index] : []));
+    s.kept = keptOn(state, s.stopKey, own);
+    const lastOwn = own.at(-1);
+    s.movedOn = lastOwn !== undefined && !!state.steps[lastOwn]!.movedOn;
+    for (const e of s.entries) if (e.kind === "detour") e.kept = keptOn(state, e.stopKey, e.steps.map((d) => d.index));
+  });
+  return out;
+}
+
+/** A stop that just ended, for the stop-done moment: "Stop done · Fact kept · Next: …", or "Step down done · Back up to …". */
+export type StopEnded = {
+  stopKey: string;
+  label: string;
+  /** It was a Detour's stop. */
+  stepDown: boolean;
+  kept: string[];
+  movedOn: boolean;
+  /** What comes next: another stop, back up to the stop stepped down from, the goal in the learner's own words, or the close. */
+  next: { kind: "stop" | "back-up"; label: string } | { kind: "goal" } | { kind: "close" };
+};
+
+/**
+ * The pause after That's it or Move on anyway: what the stack shows until the
+ * lesson moves on (the steps and goal goes there were, at the status it had),
+ * and the stop that ended, if one did.
+ */
+export type Advance = { steps: number; goals: number; status: UntangleState["status"]; ended: StopEnded | null };
+
+/**
+ * Whether the move from `before` to `after` is one the page pauses on: the
+ * live step landed (That's it) or was moved on, and something came after it.
+ * Null otherwise: a miss goes straight on.
+ */
+export function advanceAfter(before: UntangleState, after: UntangleState): Advance | null {
+  if (before.status !== "lesson") return null;
+  const at = before.steps.length - 1;
+  const was = before.steps[at];
+  const now = after.steps[at];
+  if (!was || !now || phaseOf(was) === "done" || phaseOf(now) !== "done") return null;
+  const landed = now.judgement?.verdict === "it" && !now.asked && !now.lost && !now.reported && !now.movedOn;
+  if (!landed && !now.movedOn) return null;
+  const goals = before.goal?.length ?? 0;
+  const goalNext = (after.goal?.length ?? 0) > goals;
+  if (!after.steps[at + 1] && !goalNext && after.status !== "closed") return null;
+  return { steps: at + 1, goals, status: before.status, ended: stopEnded(after, at, goalNext) };
+}
+
+/** The stop step `at` ended, if the lesson leaves it after that step. Going down into a Detour isn't a stop ending. */
+function stopEnded(state: UntangleState, at: number, goalNext: boolean): StopEnded | null {
+  const step = state.steps[at]!;
+  const next = state.steps[at + 1];
+  if (next && next.stopKey === step.stopKey) return null;
+  if (next && (state.detours ?? []).some((d) => d.status === "inserted" && d.at === at + 1 && d.stop === next.stopKey)) return null;
+  const route = currentRoute(state);
+  const label = (key: string) => route.find((s) => s.key === key)?.label ?? key;
+  const detour = detourOf(state, at);
+  const own = state.steps.flatMap((s, i) => (i <= at && s.stopKey === step.stopKey ? [i] : []));
+  return {
+    stopKey: step.stopKey,
+    label: label(step.stopKey),
+    stepDown: !!detour,
+    kept: keptOn(state, step.stopKey, own),
+    movedOn: !!step.movedOn,
+    next: next ? { kind: detour && next.stopKey === detour.stopKey ? "back-up" : "stop", label: label(next.stopKey) } : goalNext ? { kind: "goal" } : { kind: "close" },
+  };
+}
+
+/** The Untangle as the stack shows it while an Advance holds: the steps and goal goes there were, at the status it had. */
+export function heldBack(state: UntangleState, advance: Advance): UntangleState {
+  return {
+    ...state,
+    steps: state.steps.slice(0, advance.steps),
+    ...(state.goal ? { goal: state.goal.slice(0, advance.goals) } : {}),
+    status: advance.status,
+  };
+}
