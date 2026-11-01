@@ -32,7 +32,11 @@ async function status() {
   console.log(`Migrations applied: ${applied} of ${journal.entries.length}${pending.length ? `; pending: ${pending.join(", ")}` : "; none pending"}`);
   console.log(`fact_evidence option columns present: ${cols.length} of 3`);
   console.log(`problem_reports table present: ${reports[0]!.present ? "yes" : "no"}`);
+  // A migration with an earlier timestamp than the latest recorded is skipped by drizzle-kit, so "none pending" can hide a missing one.
+  const present = cols.length === 3 && reports[0]!.present;
+  if (!pending.length && !present) console.log("MISMATCH: none pending, yet this release's columns or table are missing. Do not migrate; a migration is out of order.");
   await sql.end();
+  if (!pending.length && !present) process.exit(1);
 }
 
 function migrate() {
