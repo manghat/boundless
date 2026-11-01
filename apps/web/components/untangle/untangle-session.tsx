@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpLeft, Check, Loader2 } from "lucide-react";
 import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import { LEARNER_CONTROL_LABEL, learnerControl, PROBLEM_REASON_LABEL, problemRea
 import {
   anotherGo,
   currentRoute,
-  detourAt,
   goalInHand,
   offerAtClose,
   phaseOf,
@@ -22,7 +21,23 @@ import {
   type UntangleStep,
 } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
-import { afterAMiss, edgeView, instantCall, joinedRegion, routeRail, untangleMap, untangleWait, type RegionView } from "./view-model";
+import {
+  advanceAfter,
+  afterAMiss,
+  edgeView,
+  heldBack,
+  instantCall,
+  joinedRegion,
+  lessonStack,
+  routeRail,
+  untangleMap,
+  untangleWait,
+  type Advance,
+  type RegionView,
+  type StackDetour,
+  type StackStop,
+  type StopEnded,
+} from "./view-model";
 import { choiceSet } from "@/lib/learning/options";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
@@ -51,9 +66,9 @@ const LISTENING_NOTE = "Listening's on. Say what you make of it as you choose.";
 const AWAY = CONTROLS.filter((c) => c.id === "lost" || c.id === "move-on");
 
 /** A row of the learner's controls, offered instead of answering. */
-function ControlRow({ controls, disabled, onPress }: { controls: typeof CONTROLS; disabled: boolean; onPress: (c: LearnerControl) => void }) {
+function ControlRow({ controls, disabled, onPress, className = "border-t border-rule-soft pt-3" }: { controls: typeof CONTROLS; disabled: boolean; onPress: (c: LearnerControl) => void; className?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule-soft pt-3" role="group" aria-label="Instead of answering">
+    <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1", className)} role="group" aria-label="Instead of answering">
       {controls.map((c) => (
         <button
           key={c.id}
@@ -81,6 +96,68 @@ const GUTS: { id: Gut; label: string }[] = [
 
 const field =
   "block w-full resize-none rounded-[var(--radius-control)] border border-rule bg-paper-raised px-3 py-2.5 text-ui leading-relaxed outline-none placeholder:text-ink-faint focus:border-ink-faint";
+/** A field in the docked question box: tighter, so more of the stack stays in view. */
+const dockField = cn(field, "bg-paper py-1.5");
+
+/** The pause after That's it or Move on anyway, shown as a quiet progress line. */
+const ADVANCE_MS = 2600;
+/** How long the stop-done card stays before the next stop comes in. */
+const MOMENT_MS = 2600;
+
+const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+type Hold = { advance: Advance; stage: "line" | "card" };
+
+/**
+ * The pause after That's it or Move on anyway: the progress line fills, then,
+ * when a stop ended, the stop-done card shows. Enter (or the line's button)
+ * goes on now; the next stop is held back until the pause is over.
+ */
+function useHold() {
+  const [hold, setHold] = useState<Hold | null>(null);
+  const next = useCallback(() => setHold((h) => (h?.stage === "line" && h.advance.ended ? { ...h, stage: "card" } : null)), []);
+  useEffect(() => {
+    if (!hold) return;
+    const t = setTimeout(next, hold.stage === "line" ? ADVANCE_MS : MOMENT_MS);
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== "Enter" || e.repeat || e.isComposing || (el && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName))) return;
+      e.preventDefault();
+      next();
+    };
+    window.addEventListener("keydown", k);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("keydown", k);
+    };
+  }, [hold, next]);
+  const start = useCallback((advance: Advance | null) => setHold(advance ? { advance, stage: "line" } : null), []);
+  return { hold, start, next };
+}
+
+/**
+ * Keeps the newest stack line just above the docked question box. Lines are
+ * marked `data-line`; when new ones arrive taller than the room left, the
+ * first new one shows from its top instead. Never scrolls up. The first run
+ * (opening the page) jumps; later ones glide, unless motion is reduced.
+ */
+function useNewestInView(key: string, newest: RefObject<HTMLElement | null>, dock: RefObject<HTMLElement | null>) {
+  const seen = useRef(new WeakSet<Element>());
+  const first = useRef(true);
+  useEffect(() => {
+    const el = newest.current;
+    if (!el) return;
+    const lines = [...el.querySelectorAll<HTMLElement>("[data-line]")];
+    if (!lines.length) lines.push(el);
+    const fresh = lines.find((l) => !seen.current.has(l));
+    for (const l of lines) seen.current.add(l);
+    const room = window.innerHeight - (dock.current?.offsetHeight ?? 0) - 12;
+    const toBottom = el.getBoundingClientRect().bottom - room;
+    const delta = fresh ? Math.min(toBottom, fresh.getBoundingClientRect().top - 24) : toBottom;
+    if (delta > 2) window.scrollBy({ top: delta, behavior: first.current || prefersReducedMotion() ? "auto" : "smooth" });
+    first.current = false;
+  }, [key, newest, dock]);
+}
 
 /** Enter moves on; Shift+Enter is a new line. */
 const onEnter = (go: () => void) => (e: React.KeyboardEvent) => {
@@ -139,6 +216,9 @@ export function UntangleSession({
   const [busy, setBusy] = useState(false);
   const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { hold, start: startHold, next: goNow } = useHold();
+  const newest = useRef<HTMLDivElement | null>(null);
+  const dock = useRef<HTMLDivElement | null>(null);
 
   const send = async (event: UntangleEvent) => {
     if (busy) return;
@@ -152,12 +232,22 @@ export function UntangleSession({
     if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
     // Stops that joined the region (at confirm, or a detour's mid-session) now draw as part of the map.
     setRegionNow((r) => joinedRegion(r, body.state!));
+    // That's it, or Move on anyway: the next step waits out a short pause, and a stop that ended gets its moment.
+    startHold(advanceAfter(state, body.state));
     setState(body.state);
   };
 
   const map = useMemo(() => untangleMap(state, regionNow), [state, regionNow]);
-  const here = state.steps.at(-1);
+  // While the pause holds, the stack shows the Untangle as it was; the map keeps pace with what joined.
+  const shown = useMemo(() => (hold ? heldBack(state, hold.advance) : state), [state, hold]);
+  const here = shown.steps.at(-1);
   const current = here && phaseOf(here) !== "done" ? here.stopKey : null;
+  const tail = hold ? hold.stage : shown.status === "closed" ? "close" : "stack";
+  useNewestInView(
+    [tail, shown.steps.length, here ? phaseOf(here) : "", shown.goal?.length ?? 0, goalInHand(shown)?.answer === null].join(":"),
+    newest,
+    dock,
+  );
 
   return (
     <div className="mx-auto max-w-[88rem] px-5 pb-28 pt-4 sm:px-8">
@@ -183,30 +273,25 @@ export function UntangleSession({
       {state.status === "context" && <ContextScreen state={state} map={map} busy={busy} onConfirm={(dropped) => send({ type: "confirm-route", dropped })} />}
       {(state.status === "lesson" || state.status === "closed") && (
         <div className="mt-6 grid gap-8 lg:grid-cols-[17rem_minmax(0,44rem)_1fr]">
-          <Rail state={state} map={map} current={current} />
-          <main className="space-y-8">
-            {state.steps.map((s, i) => (
-              <div key={i} className="space-y-8">
-                <GoalGoes state={state} at={i} busy={busy} send={send} />
-                <StepView
-                  state={state}
-                  step={s}
-                  index={i}
-                  drafts={drafts?.step === i ? drafts.fields : {}}
-                  live={i === state.steps.length - 1 && state.status === "lesson"}
-                  busy={busy}
-                  send={send}
-                />
-              </div>
-            ))}
-            <GoalGoes state={state} at={state.steps.length} busy={busy} send={send} />
-            {waitingOn && <Waiting context={waitingOn} />}
-            <BackToVideo state={state} />
-            {state.status === "lesson" && here && phaseOf(here) === "done" && goalInHand(state)?.answer !== null && (
-              <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
-            )}
-            {state.status === "closed" && <Close state={state} busy={busy} send={send} outcomeHref={outcomeHref} />}
-            <p className="border-t border-rule-soft pt-3 font-mono text-caption text-ink-faint">↵ Enter moves on · Shift+Enter for a new line</p>
+          <Rail state={shown} map={map} current={current} />
+          <main className="min-w-0">
+            <LessonStack state={shown} drafts={drafts} held={!!hold} busy={busy} send={send} newest={tail === "stack" ? newest : null} />
+            {hold?.stage === "line" && <AdvanceLine ref={newest} onGo={goNow} />}
+            {hold?.stage === "card" && hold.advance.ended && <StopDoneCard ref={newest} ended={hold.advance.ended} onSkip={goNow} />}
+            <div className="mt-8 space-y-8 empty:hidden">
+              {waitingOn && <Waiting context={waitingOn} />}
+              <BackToVideo state={shown} />
+              {!hold && shown.status === "lesson" && here && phaseOf(here) === "done" && goalInHand(shown)?.answer !== null && (
+                <Pending busy={busy} stopped={shown.stoppedFor} onResume={() => send({ type: "resume" })} />
+              )}
+              {shown.status === "closed" && (
+                <div ref={newest}>
+                  <Close state={shown} busy={busy} send={send} outcomeHref={outcomeHref} />
+                </div>
+              )}
+            </div>
+            {!hold && <Dock ref={dock} state={shown} drafts={drafts} busy={busy} send={send} />}
+            <p className="mt-6 border-t border-rule-soft pt-3 font-mono text-caption text-ink-faint">↵ Enter moves on · Shift+Enter for a new line</p>
           </main>
         </div>
       )}
@@ -400,30 +485,22 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
   const phase = phaseOf(step);
   const [hunch, setHunch] = useDraft(state.id, index, "hunch", drafts.hunch ?? "");
   const again = anotherGo(state, index);
-  const detour = detourAt(state, index);
   return (
-    <section aria-label={`${stop?.label ?? step.stopKey}: step`} className={cn("space-y-6 border-t border-rule-soft pt-5", !live && "opacity-80")}>
-      {detour && (
-        <p className="text-ui text-ink-soft">
-          {detour.kind === "into"
-            ? `Let's step down first: ${stop?.label ?? "a foundation"}${detour.need ? ` (${detour.need})` : ""} sits underneath ${detour.from}. Then we'll come back up.`
-            : `Back to ${stop?.label}, with ${detour.foundation} under you now.`}
-        </p>
-      )}
+    <section aria-label={`${stop?.label ?? step.stopKey}: step`} className={cn("space-y-6", !live && "opacity-80")}>
       {step.recheck ? (
-        <div>
+        <div data-line>
           <p className="eyebrow">One more check · {stop?.label}</p>
           <p className="mt-1 text-ui text-ink-soft">
             {state.steps[index - 1]?.reported ? "Thanks for flagging that one. It won't count. Here's a fresh question on the same idea." : "Same idea, a fresh question, while it's fresh."}
           </p>
         </div>
       ) : again ? (
-        <div>
+        <div data-line>
           <p className="eyebrow">Another go · {stop?.label}</p>
           <p className="mt-1 text-ui text-ink-soft">{step.angle ? ANGLE_LINE[step.angle] : "Let's come at it another way."}</p>
         </div>
       ) : (
-      <div>
+      <div data-line>
         <p className="eyebrow">Hunch · {stop?.label}</p>
         <p className="display mt-1 text-lead">{step.hunch.prompt}</p>
         {phase === "hunch" && live && step.hunch.options ? (
@@ -476,15 +553,15 @@ function StepView({ state, step, index, drafts, live, busy, send }: StepProps) {
  * an optional note. It never changes a verdict; on the live check, a fresh
  * check on the same idea follows.
  */
-function ReportProblem({ step, about, busy, send }: { step: number; about: ProblemAbout; busy: boolean; send: (e: UntangleEvent) => void }) {
+function ReportProblem({ step, about, busy, send, className = "mt-2" }: { step: number; about: ProblemAbout; busy: boolean; send: (e: UntangleEvent) => void; className?: string }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const [reason, setReason] = useState<ProblemReason>(about === "teaching" ? "teaching-wrong" : "unclear");
   const [note, setNote] = useState("");
-  if (sent) return <p className="mt-2 text-caption text-ink-faint">Thanks, that&apos;s noted.</p>;
+  if (sent) return <p className={cn("text-caption text-ink-faint", className)}>Thanks, that&apos;s noted.</p>;
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-2 text-caption text-ink-faint underline-offset-2 hover:text-ink-soft hover:underline">
+      <button type="button" onClick={() => setOpen(true)} className={cn("text-caption text-ink-faint underline-offset-2 hover:text-ink-soft hover:underline", className)}>
         Report a problem
       </button>
     );
@@ -494,7 +571,7 @@ function ReportProblem({ step, about, busy, send }: { step: number; about: Probl
   };
   return (
     <form
-      className="mt-3 space-y-3 rounded-[var(--radius-control)] border border-rule-soft p-3"
+      className={cn("w-full space-y-3 rounded-[var(--radius-control)] border border-rule-soft p-3", className || "mt-3")}
       aria-label={`Report a problem with this ${about}`}
       onSubmit={(e) => {
         e.preventDefault();
@@ -526,7 +603,7 @@ function ReportProblem({ step, about, busy, send }: { step: number; about: Probl
 function TeachingView({ step }: { step: UntangleStep }) {
   const t = step.teaching!;
   return (
-    <div>
+    <div data-line>
       <p className="text-small italic text-ink-soft">{t.resolution}</p>
       <p className="display mt-3 text-display">{t.fact}</p>
       <p className="mt-1 text-ui text-ink-soft">{t.because}</p>
@@ -547,21 +624,31 @@ function TeachingView({ step }: { step: UntangleStep }) {
   );
 }
 
-function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) {
+/** What a check is called, in the stack and in the dock. */
+const checkHow = (step: UntangleStep) => (choiceSet(step.teaching!.check) ? "pick one" : step.ownWords ? "in your own words" : "in your words");
+const checkEyebrow = (step: UntangleStep) => `Check · ${checkHow(step)}`;
+
+/** Where the live question sits in the stack while it's in the dock: a short placeholder, so nothing jumps. */
+function DockedHere({ eyebrow }: { eyebrow: string }) {
+  return (
+    <div data-line>
+      <p className="eyebrow">{eyebrow}</p>
+      <p className="mt-1 text-small italic text-ink-faint">The question&apos;s below.</p>
+    </div>
+  );
+}
+
+function CheckView({ state, step, index, live, busy, send }: StepProps) {
   const phase = phaseOf(step);
   const j = step.judgement;
   const set = choiceSet(step.teaching!.check);
+  // The live check is asked in the dock.
+  if (phase === "check" && live) return <DockedHere eyebrow={checkEyebrow(step)} />;
   return (
-    <div>
-      <p className="eyebrow">{set ? "Check · pick one" : step.ownWords ? "Check · in your own words" : "Check · in your words"}</p>
+    <div data-line>
+      <p className="eyebrow">{checkEyebrow(step)}</p>
       <p className="display mt-1 text-lead">{step.teaching!.check.question}</p>
-      {phase === "check" && live ? (
-        set ? (
-          <OptionCheckForm state={state} step={step} index={index} drafts={drafts} busy={busy} send={send} />
-        ) : (
-          <CheckForm state={state} step={step} index={index} drafts={drafts} busy={busy} send={send} />
-        )
-      ) : set && step.check?.pick !== undefined ? (
+      {set && step.check?.pick !== undefined ? (
         <OptionList options={set.options.map((o) => o.text)} chosen={step.check.pick} right={j ? set.right : null} disabled />
       ) : (
         step.check &&
@@ -574,7 +661,7 @@ function CheckView({ state, step, index, drafts, live, busy, send }: StepProps) 
       {!step.check && phase === "done" && <p className="mt-2 text-small text-ink-faint">{SET_ASIDE(step)}</p>}
       {(phase === "judging" || phase === "contrast-writing") && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {j && (
-        <div className="mt-4 space-y-2" role="status">
+        <div data-line className="mt-4 space-y-2" role="status">
           <p className="flex items-center gap-2">
             <VerdictGlyph v={j.verdict} />
             <span className="display text-display">{VERDICT[j.verdict]}</span>
@@ -642,20 +729,58 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
   };
   const moving = busy || voice.status === "transcribing";
   return (
-    <div className="mt-3 space-y-4">
-      <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(() => void submit())} rows={3} placeholder="A sentence or two." className={field} />
+    <div className="mt-2 space-y-2">
+      <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(() => void submit())} rows={2} placeholder="A sentence or two." className={dockField} />
       <ThinkingBox id={`thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => void submit()} />
-      <GutCheck gut={gut} onChange={setGut} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" disabled={moving || answer.trim().length < 2} onClick={() => void submit()}>
+      <AnswerRow gut={gut} onGut={setGut} moving={moving} ready={answer.trim().length >= 2} onSubmit={() => void submit()} onDontKnow={() => void dontKnow()} />
+      <DockFoot>
+        <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} className="" />
+        <ReportProblem step={index} about="check" busy={busy} send={send} className="" />
+      </DockFoot>
+    </div>
+  );
+}
+
+/** The learner's controls and Report a problem, quiet, at the foot of the dock. */
+function DockFoot({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-small">{children}</div>;
+}
+
+/**
+ * The Gut Check beside Submit and I don't know: optional, given before the
+ * verdict, and set where the learner's eye already is when they answer.
+ */
+function AnswerRow({
+  gut,
+  onGut,
+  moving,
+  ready,
+  onSubmit,
+  onDontKnow,
+  submitLabel = "Submit",
+}: {
+  gut?: Gut | null;
+  onGut?: (g: Gut | null) => void;
+  moving: boolean;
+  ready: boolean;
+  onSubmit: () => void;
+  onDontKnow?: () => void;
+  submitLabel?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-control)] bg-paper-sunk px-2.5 py-2">
+      {onGut && <GutCheck gut={gut ?? null} onChange={onGut} />}
+      <div className="ml-auto flex items-center gap-1.5">
+        {onDontKnow && (
+          <Button variant="ghost" size="sm" disabled={moving} onClick={onDontKnow}>
+            I don&apos;t know
+          </Button>
+        )}
+        <Button size="sm" disabled={moving || !ready} onClick={onSubmit}>
           {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-          Submit
-        </Button>
-        <Button variant="ghost" disabled={moving} onClick={() => void dontKnow()}>
-          I don&apos;t know
+          {submitLabel}
         </Button>
       </div>
-      <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} />
     </div>
   );
 }
@@ -663,11 +788,11 @@ function CheckForm({ state, step, index, drafts, busy, send }: Omit<StepProps, "
 /** The Gut Check: optional, given before the verdict. */
 function GutCheck({ gut, onChange }: { gut: Gut | null; onChange: (g: Gut | null) => void }) {
   return (
-    <fieldset>
-      <legend className="eyebrow">
-        Gut check <span className="normal-case tracking-normal text-ink-faint">· optional</span>
-      </legend>
-      <div className="mt-1 flex gap-2" role="radiogroup">
+    <div className="flex flex-wrap items-center gap-2">
+      <span id="gut-check" className="text-small font-medium">
+        Gut check
+      </span>
+      <div className="flex gap-1.5" role="radiogroup" aria-labelledby="gut-check" aria-describedby="gut-check-optional">
         {GUTS.map((g) => (
           <button
             key={g.id}
@@ -675,13 +800,19 @@ function GutCheck({ gut, onChange }: { gut: Gut | null; onChange: (g: Gut | null
             role="radio"
             aria-checked={gut === g.id}
             onClick={() => onChange(gut === g.id ? null : g.id)}
-            className={cn("rounded-full border px-3 py-1 text-small transition-colors", gut === g.id ? "border-ink bg-paper-sunk text-ink" : "border-rule text-ink-soft hover:border-ink-faint")}
+            className={cn(
+              "rounded-full border px-3 py-1 text-small transition-colors",
+              gut === g.id ? "border-ink bg-ink text-paper" : "border-rule bg-paper-raised text-ink-soft hover:border-ink-faint hover:text-ink",
+            )}
           >
             {g.label}
           </button>
         ))}
       </div>
-    </fieldset>
+      <span id="gut-check-optional" className="text-caption text-ink-faint">
+        optional
+      </span>
+    </div>
   );
 }
 
@@ -695,15 +826,18 @@ function OptionList({
   right = null,
   disabled,
   onChoose,
+  compact = false,
 }: {
   options: string[];
   chosen: number | null | undefined;
   right?: number | null;
   disabled: boolean;
   onChoose?: (i: number) => void;
+  /** In the dock: tighter, so more of the stack stays in view. */
+  compact?: boolean;
 }) {
   return (
-    <div role="radiogroup" className="mt-3 grid gap-2">
+    <div role="radiogroup" className={cn("grid", compact ? "gap-1.5" : "mt-3 gap-2")}>
       {options.map((o, i) => (
         <button
           key={`${i}-${o}`}
@@ -713,8 +847,9 @@ function OptionList({
           disabled={disabled}
           onClick={() => onChoose?.(i)}
           className={cn(
-            "rounded-[var(--radius-control)] border px-3 py-2 text-left text-ui transition-colors",
-            chosen === i ? "border-ink bg-paper-sunk" : "border-rule",
+            "rounded-[var(--radius-control)] border px-3 text-left text-ui transition-colors",
+            compact ? "py-1.5 leading-snug" : "py-2",
+            chosen === i ? "border-ink bg-paper-sunk" : compact ? "border-rule bg-paper" : "border-rule",
             !disabled && chosen !== i && "hover:border-ink-faint",
             right === i && "border-living",
             disabled && chosen !== i && right !== i && "text-ink-soft",
@@ -781,30 +916,25 @@ function OptionCheckForm({ state, step, index, drafts, busy, send }: Omit<StepPr
   const moving = busy || voice.status === "transcribing";
   const afterMiss = afterAMiss(state, index);
   return (
-    <div className="mt-3 space-y-4">
-      {afterMiss && <p className="text-small text-ink-soft">{LISTENING_NOTE}</p>}
-      <OptionList options={set.options.map((o) => o.text)} chosen={chosen} disabled={moving || !!shown} onChoose={(i) => setChosen(chosen === i ? null : i)} />
-      <GutCheck gut={gut} onChange={setGut} />
-      <ThinkingBox id={`thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => chosen !== null && void answer(chosen)} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" disabled={moving || chosen === null} onClick={() => chosen !== null && void answer(chosen)}>
-          {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-          Submit
-        </Button>
-        <Button variant="ghost" disabled={moving} onClick={() => void answer(null)}>
-          I don&apos;t know
-        </Button>
-      </div>
+    <div className="mt-2 space-y-2">
+      {afterMiss && <p className="text-caption text-ink-soft">{LISTENING_NOTE}</p>}
+      <OptionList compact options={set.options.map((o) => o.text)} chosen={chosen} disabled={moving || !!shown} onChoose={(i) => setChosen(chosen === i ? null : i)} />
+      {/* A wrong pick's reply shows at once, before Broadly answers. */}
       {shown && (
-        <div className="space-y-2" role="status">
+        <div className="space-y-1" role="status">
           <p className="flex items-center gap-2">
             <VerdictGlyph v={shown.verdict} />
-            <span className="display text-display">{VERDICT[shown.verdict]}</span>
+            <span className="display text-lead">{VERDICT[shown.verdict]}</span>
           </p>
           {shown.reply && <p className="text-ui leading-relaxed">{shown.reply}</p>}
         </div>
       )}
-      <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} />
+      <ThinkingBox id={`thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => chosen !== null && void answer(chosen)} />
+      <AnswerRow gut={gut} onGut={setGut} moving={moving || !!shown} ready={chosen !== null} onSubmit={() => chosen !== null && void answer(chosen)} onDontKnow={() => void answer(null)} />
+      <DockFoot>
+        <ControlRow controls={CONTROLS} disabled={moving} onPress={(c) => void control(c)} className="" />
+        <ReportProblem step={index} about="check" busy={busy} send={send} className="" />
+      </DockFoot>
     </div>
   );
 }
@@ -813,17 +943,17 @@ function OptionCheckForm({ state, step, index, drafts, busy, send }: Omit<StepPr
 function ThinkingBox({ id, voice, value, onChange, onEnter: go }: { id: string; voice: ReturnType<typeof useThinkingOutLoud>; value: string; onChange: (t: string) => void; onEnter: () => void }) {
   return (
     <div>
-      <label className="eyebrow" htmlFor={id}>
-        Thinking out loud <span className="normal-case tracking-normal text-ink-faint">· optional</span>
+      <label className="sr-only" htmlFor={id}>
+        Thinking out loud, optional
       </label>
       <textarea
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onEnter(go)}
-        rows={3}
-        placeholder="Talk it through, however rough. Or type it."
-        className={cn(field, "mt-1")}
+        rows={2}
+        placeholder="Thinking out loud (optional): talk it through, however rough. Or type it."
+        className={dockField}
       />
       {voice.interim && (
         <p className="mt-1 text-small italic text-ink-faint" aria-live="polite">
@@ -835,30 +965,24 @@ function ThinkingBox({ id, voice, value, onChange, onEnter: go }: { id: string; 
   );
 }
 
+const contrastEyebrow = (step: UntangleStep) => (step.contrast?.options?.length ? "Try this one · pick one" : "Try this one");
+
 /** One contrast question for a wrong idea, then the fix on the spot. With options, the pick reads it: right broke the idea, anything else held it. */
 function ContrastView({ state, step, live, busy, send }: { state: UntangleState; step: UntangleStep; live: boolean; busy: boolean; send: (e: UntangleEvent) => void }) {
-  const [text, setText] = useState("");
   const c = step.contrast!;
-  const submit = () => text.trim() && send({ type: "contrast-answer", text });
   const options = c.options?.length ? c.options : null;
   return (
-    <div className="mt-3 border-l-2 border-rule pl-3">
-      <p className="eyebrow">{options ? "Try this one · pick one" : "Try this one"}</p>
-      <p className="text-ui">{c.question}</p>
+    <div data-line className="mt-3 border-l-2 border-rule pl-3">
+      {/* The live contrast question is asked in the dock. */}
       {c.answer === null && live && phaseOf(step) === "contrast" ? (
-        options ? (
-          <ContrastOptionsForm state={state} step={step} options={options} busy={busy} send={send} />
-        ) : (
-          <div className="mt-2 space-y-2">
-            <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={field} />
-            <Button disabled={busy || !text.trim()} onClick={submit}>
-              {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-              Answer
-            </Button>
-            <ControlRow controls={AWAY} disabled={busy} onPress={(control) => send({ type: "control", control })} />
-          </div>
-        )
-      ) : c.answer === null && (step.movedOn || step.lost) ? (
+        <DockedHere eyebrow={contrastEyebrow(step)} />
+      ) : (
+        <>
+          <p className="eyebrow">{contrastEyebrow(step)}</p>
+          <p className="text-ui">{c.question}</p>
+        </>
+      )}
+      {c.answer === null && live && phaseOf(step) === "contrast" ? null : c.answer === null && (step.movedOn || step.lost) ? (
         <p className="mt-1 text-small text-ink-faint">{SET_ASIDE(step)}</p>
       ) : options ? (
         <>
@@ -906,20 +1030,237 @@ function ContrastOptionsForm({ state, step, options, busy, send }: { state: Unta
   };
   const moving = busy || voice.status === "transcribing";
   return (
-    <div className="mt-2 space-y-3">
-      <p className="text-small text-ink-soft">{LISTENING_NOTE}</p>
-      <OptionList options={options} chosen={chosen} disabled={moving} onChoose={(i) => setChosen(chosen === i ? null : i)} />
+    <div className="mt-2 space-y-2">
+      <p className="text-caption text-ink-soft">{LISTENING_NOTE}</p>
+      <OptionList compact options={options} chosen={chosen} disabled={moving} onChoose={(i) => setChosen(chosen === i ? null : i)} />
       <ThinkingBox id={`contrast-thinking-${step.factSlug}`} voice={voice} value={thinking} onChange={setThinking} onEnter={() => chosen !== null && void answer(chosen)} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Button disabled={moving || chosen === null} onClick={() => chosen !== null && void answer(chosen)}>
-          {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-          Answer
-        </Button>
-        <Button variant="ghost" disabled={moving} onClick={() => void answer(null)}>
-          I don&apos;t know
-        </Button>
+      <AnswerRow moving={moving} ready={chosen !== null} onSubmit={() => chosen !== null && void answer(chosen)} onDontKnow={() => void answer(null)} submitLabel="Answer" />
+      <DockFoot>
+        <ControlRow controls={AWAY} disabled={moving} onPress={(c) => void control(c)} className="" />
+      </DockFoot>
+    </div>
+  );
+}
+
+/** The live contrast question with no options: a line in the learner's words. */
+function ContrastTextForm({ busy, send }: { busy: boolean; send: (e: UntangleEvent) => void }) {
+  const [text, setText] = useState("");
+  const submit = () => text.trim() && send({ type: "contrast-answer", text });
+  return (
+    <div className="mt-2 space-y-2">
+      <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} rows={2} placeholder="Whatever comes to mind." className={dockField} />
+      <AnswerRow moving={busy} ready={!!text.trim()} onSubmit={submit} submitLabel="Answer" />
+      <DockFoot>
+        <ControlRow controls={AWAY} disabled={busy} onPress={(control) => send({ type: "control", control })} className="" />
+      </DockFoot>
+    </div>
+  );
+}
+
+/**
+ * The docked question box: the live check, contrast question or Another go,
+ * in a compact panel fixed to the bottom of the lesson column. It swaps in
+ * place as the question changes; the stack keeps a placeholder where it sits.
+ */
+function Dock({ ref, state, drafts, busy, send }: { ref: RefObject<HTMLDivElement | null>; state: UntangleState; drafts: UntangleDrafts | null; busy: boolean; send: (e: UntangleEvent) => void }) {
+  const index = state.steps.length - 1;
+  const step = state.steps[index];
+  if (state.status !== "lesson" || !step?.teaching) return null;
+  const phase = phaseOf(step);
+  if (phase !== "check" && phase !== "contrast") return null;
+  const fields = drafts?.step === index ? drafts.fields : {};
+  const which = step.recheck ? "One more check" : anotherGo(state, index) ? "Another go" : "Check";
+  const eyebrow = phase === "contrast" ? contrastEyebrow(step) : `${which} · ${checkHow(step)}`;
+  const question = phase === "contrast" ? step.contrast!.question : step.teaching.check.question;
+  const options = step.contrast?.options?.length ? step.contrast.options : null;
+  return (
+    <div ref={ref} className="sticky bottom-0 z-20 -mx-2 mt-6 bg-linear-to-t from-paper via-paper/95 to-transparent px-2 pb-3 pt-4">
+      <section
+        key={`${index}-${phase}`}
+        aria-label="The question in hand"
+        className="max-h-[56vh] overflow-y-auto rounded-[var(--radius-card)] border border-rule bg-paper-raised px-4 py-3 shadow-[0_10px_32px_-14px_rgb(0_0_0/0.35)] motion-safe:animate-rise"
+      >
+        <p className="eyebrow">{eyebrow}</p>
+        <p className="mt-0.5 text-ui font-medium leading-snug">{question}</p>
+        {phase === "contrast" ? (
+          options ? (
+            <ContrastOptionsForm state={state} step={step} options={options} busy={busy} send={send} />
+          ) : (
+            <ContrastTextForm busy={busy} send={send} />
+          )
+        ) : choiceSet(step.teaching.check) ? (
+          <OptionCheckForm state={state} step={step} index={index} drafts={fields} busy={busy} send={send} />
+        ) : (
+          <CheckForm state={state} step={step} index={index} drafts={fields} busy={busy} send={send} />
+        )}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The lesson as one stack: a clearly divided section per stop, holding its
+ * teaching and answered questions in order, with a Detour as an indented,
+ * tinted block inside the stop it stepped down from.
+ */
+function LessonStack({
+  state,
+  drafts,
+  held,
+  busy,
+  send,
+  newest,
+}: {
+  state: UntangleState;
+  drafts: UntangleDrafts | null;
+  /** The pause after That's it holds: nothing in the stack is live. */
+  held: boolean;
+  busy: boolean;
+  send: (e: UntangleEvent) => void;
+  /** Set on the newest line, so it can be kept just above the dock. */
+  newest: RefObject<HTMLDivElement | null> | null;
+}) {
+  const stack = lessonStack(state);
+  const last = state.steps.length - 1;
+  const lastGoal = stack.at(-1)?.kind === "goal";
+  const step = (i: number) => (
+    <div key={i} ref={!lastGoal && i === last && newest ? newest : undefined} className="border-t border-rule-soft pt-5 first-of-type:border-t-0 first-of-type:pt-0">
+      <StepView
+        state={state}
+        step={state.steps[i]!}
+        index={i}
+        drafts={drafts?.step === i ? drafts.fields : {}}
+        live={!held && i === last && state.status === "lesson"}
+        busy={busy}
+        send={send}
+      />
+    </div>
+  );
+  return (
+    <div className="space-y-14">
+      {stack.map((section, k) =>
+        section.kind === "goal" ? (
+          <div key={`goal-${section.at}`} ref={k === stack.length - 1 && newest ? newest : undefined}>
+            <GoalGoes state={state} at={section.at} busy={busy} send={send} />
+          </div>
+        ) : (
+          <StopSection key={`${section.stopKey}-${k}`} section={section} step={step} />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** One stop in the stack: a heading band, its steps and Detours, and once it's over, its divider as the record. */
+function StopSection({ section, step }: { section: StackStop; step: (i: number) => React.ReactNode }) {
+  const first = section.entries[0];
+  const id = `stop-${section.stopKey}-${first?.kind === "step" ? first.index : (first?.steps[0]?.index ?? 0)}`;
+  return (
+    <section aria-labelledby={id} className="space-y-6">
+      <header className="rounded-[var(--radius-control)] border-l-4 border-living/70 bg-paper-sunk px-4 py-2.5">
+        <p className="eyebrow">{section.n ? `Stop ${section.n} of ${section.of}` : "Step down"}</p>
+        <h2 id={id} className="display mt-0.5 text-display">
+          {section.label}
+        </h2>
+      </header>
+      {section.entries.map((e) => (e.kind === "step" ? step(e.index) : <DetourBlock key={`detour-${e.steps[0]?.index}`} detour={e} step={step} />))}
+      {section.ended && <StopRecord kept={section.kept} movedOn={section.movedOn} />}
+    </section>
+  );
+}
+
+/** A Detour: going deeper, indented and tinted inside the stop it stepped down from, closed by a "Back up to …" line. */
+function DetourBlock({ detour, step }: { detour: StackDetour; step: (i: number) => React.ReactNode }) {
+  return (
+    <section aria-label={`Step down: ${detour.label}`} className="ml-3 space-y-6 rounded-r-[var(--radius-card)] border-l-2 border-dusk/60 bg-dusk-wash/50 py-4 pl-4 pr-4 sm:ml-6">
+      <header className="flex items-start gap-2">
+        <ArrowDownRight className="mt-1 size-4 shrink-0 text-dusk" aria-hidden />
+        <div>
+          <p className="eyebrow">Step down · {detour.label}</p>
+          <p className="mt-0.5 text-ui text-ink-soft">
+            Let&apos;s step down first: <span className="font-medium text-ink">{detour.label}</span>
+            {detour.need ? ` (${detour.need})` : ""} sits underneath {detour.from}. Then we&apos;ll come back up.
+          </p>
+        </div>
+      </header>
+      {detour.steps.map((s) => step(s.index))}
+      {detour.backUpTo && (
+        <p className="flex items-start gap-2 border-t border-dusk/30 pt-3 text-ui text-ink-soft">
+          <ArrowUpLeft className="mt-1 size-4 shrink-0 text-living" aria-hidden />
+          <span>
+            <span className="font-medium text-ink">Step down done.</span> Back up to <span className="font-medium text-ink">{detour.backUpTo}</span>, with {detour.label} under you now.
+          </span>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DoneGlyph({ kept }: { kept: boolean }) {
+  return (
+    <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full", kept ? "bg-living text-paper" : "border border-rule text-ink-soft")}>
+      <Check className="size-3" />
+    </span>
+  );
+}
+
+/** A stop's divider once it's over: the record of the stop-done moment. */
+function StopRecord({ kept, movedOn }: { kept: string[]; movedOn: boolean }) {
+  return (
+    <div className="flex items-start gap-3 border-t-2 border-rule pt-3">
+      <DoneGlyph kept={kept.length > 0} />
+      <p className="text-small text-ink-soft">
+        <span className="font-medium text-ink">Stop done.</span>
+        {kept.map((f) => (
+          <span key={f}>
+            {" "}
+            <span className="text-living">Fact kept ·</span> {f}
+          </span>
+        ))}
+        {movedOn && " You moved on; it'll come back in practice."}
+      </p>
+    </div>
+  );
+}
+
+/** The quiet progress line after That's it or Move on anyway. Reduced motion: the line stays still. */
+function AdvanceLine({ ref, onGo }: { ref: RefObject<HTMLDivElement | null>; onGo: () => void }) {
+  return (
+    <div ref={ref} className="mt-5 flex items-center gap-3">
+      <div className="h-0.5 flex-1 overflow-hidden rounded-full bg-rule-soft" aria-hidden>
+        <div className="h-full origin-left bg-living/70 motion-safe:animate-fill motion-reduce:hidden" style={{ animationDuration: `${ADVANCE_MS}ms` }} />
       </div>
-      <ControlRow controls={AWAY} disabled={moving} onPress={(c) => void control(c)} />
+      <button type="button" onClick={onGo} className="shrink-0 font-mono text-caption text-ink-faint hover:text-ink">
+        Moving on · ↵ now
+      </button>
+    </div>
+  );
+}
+
+const nextLine = (next: StopEnded["next"]) =>
+  next.kind === "stop" ? `Next: ${next.label}` : next.kind === "back-up" ? `Back up to ${next.label}` : next.kind === "goal" ? "Next: the whole thing, in your own words" : "Next: where this leaves you";
+
+/** The stop-done moment: a small card in the lesson column, for a moment, before the next stop comes in. Enter skips it. */
+function StopDoneCard({ ref, ended, onSkip }: { ref: RefObject<HTMLDivElement | null>; ended: StopEnded; onSkip: () => void }) {
+  return (
+    <div ref={ref} role="status" className="mt-5 flex items-start gap-3 rounded-[var(--radius-card)] border border-living/40 bg-living-wash/60 px-4 py-3 motion-safe:animate-rise">
+      <DoneGlyph kept={ended.kept.length > 0} />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-ui">
+          <span className="font-medium">{ended.stepDown ? "Step down done" : "Stop done"}</span>
+          <span className="text-ink-soft"> · {ended.label}</span>
+        </p>
+        {ended.kept.map((f) => (
+          <p key={f} className="text-small text-ink-soft">
+            <span className="text-living">Fact kept ·</span> {f}
+          </p>
+        ))}
+        {ended.movedOn && <p className="text-small text-ink-soft">You moved on. It&apos;ll come back in practice.</p>}
+        <p className="text-small font-medium">{nextLine(ended.next)}</p>
+      </div>
+      <button type="button" onClick={onSkip} className="shrink-0 font-mono text-caption text-ink-faint hover:text-ink">
+        ↵ skip
+      </button>
     </div>
   );
 }
@@ -936,7 +1277,7 @@ function GoalGo({ state, go, live, busy, send }: { state: UntangleState; go: Non
   const [text, setText] = useState("");
   const submit = () => text.trim() && send({ type: "explain-goal", text });
   return (
-    <section className="border-t border-rule-soft pt-6">
+    <section data-line className="border-t border-rule-soft pt-6">
       <p className="eyebrow">In your own words</p>
       <p className="mt-1 text-ui">Explain it as if to a friend: {state.outcomeLabel}</p>
       {go.answer === null && live ? (
