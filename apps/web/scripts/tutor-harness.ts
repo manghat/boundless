@@ -6,7 +6,7 @@
  *
  *   bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
  *     [--personas lost-beginner,expert] [--outcomes seasons] [--runs 1] \
- *     [--out ../../docs/evals/untangle-<date>.md] [--transcripts <dir>] [--title "…"] \
+ *     [--out ../../docs/evals/untangle-<date>.md] [--transcripts <dir>] [--items <file.json>] [--title "…"] \
  *     [--baseline ../../docs/evals/untangle-2026-11-01-spec-229-merged-244.md]
  *
  * Needs only GEMINI_API_KEY. The Untangle runs in memory (reducer and real
@@ -25,7 +25,7 @@ const { estimatedCostUsd } = await import("@/lib/learning/cost");
 const { DEFAULT_RUNS, OUTCOMES, PERSONAS } = await import("@/lib/harness/cases");
 const { gradeSession, personaLearner, reviewStep } = await import("@/lib/harness/models");
 const { heldWrongIdea } = await import("@/lib/harness/cases");
-const { judgedItems, sessionChecks, stepItems } = await import("@/lib/harness/steps");
+const { judgeFails, judgedItems, sessionChecks, stepItems } = await import("@/lib/harness/steps");
 const { baselineTotals } = await import("@/lib/harness/gate");
 type StepReview = import("@/lib/learning/schemas").StepReview;
 const { playSession } = await import("@/lib/harness/play");
@@ -42,6 +42,7 @@ const { values: args } = parseArgs({
     runs: { type: "string" },
     out: { type: "string" },
     transcripts: { type: "string" },
+    items: { type: "string" },
     title: { type: "string" },
     concurrency: { type: "string" },
     baseline: { type: "string" },
@@ -147,4 +148,20 @@ const out = args.out ?? join(import.meta.dirname, "../../../docs/evals", `untang
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, report);
 console.log(`\nReport: ${out}`);
+if (args.items) {
+  // Every judged item with the script's flags and the judge's read, for hand-labelling plain or effortful (#239).
+  const items = results.flatMap((r) =>
+    (r.checks?.judged ?? []).map(({ item, read }) => ({
+      id: `${r.persona}|${r.outcome}|${item.step}|${item.id}`,
+      field: item.field,
+      text: item.text,
+      ...(item.options ? { options: item.options } : {}),
+      flags: item.measure.flags,
+      judgeFails: judgeFails(read),
+    })),
+  );
+  mkdirSync(dirname(args.items), { recursive: true });
+  writeFileSync(args.items, JSON.stringify(items, null, 2));
+  console.log(`Items: ${items.length} in ${args.items}`);
+}
 console.log(report.split("\n").filter((l) => l.startsWith("Tutor cost") || l.startsWith("Harness overhead") || /^\| [^|]+ \| (pass|fail|report) \|/.test(l)).join("\n"));
