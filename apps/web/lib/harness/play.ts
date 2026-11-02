@@ -20,15 +20,20 @@ import {
   type UntangleState,
   type UntangleTutor,
 } from "@/lib/learning/untangle";
-import { LEARNER_CONTROL_LABEL, type Teaching } from "@/lib/learning/schemas";
+import { LEARNER_CONTROL_LABEL, type Gut, type Teaching } from "@/lib/learning/schemas";
 
 /** What the page asks the learner for. `soFar` is the session as the learner has seen it. */
 export type LearnerAsk = { soFar: string } & (
   | { kind: "edge"; question: string; options: string[] }
-  | { kind: "hunch"; prompt: string }
-  /** `attempt`: which go at this Fact the check is, from 1 (a re-teach makes it 2 and on). */
-  | { kind: "check"; question: string; teaching: Teaching; attempt: number }
-  | { kind: "contrast"; question: string; reply: string }
+  /** `options`: what the hunch offers to guess from; absent on an open hunch. */
+  | { kind: "hunch"; prompt: string; options?: string[] }
+  /**
+   * `attempt`: which go at this Fact the check is, from 1 (a re-teach makes it 2 and on).
+   * `options`: the check's options, in order; absent on an own-words or open check.
+   */
+  | { kind: "check"; question: string; teaching: Teaching; attempt: number; options?: string[] }
+  /** `reply`: what Broadly said of the check. `options`: absent on an open contrast question. */
+  | { kind: "contrast"; question: string; reply: string; options?: string[] }
   /** Before the close: explain the goal in your own words. `reply`: what Broadly said of the last go, if any. */
   | { kind: "goal"; goal: string; reply: string | null }
 );
@@ -39,11 +44,14 @@ export type AwayControl = Extract<LearnerControl, "lost" | "move-on">;
 export type LearnerReply =
   /** `choice` null is "I don't know". */
   | { kind: "edge"; choice: number | null; thinking: string }
-  /** `control`: I'm lost or Move on anyway instead (the text is then ignored). */
-  | { kind: "hunch"; text: string; control?: AwayControl | null }
-  /** `control`: press one of the page's controls instead of answering (the answer is then ignored). */
-  | { kind: "check"; answer: string; thinking: string; dontKnow: boolean; control?: LearnerControl | null }
-  | { kind: "contrast"; text: string; control?: AwayControl | null }
+  /**
+   * `pick`: on a question with options, the 0-based option picked, or null for "I don't know"
+   * (absent on an open one, which takes `text` or `answer`). `control`: press one of the
+   * page's controls instead of answering (the rest is then ignored).
+   */
+  | { kind: "hunch"; text: string; pick?: number | null; control?: AwayControl | null }
+  | { kind: "check"; answer: string; thinking: string; dontKnow: boolean; gut?: Gut | null; pick?: number | null; control?: LearnerControl | null }
+  | { kind: "contrast"; text: string; pick?: number | null; thinking?: string; control?: AwayControl | null }
   /** `stop`: choose Stop here instead of explaining (the text is then ignored). */
   | { kind: "goal"; text: string; stop?: boolean };
 
@@ -179,9 +187,12 @@ function counted(tutor: UntangleTutor, calls: PlayedSession["tutorCalls"]): Unta
     planRoute: wrap("planRoute"),
     planFoundation: wrap("planFoundation"),
     teachStep: wrap("teachStep"),
+    writeCheck: wrap("writeCheck"),
     judge: wrap("judge"),
+    judgePick: wrap("judgePick"),
     readContrast: wrap("readContrast"),
-    reread: wrap("reread"),
+    writeContrast: wrap("writeContrast"),
+    planNext: wrap("planNext"),
     readGoal: wrap("readGoal"),
     teachableMoment: wrap("teachableMoment"),
   };
@@ -195,12 +206,16 @@ function askOf(state: UntangleState): LearnerAsk | null {
   const goal = state.status === "lesson" ? goalInHand(state) : null;
   if (goal?.answer === null) return { soFar, kind: "goal", goal: state.outcomeLabel, reply: state.goal?.findLast((g) => g.read)?.read?.reply ?? null };
   const step = state.status === "lesson" ? currentStep(state) : null;
-  if (step?.phase === "hunch") return { soFar, kind: "hunch", prompt: step.hunch.prompt };
+  if (step?.phase === "hunch") return { soFar, kind: "hunch", prompt: step.hunch.prompt, ...(step.hunch.options?.length ? { options: step.hunch.options } : {}) };
   if (step?.phase === "check") {
     const attempt = state.steps.filter((s) => sameFact(s, step)).length;
-    return { soFar, kind: "check", question: step.teaching!.check.question, teaching: step.teaching!, attempt };
+    const options = step.teaching!.check.options?.map((o) => o.text);
+    return { soFar, kind: "check", question: step.teaching!.check.question, teaching: step.teaching!, attempt, ...(options?.length ? { options } : {}) };
   }
-  if (step?.phase === "contrast") return { soFar, kind: "contrast", question: step.contrast!.question, reply: step.judgement!.reply };
+  if (step?.phase === "contrast") {
+    const c = step.contrast!;
+    return { soFar, kind: "contrast", question: c.question, reply: step.judgement!.reply, ...(c.options?.length ? { options: c.options } : {}) };
+  }
   return null;
 }
 
@@ -209,16 +224,21 @@ function eventFor(reply: LearnerReply): UntangleEvent {
     case "edge":
       return { type: "edge-answer", choice: reply.choice, thinking: reply.thinking };
     case "hunch":
-      return reply.control ? { type: "control", control: reply.control } : { type: "hunch", text: reply.text };
+      if (reply.control) return { type: "control", control: reply.control };
+      return reply.pick === undefined ? { type: "hunch", text: reply.text } : { type: "hunch", text: reply.text, pick: reply.pick };
     case "check":
       if (reply.control) return { type: "control", control: reply.control };
-      return { type: "answer", answer: reply.answer, thinking: reply.thinking, gut: null, dontKnow: reply.dontKnow };
+      if (reply.pick !== undefined) return { type: "answer", answer: "", thinking: reply.thinking, gut: reply.gut ?? null, pick: reply.pick };
+      return { type: "answer", answer: reply.answer, thinking: reply.thinking, gut: reply.gut ?? null, dontKnow: reply.dontKnow };
     case "contrast":
-      return reply.control ? { type: "control", control: reply.control } : { type: "contrast-answer", text: reply.text };
+      if (reply.control) return { type: "control", control: reply.control };
+      return reply.pick === undefined ? { type: "contrast-answer", text: reply.text } : { type: "contrast-answer", text: reply.text, pick: reply.pick, thinking: reply.thinking ?? "" };
     case "goal":
       return reply.stop ? { type: "goal-stop" } : { type: "explain-goal", text: reply.text };
   }
 }
+
+const numbered = (options: string[]) => options.map((o, n) => `(${n + 1}) ${o}`).join(" ");
 
 /**
  * The session as text. `asLearner` leaves out what the page keeps server-side
@@ -267,19 +287,28 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
     lines.push("", `## Step ${i + 1}: ${stop?.label ?? s.stopKey}${again ? " (another go at the same Fact)" : ""}${all ? ` (Fact: ${fact?.statement ?? s.factSlug})` : ""}`);
     if (again) lines.push(`Broadly (re-teach${s.angle ? `, angle: ${s.angle}` : ""})`);
     else {
-      lines.push(`Broadly (hunch): ${s.hunch.prompt}`);
-      if (s.hunch.answer !== null) lines.push(`Learner: ${s.hunch.answer || "(skipped)"}`);
+      lines.push(`Broadly (hunch): ${s.hunch.prompt}${s.hunch.options?.length ? ` Options: ${numbered(s.hunch.options)}` : ""}`);
+      if (s.hunch.pick !== undefined) lines.push(`Learner guessed: ${s.hunch.pick === null ? "I don't know" : `(${s.hunch.pick + 1}) ${s.hunch.options?.[s.hunch.pick] ?? ""}`}`);
+      else if (s.hunch.answer !== null) lines.push(`Learner: ${s.hunch.answer || "(skipped)"}`);
     }
     if (s.teaching) {
       const t = s.teaching;
-      lines.push(`Broadly (teaching): ${t.resolution} ${t.fact} ${t.because}`);
-      for (const m of t.steps) lines.push(`  - ${m.head}: ${m.body}`);
-      const interactive = stepInteractive(s);
-      if (interactive.kind === "shown") lines.push(`Broadly (interactive): ${JSON.stringify(interactive.spec)}`);
-      if (interactive.kind === "dropped") lines.push(`Broadly: The hands-on part didn't build, so here it is in words.${all ? ` [interactive dropped: ${interactive.reason}]` : ""}`);
-      lines.push(`Broadly (check): ${t.check.question}`);
+      if (!s.recheck) {
+        lines.push(`Broadly (teaching): ${t.resolution} ${t.fact} ${t.because}`);
+        for (const m of t.steps) lines.push(`  - ${m.head}: ${m.body}`);
+        const interactive = stepInteractive(s);
+        if (interactive.kind === "shown") lines.push(`Broadly (interactive): ${JSON.stringify(interactive.spec)}`);
+        if (interactive.kind === "dropped") lines.push(`Broadly: The hands-on part didn't build, so here it is in words.${all ? ` [interactive dropped: ${interactive.reason}]` : ""}`);
+      }
+      const options = t.check.options ?? [];
+      lines.push(`Broadly (${s.recheck ? "fresh check, same teaching" : s.ownWords ? "check, in your own words" : "check"}): ${t.check.question}`);
+      options.forEach((o, n) => lines.push(`  (${n + 1}) ${o.text}${all ? ` [${n === t.check.right ? "right" : `wrong idea: ${o.wrongIdea ?? "untagged"}`}]` : ""}`));
     }
-    if (s.check) lines.push(`Learner: ${s.check.dontKnow ? "I don't know" : s.check.answer}${s.check.thinking ? ` (thinking: ${s.check.thinking})` : ""}`);
+    const gut = s.check?.gut ? `, gut: ${s.check.gut}` : "";
+    if (s.check?.pick !== undefined) {
+      const p = s.check.pick;
+      lines.push(`Learner picked: ${p === null ? "I don't know" : `(${p + 1}) ${s.check.answer}`}${gut}${s.check.thinking ? ` (thinking: ${s.check.thinking})` : ""}`);
+    } else if (s.check) lines.push(`Learner: ${s.check.dontKnow ? "I don't know" : s.check.answer}${gut}${s.check.thinking ? ` (thinking: ${s.check.thinking})` : ""}`);
     else {
       const pressed: LearnerControl | null = s.movedOn ? "move-on" : s.lost ? "lost" : (s.asked ?? null);
       if (pressed) lines.push(`Learner pressed: ${LEARNER_CONTROL_LABEL[pressed]}`);
@@ -294,8 +323,11 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
       }
     }
     if (s.contrast) {
-      lines.push(`Broadly (contrast): ${s.contrast.question}`);
-      if (s.contrast.answer !== null) lines.push(`Learner: ${s.contrast.answer}`);
+      const c = s.contrast;
+      lines.push(`Broadly (contrast): ${c.question}`);
+      (c.options ?? []).forEach((o, n) => lines.push(`  (${n + 1}) ${o}${all && n === c.right ? " [right]" : ""}`));
+      if (c.pick !== undefined) lines.push(`Learner picked: ${c.pick === null ? "I don't know" : `(${c.pick + 1}) ${c.answer}`}${c.thinking ? ` (thinking: ${c.thinking})` : ""}`);
+      else if (c.answer !== null) lines.push(`Learner: ${c.answer}`);
       if (s.contrast.fix) lines.push(`Broadly (fix): ${s.contrast.fix}${all && s.contrast.outcome ? ` [wrong idea ${s.contrast.outcome}]` : ""}`);
     }
   });

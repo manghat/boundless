@@ -32,19 +32,31 @@ export async function runAndSave(
   const { stores } = ran;
   // A build newly marked pending is stamped, so one cut off reads as dropped once HTML_BUILD_TIMEOUT_MS passes.
   const state = stampHtmlPending(row.state, ran.state, new Date());
-  // The state as stored: a background build that landed since the read is carried into it, never reverted to pending.
-  return state !== row.state ? saveUntangle(learner.id, row, state, stores) : state;
+  // An event that changes nothing and stores nothing (a report sent twice, say) saves nothing.
+  // Otherwise the state as stored: a background build that landed since the read is carried into it, never reverted to pending.
+  return state !== row.state || stores.length ? saveUntangle(learner.id, row, state, stores) : state;
 }
 
 /**
- * What the learner's page sees. A wrong idea Broadly suspects (and the repair it would set) stays server-side, as with Repair Activities, and so do the right answers to Edge Finding questions still ahead.
- * A generated-HTML build pending past `HTML_BUILD_TIMEOUT_MS` reads as dropped (`timeout`).
+ * What the learner's page sees. A wrong idea Broadly suspects (and the repair
+ * it would set) stays server-side, as with Repair Activities, and so do the
+ * wrong ideas a check's options are tagged with, and the right answers to Edge
+ * Finding questions still ahead. A check's right option and replies do reach
+ * the page, so a wrong pick's reply shows at once. A generated-HTML build
+ * pending past `HTML_BUILD_TIMEOUT_MS` reads as dropped (`timeout`).
  */
 export function untangleView(stored: UntangleState, now = new Date()): UntangleState {
   const state = settleStaleHtmlBuilds(stored, now);
   return {
     ...state,
     ...(state.edge ? { edge: edgeForLearner(state.edge) } : {}),
-    steps: state.steps.map((s) => (s.judgement ? { ...s, judgement: { ...s.judgement, misconception: null, repair: null, contrast: null } } : s)),
+    steps: state.steps.map((s) => {
+      const options = s.teaching?.check.options;
+      const teaching = options ? { ...s.teaching!, check: { ...s.teaching!.check, options: options.map((o) => ({ ...o, wrongIdea: null })) } } : s.teaching;
+      const judgement = s.judgement ? { ...s.judgement, misconception: null, repair: null, contrast: null } : s.judgement;
+      // A contrast's fix shows once it is answered.
+      const contrast = s.contrast && s.contrast.outcome === null ? { ...s.contrast, fix: null } : s.contrast;
+      return { ...s, teaching, judgement, ...(s.contrast !== undefined ? { contrast } : {}) };
+    }),
   };
 }

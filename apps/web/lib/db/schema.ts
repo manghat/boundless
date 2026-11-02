@@ -36,7 +36,7 @@ import type {
 import type { AiCallKind } from "@/lib/learning/budget";
 import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
 import type { PracticeState } from "@/lib/learning/practice";
-import type { Gut, TeachingAngle, Verdict } from "@/lib/learning/schemas";
+import type { EvidenceAnswered, Gut, ProblemAbout, ProblemReason, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
 
@@ -706,6 +706,31 @@ export const untangles = broadly.table(
 );
 
 /**
+ * A learner's Report a problem on an Untangle step's check or teaching. Never
+ * changes a verdict; kept so the owner can find faulty questions later. The
+ * snapshot is the check's question and options as shown when reported.
+ */
+export const problemReports = broadly.table(
+  "problem_reports",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    untangleId: text("untangle_id")
+      .notNull()
+      .references(() => untangles.id, { onDelete: "cascade" }),
+    stepIndex: integer("step_index").notNull(),
+    about: text("about").$type<ProblemAbout>().notNull(),
+    reason: text("reason").$type<ProblemReason>().notNull(),
+    note: text("note"),
+    snapshot: jsonb("snapshot").$type<{ question: string; options: string[] | null }>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("problem_reports_untangle").on(t.untangleId), index("problem_reports_reason").on(t.reason)],
+);
+
+/**
  * A Practice Session: the engine's state (see lib/learning/practice.ts), with
  * the same `rev` guard as an Untangle. Its answers write `fact_evidence`.
  */
@@ -760,6 +785,12 @@ export const factEvidence = broadly.table(
     angle: text("angle").$type<TeachingAngle>(),
     /** The learner chose Move on anyway before the Fact landed. Written with verdict "edge"; the learner model reads it as shaky, never as a check. */
     movedOn: boolean("moved_on").notNull().default(false),
+    /** The text of the option picked; null for "I don't know", an own-words answer, and evidence from before options. */
+    pickedOption: text("picked_option"),
+    /** The wrong idea this answer recorded (a picked option's tag, confirmed); null when none was recorded. */
+    wrongIdea: text("wrong_idea"),
+    /** How the check was answered: "options" or "own-words"; null on evidence from before options. */
+    answered: text("answered").$type<EvidenceAnswered>(),
     createdAt: createdAt(),
   },
   (t) => [index("fact_evidence_learner_fact").on(t.learnerId, t.factId), index("fact_evidence_session").on(t.sessionId)],

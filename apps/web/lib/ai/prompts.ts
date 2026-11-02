@@ -11,14 +11,15 @@ import type {
   ResourceUnderstanding,
   RouteStop,
   Interactive,
+  Teaching,
   TeachingWords,
   TeachingAngle,
 } from "@/lib/learning/schemas";
 import type { SampleSetting } from "@/lib/interactives/checks";
 import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
-import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL } from "@/lib/learning/schemas";
-import type { Outcome, Persona } from "@/lib/harness/cases";
+import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL, type ProblemReason } from "@/lib/learning/schemas";
+import { heldWrongIdea, type Outcome, type Persona } from "@/lib/harness/cases";
 import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
 
 /**
@@ -28,13 +29,46 @@ import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
  * regress before it merges (docs/evals/README.md).
  */
 
-const VOICE = `
+const VOICE_TRAITS = `
 Broadly's voice: a sharp, warm friend who has already watched the thing and respects the learner's time.
 - Candid: if something is not worth their time, say so plainly and kindly.
 - Specific: name the exact idea, moment or skill. Never generic encouragement.
 - Never grade. No scores, no "correct/incorrect", no pass/fail. Describe movement and what is shown.
-- Plain language. Short sentences. Second person.
 `.trim();
+
+const VOICE = `${VOICE_TRAITS}
+- Plain language. Short sentences. Second person.`;
+
+/**
+ * How Broadly words what it asks and tells, wherever a learner answers it
+ * (spec #229, decision #220): the reader, the principles, and rewrites of
+ * real questions from user testing. No numeric caps: the numbers live in the
+ * evaluation gate, which measures the result (docs/evals/README.md). Shared,
+ * never copied, by the Untangle (Edge Finding included) and Practice prompts.
+ */
+export const PLAIN_WORDING = `
+Plain wording. Your reader is a newcomer to this topic, reading each line once, without going back over it. Every bit of effort they spend on the wording is effort taken from the idea.
+- One idea per sentence. Start with the thing being asked about.
+- Everyday words, the ones a learner would say aloud. Use a technical term only when it is the idea itself, or it was taught earlier in this session.
+- One name per idea. Call an idea by the same name in the teaching, the check, every option and every reply. A new angle never renames it.
+- Ask what is true. A question never turns on a negative ("not", "except", "which is false").
+- No figures of speech in a question or an option. Keep the playful voice for framing, never in the sentence the learner has to answer.
+- No setup the question doesn't need. If dropping a clause leaves the answer the same, drop it.
+- A term is taught before anything asks about it. A hunch, check or option never brings in a term for the first time.
+Rewrites of real questions from user testing:
+- Before: "In the fraction [f(x + h) - f(x)] / h, what physical or geometric feature of a graph does the top part represent?"
+  After: "In [f(x + h) - f(x)] / h, what does the top part measure on the graph?" (One thing asked, in everyday words.)
+- Before: "If b^x is factored right into the derivative formula as a multiplier, what happens to the slope when the height b^x gets ten times taller?" (The learner said "You've lost me here".)
+  After: "Say the curve b^x gets ten times taller at one point. What happens to its slope there?" (No setup, and no term the learner hasn't met.)
+- Before: "What happens to the rate-of-change multiplier for an exponential curve when you pick the base e instead of 2 or 3?" (The teaching had called it "the multiplier".)
+  After: "What is the multiplier when the base is e?" (The teaching's own name for the idea.)
+`.trim();
+
+/** The voice where a learner answers what Broadly writes: its traits, with the plain-wording block in place of the one-line rule. */
+const PLAIN_VOICE = `${VOICE_TRAITS}
+- Second person.
+
+${PLAIN_WORDING}`;
 
 export const UNDERSTAND_PROMPT_VERSION = "2.3.0";
 
@@ -482,16 +516,16 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.11.0";
+export const UNTANGLE_PROMPT_VERSION = "1.15.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
 - A Fact is one single true statement, plain and self-contained, that a learner could recall on its own.
-- A hunch is never judged. It invites a guess before teaching; the teaching answers it in its own words. A hunch never contains or implies its answer: its setup never states the result, and it never leads ("given both X and Y, what happens?" where X and Y give it away). A hunch never refers to an interactive.
-- A check is an open question answered in a sentence or two. It never names its own answer, and it can't be passed by repeating the teaching or the hunch: it asks why, asks for a prediction on a new case the teaching didn't show, or asks the learner to explain it in their own words. Never ask for a value, label or phrase the teaching just stated.
+- A hunch is never judged. It invites a guess before teaching, from 2-4 short options none marked right; the teaching answers it in its own words. A hunch never contains or implies its answer: its setup never states the result, and it never leads ("given both X and Y, what happens?" where X and Y give it away). A hunch never refers to an interactive.
+- A check is a question with options: 3 by default, 2-4 allowed. One is right; every other one is a mistake people really make, one per real wrong idea, never filler. Name each wrong idea first, then write its option from it. Options match in length and grammar, so the right one can't be told by its shape, and are never "all of the above" or "none of the above". Every option is simply right or wrong, never half-right. "I don't know" is always offered beside them, and the learner thinks out loud as they pick. A check never names its own answer, and it can't be passed by matching the teaching's or the hunch's words: it asks why, or for a prediction on a new case the teaching didn't show. Never ask for a value, label or phrase the teaching just stated.
 - Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
 - Quote the learner's own words back when it helps.
-${VOICE}
+${PLAIN_VOICE}
 `.trim();
 
 function untangleSession(ctx: UntangleContext) {
@@ -508,7 +542,7 @@ function untangleSession(ctx: UntangleContext) {
       const where =
         p.knows === "held" ? "they hold this" : p.knows === "edge" ? "their edge is here" : p.knows === "dont-know" ? "they don't know this yet (they said \"I don't know\")" : "not asked";
       lines.push(`- ${p.label} [${p.key}]: ${where} (${p.confidence})`);
-      for (const a of p.answers) lines.push(`  Asked: ${a.question} Chose: ${a.chose}${a.right === null ? "" : a.right ? " (right)" : " (wrong)"}${a.thinking ? ` Thinking: ${a.thinking}` : ""}`);
+      for (const a of p.answers) lines.push(`  Asked: ${a.question} Chose: ${a.chose}${a.right === null ? "" : a.right ? " (right)" : a.wrongIdea ? ` (wrong, the option for the wrong idea "${a.wrongIdea}")` : " (wrong)"}${a.thinking ? ` Thinking: ${a.thinking}` : ""}`);
     }
   }
   if (ctx.route.length) {
@@ -578,8 +612,13 @@ const ASKED: Record<LearnerAsk, string> = {
 
 /** One go at a Fact, as every Untangle prompt shows it: the check and the learner's words, or what they pressed instead. */
 function renderGo(g: FactGo, lead = "-"): string {
+  if (g.reported) return `${lead} Check: ${g.question ?? "(none)"}\n  Set aside unanswered: the learner reported a problem with it (${PROBLEM_WHY[g.reported]}).`;
   if (g.asked) return `${lead} Before answering, the learner ${ASKED[g.asked]}.${g.question ? ` (Check was: ${g.question})` : ""}`;
-  return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}`;
+  const c = g.contrast;
+  const contrast = c
+    ? `\n  Wrong idea it showed: ${c.wrongIdea}\n  Contrast question: ${c.question}\n  Their answer to it: ${c.answer ?? "(none)"}\n  Their thinking on it: ${c.thinking ?? "(none)"}${c.outcome ? `\n  The wrong idea ${c.outcome === "broke" ? "gave way" : "held"}.` : ""}`
+    : "";
+  return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}${contrast}`;
 }
 
 function untangleCurrent(ctx: UntangleContext) {
@@ -599,26 +638,50 @@ function untangleCurrent(ctx: UntangleContext) {
     if (c.reopened) lines.push(`Reopened: asked to explain the goal in their own words, the learner said "${c.reopened}", and that missed this Fact or got it wrong. Start from what they said there.`);
   }
   if (c.beneath) lines.push(`This stop is a foundation, taught because the learner was missing it beneath: ${c.beneath}. Teach only this plainer idea, from the ground; the Fact above comes after.`);
-  if (c.angle) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
+  if (c.angle && !c.recheckOf) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
   if (c.played) lines.push("The learner pressed Let me play with it: they want something to operate.");
+  if (c.belief) lines.push(`From their thinking, the learner seems to believe: ${c.belief} Address that directly: start from it, and show where it holds and where it gives way.`);
   if (c.teaching)
     lines.push(
       `You taught: ${c.teaching.fact} ${c.teaching.because}`,
       ...c.teaching.steps.map((st) => `  ${st.head}: ${st.body}`),
       `Check: ${c.teaching.check.question}`,
+      ...renderOptions(c.teaching.check),
     );
-  if (c.check) lines.push(`Their answer: ${c.check.answer}`, `Their thinking out loud: ${c.check.thinking || "(none)"}`, `Their gut check: ${c.check.gut ?? "(not given)"}`);
+  if (c.check?.pick !== undefined)
+    lines.push(
+      `They picked: ${c.check.pick === null ? "I don't know" : `${c.check.pick + 1}. ${c.check.answer}`}`,
+      `Their thinking out loud: ${c.check.thinking || "(none)"}`,
+      `Their gut check: ${c.check.gut ?? "(not given)"}`,
+    );
+  else if (c.check) lines.push(`Their answer: ${c.check.answer}`, `Their thinking out loud: ${c.check.thinking || "(none)"}`, `Their gut check: ${c.check.gut ?? "(not given)"}`);
   return lines.join("\n");
+}
+
+/** A reported check's reason, as the model reads it. */
+const PROBLEM_WHY: Record<ProblemReason, string> = {
+  unclear: "the question was unclear to them",
+  "my-answer-was-right": "they thought their answer was right",
+  "teaching-wrong": "they thought the teaching was wrong",
+  other: "something else",
+};
+
+/** A check's options, numbered, the right one marked and each wrong one with its wrong idea. Nothing on an open check. */
+function renderOptions(check: Teaching["check"]): string[] {
+  if (!check.options?.length) return [];
+  return check.options.map((o, i) => `  ${i + 1}. ${o.text}${i === check.right ? " (right)" : ` (wrong idea: ${o.wrongIdea ?? "(untagged)"})`}\n     Reply: ${o.reply}`);
 }
 
 /** One fact-check pass over the Facts of a planned Route, before it is shown. */
 export function untangleFactCheckPrompt(goal: string, stops: RouteStop[]) {
-  const facts = stops.flatMap((s) => s.facts.map((f) => `- [${f.slug}] (${s.label}) ${f.statement}\n  Hunch: ${f.hunch}`));
+  const facts = stops.flatMap((s) =>
+    s.facts.map((f) => `- [${f.slug}] (${s.label}) ${f.statement}\n  Hunch: ${f.hunch}${f.hunchOptions?.length ? `\n  Guesses offered: ${f.hunchOptions.join(" | ")}` : ""}`),
+  );
   return `You are fact-checking the Facts a tutor is about to teach toward this goal: ${goal}
 
 Check every Fact statement, and every number, formula and example in it or its hunch, for correctness. A Fact must be true as stated, not just roughly; an oversimplification that a learner would later have to unlearn counts as a problem. List only the Facts with a problem: give a corrected statement in the same plain style, or null when no true version belongs on this Route. Fix a hunch only when it carries the same error. Don't rephrase anything that is already correct.
 
-Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, and it doesn't lead ("with both more X and more Y, what happens to Z?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess. Leave a fair hunch alone.
+Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, and it doesn't lead ("with both more X and more Y, what happens to Z?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess, with 2-4 short guesses to offer for it. Leave a fair hunch alone.
 
 Facts:
 ${facts.join("\n")}`;
@@ -650,21 +713,25 @@ ${worked.length ? `Sample values:\n${worked.join("\n")}` : "(No expressions to w
 function teachingCheckWords(goal: string, t: TeachingWords) {
   return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
 
-Check the resolution, the because and every step for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked.
+Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked.
 
-List each error in \`problems\`, one sentence each. Then give back only what needs fixing: the resolution or because corrected (else null), and when any step has an error, every step in order with the error corrected (else null). Correct the smallest thing that makes it true, and keep the tutor's words, numbers and example wherever they are right. Don't rephrase anything that is already correct. When everything is correct, \`problems\` is empty and the rest is null.
+Then read the check as a learner would: is exactly one option right as written, and is it the one marked right? Set \`oneRight\` to say so. A wrong option that is actually true, or a right one that is only half-right, means it isn't.
+
+List each error in \`problems\`, one sentence each. Then give back only what needs fixing: the resolution or because corrected (else null), when any step has an error, every step in order with the error corrected (else null), and when any option or reply has an error, every option in order (text and reply) with the error corrected (else null). Correct the smallest thing that makes it true, and keep the tutor's words, numbers and example wherever they are right. Don't rephrase anything that is already correct. When everything is correct, \`problems\` is empty and the rest is null.
 
 Fact: ${t.fact}
 Resolution: ${t.resolution}
 Because: ${t.because}
 Steps:
-${t.steps.map((s, i) => `${i + 1}. ${s.head}: ${s.body}`).join("\n") || "(none)"}`;
+${t.steps.map((s, i) => `${i + 1}. ${s.head}: ${s.body}`).join("\n") || "(none)"}
+Check: ${t.check.question}
+${renderOptions(t.check).join("\n") || "(no options)"}`;
 }
 
 export function untanglePlanPrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Plan the Route: the shortest path of concept stops from where this learner is to the goal, as long as it needs to be. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on and a hunch question. Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Shortest means no stop this learner doesn't need, never skipping ground they haven't stood on: 2-4 stops for a learner who has the basics, more for one starting from the ground.
+Plan the Route: the shortest path of concept stops from where this learner is to the goal, as long as it needs to be. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on, a hunch question, and 2-4 short guesses to offer for the hunch (the likeliest real guesses, alike in length and form, none marked right). Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Shortest means no stop this learner doesn't need, never skipping ground they haven't stood on: 2-4 stops for a learner who has the basics, more for one starting from the ground.
 When Edge Finding ran, it sets where the Route starts, part by part. Leave out a part they hold. Where their edge is, the part gets a stop that starts right there. Where they don't know a part, start beneath it: a part they don't know is never where teaching begins. Before it come foundation stops ("prerequisite") for the plainer ideas the part takes for granted and they haven't shown, plainest first (the everyday meaning behind a symbol, the rule a step quietly uses), then the part itself. Edge Finding's questions sit at the level of the goal, so an "I don't know" there says the ground beneath is missing too. When they don't know any part, the Route starts from the ground and is longer than the parts: usually 5-7 stops. Reuse a part's key for its stop.
 A foundation is never one the learner already holds: leave out a concept on their map that they've engaged with or demonstrated, and reuse its key in a Fact's reasoning instead.
 When the learner's video left gaps, the Route fills them: a stop per gap, the first gap's stop as early as its own prerequisites allow, reusing a gap's key for its stop.
@@ -678,7 +745,7 @@ export function untangleFoundationPrompt(ctx: UntangleContext) {
   const goes = (f?.goes ?? []).map((g) => renderGo(g));
   return `${UNTANGLE_GUIDANCE}
 
-A Fact isn't landing because something beneath it is missing. Plan one foundation stop to teach first: ${f?.need ? `the missing piece is "${f.need}"` : "the plainest idea this Fact rests on that the learner hasn't shown they hold"}. The stop is that one plainer idea, not the Fact again and not a step toward the goal: a concept with 1-2 Facts, taught from the ground in everyday words, each with a hunch. Its Facts name no premises. Reuse a known concept's key when it is the same idea. Never plan a concept already on the Route.
+A Fact isn't landing because something beneath it is missing. Plan one foundation stop to teach first: ${f?.need ? `the missing piece is "${f.need}"` : "the plainest idea this Fact rests on that the learner hasn't shown they hold"}. The stop is that one plainer idea, not the Fact again and not a step toward the goal: a concept with 1-2 Facts, taught from the ground in everyday words, each with a hunch and 2-4 short guesses to offer for it. Its Facts name no premises. Reuse a known concept's key when it is the same idea. Never plan a concept already on the Route.
 
 The stop it goes beneath: ${f?.stop ?? "(unknown)"}
 The Fact that isn't landing: ${f?.fact ?? "(unknown)"}
@@ -691,7 +758,7 @@ ${untangleSession(ctx)}`;
 export function untangleEdgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact: 3-4 short options whose wrong ones are the likeliest wrong ideas, and the index of the right one. The learner can always answer "I don't know" instead. This is mapping, not a test: plain, concrete, never a trick.
+Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.
 
 ${untangleSession(ctx)}`;
 }
@@ -716,15 +783,38 @@ function interactiveTask(c: UntangleContext["current"]): { guide: string; task: 
 export function untangleTeachPrompt(ctx: UntangleContext) {
   const kit = interactiveTask(ctx.current);
   const task = ctx.current?.earlier.length
-    ? "Teach the current Fact again: it hasn't landed yet. Start from what the learner actually said and thought and what was missing, and meet that; where a wrong idea is still open, the teaching shows where it breaks. Use the angle given, as described: it must look different from every earlier teaching listed, never the same steps under a new name. In `resolution`, one or two sentences picking up from their own words, never judging them. End with one check question different from every earlier one."
-    : "Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check question.";
+    ? "Teach the current Fact again: it hasn't landed yet. Start from what the learner actually said and thought and what was missing, and meet that; where a wrong idea is still open, the teaching shows where it breaks. Use the angle given, as described: it must look different from every earlier teaching listed, never the same steps under a new name. In `resolution`, one or two sentences picking up from their own words, never judging them. End with one check different from every earlier one."
+    : "Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check.";
   return `${UNTANGLE_GUIDANCE}
 ${kit.guide ? `\n${kit.guide}\n` : ""}
-${task} The check can't be passed by repeating your teaching or the hunch: ask why, ask for a prediction on a new case you haven't shown, or ask them to explain it in their own words. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).${kit.task}
+${task} The check can't be passed by matching your teaching's or the hunch's words: ask for a prediction on a new case you haven't shown, or for the reason something is so, with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question, since the options and the learner's thinking carry the why. Write its options this way: first list the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine), naming each one in a few plain words as \`wrongIdea\`; then write each wrong option from its idea, and the right option from the Fact, all alike in length and grammar. Give every option a reply, two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead. Mark the right option's index in \`right\`. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).${kit.task}${ownWordsNote(ctx)}
 
 ${untangleSession(ctx)}
 
 ${untangleCurrent(ctx)}`;
+}
+
+/** Said to the teaching and fresh-check calls when the check is asked in the learner's own words. */
+function ownWordsNote(ctx: UntangleContext) {
+  return ctx.current?.ownWords
+    ? "\nThis check is asked in the learner's own words, not from options: they won't see any options, so ask it as an open question they answer in a sentence or two, asking why, or for a prediction on a new case and the reason for it. Still fill in the options as the format asks; they are not shown."
+    : "";
+}
+
+/** A fresh check on the same Fact, with no new teaching: after Partly, or a contrast that broke the wrong idea. */
+export function untangleFreshCheckPrompt(ctx: UntangleContext) {
+  const t = ctx.current?.recheckOf;
+  const why = ctx.current?.earlier.at(-1)?.reported
+    ? "The learner reported a problem with their last check before answering it, so it was set aside and won't count"
+    : "The learner has just been taught the current Fact and their last check missed";
+  return `${UNTANGLE_GUIDANCE}
+
+${why}, so write one fresh check on the same Fact, with no new teaching: the teaching below stands, along with what the reply and any contrast already said. The fresh check confirms the Fact while it's fresh. It must be different from every earlier check listed, and still can't be passed by matching the teaching's words: ask for a prediction on a new case, or for the reason something is so with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question. Write its options the same way: first the real wrong ideas (one per wrong option, only real ones, never one invented to fill a slot, as \`wrongIdea\`), then each wrong option from its idea and the right option from the Fact, all alike in length and grammar, with a reply for each and the right index in \`right\`.${ownWordsNote(ctx)}
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}
+The teaching it checks again: ${t ? `${t.fact} ${t.because}\n${t.steps.map((st) => `  ${st.head}: ${st.body}`).join("\n")}` : "(none)"}`;
 }
 
 export function untangleJudgePrompt(ctx: UntangleContext) {
@@ -736,6 +826,24 @@ Credit one specific move from their thinking, even on a miss: there is nearly al
 Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
 
 Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
+
+${untangleSession(ctx)}
+
+${untangleCurrent(ctx)}`;
+}
+
+/** The judge beside a pick: runs only when there is thinking. The call itself comes from the pick, in code. */
+export function untanglePickJudgePrompt(ctx: UntangleContext) {
+  return `${UNTANGLE_GUIDANCE}
+
+The learner picked an option on the check and thought out loud as they did. Whether the pick is right is already settled in code; never change it. Read only their thinking:
+- On a right pick, set \`rightForWrongReason\` when the thinking shows they got there by a wrong reason or a wrong idea, and name in \`missing\` what their reasoning missed, in one plain sentence. Uncertainty alone is not a wrong reason.
+- On a wrong pick, set \`wrongIdeaHeld\` when the thinking shows they really believe the wrong idea tagged on the option they picked; not when they were torn between options or reasoned toward something else.
+- On a right pick, when the thinking repeats a wrong idea already listed as shown, set \`repeats\` to that idea in exactly those words. Else null.
+Set \`lost\` when they say they're lost or nothing in the thinking engages with the Fact. Set \`needsFoundation\` only when the thinking shows a missing piece underneath the Fact that the Route hasn't taught: name it in a few words. Else null.
+Credit one specific move from their thinking, even on a miss. Quote a few of their own words back, exactly, when that helps.
+
+Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. A transcript can mishear a word; judge the reasoning, not the spelling.
 
 ${untangleSession(ctx)}
 
@@ -756,19 +864,41 @@ Contrast question: ${c?.question ?? "(none)"}
 Their answer to it: ${c?.answer ?? "(none)"}`;
 }
 
-export function untangleRereadPrompt(ctx: UntangleContext) {
-  const d = ctx.disputed;
+/** One call for a wrong idea a pick showed: the contrast question, its options and the fix. The answer is read from the pick, in code. */
+export function untangleContrastQuestionPrompt(ctx: UntangleContext) {
+  const idea = ctx.current?.check?.pick != null ? ctx.current.teaching?.check.options?.[ctx.current.check.pick]?.wrongIdea : null;
   return `${UNTANGLE_GUIDANCE}
 
-The learner thinks their answer was right. Re-read it fresh and call it again. Keep your call if it stands, and say plainly why; change it only if you misread what they wrote. Their saying so is never a reason by itself.
+The learner's pick on the check showed a wrong idea. Write one contrast question that sets that idea against a concrete case where it breaks: a case the learner can picture, where the wrong idea predicts one thing and something else really happens. Never name the answer, and never reuse the check's own case. Give 2-4 short options alike in length and form: what really happens (mark its 0-based index in \`right\`), the one the wrong idea predicts, and at most two other real mistakes. Never all/none of the above. Then write the fix, shown once they've answered: two sentences at most, setting the wrong idea against the case, plain and never judging them.
 
 ${untangleSession(ctx)}
 
-Fact: ${d?.fact ?? ""}
-Check: ${d?.question ?? ""}
-Their answer: ${d?.answer ?? ""}
-Their thinking out loud: ${d?.thinking ?? "(none)"}
-Your first call: ${d?.verdict ?? ""}. Held: ${d?.held.join(" ") || "(nothing)"} Missing: ${d?.missing.join(" ") || "(nothing)"} You said: ${d?.reply ?? ""}`;
+${untangleCurrent(ctx)}
+The wrong idea: ${idea ?? ctx.current?.contrast?.wrongIdea ?? "(none)"}`;
+}
+
+/** The planning call after a miss: reads the thinking and proposes the next angle and the belief line. The teaching policy decides. */
+export function untangleNextPlanPrompt(ctx: UntangleContext) {
+  const p = ctx.nextPlan;
+  return `${UNTANGLE_GUIDANCE}
+
+A check on this Fact just missed, and ${p?.freshCheck ? "a fresh check on it comes next, with no new teaching" : "the Fact will be taught again from a new angle"}. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and plan what comes next:
+- \`belief\`: one plain line on what the learner seems to believe about this Fact, built from their own words. Null when their thinking gives nothing to go on.
+- \`angle\`: ${p?.freshCheck ? "null: the teaching stands." : "of the angles offered, the one most likely to meet that belief. Null when nothing in the thinking points to one."}
+- \`ownWords\`: ${
+    p?.ownWords
+      ? "true to ask the next check in their own words instead of options, only when the miss is about why, not which: a right pick for the wrong reason, a muddled chain of reasoning, or a wrong idea broken but not yet replaced. False when it is about which (a specific wrong idea still worth catching with options), or when they have said little. Most misses are false."
+      : "false: their own words have already been asked for on this Fact."
+  }
+
+Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and pauses are how they reasoned, not mistakes.
+
+${untangleSession(ctx)}
+
+Fact: ${p?.fact ?? "(unknown)"}
+The goes at it so far, oldest first:
+${p?.goes.map((g) => renderGo(g)).join("\n") || "(none)"}
+Angles offered (not yet tried): ${p?.angles.map((a) => `${a}: ${ANGLE_GUIDE[a]}`).join("\n") || "(none)"}`;
 }
 
 export function untangleGoalPrompt(ctx: UntangleContext) {
@@ -802,7 +932,7 @@ ${untangleSession(ctx)}`;
 // alone (see `practiceContext`).
 // ---------------------------------------------------------------------------
 
-export const PRACTICE_PROMPT_VERSION = "1.1.0";
+export const PRACTICE_PROMPT_VERSION = "1.2.0";
 
 const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
   recall: "recall",
@@ -819,7 +949,7 @@ You are running a short practice session for one learner. Each problem brings ba
 - The hint ladder has three rungs: a nudge, a narrower nudge, then a worked step that walks the reasoning. Hints are help, never a penalty.
 - Verdicts are about the answer, never the learner: "it" (that's it), "partly", "notquite". Never grade, score or count.
 - Quote the learner's own words back when it helps.
-${VOICE}
+${PLAIN_VOICE}
 `.trim();
 
 function practiceSession(ctx: PracticeContext) {
@@ -883,7 +1013,13 @@ ${practiceSession(ctx)}`;
 // and a grader scoring the session. Never part of the product.
 // ---------------------------------------------------------------------------
 
-export const HARNESS_PROMPT_VERSION = "1.1.0";
+export const HARNESS_PROMPT_VERSION = "2.1.0";
+
+/** A question's options as the page lists them, with "I don't know" always beside them and the Gut Check below. */
+function harnessOptions(options: string[] | undefined): string {
+  if (!options?.length) return "";
+  return `\n${options.map((o, i) => `${i + 1}. ${o}`).join("\n")}\n(or "I don't know")\nBeside the options you can think out loud, and set the Gut Check: guessing, think so, or sure.`;
+}
 
 /** What the page asks the persona, in words. */
 function harnessAskText(ask: PageAsk): string {
@@ -891,11 +1027,11 @@ function harnessAskText(ask: PageAsk): string {
     case "edge":
       return `A diagnostic question (you may pick "I don't know"):\n${ask.question}\n${ask.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
     case "hunch":
-      return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}\n\nInstead of guessing you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
+      return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}${harnessOptions(ask.options)}\n\nInstead of guessing you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
     case "check":
-      return `${ask.attempt > 1 ? "This idea hadn't landed, so Broadly taught it to you again, another way" : "Broadly taught you"}:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check:\n${ask.question}\n\nInstead of answering you can press "I don't know", or one of: ${Object.values(LEARNER_CONTROL_LABEL).join(", ")}.`;
+      return `${ask.attempt > 1 ? "This idea hadn't landed, so Broadly taught it to you again, another way" : "Broadly taught you"}:\n${ask.teaching.resolution} ${ask.teaching.fact} ${ask.teaching.because}\n${ask.teaching.steps.map((s) => `- ${s.head}: ${s.body}`).join("\n")}\n\nNow the check${ask.options ? "" : ", answered in your own words"}:\n${ask.question}${harnessOptions(ask.options)}\n\nInstead of answering you can press "I don't know", or one of: ${Object.values(LEARNER_CONTROL_LABEL).join(", ")}.`;
     case "contrast":
-      return `Broadly replied: ${ask.reply}\nThen asked:\n${ask.question}\n\nInstead of answering you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
+      return `Broadly replied: ${ask.reply}\nThen asked:\n${ask.question}${harnessOptions(ask.options)}\n\nInstead of answering you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
     case "goal":
       return `${ask.reply ? `Broadly said of your last explanation: ${ask.reply}\n` : ""}Before finishing, Broadly asks you to explain the goal in your own words, start to finish:\n${ask.goal}\n\nInstead you can press "Stop here".`;
   }
@@ -903,11 +1039,12 @@ function harnessAskText(ask: PageAsk): string {
 
 /** The persona playing the learner: in character, answering what the page asks. */
 export function harnessPersonaPrompt(persona: Persona, outcome: Outcome, ask: PageAsk) {
+  const held = heldWrongIdea(persona, outcome);
   const character = [
     `You are role-playing a learner using Broadly, a tutor, to test it. Stay in character; answer only as this learner would, in plain words, briefly, like someone typing into a learning app.`,
     `You are not a model student. You know only what this learner knows, plus what of the teaching someone like them would really take in from one read: a learner who didn't follow a step gets it wrong, half-right or says they're lost. Never answer from knowledge this learner doesn't have, and never just copy the teaching's wording unless that is what this learner does.`,
     `Who you are: ${persona.brief}`,
-    persona.id === "confidently-wrong" ? `The wrong ideas you hold about this goal: ${outcome.wrongIdeas.join(" ")}` : "",
+    held ? `One wrong idea you hold about this goal, as if it were true: ${held} You reason from it whenever it bears on a question, and pick the option that fits it when one does. You give it up only when a case clearly breaks it.` : "",
     `Your goal: ${outcome.label}`,
   ]
     .filter(Boolean)
@@ -930,4 +1067,30 @@ Wrong ideas commonly held about this goal: ${input.outcome.wrongIdeas.join(" ")}
 
 The session:
 ${input.transcript}`;
+}
+
+/**
+ * The wording judge (decision #220) and the option grader (decision #228):
+ * one step, item by item, with the teaching shown as context. Never told the
+ * script's measures, so it reads each item fresh.
+ */
+export function harnessStepReviewPrompt(input: { step: string; items: { id: string; field: string; text: string; options?: string[] }[]; heldIdea: string | null }) {
+  return `You are reviewing the wording of one step of Broadly, a tutor, for a newcomer who reads each line once. Below is the step as it happened (lines in [brackets] are private notes: which option is right, and the wrong idea each wrong option stands for), then the items to judge.
+
+Judge each item on its own, against the teaching shown before it in this step and earlier. Be strict and literal: an item fails a question only when it clearly does.
+1. readable: could a newcomer to this topic understand it on the first read, without re-reading?
+2. untaughtTerm: a technical term it uses that no teaching shown had explained. Everyday words and terms from the goal itself are never untaught.
+3. moreThanOne: does it ask more than one thing, or make the learner hold more than one condition?
+4. renamed: does it call an idea by a different name from the teaching?
+5. implausibleOption: on a question with options only, is any wrong option one no reasonable learner would pick?
+6. Quote the hardest phrase to read and give a plainer rewrite.
+Also give a 1-5 first-pass ease score.
+
+Then, on the check's options: which options are right as written (exactly one, if the check is fair), which wrong options don't stand for a real wrong idea matching their tag, and which option, if any, stands for this wrong idea: ${input.heldIdea ?? "(none given; answer null)"}. On the contrast question's options, which are right as written.
+
+The step:
+${input.step}
+
+The items:
+${input.items.map((it) => `- id ${it.id} (${it.field}): ${it.text}${it.options?.length ? ` Options: ${it.options.map((o, n) => `(${n + 1}) ${o}`).join(" ")}` : ""}`).join("\n")}`;
 }

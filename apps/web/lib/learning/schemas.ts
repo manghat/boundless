@@ -433,11 +433,32 @@ export const LEARNER_CONTROL_LABEL: Record<LearnerControl, string> = {
   "move-on": "Move on anyway",
 };
 
+/** Why a learner reports a problem with a check or a teaching (Report a problem). */
+export const problemReason = z.enum(["unclear", "my-answer-was-right", "teaching-wrong", "other"]);
+export type ProblemReason = z.infer<typeof problemReason>;
+
+/** How the page labels each reason. */
+export const PROBLEM_REASON_LABEL: Record<ProblemReason, string> = {
+  unclear: "The question is unclear",
+  "my-answer-was-right": "My answer was right",
+  "teaching-wrong": "The teaching is wrong",
+  other: "Something else",
+};
+
+/** What a report is about: a step's check, or its teaching. */
+export const problemAbout = z.enum(["check", "teaching"]);
+export type ProblemAbout = z.infer<typeof problemAbout>;
+
 export const routeFact = z.object({
   slug: z.string().describe("Kebab-case, unique within the Route."),
   statement: z.string().describe("One true claim, in plain words, that this step teaches."),
   premises: z.array(z.string()).describe("Slugs of earlier Facts on this Route this one rests on. Empty if none."),
   hunch: z.string().describe("A question asked before teaching, inviting a guess at this Fact. Concrete, never a trick, and never containing or implying its answer."),
+  hunchOptions: z
+    .array(z.string())
+    .max(4)
+    .optional()
+    .describe("2-4 short guesses to offer for the hunch, alike in length and form, none marked right: the likeliest real guesses, never all/none of the above."),
 });
 export type RouteFact = z.infer<typeof routeFact>;
 
@@ -478,19 +499,41 @@ export const factCheck = z.object({
       z.object({
         slug: z.string().describe("The slug of the Fact whose hunch gives its answer away, exactly as given."),
         hunch: z.string().describe("The hunch rewritten as a concrete question that invites a real guess, containing and implying no answer."),
+        options: z.array(z.string()).max(4).optional().describe("2-4 short guesses to offer for the rewritten hunch, alike in length and form."),
       }),
     )
     .describe("Hunches that contain or plainly imply their own answer, rewritten. Empty when every hunch is fair."),
 });
 export type FactCheck = z.infer<typeof factCheck>;
 
-/** One Edge Finding question: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
-export const edgeQuestion = z.object({
+/** One option on an Edge Finding question as the model writes it: no reply, since Edge Finding never answers back. */
+export const edgeOption = z.object({
+  wrongIdea: z.string().nullable().describe("For a wrong option, the wrong idea it stands for, named first in a few plain words; null on the right one."),
+  text: z.string().describe("The option, written from its wrong idea (or from the Fact, on the right one)."),
+});
+
+/** One Edge Finding question, as the model writes it: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
+export const plannedEdgeQuestion = z.object({
   factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
   fact: z.string().describe("The Fact probed, one true claim in plain words."),
   question: z.string().describe("A concrete question whose answer shows whether the learner holds the Fact. Never a trick."),
-  options: z.array(z.string()).min(2).max(4).describe("2-4 short options. The wrong ones are the likeliest wrong ideas."),
+  options: z
+    .array(edgeOption)
+    .min(2)
+    .max(4)
+    .describe("2-4 options, alike in length and grammar: the right one, and one per real wrong idea, each tagged with it."),
   answer: z.number().int().describe("Index into options of the right one."),
+});
+export type PlannedEdgeQuestion = z.infer<typeof plannedEdgeQuestion>;
+
+/**
+ * One Edge Finding question as stored and asked: the options as text, in
+ * shuffled order, with `wrongIdeas` beside them (null at the right one).
+ * `wrongIdeas` is absent on a plan from before options were tagged.
+ */
+export const edgeQuestion = plannedEdgeQuestion.extend({
+  options: z.array(z.string()).min(2).max(4),
+  wrongIdeas: z.array(z.string().nullable()).optional(),
 });
 export type EdgeQuestion = z.infer<typeof edgeQuestion>;
 
@@ -505,8 +548,14 @@ export const edgePart = z.object({
 });
 export type EdgePart = z.infer<typeof edgePart>;
 
+export const plannedEdgePart = edgePart.extend({
+  questions: z.array(plannedEdgeQuestion).min(1).max(2).describe("First a foundation question, then a harder one."),
+});
+export type PlannedEdgePart = z.infer<typeof plannedEdgePart>;
+
+/** The Edge Finding plan as the model writes it. */
 export const edgePlan = z.object({
-  parts: z.array(edgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
+  parts: z.array(plannedEdgePart).min(1).max(4).describe("The parts of the goal, foundations first."),
 });
 export type EdgePlan = z.infer<typeof edgePlan>;
 
@@ -519,7 +568,7 @@ export type EdgePlan = z.infer<typeof edgePlan>;
 export const teachingAngle = z.enum(["worked-example", "interactive", "picture", "analogy", "derivation", "contrasting-case"]);
 export type TeachingAngle = z.infer<typeof teachingAngle>;
 
-/** A teaching's words: what is stored and fact-checked. */
+/** A teaching's words as the model writes them (its check always has options): what is stored and fact-checked. */
 export const teachingWords = z.object({
   resolution: z.string().describe("One or two sentences answering the learner's hunch in its own words, never judging it."),
   fact: z.string().describe("The Fact, stated plainly."),
@@ -528,20 +577,33 @@ export const teachingWords = z.object({
   check: z.object({
     question: z
       .string()
-      .describe("An open question, answered in a sentence or two, that shows whether the Fact landed. Never names the answer, and can't be passed by repeating the teaching: asks why, for a prediction on a new case, or for it in their own words."),
+      .describe("A question with options that shows whether the Fact landed. Never names the answer, and can't be passed by matching the teaching's words: asks why, or for a prediction on a new case."),
     vocab: z.array(z.string()).describe("Terms the learner may use in their answer."),
+    options: z
+      .array(
+        z.object({
+          wrongIdea: z
+            .string()
+            .nullable()
+            .describe("Written first. On a wrong option: the real wrong idea it stands for, in a few plain words. Null on the right option."),
+          text: z.string().describe("The option, written from its wrong idea (or the Fact): alike in length and grammar to the others."),
+          reply: z.string().describe("Two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead."),
+        }),
+      )
+      // No min/max here: with the interactive beside it, the bounds push the schema past what Gemini accepts ("invalid argument"). optionSetFaults checks the count.
+      .describe("2-4 options, 3 by default: one right, and one wrong option per real wrong idea, never filler. Never all/none of the above."),
+    right: z.number().int().describe("0-based index of the right option."),
   }),
 });
-export type TeachingWords = z.infer<typeof teachingWords>;
 
-/** A teaching as the tutor writes it: its words, and an interactive when one belongs, in its wire shape (`lib/interactives/wire.ts`). */
+/** A teaching as the tutor writes it: its words (its check always has options), and an interactive when one belongs, in its wire shape (`lib/interactives/wire.ts`). */
 export const teaching = teachingWords.extend({
   interactive: wireInteractive
     .nullable()
     .optional()
     .describe("A hands-on interactive from the widget kit, only where the instructions allow one and it shows this Fact well. Else null."),
 });
-export type Teaching = z.infer<typeof teaching>;
+export type TeachingOutput = z.infer<typeof teaching>;
 
 /**
  * A teaching as the Untangle receives it from the tutor: its words, the
@@ -568,6 +630,16 @@ export const teachingCheck = z.object({
     .max(4)
     .nullable()
     .describe("Every step, in order, with each error corrected and the rest word for word, when any step has an error; null when all are correct."),
+  oneRight: z
+    .boolean()
+    .optional()
+    .describe("True when exactly one of the check's options is right as written, and it is the one marked right. False when none is, another is, or more than one is."),
+  options: z
+    .array(z.object({ text: z.string(), reply: z.string() }))
+    .max(4)
+    .nullable()
+    .optional()
+    .describe("Every option of the check, in order, with each error in its text or reply corrected and the rest word for word, when any has an error; null when all are correct."),
 });
 export type TeachingCheck = z.infer<typeof teachingCheck>;
 
@@ -617,6 +689,68 @@ export const untangleJudgement = judgement.extend({
     .describe("When the answer shows a missing piece underneath this Fact, one the Fact rests on and the Route doesn't teach before it: name it in a few words. Else null."),
 });
 export type UntangleJudgement = z.infer<typeof untangleJudgement>;
+
+/**
+ * The judge's read of the thinking beside a pick, only when there is thinking.
+ * It can lower a right pick to Partly, credit a move, or confirm a wrong pick's
+ * idea is really held; the call itself comes from the pick, in code.
+ */
+export const pickRead = z.object({
+  rightForWrongReason: z
+    .boolean()
+    .describe("Only on a right pick: true when the thinking shows they got there by a wrong reason or a wrong idea. False otherwise, and always false on a wrong pick or when the thinking only shows uncertainty."),
+  wrongIdeaHeld: z
+    .boolean()
+    .describe("Only on a wrong pick: true when the thinking shows they really believe the wrong idea tagged on the option they picked. False when they were unsure between options or reasoned toward something else."),
+  missing: z.string().nullable().describe("On a right pick for a wrong reason: what their reasoning missed, in one plain sentence. Else null."),
+  creditedMove: z.string().nullable().describe("One specific move from their thinking worth crediting, or null."),
+  quote: z.string().nullable().describe("A few of the learner's own words from their thinking, copied exactly, when quoting them back helps. Else null."),
+  lost: z.boolean().describe("True when the thinking shows they are lost on this Fact: they say so, or nothing in it engages with the Fact."),
+  needsFoundation: z
+    .string()
+    .nullable()
+    .describe("When the thinking shows a missing piece underneath this Fact that the Route doesn't teach before it: name it in a few words. Else null."),
+  repeats: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Only on a right pick: when the thinking repeats a wrong idea already listed as shown, that idea in exactly those words. Else null."),
+});
+export type PickRead = z.infer<typeof pickRead>;
+
+/**
+ * One contrast question for a wrong idea the learner's pick showed, written in
+ * one call with its options and the fix. The answer is read from the pick in
+ * code: the right option means the idea broke, any other that it held.
+ */
+export const contrastQuestion = z.object({
+  question: z.string().describe("One question setting the wrong idea against a case where it breaks. Never names the answer."),
+  options: z
+    .array(z.string())
+    .min(2)
+    .max(4)
+    .describe("2-4 short options alike in length and form: what really happens in the case, the one the wrong idea predicts, and at most two other real mistakes. Never all/none of the above."),
+  right: z.number().int().describe("0-based index of the option that is right in the case."),
+  fix: z.string().describe("The fix, shown once they've answered: two sentences at most, plain, setting the wrong idea against the case. Never judging them."),
+});
+export type ContrastQuestion = z.infer<typeof contrastQuestion>;
+
+/**
+ * The planning call after a miss, run only when there is thinking to read:
+ * an angle proposed for the next teaching, one line on what the learner
+ * seems to believe, and whether the next check is asked in their own words.
+ * The teaching policy decides whether the angle stands; code caps own words.
+ */
+export const nextPlan = z.object({
+  angle: z.string().nullable().describe("The angle the next teaching should take, one from the list offered, the one that best meets what the thinking shows. Null when the thinking gives nothing to go on."),
+  belief: z.string().nullable().describe("One plain line on what the learner seems to believe about this Fact, from their own thinking. Null when it gives nothing to go on."),
+  ownWords: z
+    .boolean()
+    .nullable()
+    .optional()
+    .describe("True to ask the next check in the learner's own words instead of options: only when offered, and only when the miss is about why, not which. Else false."),
+});
+export type NextPlan = z.infer<typeof nextPlan>;
 
 /** What the learner's answer to a contrast question showed, and the fix given on the spot. */
 export const contrastRead = z.object({
@@ -687,7 +821,28 @@ export type Rung = z.infer<typeof rung>;
 const storedRouteStop = routeStop.extend({ facts: z.array(routeFact) });
 const storedEdgeQuestion = edgeQuestion.extend({ options: z.array(z.string()) });
 const storedEdgePart = edgePart.extend({ questions: z.array(storedEdgeQuestion) });
-const storedTeaching = teachingWords.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })) });
+/**
+ * One option on a teaching's check: its text, the wrong idea it stands for
+ * (null on the right one), and the reply written in advance saying why it is
+ * right or wrong.
+ */
+export const checkOption = z.object({ text: z.string(), wrongIdea: z.string().nullable(), reply: z.string() });
+export type CheckOption = z.infer<typeof checkOption>;
+
+/**
+ * A teaching's check as stored. `options` and `right` (0-based) are absent on
+ * an open-answer check: every check from before options, an own-words check,
+ * and a teaching whose option set failed the code check twice.
+ */
+const storedCheck = teachingWords.shape.check.extend({
+  options: z.array(checkOption).optional(),
+  right: z.number().int().min(0).optional(),
+});
+const storedTeaching = teachingWords.extend({ steps: z.array(z.object({ head: z.string(), body: z.string() })), check: storedCheck });
+/** A teaching's words as stored and shown: its check has options, or (before options, or after the code check failed twice) is open. Its interactive, if any, is stored on the step. */
+export type Teaching = z.infer<typeof storedTeaching>;
+/** A teaching's words: what is stored and fact-checked (the same shape as `Teaching`). */
+export type TeachingWords = Teaching;
 const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
 
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
@@ -695,10 +850,19 @@ export const storedJudgement = untangleJudgement.extend({
   verdict,
   /** The check was right but for its wrong idea: shown Partly, and it lands if the contrast breaks the idea. */
   landsIfBroken: z.boolean().optional(),
+  /** A wrong pick recorded a wrong idea new to this Untangle: its contrast question (with options) is being written. */
+  contrastDue: z.boolean().optional(),
 });
 
 /** A learner's answer to a check or a practice problem. */
-export const checkAnswer = z.object({ answer: z.string(), thinking: z.string(), gut: gut.nullable(), dontKnow: z.boolean() });
+export const checkAnswer = z.object({
+  answer: z.string(),
+  thinking: z.string(),
+  gut: gut.nullable(),
+  dontKnow: z.boolean(),
+  /** On an options check: the 0-based option picked, or null for "I don't know". Absent on an open answer. */
+  pick: z.number().int().min(0).nullable().optional(),
+});
 
 const metFact = z.object({
   id: z.string(),
@@ -794,17 +958,53 @@ export const routeVersion = z.object({ version: z.number(), stops: z.array(store
 export const untangleStep = z.object({
   stopKey: z.string(),
   factSlug: z.string(),
-  hunch: z.object({ prompt: z.string(), answer: z.string().nullable() }),
+  hunch: z.object({
+    prompt: z.string(),
+    answer: z.string().nullable(),
+    /** The options offered (never judged, none marked right). Absent on an open hunch. */
+    options: z.array(z.string()).optional(),
+    /** The 0-based option guessed, or null for "I don't know". */
+    pick: z.number().int().min(0).nullable().optional(),
+  }),
   teaching: storedTeaching.nullable(),
   check: checkAnswer.nullable(),
   judgement: storedJudgement.nullable(),
   contrast: z
-    .object({ question: z.string(), answer: z.string().nullable(), outcome: z.enum(["broke", "held"]).nullable(), fix: z.string().nullable() })
+    .object({
+      question: z.string(),
+      answer: z.string().nullable(),
+      outcome: z.enum(["broke", "held"]).nullable(),
+      fix: z.string().nullable(),
+      /** The options offered; absent on an open contrast question. */
+      options: z.array(z.string()).optional(),
+      /** The 0-based right option: picking it means the wrong idea broke. */
+      right: z.number().int().min(0).optional(),
+      /** The 0-based option picked, or null for "I don't know". */
+      pick: z.number().int().min(0).nullable().optional(),
+      /** What the learner said while answering it: their reflection on the miss. */
+      thinking: z.string().nullable().optional(),
+    })
     .nullable()
     .optional(),
+  /** The check asks for the answer in the learner's own words, not options. Absent (open answer) on steps from before options. */
+  ownWords: z.boolean().optional(),
+  /** Retired ("I think I'm right" and its re-read): kept so stored steps still read, and shown read-only. */
   dispute: z.object({ status: z.enum(["asked", "kept", "revised"]), reply: z.string().nullable() }).optional(),
+  /**
+   * Report a problem set this step's check aside before it was answered: no
+   * evidence, and a fresh check on the same Fact (a `recheck` step) followed.
+   */
+  reported: problemReason.optional(),
+  /** What the learner has reported a problem with on this step. Each is stored once: a second report on it is ignored. */
+  reportedOn: z.array(problemAbout).optional(),
   /** The angle this step's teaching took. Absent on steps from before angles. */
   angle: teachingAngle.optional(),
+  /** A fresh check on the same Fact with no new teaching (after Partly, a contrast that broke, or in place of a reported check): the teaching is the one before. */
+  recheck: z.boolean().optional(),
+  /** What the planning call after this step's miss read from the thinking: the proposed angle and the belief line. */
+  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable(), ownWords: z.boolean().optional() }).optional(),
+  /** On a re-teach: what the learner seems to believe, from their thinking on the miss before. The teaching addresses it. */
+  belief: z.string().optional(),
   /** The learner said "I'm lost" on this step. */
   lost: z.boolean().optional(),
   /** The learner chose Move on anyway: the Fact stays shaky. */
@@ -907,6 +1107,10 @@ export const untangleState = z.object({
   goal: z.array(goalExplain).optional(),
 });
 
+/** How a check was answered: by picking from options, or in the learner's own words. */
+export const evidenceAnswered = z.enum(["options", "own-words"]);
+export type EvidenceAnswered = z.infer<typeof evidenceAnswered>;
+
 /** Evidence an Untangle writes for one Fact, in the shape practice shares. */
 export const factEvidence = z.object({
   factSlug: z.string(),
@@ -925,6 +1129,12 @@ export const factEvidence = z.object({
   angle: teachingAngle.optional(),
   /** The learner chose Move on anyway before the Fact landed: written as "edge", read as shaky, never as a check. */
   movedOn: z.boolean().optional(),
+  /** The text of the option picked; null for "I don't know" or an own-words answer. Absent before options. */
+  pickedOption: z.string().nullable().optional(),
+  /** The wrong idea recorded by this answer (a picked option's tag, confirmed); null when none was recorded. */
+  wrongIdea: z.string().nullable().optional(),
+  /** How the check was answered. Absent on evidence from before options. */
+  answered: evidenceAnswered.optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -984,18 +1194,35 @@ const personaAway = learnerControl
   .extract(["lost", "move-on"])
   .nullable()
   .describe(`Null to answer. Or press "lost" (${LEARNER_CONTROL_LABEL.lost}) or "move-on" (${LEARNER_CONTROL_LABEL["move-on"]}) instead, as this learner really would.`);
-export const personaHunchReply = z.object({ text: z.string().describe("Your guess, in your own words."), control: personaAway });
+/** The pick on a question with options: Edge Finding's reply shape, plus the Gut Check. */
+const personaPick = {
+  choice: z.number().int().nullable().describe("1-based number of the option you pick, or null for \"I don't know\"."),
+  thinking: z.string().describe("What you, the learner, would say thinking out loud beside the options, in the first person. Often empty. Never comment on the role-play."),
+  gut: gut.nullable().describe("Your Gut Check: how sure you are of your pick (\"guessing\", \"think-so\" or \"sure\"), or null to leave it unset."),
+};
+/** A hunch with options: a guess, never judged. */
+export const personaHunchReply = z.object({ ...personaPick, control: personaAway });
+/** A check with options. */
 export const personaCheckReply = z.object({
-  answer: z.string().describe("Your answer, a sentence or two."),
-  thinking: z.string().describe("What you, the learner, would type as your thinking out loud, in the first person. Often empty. Never comment on the role-play."),
-  dontKnow: z.boolean().describe("True to press \"I don't know\" instead of answering."),
+  ...personaPick,
   control: learnerControl
     .nullable()
     .describe(
       `Null to answer. Or press one of the page's buttons instead, as this learner really would: ${learnerControl.options.map((c) => `"${c}" (${LEARNER_CONTROL_LABEL[c]})`).join(", ")}.`,
     ),
 });
-export const personaContrastReply = z.object({ text: z.string().describe("Your answer to the question."), control: personaAway });
+/** A contrast question with options. */
+export const personaContrastReply = z.object({ ...personaPick, control: personaAway });
+/** A check answered in the learner's own words (an own-words check, or a check whose options fell back to free text). */
+export const personaOwnWordsReply = z.object({
+  answer: z.string().describe("Your answer, a sentence or two."),
+  thinking: z.string().describe("What you, the learner, would type as your thinking out loud, in the first person. Often empty. Never comment on the role-play."),
+  dontKnow: z.boolean().describe("True to press \"I don't know\" instead of answering."),
+  gut: personaPick.gut,
+  control: personaCheckReply.shape.control,
+});
+/** A hunch or contrast question with no options (from before options): a typed answer. */
+export const personaOpenReply = z.object({ text: z.string().describe("Your answer, in your own words."), control: personaAway });
 export const personaGoalReply = z.object({
   text: z.string().describe("Your explanation of the goal, in your own words, a few sentences."),
   stop: z.boolean().describe("True to press \"Stop here\" instead of explaining, as this learner really would."),
@@ -1013,7 +1240,7 @@ export const HARNESS_RUBRIC = {
   interactiveWrong:
     "Interactive wrong or leaks: an interactive Broadly showed with a teaching (\"Broadly (interactive)\", its spec as JSON) that is wrong (a curve, state, order, match or shape that misstates the Fact or contradicts the teaching), that doesn't show the Fact when used as the teaching says (circular, a control that changes nothing, or an effect weaker than claimed), or that gives away the hunch's or the check's answer (a label or readout naming what the learner is meant to work out). Judge only interactives shown; a dropped one is not a finding.",
   reteach:
-    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, an interactive to operate, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it.",
+    "Re-teach: each time Broadly taught a Fact again after it didn't land. newAngle is true when the re-teach used a different angle (worked example with numbers, an interactive to operate, a picture in words, an analogy, a step-by-step derivation, a contrasting case) from the earlier teaching, false when it repeated it. A fresh check on the same Fact with no new teaching (after Partly, a contrast that broke the wrong idea, or a reported check) is by design and is not a re-teach: don't list it.",
 } as const;
 
 const harnessFinding = z.object({
@@ -1032,3 +1259,37 @@ export const sessionGrade = z.object({
   summary: z.string().describe("Two sentences at most on how the teaching served this learner."),
 });
 export type SessionGrade = z.infer<typeof sessionGrade>;
+
+/**
+ * The wording judge's read of one step (decision #220), item by item, with
+ * the teaching as context; and its read of the step's option sets (decision
+ * #228): which options are right, which wrong ones stand for no real wrong
+ * idea, and which stands for the persona's own wrong idea.
+ */
+export const stepReview = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().describe("The item's id, exactly as given."),
+        readable: z.boolean().describe("1. Could a newcomer to this topic understand it on the first read, without re-reading?"),
+        untaughtTerm: z.string().nullable().describe("2. A term it uses that the teaching shown before it hadn't explained, named; null when there is none. Everyday words are never untaught terms."),
+        moreThanOne: z.boolean().describe("3. Does it ask more than one thing, or make the learner hold more than one condition in mind?"),
+        renamed: z.boolean().describe("4. Does it call an idea by a different name from the teaching?"),
+        implausibleOption: z.boolean().describe("5. Only on a question with options: is any wrong option one no reasonable learner would pick? False on other items."),
+        hardest: z.string().describe("6. The hardest phrase in it to read, quoted exactly."),
+        rewrite: z.string().describe("6. A plainer rewrite of that phrase, 15 words or fewer."),
+        ease: z.number().int().min(1).max(5).describe("First-pass ease, 1 (hard) to 5 (effortless)."),
+      }),
+    )
+    .describe("One entry per item given, in order."),
+  checkOptions: z
+    .object({
+      rightOptions: z.array(z.number().int()).describe("1-based numbers of every option of the check that is right as written. Exactly one, if the check is fair."),
+      untagged: z.array(z.number().int()).describe("1-based numbers of wrong options whose tag doesn't name a real wrong idea that option stands for. Empty when every wrong option stands for its tag."),
+      heldIdea: z.number().int().nullable().describe("The 1-based number of the option that stands for the learner's wrong idea given, or null when none does."),
+    })
+    .nullable()
+    .describe("Null when the step's check has no options."),
+  contrastRight: z.array(z.number().int()).nullable().describe("1-based numbers of every contrast option that is right as written; null when there is no contrast question with options."),
+});
+export type StepReview = z.infer<typeof stepReview>;

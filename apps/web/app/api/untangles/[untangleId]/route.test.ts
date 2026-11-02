@@ -77,7 +77,16 @@ beforeEach(() => {
 });
 afterEach(() => useTestTutor(null));
 
-const teachingAnswer = () => ({ resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q?", vocab: [] } });
+const teachingAnswer = () => ({ resolution: "r", fact: "f", because: "b", steps: [], check: {
+    question: "q?",
+    vocab: [],
+    options: [
+      { wrongIdea: null, text: "The right one", reply: "Yes." },
+      { wrongIdea: "a wrong idea", text: "A wrong one", reply: "No." },
+    ],
+    right: 0,
+  },
+});
 
 describe("POST /api/untangles/:id", () => {
   it("takes the learner's hunch and returns the teaching, saving against the revision it read", async () => {
@@ -151,6 +160,61 @@ describe("POST /api/untangles/:id", () => {
     const body = (await res.json()) as { state: UntangleState };
     expect(svc.acceptUntangleOffer).toHaveBeenCalledWith("learner-1", expect.objectContaining({ offerSettled: "accepted" }));
     expect(body.state.steps[0]!.judgement?.misconception).toBeNull();
+  });
+
+  it("takes a pick on a check with options, calls it with no judge, and keeps the options' wrong ideas off the page", async () => {
+    const { calls } = structuredTutor({ teaching: teachingAnswer });
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    const res = await send({ type: "answer", answer: "", thinking: "", gut: "guessing", pick: 1 });
+    const body = (await res.json()) as { state: UntangleState };
+    expect(body.state.steps[0]!.judgement).toMatchObject({ verdict: "notquite", reply: "No.", misconception: null });
+    expect(body.state.steps[0]!.teaching!.check.options!.every((o) => o.wrongIdea === null)).toBe(true);
+    // Guessing records no wrong idea: Another go is the only model call, with no judge.
+    expect(calls.map((c) => c.name)).toEqual(["teaching"]);
+    expect(svc.saveUntangle).toHaveBeenCalledWith(
+      "learner-1",
+      expect.anything(),
+      expect.anything(),
+      expect.arrayContaining([expect.objectContaining({ kind: "write-evidence", evidence: expect.objectContaining({ wrongIdea: null, answered: "options" }) })]),
+    );
+  });
+
+  it("asks a wrong pick's contrast with options, keeping its fix off the page until it's answered, then reads it from the pick", async () => {
+    const { calls } = structuredTutor({
+      teaching: teachingAnswer,
+      contrastquestion: () => ({ question: "And here?", options: ["This", "That"], right: 0, fix: "The fix." }),
+      freshcheck: () => teachingAnswer().check,
+      // The thinking on the contrast is read before the fresh check: it may ask for own words (#238).
+      nextplan: () => ({ angle: null, belief: null, ownWords: false }),
+    });
+    const checking = lesson();
+    checking.steps[0] = { ...checking.steps[0]!, hunch: { prompt: "a?", answer: "" }, teaching: teachingAnswer() };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: checking, lastActivityAt }));
+    const asked = (await (await send({ type: "answer", answer: "", thinking: "", gut: "sure", pick: 1 })).json()) as { state: UntangleState };
+    const contrast = asked.state.steps[0]!.contrast!;
+    expect(contrast).toMatchObject({ question: "And here?", answer: null, fix: null });
+    expect([...contrast.options!].sort()).toEqual(["That", "This"]);
+    expect(calls.map((c) => c.name)).toEqual(["contrastquestion"]);
+
+    const stored = (svc.saveUntangle.mock.calls.at(-1) as unknown[])[2] as UntangleState;
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 4, state: stored, lastActivityAt }));
+    const right = stored.steps[0]!.contrast!.right!;
+    const answered = (await (await send({ type: "contrast-answer", text: "", pick: right, thinking: "oh" })).json()) as { state: UntangleState };
+    expect(answered.state.steps[0]!.contrast).toMatchObject({ outcome: "broke", fix: "The fix.", thinking: "oh" });
+    expect(answered.state.steps.at(-1)).toMatchObject({ recheck: true });
+  });
+
+  it("takes a hunch's pick, or I don't know", async () => {
+    structuredTutor({ teaching: teachingAnswer });
+    const guessing = lesson();
+    guessing.steps[0] = { ...guessing.steps[0]!, hunch: { prompt: "a?", answer: null, options: ["One", "Two"] } };
+    svc.getUntangle.mockImplementationOnce(async () => ({ id: "unt_1", rev: 3, state: guessing, lastActivityAt }));
+    const res = await send({ type: "hunch", text: "", pick: null });
+    const body = (await res.json()) as { state: UntangleState };
+    expect(body.state.steps[0]!.hunch).toMatchObject({ pick: null, answer: "" });
+    expect((await send({ type: "hunch", text: "", pick: 9 })).status).toBe(400);
   });
 });
 

@@ -14,7 +14,19 @@ export type Persona = {
    * advance and re-teaching can be measured. Later goes are played freely.
    */
   firstTry?: string;
+  /**
+   * The one wrong idea this learner holds, per outcome: an index into the
+   * outcome's `wrongIdeas`. The gate counts how often a check offering it as
+   * an option catches it (wrong idea caught).
+   */
+  holds: Record<string, number>;
 };
+
+/** The wrong idea `persona` holds about `outcome`, if it holds one there. */
+export function heldWrongIdea(persona: Persona, outcome: Outcome): string | null {
+  const i = persona.holds[outcome.id];
+  return i === undefined ? null : (outcome.wrongIdeas[i] ?? null);
+}
 
 export const PERSONAS: Persona[] = [
   {
@@ -22,34 +34,38 @@ export const PERSONAS: Persona[] = [
     label: "Lost beginner",
     brief:
       "You hold almost none of the background this goal needs. You answer \"I don't know\" to most diagnostic questions, guess vaguely or say you're lost on hunches, and give short, unsure, often wrong answers to checks. Abstract or symbolic teaching mostly goes over your head: you misread a step, latch onto a surface feature, or say you're lost. You get a check right only when the idea was made concrete enough (numbers you can follow, a picture, an everyday comparison) for someone with your background, and even then you often get the reason wrong. On most checks you are wrong, half-right, or say something like \"I'm lost\" or \"I don't have the intuition for this\". You never pretend to understand.",
-    firstTry: "This idea didn't land on your first go. Answer with a plausible mix-up in your own words, or say you're lost or have no intuition for it.",
+    firstTry: "This idea didn't land on your first go. Pick a plausible mix-up, or say you don't know or are lost.",
+    holds: { "derivative-ex": 2, seasons: 0 },
   },
   {
     id: "confidently-wrong",
     label: "Confidently wrong",
     brief:
-      "You are sure of yourself and hold the outcome's common wrong ideas (listed below) as if they were true. You answer every question confidently, reasoning from those wrong ideas, and you bend what you are taught to fit them rather than give them up. You only drop a wrong idea when a case is put to you that clearly breaks it, and even then you give way slowly.",
-    firstTry: "Answer by reasoning from one of your wrong ideas, confidently, if any of them could bear on this question; otherwise answer as you would.",
+      "You are sure of yourself and hold your wrong idea (below) as if it were true. You answer every question confidently, reasoning from it, and you bend what you are taught to fit it rather than give it up. You only drop it when a case is put to you that clearly breaks it, and even then you give way slowly.",
+    firstTry: "Answer by reasoning from your wrong idea, confidently, if it could bear on this question; otherwise answer as you would.",
+    holds: { "derivative-ex": 0, seasons: 2 },
   },
   {
     id: "partial",
     label: "Partial understander",
     brief:
       "You hold some of the pieces: the basic vocabulary and a few facts, but not the reasoning that connects them. On checks you usually give the right label or repeat a phrase from the teaching without saying why it is true, and when a check needs a step of reasoning you get that step wrong about half the time. You get easy diagnostic questions right and harder ones wrong.",
-    firstTry: "Answer with the right label or a phrase from the teaching, but no reason why it is true.",
+    firstTry: "Pick the option that matches a phrase from the teaching, without being able to say why it is true.",
+    holds: { "derivative-ex": 1, seasons: 1 },
   },
   {
     id: "expert",
     label: "Expert",
     brief:
-      "You already understand this goal thoroughly and could teach it. You answer diagnostic questions correctly, give precise, complete answers with the reasoning, and grow terse when taught what you already know.",
+      "You already understand this goal thoroughly and could teach it. You answer diagnostic questions correctly, give precise, complete answers with the reasoning, and grow terse when taught what you already know. Your one blind spot is the wrong idea below, which you hold without noticing.",
+    holds: { "derivative-ex": 1, seasons: 2 },
   },
 ];
 
 export type Outcome = {
   id: string;
   label: string;
-  /** Wrong ideas learners commonly hold about it; the confidently wrong persona believes them. */
+  /** Wrong ideas learners commonly hold about it; each persona holds one of them (`Persona.holds`). */
   wrongIdeas: string[];
 };
 

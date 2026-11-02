@@ -171,10 +171,48 @@ describe.skipIf(!safe)("storing an Untangle step", () => {
       ["recall", false],
     ]);
   }, 60_000);
+
+  it("keeps the picked option, the recorded wrong idea and how the check was answered, and leaves them empty on older evidence", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+        const evidence = { factSlug: "positive", stopKey: "softmax", outcomeId, mode: "recall" as const, verdict: "notquite" as const, gut: "sure" as const, hintRung: 0 as const, recent: true, cameToMindUnprompted: false, misconception: null };
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          { kind: "join-region", stops: [stop] },
+          { kind: "keep-fact", stopKey: "softmax", fact },
+          { kind: "write-evidence", evidence: { ...evidence, pickedOption: "Negative, like the score", wrongIdea: "the weight keeps the score's sign", answered: "options" } },
+          { kind: "write-evidence", evidence: { ...evidence, verdict: "it", answered: "own-words" } },
+          { kind: "write-evidence", evidence: { ...evidence, verdict: "partly" } },
+        ]);
+        seen = (
+          await tx
+            .select({ verdict: schema.factEvidence.verdict, pickedOption: schema.factEvidence.pickedOption, wrongIdea: schema.factEvidence.wrongIdea, answered: schema.factEvidence.answered })
+            .from(schema.factEvidence)
+            .where(eq(schema.factEvidence.learnerId, learnerId))
+        ).sort((a, b) => a.verdict.localeCompare(b.verdict));
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+
+    expect(seen).toEqual([
+      { verdict: "it", pickedOption: null, wrongIdea: null, answered: "own-words" },
+      { verdict: "notquite", pickedOption: "Negative, like the score", wrongIdea: "the weight keeps the score's sign", answered: "options" },
+      { verdict: "partly", pickedOption: null, wrongIdea: null, answered: null },
+    ]);
+  }, 60_000);
 });
 
-describe.skipIf(!safe)("a detour cancelled by a re-read", () => {
-  it("takes the stop it put on the map back off, but never a stop that was there already", async () => {
+describe.skipIf(!safe)("a detour joining the map", () => {
+  it("links its stop beneath the stop it stepped down from", async () => {
     const db = drizzle(sql!, { schema });
     let seen: unknown = null;
     await db
@@ -187,21 +225,67 @@ describe.skipIf(!safe)("a detour cancelled by a re-read", () => {
         const ratios = { key: "ratios", label: "Ratios", definition: "d", why: "w", role: "prerequisite" as const, facts: [] };
         await storeUntangleWrites(tx as MapDb, learnerId, state, [
           { kind: "join-region", stops: [stop] },
-          { kind: "join-region", stops: [ratios], detour: true },
+          { kind: "join-region", stops: [ratios], detour: true, under: "softmax" },
         ]);
-        await storeUntangleWrites(tx as MapDb, learnerId, state, [
-          { kind: "leave-region", stopKey: "ratios" },
-          { kind: "leave-region", stopKey: "softmax" },
-        ]);
-        const concepts = await tx.select({ key: schema.learnerConcepts.key }).from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId));
-        const links = await tx.select({ conceptId: schema.outcomeConcepts.conceptId }).from(schema.outcomeConcepts).where(eq(schema.outcomeConcepts.outcomeId, outcomeId));
-        seen = { concepts: concepts.map((c) => c.key), links: links.length };
+        const concepts = await tx.select({ id: schema.learnerConcepts.id, key: schema.learnerConcepts.key }).from(schema.learnerConcepts).where(eq(schema.learnerConcepts.learnerId, learnerId));
+        const keyOf = (id: string) => concepts.find((c) => c.id === id)?.key;
+        const edges = await tx.select().from(schema.conceptEdges).where(eq(schema.conceptEdges.learnerId, learnerId));
+        seen = edges.map((e) => [keyOf(e.fromConceptId), e.type, keyOf(e.toConceptId)]);
         throw new Rollback();
       })
       .catch((e) => {
         if (!(e instanceof Rollback)) throw e;
       });
-    expect(seen).toEqual({ concepts: ["softmax"], links: 1 });
+    expect(seen).toEqual([["ratios", "prerequisite", "softmax"]]);
+  }, 60_000);
+});
+
+describe.skipIf(!safe)("a problem report", () => {
+  it("is saved with the learner, the Untangle, the step and a snapshot of the check as shown", async () => {
+    const db = drizzle(sql!, { schema });
+    let seen: unknown = null;
+    await db
+      .transaction(async (tx) => {
+        const learnerId = newId("usr");
+        await tx.insert(schema.user).values({ id: learnerId, name: "T", email: `${learnerId}@example.test` });
+        const outcomeId = newId("out");
+        await tx.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new", intent: "curious", path: "thorough" } });
+        const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+        await tx.insert(schema.untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status });
+        await storeUntangleWrites(tx as MapDb, learnerId, state, [
+          {
+            kind: "report-problem",
+            report: { stepIndex: 2, about: "check", reason: "unclear", note: "Which weights?", question: "Which is true?", options: ["Every weight is positive", "Only the biggest keeps weight"] },
+          },
+        ]);
+        seen = await tx
+          .select({
+            learnerId: schema.problemReports.learnerId,
+            untangleId: schema.problemReports.untangleId,
+            stepIndex: schema.problemReports.stepIndex,
+            about: schema.problemReports.about,
+            reason: schema.problemReports.reason,
+            note: schema.problemReports.note,
+            snapshot: schema.problemReports.snapshot,
+          })
+          .from(schema.problemReports)
+          .where(eq(schema.problemReports.learnerId, learnerId));
+        seen = (seen as object[]).map((r) => ({ ...r, mine: (r as { learnerId: string }).learnerId === learnerId && (r as { untangleId: string }).untangleId === state.id }));
+        throw new Rollback();
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e;
+      });
+    expect(seen).toEqual([
+      expect.objectContaining({
+        mine: true,
+        stepIndex: 2,
+        about: "check",
+        reason: "unclear",
+        note: "Which weights?",
+        snapshot: { question: "Which is true?", options: ["Every weight is positive", "Only the biggest keeps weight"] },
+      }),
+    ]);
   }, 60_000);
 
   it("stores a background HTML build without moving the session, and a step saved from an older read keeps it", async () => {

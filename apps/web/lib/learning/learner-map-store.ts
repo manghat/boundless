@@ -16,19 +16,23 @@ export const GOAL_PROGRESS_EVENT = "GoalProgressKept";
 
 export type MapDb = PgDatabase<PgQueryResultHKT, typeof schema, any>;
 
-/** The parts of the learner's map a source can touch: every concept, and the outcome's links. */
-export async function loadLearnerMap(db: MapDb, learnerId: string, outcomeId?: string): Promise<LearnerMapSnapshot> {
+/**
+ * The parts of the learner's map a source can touch: every concept, and the outcome's links.
+ * `withEdges`: the stored edges too, for a write that must not join two concepts already joined either way.
+ */
+export async function loadLearnerMap(db: MapDb, learnerId: string, outcomeId?: string, withEdges = false): Promise<LearnerMapSnapshot> {
   const concepts = await db
     .select({ id: learnerConcepts.id, key: learnerConcepts.key, label: learnerConcepts.label, definition: learnerConcepts.definition, source: learnerConcepts.source })
     .from(learnerConcepts)
     .where(eq(learnerConcepts.learnerId, learnerId));
   const facts = await db.select().from(learnerFacts).where(eq(learnerFacts.learnerId, learnerId));
   const links = outcomeId ? await db.select().from(outcomeConcepts).where(eq(outcomeConcepts.outcomeId, outcomeId)) : [];
+  const edges = withEdges ? await db.select().from(conceptEdges).where(eq(conceptEdges.learnerId, learnerId)) : [];
   return {
     // Stored sources are typed by the writer that made them.
     concepts: concepts.map((c) => ({ id: c.id, key: c.key, label: c.label, definition: c.definition, source: c.source as MapConcept["source"] })),
-    // The writer only reads edges to avoid duplicates, which the unique index already guards.
-    edges: [],
+    // Otherwise the writer only reads edges to avoid duplicates, which the unique index already guards.
+    edges: edges.map((e) => ({ id: e.id, fromConceptId: e.fromConceptId, toConceptId: e.toConceptId, type: e.type, source: e.source as MapConceptEdge["source"] })),
     facts: facts.map((f) => ({ id: f.id, key: f.key, conceptId: f.conceptId, statement: f.statement, source: f.source as MapFact["source"] })),
     // Chains are only written alongside a Fact the write adds, so the writer never reads them.
     chains: [],
@@ -118,7 +122,8 @@ export async function storeLearnerMapWrite(db: MapDb, learnerId: string, write: 
 export async function writeToLearnerMap(db: MapDb, learnerId: string, source: MapSource) {
   const outcomeId = source.kind === "planner-link" || source.kind === "untangle-route" || source.kind === "straight-to-practice" ? source.outcomeId : undefined;
   return db.transaction(async (tx) => {
-    const snapshot = await loadLearnerMap(tx, learnerId, outcomeId);
+    // A detour's stops are linked beneath the stop they stepped down from, never into a cycle: the stored edges are read for it.
+    const snapshot = await loadLearnerMap(tx, learnerId, outcomeId, source.kind === "untangle-route" && !!source.under);
     const write = writeLearnerMap(snapshot, source, newId);
     await storeLearnerMapWrite(tx, learnerId, write, outcomeId);
     return write;

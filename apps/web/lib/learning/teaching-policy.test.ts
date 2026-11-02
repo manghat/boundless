@@ -299,3 +299,35 @@ describe("foundation detours", () => {
     expect(nextMove(deepest)).toMatchObject({ kind: "teach", factSlug: "rise-over-run", again: true });
   });
 });
+
+describe("after a miss on an options check (#232)", () => {
+  const missed = [taught("difference-quotient"), checked("difference-quotient", "partly")];
+
+  it("a check to follow up (Partly, or a contrast that broke) asks a fresh check on the same Fact, with no new teaching", () => {
+    expect(nextMove(input(missed, { followUp: "check" }))).toEqual({ kind: "teach", stopKey: "derivative", factSlug: "difference-quotient", angle: null, again: true, checkOnly: true });
+  });
+
+  it("a fresh check that misses again is followed by Another go, not a second fresh check", () => {
+    const events = [...missed, checked("difference-quotient", "partly")];
+    expect(nextMove(input(events, { followUp: "check", recheck: true }))).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle: "worked-example", again: true });
+    expect(nextMove(input(events, { followUp: "check", recheck: true }))).not.toHaveProperty("checkOnly");
+  });
+
+  it("still steps down first when the Fact keeps missing", () => {
+    const events = [taught("difference-quotient"), ...Array.from({ length: DETOUR_AFTER_CHECKS }, () => checked("difference-quotient", "partly"))];
+    expect(nextMove(input(events, { followUp: "check" }))).toMatchObject({ kind: "detour" });
+  });
+
+  it.each<[string, TeachingAngle | null | undefined, FactEvent[], TeachingAngle]>([
+    ["takes a valid proposed angle", "analogy", missed, "analogy"],
+    ["never repeats an angle: a tried one falls back to the fixed order", "worked-example", [...missed, taught("difference-quotient", "worked-example"), checked("difference-quotient", "notquite")], "interactive"],
+    ["an angle outside the closed set falls back to the fixed order", "interpretive-dance" as TeachingAngle, missed, "worked-example"],
+    ["no proposal (empty thinking) falls back to the fixed order", null, missed, "worked-example"],
+  ])("the planning call's proposal: %s", (_, proposed, events, angle) => {
+    expect(nextMove(input(events, { proposed }))).toMatchObject({ kind: "teach", factSlug: "difference-quotient", angle, again: true });
+  });
+
+  it("Show me an example still asks for a worked example, whatever was proposed", () => {
+    expect(nextMove(input([taught("difference-quotient", "worked-example")], { asked: "example", proposed: "analogy" }))).toMatchObject({ angle: "worked-example" });
+  });
+});
