@@ -185,7 +185,7 @@ The learner's own read of how sure they are of an answer, given in one optional 
 _Avoid_: Confidence (unqualified), confidence score, self-assessment, Sureness
 
 **Check**:
-A question after a teaching step, or a practice question, whose answer Broadly calls plainly: that's it, partly, not quite, or that's the edge (for "I don't know"). The call is about the answer, never the learner, and is never counted up into a score.
+A question after a teaching step, or a practice question, whose answer Broadly calls plainly: that's it, partly, not quite, or that's the edge (for "I don't know"). In an Untangle a check offers options, each wrong one a likely wrong idea, and the learner thinks out loud beside them; a practice question is answered in the learner's own words. The call is about the answer, never the learner, and is never counted up into a score.
 _Avoid_: Quiz, test question, grade
 
 **Practice Session**:
