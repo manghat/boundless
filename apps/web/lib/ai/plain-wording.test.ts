@@ -39,3 +39,13 @@ describe("plain wording (spec #229)", () => {
     expect(edge).toMatch(/no reply/i);
   });
 });
+
+describe("a check turned back by the code checks (#250)", () => {
+  it("tells the teaching and fresh-check rewrites what was wrong, and says nothing on a first write", () => {
+    const note = 'The check used "f(x)", which the teaching hasn\'t used or shown the learner.';
+    expect(prompts.untangleTeachPrompt(untangle)).not.toMatch(/turned back/);
+    expect(prompts.untangleTeachPrompt(untangle, note)).toContain(note);
+    expect(prompts.untangleFreshCheckPrompt(untangle, note)).toContain(note);
+    expect(prompts.untangleFreshCheckPrompt(untangle, note)).toMatch(/turned back/);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callFromPick, optionSetFaults, shuffleOptions, type ChoiceSet } from "./options";
+import { callFromPick, optionFaultNotes, optionSetFaults, shuffleOptions, type ChoiceSet } from "./options";
 
 const set = (over: Partial<ChoiceSet> = {}): ChoiceSet => ({
   options: [
@@ -49,6 +49,25 @@ describe("the option-set check", () => {
     expect(optionSetFaults(set({ options: five }))).toContain("count");
     expect(optionSetFaults(set({ right: 3 }))).toContain("right");
     expect(optionSetFaults({ options: undefined, right: undefined })).toContain("count");
+  });
+});
+
+describe("what the rewrite is told about a failed set (#250)", () => {
+  it("names the over-long right option, its length and the most it may run to", () => {
+    const options = set().options.map((o, i) => (i === 0 ? { ...o, text: "They all become positive numbers, because e raised to any power is above zero" } : o));
+    const note = optionFaultNotes(set({ options }), ["length-cue"]);
+    // Right: 77 characters; longest wrong: "The negative one stays below 0", 30; under 1.3 x 30 = 39 means at most 38.
+    expect(note).toContain("Option 1");
+    expect(note).toContain("77 characters");
+    expect(note).toContain("30");
+    expect(note).toContain("at most 38 characters");
+  });
+
+  it("says what each other fault is, and nothing when there is none", () => {
+    expect(optionFaultNotes(set(), [])).toBe("");
+    const options = set().options.map((o, i) => (i === 2 ? { ...o, wrongIdea: null } : o));
+    expect(optionFaultNotes(set({ options }), ["untagged"])).toContain("Option 3");
+    for (const f of ["count", "right", "duplicate", "all-none", "two-right"] as const) expect(optionFaultNotes(set(), [f]).length).toBeGreaterThan(10);
   });
 });
 

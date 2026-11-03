@@ -40,6 +40,41 @@ export function optionSetFaults(check: OptionCheck): OptionFault[] {
   return [...faults];
 }
 
+/**
+ * What a rewrite is told about a set that failed the code check, one sentence
+ * per fault: which option, and by how much, so it isn't written again blind
+ * (#250). Empty when there is no fault.
+ */
+export function optionFaultNotes(check: OptionCheck, faults: OptionFault[]): string {
+  const options = check.options ?? [];
+  const right = check.right ?? -1;
+  const notes = faults.map((fault) => {
+    switch (fault) {
+      case "count":
+        return `The check had ${options.length} options: give ${MIN_OPTIONS} to ${MAX_OPTIONS}.`;
+      case "right":
+        return "The right option's index didn't point at an option: mark the right one's 0-based index.";
+      case "length-cue": {
+        const length = options[right]!.text.trim().length;
+        const longestWrong = Math.max(...options.filter((_, i) => i !== right).map((o) => o.text.trim().length));
+        const most = Math.ceil(LENGTH_CUE_RATIO * longestWrong) - 1;
+        return `Option ${right + 1}, the right one, gave itself away by its length: it ran to ${length} characters against ${longestWrong} for the longest wrong one. Write it in at most ${most} characters, alike in length to the others, by cutting what the question doesn't need rather than padding the wrong ones.`;
+      }
+      case "untagged": {
+        const which = options.flatMap((o, i) => (i !== right && !o.wrongIdea?.trim() ? [i + 1] : []));
+        return `Option ${which.join(" and ")} is wrong but named no wrong idea: name the real one it stands for, or leave it out.`;
+      }
+      case "duplicate":
+        return "Two options said the same thing: make each a different idea.";
+      case "all-none":
+        return 'An option was "all of the above", "none of the above" or the like: write a real answer instead.';
+      case "two-right":
+        return "The fact-check found other than exactly one option right as written: make the marked one the only right one.";
+    }
+  });
+  return notes.join(" ");
+}
+
 /** The options in a fresh order (Fisher–Yates), the right index following its option. */
 export function shuffleOptions<C extends { options: unknown[]; right: number }>(check: C, random: () => number = Math.random): C {
   const order = check.options.map((_, i) => i);
