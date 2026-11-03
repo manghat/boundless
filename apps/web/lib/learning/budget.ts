@@ -93,12 +93,11 @@ export function heldUsage(kind: AiUsageKind, calls: readonly AiCallRecord[] | nu
   };
 }
 
-export type Admission = { ok: true } | { ok: false; reason: "pool" | "search" | "guest" };
+export type Admission = { ok: true } | { ok: false; reason: "pool" | "search" };
 
 /** Whether a session (or a later-day resume, for its `stepsLeft`) may start. */
 export function admitSession(input: {
   isOwner: boolean;
-  isGuest: boolean;
   kind: SessionKind;
   /** The learner's estimated spend in the window. */
   spentUsd: number;
@@ -106,7 +105,6 @@ export function admitSession(input: {
   stepsLeft?: number;
 }): Admission {
   if (input.isOwner) return { ok: true };
-  if (input.isGuest) return { ok: false, reason: "guest" };
   const estimate = sessionEstimateUsd(input.kind, input.at, input.stepsLeft);
   return input.spentUsd + estimate <= DAILY_POOL_USD ? { ok: true } : { ok: false, reason: "pool" };
 }
@@ -173,4 +171,3 @@ export function budgetMessage(input: { oldest: Date; now: Date }): string {
   return `You've used today's room for teaching, coaching and video searches. A little room frees up ${when}, and everything you've already built is still here to study.`;
 }
 
-export const GUEST_SESSION_MESSAGE = "Teaching and practice need an account. Sign in with Google and everything you've started comes with you.";

@@ -7,7 +7,7 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/learner", () => {
   class UnauthorizedError extends Error {}
-  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1", isGuest: false })) };
+  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1" })) };
 });
 
 const saved: ResourceUnderstanding[] = [];

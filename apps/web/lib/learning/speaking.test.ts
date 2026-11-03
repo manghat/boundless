@@ -3,15 +3,15 @@ import { admitSpeaking, chargedSeconds, joinSpoken, SPEAKING_DAILY_SECONDS, voca
 
 describe("admitSpeaking", () => {
   it("grants a section up to ten minutes when there's plenty of room", () => {
-    expect(admitSpeaking({ isOwner: false, isGuest: false, usedSeconds: 0 })).toEqual({ ok: true, grantSeconds: 600 });
+    expect(admitSpeaking({ isOwner: false, usedSeconds: 0 })).toEqual({ ok: true, grantSeconds: 600 });
   });
 
   it("grants only what's left of the day's minutes", () => {
-    expect(admitSpeaking({ isOwner: false, isGuest: false, usedSeconds: SPEAKING_DAILY_SECONDS - 90 })).toEqual({ ok: true, grantSeconds: 90 });
+    expect(admitSpeaking({ isOwner: false, usedSeconds: SPEAKING_DAILY_SECONDS - 90 })).toEqual({ ok: true, grantSeconds: 90 });
   });
 
   it("refuses warmly when the day's minutes are spent, pointing back to typing", () => {
-    const a = admitSpeaking({ isOwner: false, isGuest: false, usedSeconds: SPEAKING_DAILY_SECONDS - 5 });
+    const a = admitSpeaking({ isOwner: false, usedSeconds: SPEAKING_DAILY_SECONDS - 5 });
     expect(a.ok).toBe(false);
     if (!a.ok) {
       expect(a.reason).toBe("minutes");
@@ -19,12 +19,8 @@ describe("admitSpeaking", () => {
     }
   });
 
-  it("refuses guests, who can't teach or practise", () => {
-    expect(admitSpeaking({ isOwner: false, isGuest: true, usedSeconds: 0 })).toMatchObject({ ok: false, reason: "guest" });
-  });
-
   it("never caps the owner", () => {
-    expect(admitSpeaking({ isOwner: true, isGuest: false, usedSeconds: 99_999 })).toEqual({ ok: true, grantSeconds: 600 });
+    expect(admitSpeaking({ isOwner: true, usedSeconds: 99_999 })).toEqual({ ok: true, grantSeconds: 600 });
   });
 });
 

@@ -4,7 +4,7 @@ import { getLearner } from "@/lib/learner";
 import { getOutcome, LearningError } from "@/lib/learning/service";
 import { getUntangle } from "@/lib/learning/untangle-service";
 import { AppShell } from "@/components/shell/app-shell";
-import { GuestGate } from "@/components/shell/guest-gate";
+import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { UntangleSession } from "@/components/untangle/untangle-session";
 import { untangleView } from "@/lib/learning/untangle-run";
 import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Untangle" };
 export default async function UntanglePage({ params }: Params) {
   const { outcomeId, untangleId } = await params;
   const learner = await getLearner();
-  if (!learner) return <GuestGate />;
+  if (!learner) return <SignInScreen />;
   const found = await Promise.all([getUntangle(learner.id, untangleId), getOutcome(learner.id, outcomeId)]).catch((err) => {
     if (err instanceof LearningError && err.status === 404) return null;
     throw err;

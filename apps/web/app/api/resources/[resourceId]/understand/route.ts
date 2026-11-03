@@ -5,7 +5,6 @@ import { sharedTextStream } from "@/lib/ai/inflight";
 import { tutor } from "@/lib/ai/tutor";
 import { understandPrompt } from "@/lib/ai/prompts";
 import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
-import { GUEST_UNPROCESSED_MESSAGE } from "@/lib/learning/allowance";
 import { callRecordFromEnd } from "@/lib/learning/cost";
 import {
   getResource,
@@ -38,9 +37,6 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
   // Rows from before reuse existed, and races: copy rather than watch again.
   const reused = await reuseUnderstanding(learner.id, resource);
   if (reused) return new Response(JSON.stringify(reused), { headers: TEXT });
-
-  // Guests never start a fresh watch, whatever row they hold (pre-cap rows, failed ones).
-  if (learner.isGuest) throw new LearningError(GUEST_UNPROCESSED_MESSAGE, 403, "guest-unprocessed");
 
   const stream = sharedTextStream(`understand:${resource.id}`, () => {
     void markUnderstanding(resource.id, "understanding");

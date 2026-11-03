@@ -24,14 +24,12 @@ export const FALLBACK_MAX_SECONDS = 120;
 
 export const SPEAKING_SPENT_MESSAGE =
   "You've used today's speaking minutes. Typing works just the same, and the minutes come back through the day.";
-export const SPEAKING_GUEST_MESSAGE = "Thinking out loud needs an account. Sign in with Google and you can talk it through.";
 
-export type SpeakingAdmission = { ok: true; grantSeconds: number } | { ok: false; reason: "minutes" | "guest"; message: string };
+export type SpeakingAdmission = { ok: true; grantSeconds: number } | { ok: false; reason: "minutes"; message: string };
 
 /** Whether a section may listen, and for how long. */
-export function admitSpeaking(input: { isOwner: boolean; isGuest: boolean; usedSeconds: number }): SpeakingAdmission {
+export function admitSpeaking(input: { isOwner: boolean; usedSeconds: number }): SpeakingAdmission {
   if (input.isOwner) return { ok: true, grantSeconds: SECTION_MAX_SECONDS };
-  if (input.isGuest) return { ok: false, reason: "guest", message: SPEAKING_GUEST_MESSAGE };
   const left = Math.floor(SPEAKING_DAILY_SECONDS - input.usedSeconds);
   if (left < MIN_GRANT_SECONDS) return { ok: false, reason: "minutes", message: SPEAKING_SPENT_MESSAGE };
   return { ok: true, grantSeconds: Math.min(SECTION_MAX_SECONDS, left) };

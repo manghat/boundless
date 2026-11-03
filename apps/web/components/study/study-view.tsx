@@ -69,8 +69,6 @@ export type StudyData = {
   };
   /** What Broadly may offer to raise to engaged from what the learner has watched. */
   engagedOffer: EngagedOfferItem[];
-  /** Signed in, so practice is on offer once the video is watched. Absent counts as no. */
-  canPractise?: boolean;
   /** The outcome's gaps an Untangle can teach, and how those already in its Untangle link to it. */
   gaps: { all: UntangleGap[]; untangles: Record<string, GapUntangle>; hasUntangle: boolean };
   start: { at: number; source: "link" | "resume" | "top" };
@@ -443,7 +441,7 @@ export function StudyView({ data }: { data: StudyData }) {
               ) : null}
 
               {/* After watching: a few problems on what this video met, while it's fresh. */}
-              {gapMoment === "close" && data.canPractise && !coachOpen && watchedShare > 0 ? (
+              {gapMoment === "close" && !coachOpen && watchedShare > 0 ? (
                 <PractiseOffer
                   className="mt-4"
                   outcomeId={outcome.id}

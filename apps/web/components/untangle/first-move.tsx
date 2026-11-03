@@ -7,17 +7,13 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Waiting } from "@/components/ui/waiting";
 import { cn } from "@/lib/cn";
 import { postForId } from "@/lib/post-for-id";
-import { keepMyMaps } from "@/lib/auth-client";
 import { requestFindToWatch } from "@/components/workspace/find-to-watch";
 import type { FirstMoveCard as Card, FirstMoveOption } from "./view-model";
 
 /**
  * The opening card on a goal-first outcome: one suggested First Move, the
- * others a tap away. Once an Untangle exists, one Continue. Teaching and
- * practice need an account, so a guest's move starts Google sign-in instead,
- * coming back to this outcome.
- */
-export function FirstMoveCard({ outcomeId, card, isGuest = false }: { outcomeId: string; card: Card; isGuest?: boolean }) {
+ * others a tap away. Once an Untangle exists, one Continue. */
+export function FirstMoveCard({ outcomeId, card }: { outcomeId: string; card: Card }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,15 +34,6 @@ export function FirstMoveCard({ outcomeId, card, isGuest = false }: { outcomeId:
     setError(null);
     // Nothing to start: the Sources tab beside opens, ready for a video.
     if (option.move === "find-something-to-watch") return requestFindToWatch();
-    if (isGuest) {
-      setBusy(true);
-      const res = await keepMyMaps(`/o/${outcomeId}`).catch(() => null);
-      if (!res || res.error) {
-        setBusy(false);
-        setError(res?.error?.message ?? "Couldn't reach Google just now. Try again in a moment.");
-      }
-      return;
-    }
     const straight = option.move === "straight-to-practice";
     setBusy(true);
     setPlanning(straight);
@@ -74,10 +61,9 @@ export function FirstMoveCard({ outcomeId, card, isGuest = false }: { outcomeId:
         <p className="mt-1 text-ui text-ink-soft">{card.suggested.line}</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button size="lg" disabled={busy || !card.suggested.ready} onClick={() => start(card.suggested)}>
-            {busy ? "Getting ready…" : !card.suggested.ready ? "Coming soon" : isGuest && card.suggested.move !== "find-something-to-watch" ? "Sign in with Google to start" : "Let's go"}
+            {busy ? "Getting ready…" : !card.suggested.ready ? "Coming soon" : "Let's go"}
           </Button>
-          {busy && !isGuest && <Waiting context={planning ? "straight" : "start"} />}
-          {isGuest && !error && <p className="text-small text-ink-soft">Teaching and practice need an account. Everything you've started comes with you.</p>}
+          {busy && <Waiting context={planning ? "straight" : "start"} />}
           {error && (
             <p role="alert" className="text-small text-ink">
               {error}

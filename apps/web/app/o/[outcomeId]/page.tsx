@@ -13,15 +13,14 @@ import { FirstMoveCard } from "@/components/untangle/first-move";
 import { firstMoveCard, untangleContinue } from "@/components/untangle/view-model";
 import { gapUntangles } from "@/lib/learning/gap-untangle";
 import { AppShell } from "@/components/shell/app-shell";
-import { GuestGate } from "@/components/shell/guest-gate";
+import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { Workspace } from "@/components/workspace/workspace";
 import { toWorkspaceData } from "@/components/workspace/view-model";
 
 type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ followUp?: string | string[] }> };
 
-/** Practice from the workspace: an open session to carry on, or the concepts with met Facts. No guest mode for practice. */
-async function practiceEntry(learner: { id: string; isGuest: boolean }, outcomeId: string): Promise<{ choices: PracticeChoice[]; openHref: string | null } | null> {
-  if (learner.isGuest) return null;
+/** Practice from the workspace: an open session to carry on, or the concepts with met Facts. */
+async function practiceEntry(learner: { id: string }, outcomeId: string): Promise<{ choices: PracticeChoice[]; openHref: string | null }> {
   const open = await getOpenPractice(learner.id, outcomeId);
   if (open) return { choices: [], openHref: `/o/${outcomeId}/practice/${open.id}` };
   return { choices: await listPracticeChoices(learner.id, outcomeId), openHref: null };
@@ -79,7 +78,7 @@ async function openingFollowUp(learnerId: string, outcomeId: string, raw: string
 export default async function OutcomePage({ params, searchParams }: Params) {
   const { outcomeId } = await params;
   const { learner, data, firstMove, untangle, practice, gapUntangles: gapLinks, hasUntangle } = await load(outcomeId);
-  if (!learner) return <GuestGate />;
+  if (!learner) return <SignInScreen />;
   if (!data) notFound();
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
@@ -104,7 +103,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
         </nav>
       }
     >
-      {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} isGuest={learner.isGuest} />}
+      {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
       {practice && <PracticeCard outcomeId={data.outcome.id} choices={practice.choices} openHref={practice.openHref} />}
       <Workspace data={data} followUp={followUp} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} />
     </AppShell>

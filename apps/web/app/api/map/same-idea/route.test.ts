@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/learner", () => {
   class UnauthorizedError extends Error {}
-  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1", isGuest: true })) };
+  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1" })) };
 });
 
 const settled = vi.hoisted(() => vi.fn(async (_learnerId: string, _input: unknown) => {}));
@@ -27,7 +27,7 @@ const { POST } = await import("./route");
 const post = (body: unknown) => POST(new Request("http://x/api/map/same-idea", { method: "POST", body: JSON.stringify(body) }));
 
 describe("POST /api/map/same-idea: the learner settles a Stack or undoes a merge", () => {
-  it("passes the learner's verdict on the pair through, guests included", async () => {
+  it("passes the learner's verdict on the pair through", async () => {
     const res = await post({ aId: "con_a", bId: "con_b", verdict: "same" });
     expect(res.status).toBe(200);
     expect(settled).toHaveBeenLastCalledWith("learner-1", { aId: "con_a", bId: "con_b", verdict: "same" });

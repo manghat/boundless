@@ -21,7 +21,7 @@ See [`docs/VISION.md`](docs/VISION.md) for the full product and experience, and 
 | App | Next.js 16 (App Router), React 19, Tailwind CSS 4, motion, d3-force |
 | AI | AI SDK 7 streaming typed objects; Gemini (native YouTube video understanding) |
 | Data | Postgres (Neon) in schema `broadly`, Drizzle ORM + reviewed migrations |
-| Auth | Better Auth — instant guest sessions, Google to keep your maps |
+| Auth | Better Auth — Google sign-in |
 | Tooling | Bun, TypeScript (strict), Vitest |
 
 The shared contract between AI, database and UI is [`apps/web/lib/learning/schemas.ts`](apps/web/lib/learning/schemas.ts). Prompts — Broadly's voice — are versioned in [`apps/web/lib/ai/prompts.ts`](apps/web/lib/ai/prompts.ts).
@@ -41,7 +41,7 @@ Environment:
 - `DATABASE_URL` — Postgres connection string.
 - `GEMINI_API_KEY` — Google AI Studio key. Optional overrides: `BROADLY_MODEL_UNDERSTAND`, `BROADLY_MODEL_REASON`, `BROADLY_MODEL_COACH`.
 - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (`http://localhost:3100`).
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — for "Keep my maps". Add `http://localhost:3100/api/auth/callback/google` as an authorized redirect URI. Guest mode works without it.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — required: every learner signs in with Google. Add `http://localhost:3100/api/auth/callback/google` as an authorized redirect URI.
 
 Checks: `bun run typecheck` and `bun run test` from the repo root.
 
