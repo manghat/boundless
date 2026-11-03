@@ -23,7 +23,7 @@ v1 was built architecture-first: 34 ADRs, 8 packages, an outbox, a worker fleet 
 - **Gemini watches the video itself** (native YouTube input). Broadly sees diagrams, code and demos on screen, so *Demonstration Segments* are real, and there is no transcript dependency.
 - **Streaming everywhere.** AI SDK 7 streams typed partial objects straight into the UI, validated by one shared contract (`apps/web/lib/learning/schemas.ts`).
 - **One app, honest tables.** Next.js 16 + Postgres (Neon, `broadly` schema) via Drizzle. AI snapshots are typed JSON documents; learner-owned state (labels, progress, coverage) is stored separately so regenerating never erases meaning. A plain `learning_events` log keeps durable history.
-- **Try first, sign in later.** Guests start instantly (Better Auth anonymous); "Keep my maps" links Google and carries everything over.
+- **Always a signed-in learner.** Every learner signs in with Google before anything is saved; there is no guest mode, so maps, progress and the AI allowance always belong to one account.
 
 ## The journey
 
@@ -81,7 +81,7 @@ apps/web (Next.js 16, React 19, Tailwind 4)
   lib/ai/models.ts         which Gemini model does what (env-overridable)
   lib/ai/prompts.ts        versioned prompts = product voice
   lib/db/schema.ts         Drizzle schema in Postgres schema `broadly`
-  lib/auth.ts              Better Auth: Google + anonymous guests
+  lib/auth.ts              Better Auth: Google sign-in
 ```
 
 AI streams: `streamText({ output: Output.object({ schema }) })` → `createTextStreamResponse` → `useObject` on the client. Final objects are persisted in `after()` so navigation never loses work. Cached results are returned as a single JSON chunk through the same endpoint, so the client code path is identical.

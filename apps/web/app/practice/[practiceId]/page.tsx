@@ -5,7 +5,7 @@ import { LearningError } from "@/lib/learning/service";
 import { getPractice } from "@/lib/learning/practice-service";
 import { practiceView } from "@/lib/learning/practice";
 import { AppShell } from "@/components/shell/app-shell";
-import { GuestGate } from "@/components/shell/guest-gate";
+import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { PracticeSession } from "@/components/practice/practice-session";
 
 type Params = { params: Promise<{ practiceId: string }> };
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Practice" };
 export default async function DeskPracticePage({ params }: Params) {
   const { practiceId } = await params;
   const learner = await getLearner();
-  if (!learner) return <GuestGate />;
+  if (!learner) return <SignInScreen />;
   const row = await getPractice(learner.id, practiceId).catch((err) => {
     if (err instanceof LearningError && err.status === 404) return null;
     throw err;

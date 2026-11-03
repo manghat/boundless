@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getLearner } from "@/lib/learner";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
-import { GuestGate } from "@/components/shell/guest-gate";
+import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { AppShell } from "@/components/shell/app-shell";
 import { loadLibrary } from "@/components/shell/nav-data";
 import { DeskConstellation } from "@/components/desk/desk-constellation";
@@ -10,12 +10,11 @@ import { ImportBar } from "@/components/desk/import-bar";
 import { OutcomeTile } from "@/components/desk/outcome-tile";
 import { untangleContinue } from "@/components/untangle/view-model";
 import { ResourceRow } from "@/components/desk/resource-row";
-import { SAMPLES } from "@/components/desk/samples";
 import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
 import { remainingAllowance } from "@/lib/learning/allowance";
 import { countHeldResources } from "@/lib/learning/held";
-import { readyVideoIds, recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
+import { recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
 import { getMapView, getWholeMap } from "@/lib/learning/map-service";
 import { getOpenPractice, listWorthRevisiting } from "@/lib/learning/practice-service";
 import { listOpenUntangles } from "@/lib/learning/untangle-service";
@@ -27,30 +26,26 @@ export const metadata: Metadata = { title: { absolute: "Broadly — your desk" }
 
 export default async function HomePage() {
   const learner = await getLearner();
-  if (!learner) return <GuestGate />;
+  if (!learner) return <SignInScreen />;
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
 
-  const [{ outcomes, resources }, revisits, heldCount, readySamples, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice] = await Promise.all([
+  const [{ outcomes, resources }, revisits, heldCount, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice] = await Promise.all([
     loadLibrary(learner.id),
-    learner.isGuest ? Promise.resolve([]) : listWorthRevisiting(learner.id),
+    listWorthRevisiting(learner.id),
     countHeldResources(learner.id),
-    learner.isGuest ? readyVideoIds(SAMPLES.map((s) => s.id)) : Promise.resolve([]),
-    // Teaching and practice need an account, so guests aren't shown a teaching allowance.
-    learner.isGuest ? Promise.resolve(null) : roomLeftFor(learner),
+    roomLeftFor(learner),
     learner.isOwner ? recentOwnerAlerts() : Promise.resolve([]),
     getWholeMap(learner.id),
     getMapView(learner.id),
-    learner.isGuest ? Promise.resolve([]) : listOpenUntangles(learner.id),
-    learner.isGuest ? Promise.resolve(null) : getOpenPractice(learner.id, null),
+    listOpenUntangles(learner.id),
+    getOpenPractice(learner.id, null),
   ]);
-  // Guests can only open what Broadly has already watched; signed-in learners see every sample as before.
-  const lockedIds = learner.isGuest ? SAMPLES.filter((s) => !readySamples.includes(s.id)).map((s) => s.id) : [];
   const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
   // One Continue per outcome with an Untangle still open.
   const continues = new Map(openUntangles.flatMap((u) => { const c = untangleContinue(u); return c ? [[u.outcomeId, c] as const] : []; }));
   const returning = outcomes.length > 0 || resources.length > 0;
-  const firstName = learner.isGuest ? null : learner.name.split(" ")[0];
+  const firstName = learner.name.split(" ")[0];
 
   // How many maps each resource sits on, so the list can say so quietly.
   const mapCounts = new Map<string, number>();
@@ -126,7 +121,7 @@ export default async function HomePage() {
                 <h2 id="samples-heading" className="sr-only">
                   Looking for something to read?
                 </h2>
-                <SampleVideos compact lockedIds={lockedIds} />
+                <SampleVideos compact />
               </section>
             </aside>
           </div>
@@ -134,7 +129,7 @@ export default async function HomePage() {
           <>
             <section aria-labelledby="samples-heading" className="mt-10">
               <SectionHead id="samples-heading" label="Try one" title="No link handy? Start with one of these." className="mb-4" />
-              <SampleVideos lockedIds={lockedIds} />
+              <SampleVideos />
             </section>
             <div className="mt-12">
               <HowItWorks />

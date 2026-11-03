@@ -6,7 +6,7 @@ import { LearningError, recordEvent } from "./service";
 import { admitSpeaking, FALLBACK_MAX_SECONDS, vocabularyFor } from "./speaking";
 import { beginSpeaking, fileSpeaking, openSpeaking, speakingSecondsUsed } from "./speaking-store";
 
-type SpeakingLearner = { id: string; isOwner: boolean; isGuest: boolean };
+type SpeakingLearner = { id: string; isOwner: boolean };
 
 export type Listening = { id: string; grantSeconds: number; live: LiveGrant | null };
 
@@ -18,10 +18,10 @@ export type Listening = { id: string; grantSeconds: number; live: LiveGrant | nu
 export async function startListening(learner: SpeakingLearner, terms: string[]): Promise<Listening> {
   const now = new Date();
   const used = learner.isOwner ? 0 : await speakingSecondsUsed(db, learner.id, now);
-  const admission = admitSpeaking({ isOwner: learner.isOwner, isGuest: learner.isGuest, usedSeconds: used });
+  const admission = admitSpeaking({ isOwner: learner.isOwner, usedSeconds: used });
   if (!admission.ok) {
     if (admission.reason === "minutes") await recordEvent(learner.id, "SpeakingMinutesReached", { usedSeconds: used });
-    throw new LearningError(admission.message, admission.reason === "guest" ? 403 : 429);
+    throw new LearningError(admission.message, 429);
   }
   const vocabulary = vocabularyFor(terms);
   let live: LiveGrant | null = null;

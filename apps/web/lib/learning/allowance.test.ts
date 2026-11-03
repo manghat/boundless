@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { IMPORT_CAP, decideImport, isOwnerEmail, remainingAllowance } from "./allowance";
 
-const base = { isOwner: false, isGuest: false, heldCount: 0, alreadyHeld: false, understoodElsewhere: false };
+const base = { isOwner: false, heldCount: 0, alreadyHeld: false, understoodElsewhere: false };
 
 describe("decideImport", () => {
   it("caps non-owners at 3", () => {
@@ -13,12 +13,9 @@ describe("decideImport", () => {
     ["two held watches", { heldCount: 2 }, "watch"],
     ["exactly at the cap is denied", { heldCount: 3 }, "denied"],
     ["over the cap is denied", { heldCount: 5 }, "denied"],
-    ["guest with nothing reusable is denied", { isGuest: true, heldCount: 0 }, "denied"],
-    ["guest under the cap with nothing reusable is denied", { isGuest: true, heldCount: 2 }, "denied"],
-    ["guest with a reusable understanding reuses", { isGuest: true, understoodElsewhere: true }, "reuse"],
-    ["guest at the cap is denied even if reusable", { isGuest: true, heldCount: 3, understoodElsewhere: true }, "denied"],
-    ["guest already holding it is existing", { isGuest: true, alreadyHeld: true }, "existing"],
-    ["signed-in learner with nothing reusable still watches", { heldCount: 1 }, "watch"],
+    ["a learner with nothing reusable still watches", { heldCount: 1 }, "watch"],
+    ["a reusable understanding reuses", { understoodElsewhere: true }, "reuse"],
+    ["at the cap is denied even if reusable", { heldCount: 3, understoodElsewhere: true }, "denied"],
     ["already held at the cap is existing", { alreadyHeld: true, heldCount: 3 }, "existing"],
     ["already held under the cap is existing", { alreadyHeld: true, heldCount: 1 }, "existing"],
     ["owner far past the cap watches", { isOwner: true, heldCount: 50 }, "watch"],
@@ -26,13 +23,6 @@ describe("decideImport", () => {
   ];
   it.each(rows)("%s", (_name, patch, kind) => {
     expect(decideImport({ ...base, ...patch }).kind).toBe(kind);
-  });
-
-  it("a guest denial names the sign-in reason, not the cap", () => {
-    const d = decideImport({ ...base, isGuest: true });
-    if (d.kind !== "denied") throw new Error("expected denial");
-    expect(d.reason).toBe("guest-unprocessed");
-    expect(d.message).toMatch(/sign in/i);
   });
 
   it("a denial carries a machine reason and a warm message", () => {

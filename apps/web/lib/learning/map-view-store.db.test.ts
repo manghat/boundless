@@ -1,10 +1,8 @@
 /**
- * The whole-map view preference, remembered per learner, and kept when a
- * guest signs in. Against the dev database only (`DEV_DATABASE_URL`), rolled
- * back; skipped without it.
+ * The whole-map view preference, remembered per learner. Against the dev
+ * database only (`DEV_DATABASE_URL`), rolled back; skipped without it.
  */
 import { drizzle } from "drizzle-orm/postgres-js";
-import { eq } from "drizzle-orm";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
@@ -12,7 +10,6 @@ import { newId } from "@/lib/id";
 import type { MapDb } from "./learner-map-store";
 import { DEFAULT_MAP_VIEW } from "./map-view";
 import { loadMapView, storeMapView } from "./map-view-store";
-import { reparentGuest } from "./reparent";
 
 const url = process.env.DEV_DATABASE_URL;
 const safe = Boolean(url) && url !== process.env.DATABASE_URL;
@@ -58,24 +55,5 @@ describe.skipIf(!safe)("the whole-map view preference", { timeout: 60_000 }, () 
       now: { lens: "threads", settings: { ...DEFAULT_MAP_VIEW.settings, hiddenStates: ["not-yet"] } },
       other: DEFAULT_MAP_VIEW,
     });
-  });
-
-  it("follows a guest to their account, unless the account already chose", async () => {
-    const seen = await rolledBack(async (tx) => {
-      const guest = await learner(tx);
-      const fresh = await learner(tx);
-      await storeMapView(tx, guest, { lens: "petals", settings: DEFAULT_MAP_VIEW.settings });
-      await reparentGuest(tx, guest, fresh);
-      await tx.delete(schema.user).where(eq(schema.user.id, guest));
-
-      const guest2 = await learner(tx);
-      const chose = await learner(tx);
-      await storeMapView(tx, guest2, { lens: "petals", settings: DEFAULT_MAP_VIEW.settings });
-      await storeMapView(tx, chose, { lens: "threads", settings: DEFAULT_MAP_VIEW.settings });
-      await reparentGuest(tx, guest2, chose);
-      await tx.delete(schema.user).where(eq(schema.user.id, guest2));
-      return [(await loadMapView(tx, fresh)).lens, (await loadMapView(tx, chose)).lens];
-    });
-    expect(seen).toEqual(["petals", "threads"]);
   });
 });

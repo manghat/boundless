@@ -16,7 +16,7 @@ You are one of several agents building Broadly v2 in parallel, coordinated by a 
 - **Do not** commit, push, or touch git state. The lead commits.
 - Typecheck with `cd apps/web && bunx tsc --noEmit`. Other agents are mid-flight; only fix errors in your files. Your files must be error-free when you finish. Run `bun run test` if you add tests (vitest, `*.test.ts`).
 - Fixtures with real AI output for UI development: `@/lib/learning/fixtures` (`sampleUnderstanding`, `samplePlan`, `sampleVideoId`).
-- Server components load data via `lib/learning/service.ts` + `getLearner()` from `lib/learner.ts` (render `<GuestGate />` if null). Route handlers wrap with `route()` from `lib/http.ts` and use `requireLearner()`.
+- Server components load data via `lib/learning/service.ts` + `getLearner()` from `lib/learner.ts` (render `<SignInScreen />` if null). Route handlers wrap with `route()` from `lib/http.ts` and use `requireLearner()`.
 - Client components: `"use client"`, use `@/` imports.
 - Accessibility: keyboard-reachable, visible focus, aria labels on icon buttons, never colour alone for meaning, respect reduced motion.
 - Copy: warm, candid, specific, second person. No grades/scores/streaks/pass-fail. Use progress states: not yet / in view / engaged / demonstrated.

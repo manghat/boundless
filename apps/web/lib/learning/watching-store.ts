@@ -11,7 +11,7 @@ import type { MapDb } from "./learner-map-store";
 import type { CoverageRanges, ResourceSegment } from "./schemas";
 import { metFactIds, watchedMarksFor, type EngagedOfferDecline, type WatchedMark } from "./watching";
 
-/** The event a "not yet" to an engaged offer leaves. Payload names concepts by key, so it survives a guest's re-parenting. */
+/** The event a "not yet" to an engaged offer leaves. Payload names concepts by key. */
 export const ENGAGED_OFFER_DECLINED = "EngagedOfferDeclined";
 export const ENGAGED_OFFER_ACCEPTED = "EngagedOfferAccepted";
 

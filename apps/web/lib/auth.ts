@@ -1,9 +1,8 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { anonymous, oAuthProxy } from "better-auth/plugins";
+import { oAuthProxy } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { db, user, session, account, verification } from "@/lib/db";
-import { reparentGuest } from "@/lib/learning/reparent";
 
 /**
  * Google only redirects to URIs registered up front, and every Vercel preview
@@ -22,6 +21,10 @@ export const auth = betterAuth({
   baseURL: process.env.VERCEL_ENV === "production" ? productionURL : https(process.env.VERCEL_URL),
   trustedOrigins: [productionURL, ...deploymentOrigins].filter((o): o is string => Boolean(o)),
   database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification } }),
+  // Guest mode is gone (#168), but sessions guests opened before then may
+  // linger until scripts/rollout.ts retires them. Read the flag so getLearner
+  // can treat them as signed out; nothing sets it any more.
+  user: { additionalFields: { isAnonymous: { type: "boolean", required: false, defaultValue: false, input: false } } },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -29,13 +32,6 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    anonymous({
-      emailDomainName: "guest.broadly.local",
-      // A guest who signs in with Google keeps everything they built.
-      onLinkAccount: async ({ anonymousUser, newUser }) => {
-        await reparentGuest(db, anonymousUser.user.id, newUser.user.id);
-      },
-    }),
     ...(productionURL ? [oAuthProxy({ productionURL })] : []),
     nextCookies(),
   ],

@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
 import { getResource, LearningError, listHeldConcepts } from "@/lib/learning/service";
 import { loadLibrary } from "@/components/shell/nav-data";
-import { GuestGate } from "@/components/shell/guest-gate";
+import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { AppShell } from "@/components/shell/app-shell";
 import { ExistingOutcomes } from "@/components/reading/existing-outcomes";
 import { ReadingRoom } from "@/components/reading/reading-room";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Reading room" };
 export default async function ReadPage({ params }: Params) {
   const { resourceId } = await params;
   const learner = await getLearner();
-  if (!learner) return <GuestGate />;
+  if (!learner) return <SignInScreen />;
 
   let resource;
   try {

@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/learner", () => {
   class UnauthorizedError extends Error {}
-  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1", isGuest: true })) };
+  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1" })) };
 });
 
 const saved = vi.hoisted(() => vi.fn(async (_learnerId: string, view: unknown) => view));
@@ -28,7 +28,7 @@ const { PUT } = await import("./route");
 const put = (body: unknown) => PUT(new Request("http://x/api/map/view", { method: "PUT", body: JSON.stringify(body) }));
 
 describe("PUT /api/map/view: remembering how the learner looks at their whole map", () => {
-  it("saves the lens and drawer for this learner, guests included", async () => {
+  it("saves the lens and drawer for this learner", async () => {
     const view = { lens: "petals", settings: { ...DEFAULT_MAP_VIEW.settings, sizeByFacts: true } };
     const res = await put(view);
     expect(res.status).toBe(200);

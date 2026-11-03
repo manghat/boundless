@@ -28,7 +28,6 @@ import {
   admitCall,
   admitSession,
   budgetMessage,
-  GUEST_SESSION_MESSAGE,
   heldUsage,
   mayTakeNextStep,
   METERED_KINDS,
@@ -63,7 +62,7 @@ import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups
 import { addCoverage } from "./map";
 import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerMapView, type OutcomeRegion } from "./learner-map-read";
-import { decideImport, GUEST_UNPROCESSED_MESSAGE, isOwnerEmail, type DenialReason } from "./allowance";
+import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
 import { pickReusable } from "./reuse";
@@ -111,19 +110,6 @@ export async function findReusableUnderstanding(videoId: string) {
 }
 
 /**
- * Which of these videos already have a reusable understanding. Answers only
- * for the ids asked about (the curated samples), never a library listing.
- */
-export async function readyVideoIds(videoIds: string[]): Promise<string[]> {
-  if (videoIds.length === 0) return [];
-  const rows = await db
-    .selectDistinct({ externalId: resources.externalId })
-    .from(resources)
-    .where(and(eq(resources.provider, "youtube"), inArray(resources.externalId, videoIds), eq(resources.status, "ready"), isNotNull(resources.understanding)));
-  return rows.map((r) => r.externalId);
-}
-
-/**
  * If another learner's understanding of this video is ready, copy it onto the
  * learner's own row and return it; otherwise null (the caller watches).
  */
@@ -145,12 +131,11 @@ export async function importResource(learnerId: string, input: string): Promise<
   });
   if (existing) return existing;
 
-  const [account] = await db.select({ email: user.email, isAnonymous: user.isAnonymous }).from(user).where(eq(user.id, learnerId));
+  const [account] = await db.select({ email: user.email }).from(user).where(eq(user.id, learnerId));
   const [counted] = await db.select({ held: sql<number>`count(*)::int` }).from(resources).where(eq(resources.learnerId, learnerId));
   const reusable = await findReusableUnderstanding(videoId);
   const decision = decideImport({
-    isOwner: !account?.isAnonymous && isOwnerEmail(account?.email, process.env.BROADLY_OWNER_EMAILS),
-    isGuest: Boolean(account?.isAnonymous),
+    isOwner: isOwnerEmail(account?.email, process.env.BROADLY_OWNER_EMAILS),
     heldCount: counted?.held ?? 0,
     alreadyHeld: false,
     understoodElsewhere: Boolean(reusable),
@@ -216,11 +201,10 @@ export async function saveUnderstanding(learnerId: string, resourceId: string, r
  * The learner's understanding of a resource with its Facts, extracting them
  * once per video if it was understood before Facts existed. Call it where
  * Facts are first needed (watched marks, practice, an Untangle step). Null
- * when the resource isn't understood yet. Guests never start an extraction.
+ * when the resource isn't understood yet.
  */
-export async function understandingWithFacts(learner: { id: string; isGuest: boolean }, resourceId: string) {
+export async function understandingWithFacts(learner: { id: string }, resourceId: string) {
   const extract: ExtractFacts = async (resource, understanding) => {
-    if (learner.isGuest) throw new LearningError(GUEST_UNPROCESSED_MESSAGE, 403, "guest-unprocessed");
     const result = await extractFacts(resource, understanding);
     await recordAiCall(learner.id, "facts", result.call);
     return result;
@@ -1079,20 +1063,18 @@ async function openMeter(learnerId: string, kind: AiUsageKind, sessionId: string
 /**
  * Admit an Untangle or Practice Session at its start, on estimated spend. A
  * later-day resume passes `stepsLeft`, so only its remaining steps are
- * admitted. There's no guest mode for teaching or practice. Throws a warm
- * LearningError (429 over the pool, 403 for a guest). Each step is then
+ * admitted. Throws a warm LearningError (429 over the pool). Each step is then
  * recorded with `recordAiCall(learnerId, kind, call, { sessionId })`.
  */
 export async function admitAiSession(
-  learner: { id: string; isOwner: boolean; isGuest: boolean },
+  learner: { id: string; isOwner: boolean },
   kind: SessionKind,
   opts: { stepsLeft?: number } = {},
 ): Promise<void> {
   if (learner.isOwner) return;
-  if (learner.isGuest) throw new LearningError(GUEST_SESSION_MESSAGE, 403);
   const now = new Date();
   const spend = await learnerSpend(learner.id, now);
-  const admission = admitSession({ isOwner: false, isGuest: false, kind, spentUsd: spend.spentUsd, at: now, stepsLeft: opts.stepsLeft });
+  const admission = admitSession({ isOwner: false, kind, spentUsd: spend.spentUsd, at: now, stepsLeft: opts.stepsLeft });
   if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason, stepsLeft: opts.stepsLeft ?? null });
 }
 

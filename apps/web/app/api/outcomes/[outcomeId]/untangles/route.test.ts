@@ -6,7 +6,7 @@ vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/learner", () => {
   class UnauthorizedError extends Error {}
-  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1", isGuest: false, isOwner: false })) };
+  return { UnauthorizedError, requireLearner: vi.fn(async () => ({ id: "learner-1", isOwner: false })) };
 });
 
 const svc = vi.hoisted(() => ({

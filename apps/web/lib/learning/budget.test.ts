@@ -38,7 +38,7 @@ describe("the daily pool", () => {
 });
 
 describe("admitSession", () => {
-  const learner = { isOwner: false, isGuest: false };
+  const learner = { isOwner: false };
 
   it("admits a session whose estimate fits in what's left", () => {
     expect(admitSession({ ...learner, kind: "untangle", spentUsd: 0, at: after })).toEqual({ ok: true });
@@ -52,13 +52,7 @@ describe("admitSession", () => {
     expect(admitSession({ ...learner, kind: "untangle", spentUsd, at: after, stepsLeft: 6 })).toEqual({ ok: true });
   });
   it("never limits the owner", () => {
-    expect(admitSession({ isOwner: true, isGuest: false, kind: "practice", spentUsd: 100, at: after })).toEqual({ ok: true });
-  });
-  it("has no guest mode for teaching or practice", () => {
-    expect(admitSession({ isOwner: false, isGuest: true, kind: "untangle", spentUsd: 0, at: after })).toEqual({
-      ok: false,
-      reason: "guest",
-    });
+    expect(admitSession({ isOwner: true, kind: "practice", spentUsd: 100, at: after })).toEqual({ ok: true });
   });
 });
 

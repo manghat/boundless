@@ -26,8 +26,8 @@ const running = (globalForFacts.__broadlyFactBackfills ??= new Map());
 
 /**
  * The learner's understanding of this resource, with Facts. Null when it
- * hasn't been understood yet. Callers decide who may spend an extraction
- * (guests never should); this only ever runs one per video.
+ * hasn't been understood yet. Callers record what an extraction spends;
+ * this only ever runs one per video.
  */
 export async function ensureFacts(db: MapDb, learnerId: string, resourceId: string, extract: ExtractFacts): Promise<ResourceUnderstanding | null> {
   const resource = await own(db, learnerId, resourceId);

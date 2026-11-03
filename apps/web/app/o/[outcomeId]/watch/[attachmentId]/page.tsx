@@ -6,7 +6,7 @@ import { getOutcomeUntangle } from "@/lib/learning/untangle-service";
 import { gapKey } from "@/lib/learning/focus";
 import { gapUntangles, untangleGap } from "@/lib/learning/gap-untangle";
 import { resolveStart } from "@/components/study/model";
-import { GuestGate } from "@/components/shell/guest-gate";
+import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { StudyView, type StudyData } from "@/components/study/study-view";
 
 export const metadata: Metadata = { title: "Watching" };
@@ -19,7 +19,7 @@ export default async function StudyPage({
   searchParams: Promise<{ t?: string | string[] }>;
 }) {
   const learner = await getLearner();
-  if (!learner) return <GuestGate />;
+  if (!learner) return <SignInScreen />;
 
   const { outcomeId, attachmentId } = await params;
   const { t } = await searchParams;
@@ -82,8 +82,6 @@ export default async function StudyPage({
       concepts: understanding.concepts,
     },
     engagedOffer,
-    // Practice needs an account.
-    canPractise: !learner.isGuest,
     gaps: { all: gaps, untangles: gapUntangles(untangle?.state ?? null), hasUntangle: Boolean(untangle) },
     start: { at: start.startAt, source: start.source },
   };

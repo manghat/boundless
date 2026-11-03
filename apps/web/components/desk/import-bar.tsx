@@ -7,7 +7,6 @@ import { ArrowRight, ClipboardPaste, Link2, Loader2, TriangleAlert } from "lucid
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { parseYouTubeId } from "@/lib/learning/youtube";
-import { SignInNudge } from "./sign-in-nudge";
 import { ImportError, importResource } from "./import-resource";
 import { thumbnailFor } from "./format";
 
@@ -24,7 +23,6 @@ export function ImportBar({ allowance }: { allowance: { cap: number; remaining: 
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nudge, setNudge] = useState<string | null>(null);
 
   const videoId = parseYouTubeId(value);
 
@@ -38,13 +36,11 @@ export function ImportBar({ allowance }: { allowance: { cap: number; remaining: 
       }
       setBusy(true);
       setError(null);
-      setNudge(null);
       try {
         const resource = await importResource(url);
         router.push(`/read/${resource.id}`);
       } catch (err) {
         setBusy(false);
-        if (err instanceof ImportError && err.reason === "guest-unprocessed") return setNudge(err.message);
         setError(err instanceof ImportError ? err.message : "Something went sideways on our side. Try again in a moment.");
       }
     },
@@ -206,7 +202,6 @@ export function ImportBar({ allowance }: { allowance: { cap: number; remaining: 
           )}
         </AnimatePresence>
       </div>
-      {nudge && <SignInNudge message={nudge} />}
       <p className="mt-2 text-small text-ink-faint">
         No video in mind?{" "}
         <Link href="/start" className="text-ink-soft underline underline-offset-2 hover:text-ink">
