@@ -9,3 +9,6 @@ dist/
 .worktrees/
 .DS_Store
 next-env.d.ts
+
+# Local knowledge-graph notes, not part of the repo
+docs/learning/knowledge-graphs/
