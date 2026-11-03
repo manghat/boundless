@@ -14,6 +14,7 @@ import {
   sessionEstimateUsd,
   spendFromTotals,
   systemAlertLineUsd,
+  type AiCallKind,
 } from "./budget";
 
 const before = new Date("2026-10-27T12:00:00Z");
@@ -219,5 +220,12 @@ describe("heldUsage", () => {
     });
     // Closed with nothing recorded (dropped before any model call): nothing charged.
     expect(heldUsage("interactive", [])).toEqual({ model: null, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, searchQueries: 0, latencyMs: null });
+  });
+});
+
+describe("articulation calls", () => {
+  it("are recorded for cost but never drawn from the daily pool, so articulating is never blocked", () => {
+    const kind: AiCallKind = "articulate";
+    expect((METERED_KINDS as readonly string[]).includes(kind)).toBe(false);
   });
 });

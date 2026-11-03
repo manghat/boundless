@@ -13,7 +13,7 @@ import { Check, Info, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Calibration, OutcomeCandidate } from "@/lib/learning/schemas";
-import { KIND_WORDS, outcomeStatement, showsPlanFor, type OutcomePurpose, type PurposeOption, type StatementVersion } from "@/lib/learning/outcome-statement";
+import { KIND_WORDS, outcomeStatement, purposeClause, showsPlanFor, type OutcomePurpose, type StatementVersion } from "@/lib/learning/outcome-statement";
 import { friendlyError } from "./derive";
 import { BLOOM_WORDS, BloomMark } from "./ui";
 
@@ -282,14 +282,6 @@ const chip = "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-ful
 
 const lowerFirst = (s: string) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 
-/** Purpose in the sentence: an option reads as a phrase, the learner's own words as "because …". */
-const PURPOSE_CLAUSES: Record<PurposeOption, string> = {
-  "for-work": "for work",
-  "a-project": "for a project of yours",
-  curiosity: "out of curiosity",
-  "to-teach": "to teach someone",
-};
-const purposeClause = (p: OutcomePurpose) => ("option" in p ? PURPOSE_CLAUSES[p.option] : `because ${lowerFirst(p.words.trim())}`);
 
 /** A quiet chip that opens a small panel; closed, its contents aren't on the page. */
 function Pop({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) {

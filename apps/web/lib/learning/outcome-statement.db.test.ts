@@ -84,6 +84,29 @@ describe.skipIf(!safe)("Outcome Statement versions", { timeout: 240_000 }, () =>
     expect(capabilityOf(outcome)).toBe(parts.capability);
   });
 
+  it("a goal-first confirm opens the outcome with its parts and records OutcomeStatementConfirmed, flags only", async () => {
+    const { learnerId } = await learnerWithVideo();
+    const confirm = { entry: "goal" as const, purpose: "own-words" as const, shownBy: "draft" as const, levelSource: "inferred" as const, reflection: "thats-it" as const, headlineEdited: false, secondsToConfirm: 18 };
+    const { outcomeId, attachmentId } = await openOutcome(learnerId, {
+      resourceId: null,
+      label: "learn React",
+      origin: null,
+      calibration: { familiarity: "heard-of-it" },
+      statement: { capability: "Build a small React app that fetches live data", shownBy: "building one that fetches live data, no tutorial", kind: "create", kindSource: "inferred", entry: "goal" },
+      purpose: { words: "I'm switching teams" },
+      confirm,
+    });
+    expect(attachmentId).toBeNull();
+    const outcome = await getOutcome(learnerId, outcomeId);
+    expect(outcome.label).toBe("learn React");
+    expect(outcome.statement).toMatchObject({ version: 1, entry: "goal", kind: "create" });
+    const events = await db.select().from(schema.learningEvents).where(eq(schema.learningEvents.outcomeId, outcomeId));
+    const confirmed = events.filter((e) => e.type === "OutcomeStatementConfirmed");
+    expect(confirmed).toHaveLength(1);
+    expect(confirmed[0]!.payload).toEqual({ ...confirm, class: "engaged" });
+    expect(JSON.stringify(confirmed[0]!.payload)).not.toMatch(/React|switching/);
+  });
+
   it("opening without parts is a legacy outcome, read by its label", async () => {
     const { learnerId } = await learnerWithVideo();
     const { outcomeId } = await openOutcome(learnerId, { resourceId: null, label: "Explain attention", origin: null, calibration: { familiarity: "new", intent: "curious", path: "thorough" } });

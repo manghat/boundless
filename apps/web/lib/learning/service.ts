@@ -61,7 +61,7 @@ import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
 import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups";
 import { addCoverage } from "./map";
-import { capabilityOf, outcomeStatement, type OutcomePurpose, type PlanningParts, type StatementParts, type StatementVersion } from "./outcome-statement";
+import { capabilityOf, confirmClass, outcomeStatement, type ConfirmFlags, type OutcomePurpose, type PlanningParts, type StatementParts, type StatementVersion } from "./outcome-statement";
 import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerMapView, type OutcomeRegion } from "./learner-map-read";
 import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
@@ -253,6 +253,8 @@ export async function openOutcome(
     calibration: Calibration;
     statement?: StatementParts | null;
     purpose?: OutcomePurpose | null;
+    /** The Outcome Reflection's confirm flags, when the parts were confirmed there (#257). */
+    confirm?: ConfirmFlags | null;
   },
 ) {
   if (input.resourceId) await getResource(learnerId, input.resourceId);
@@ -286,6 +288,8 @@ export async function openOutcome(
     },
     outcomeId,
   );
+  // Flags only, never the learner's words (#142 §3), with the owner's weak / engaged class.
+  if (input.statement && input.confirm) await recordEvent(learnerId, "OutcomeStatementConfirmed", { ...input.confirm, class: confirmClass(input.confirm) }, outcomeId);
   return { outcomeId, attachmentId };
 }
 
