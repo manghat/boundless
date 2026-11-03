@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { sampleUnderstanding, samplePlan, sampleVideoId } from "@/lib/learning/fixtures";
+import type { PlanningParts, StatementVersion } from "@/lib/learning/outcome-statement";
 import type { WorkspaceData } from "./types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
@@ -32,6 +33,8 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
         rationale: "The video does exactly this.",
       },
       calibration: { familiarity: "new", intent: "curious", path: "hands-on" },
+      statement: null,
+      purpose: null,
       nodes: samplePlan.map.nodes,
       edges: samplePlan.map.edges,
       progress: {},
@@ -52,6 +55,7 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
         },
         plan: samplePlan,
         planForLabel: label,
+        planStatement: null,
         coverage: [[0, 200]],
         lastPositionSeconds: 120,
         focus: null,
@@ -170,5 +174,79 @@ describe("Workspace (server render)", () => {
 
   it("says nothing about neighbours when there are none", () => {
     expect(renderToString(createElement(Workspace, { data: data() }))).not.toContain("nearby in");
+  });
+});
+
+const PLAN_FOR = /Here(’|&#x27;)s what I(’|&#x27;)ll plan for/;
+
+/** The climbing bars' drawing. */
+const BARS = 'viewBox="0 0 24 14"';
+
+const v1: StatementVersion = {
+  id: "stv_1",
+  version: 1,
+  capability: "Explain how a neural network turns pixels into a digit guess",
+  shownBy: "I walk a friend through one digit, layer by layer",
+  kind: "understand",
+  kindSource: "inferred",
+  entry: "candidate",
+};
+
+/** An articulated outcome whose plan was made for `planStatement` (v1's parts by default). */
+function articulated(label: string, planStatement: PlanningParts | null = { capability: v1.capability, shownBy: v1.shownBy, kind: v1.kind }): WorkspaceData {
+  const d = data({ planStatement, planForLabel: "whatever the headline was then" }, label);
+  d.outcome.statement = v1;
+  d.outcome.purpose = { option: "curiosity" };
+  return d;
+}
+
+describe("Workspace hero at rest (Outcome Statement)", () => {
+  it("shows the headline, a quieter Shown by line and one plain-words kind chip in place of the bars", () => {
+    const html = renderToString(createElement(Workspace, { data: articulated("get neural nets") }));
+    expect(html).toContain("get neural nets");
+    expect(html).toContain("Shown by:");
+    expect(html).toContain(v1.shownBy);
+    expect(html).toContain("Explain it");
+    expect(html).not.toContain("lens");
+    expect(html).not.toContain(BARS);
+  });
+
+  it("says Here's what I'll plan for when the capability differs from the headline", () => {
+    const html = renderToString(createElement(Workspace, { data: articulated("get neural nets") }));
+    expect(html).toMatch(PLAN_FOR);
+    expect(html).toContain(v1.capability);
+  });
+
+  it("doesn't when the headline already says it", () => {
+    const html = renderToString(createElement(Workspace, { data: articulated(v1.capability) }));
+    expect(html).not.toMatch(PLAN_FOR);
+  });
+
+  it("names Bloom only under Why this kind?, and keeps the purpose one tap away", () => {
+    const html = renderToString(createElement(Workspace, { data: articulated("get neural nets") }));
+    expect(html).toContain("Why this kind?");
+    expect(html).toMatch(/Your reason/);
+    // Closed popovers: neither Bloom nor the purpose is on the page at rest.
+    expect(html).not.toMatch(/Bloom/);
+    expect(html).not.toContain("Curiosity");
+  });
+
+  it("never marks a plan stale for a reworded headline", () => {
+    const html = renderToString(createElement(Workspace, { data: articulated("a brand new headline") }));
+    expect(html).not.toContain("This plan was made for your earlier wording");
+  });
+
+  it("marks a plan stale when it was made for different planning parts", () => {
+    const html = renderToString(createElement(Workspace, { data: articulated("get neural nets", { capability: v1.capability, shownBy: "Something else", kind: "apply" }) }));
+    expect(html).toContain("This plan was made for your earlier wording");
+  });
+
+  it("leaves a legacy outcome looking as today: its lens chip and the bars, no Shown by line", () => {
+    const html = renderToString(createElement(Workspace, { data: data() }));
+    expect(html).toContain("lens");
+    expect(html).toContain(BARS);
+    expect(html).not.toContain("Shown by:");
+    expect(html).not.toMatch(PLAN_FOR);
+    expect(html).not.toContain("Why this kind?");
   });
 });

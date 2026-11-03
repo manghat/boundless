@@ -8,6 +8,7 @@ import { generatedOutcomePlan } from "@/lib/learning/schemas";
 import { callRecordFromEnd } from "@/lib/learning/cost";
 import { getAttachment, LearningError, recordAiCall, savePlan } from "@/lib/learning/service";
 import { plannerHeldConcepts } from "@/lib/learning/map-service";
+import { outcomeStatement } from "@/lib/learning/outcome-statement";
 
 export const maxDuration = 120;
 
@@ -45,7 +46,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
       output: Output.object({ schema: generatedOutcomePlan }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       prompt: planPrompt({
-        outcomeLabel: outcome.label,
+        outcome: outcomeStatement(outcome),
         calibration: outcome.calibration,
         resourceTitle: resource.title,
         understanding,

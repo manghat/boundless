@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getLearner } from "@/lib/learner";
-import { getAttachment, getEngagedOffer, LearningError } from "@/lib/learning/service";
+import { getAttachment, getEngagedOffer, LearningError, planStatementOf } from "@/lib/learning/service";
+import { planIsStale } from "@/lib/learning/outcome-statement";
 import { getOutcomeUntangle } from "@/lib/learning/untangle-service";
 import { gapKey } from "@/lib/learning/focus";
 import { gapUntangles, untangleGap } from "@/lib/learning/gap-untangle";
@@ -40,7 +41,11 @@ export default async function StudyPage({
   const understanding = resource.understanding;
   if (!attachment.plan || !understanding || !understanding.segments.length) redirect(`/o/${outcome.id}`);
 
-  const [engagedOffer, untangle] = await Promise.all([getEngagedOffer(learner.id, outcome.id), getOutcomeUntangle(learner.id, outcome.id)]);
+  const [engagedOffer, untangle, planStatement] = await Promise.all([
+    getEngagedOffer(learner.id, outcome.id),
+    getOutcomeUntangle(learner.id, outcome.id),
+    planStatementOf(attachment),
+  ]);
   const gaps = attachment.plan.gaps.flatMap((g) => {
     const ug = untangleGap({ ...g, key: gapKey(attachment.id, g.id), attachmentId: attachment.id }, { segments: understanding.segments, edges: outcome.mapEdges });
     return ug ? [ug] : [];
@@ -67,7 +72,7 @@ export default async function StudyPage({
       id: attachment.id,
       plan: attachment.plan,
       coverage: attachment.coverage,
-      planStale: attachment.planForLabel !== null && attachment.planForLabel !== outcome.label,
+      planStale: planIsStale({ planForLabel: attachment.planForLabel, planStatement }, outcome),
       focus: attachment.focus?.window ?? null,
     },
     resource: {

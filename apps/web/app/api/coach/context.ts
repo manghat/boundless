@@ -1,9 +1,9 @@
 import "server-only";
-import type { Attachment, Outcome, Resource } from "@/lib/db";
+import type { Attachment, Resource } from "@/lib/db";
 import { followUpGuidance, recheckChallenge, recheckGuidance } from "@/lib/ai/prompts";
 import { teachingSegment, teachingSourcesOf } from "@/lib/learning/repairs";
 import type { Challenge, ChallengeSource, MapNode } from "@/lib/learning/schemas";
-import { getAttachment, getFollowUp, getOutcomeWorkspace, getRepair, LearningError, type AttachmentWithResource } from "@/lib/learning/service";
+import { getAttachment, getFollowUp, getOutcomeWorkspace, getRepair, LearningError, type AttachmentWithResource, type RegionalOutcome } from "@/lib/learning/service";
 
 /**
  * Everything the coach and the evidence reader know about a challenge is loaded
@@ -15,7 +15,7 @@ import { getAttachment, getFollowUp, getOutcomeWorkspace, getRepair, LearningErr
  * same context; challenges not tied to a resource carry no attachment.
  */
 export type ChallengeContext = {
-  outcome: Outcome;
+  outcome: RegionalOutcome;
   attachment: Attachment | null;
   resource: Resource | null;
   challenge: Challenge;

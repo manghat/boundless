@@ -3,12 +3,14 @@ import { z } from "zod";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { calibration, outcomeCandidate } from "@/lib/learning/schemas";
+import { outcomePurpose, statementParts } from "@/lib/learning/outcome-statement";
 import { openOutcome } from "@/lib/learning/service";
 
 /**
- * Open a Learning Outcome: the learner's words + calibration, from a
- * resource, or goal-first with no resource (built against today's Outcome
- * Statement shape until goal-first statements land, #136).
+ * Open a Learning Outcome: the learner's words (the headline) + calibration,
+ * from a resource, or goal-first with no resource. With `statement` its parts
+ * are saved as version 1; without, it opens as a legacy outcome (#254, until
+ * the Outcome Reflection sends parts, #257).
  */
 export const POST = route(async (req: Request) => {
   const learner = await requireLearner();
@@ -18,6 +20,8 @@ export const POST = route(async (req: Request) => {
       label: z.string().min(3).max(200),
       origin: outcomeCandidate.nullable().default(null),
       calibration,
+      statement: statementParts.nullable().default(null),
+      purpose: outcomePurpose.nullable().default(null),
     })
     .parse(await req.json());
   const ids = await openOutcome(learner.id, input);

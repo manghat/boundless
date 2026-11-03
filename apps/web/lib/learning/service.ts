@@ -9,6 +9,7 @@ import {
   followUps,
   gapFinds,
   learningEvents,
+  outcomeStatements,
   outcomes,
   repairs,
   resourceCandidates,
@@ -60,6 +61,7 @@ import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
 import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups";
 import { addCoverage } from "./map";
+import { capabilityOf, outcomeStatement, type OutcomePurpose, type PlanningParts, type StatementParts, type StatementVersion } from "./outcome-statement";
 import { loadGoalProgress, loadLearnerMapView, storeAcceptance, writeToLearnerMap, type MapDb } from "./learner-map-store";
 import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerMapView, type OutcomeRegion } from "./learner-map-read";
 import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
@@ -237,14 +239,26 @@ export async function setResourceDuration(learnerId: string, resourceId: string,
 // Outcomes & attachments
 // ---------------------------------------------------------------------------
 
-/** Open a Learning Outcome: from a resource, or goal-first with no resource (`resourceId` null). */
+/**
+ * Open a Learning Outcome: from a resource, or goal-first with no resource
+ * (`resourceId` null). With a statement, its parts are saved as version 1;
+ * without one it opens as a legacy outcome, read by its label.
+ */
 export async function openOutcome(
   learnerId: string,
-  input: { resourceId: string | null; label: string; origin: OutcomeCandidate | null; calibration: Calibration },
+  input: {
+    resourceId: string | null;
+    label: string;
+    origin: OutcomeCandidate | null;
+    calibration: Calibration;
+    statement?: StatementParts | null;
+    purpose?: OutcomePurpose | null;
+  },
 ) {
   if (input.resourceId) await getResource(learnerId, input.resourceId);
   const outcomeId = newId("out");
   const attachmentId = input.resourceId ? newId("att") : null;
+  const statementId = input.statement ? newId("stv") : null;
   await db.transaction(async (tx) => {
     await tx.insert(outcomes).values({
       id: outcomeId,
@@ -252,16 +266,48 @@ export async function openOutcome(
       label: input.label.trim(),
       origin: input.origin,
       calibration: input.calibration,
+      purpose: input.purpose ?? null,
     });
+    if (input.statement && statementId) {
+      await tx.insert(outcomeStatements).values({ id: statementId, outcomeId, version: 1, ...trimmedParts(input.statement) });
+      await tx.update(outcomes).set({ statementId }).where(eq(outcomes.id, outcomeId));
+    }
     if (attachmentId && input.resourceId) await tx.insert(attachments).values({ id: attachmentId, outcomeId, resourceId: input.resourceId });
   });
   await recordEvent(
     learnerId,
     "PrimaryOutcomeSelected",
-    { label: input.label, fromCandidate: input.origin?.id ?? null, calibration: input.calibration, goalFirst: !input.resourceId },
+    {
+      label: input.label,
+      fromCandidate: input.origin?.id ?? null,
+      calibration: input.calibration,
+      goalFirst: !input.resourceId,
+      entry: input.statement?.entry ?? null,
+    },
     outcomeId,
   );
   return { outcomeId, attachmentId };
+}
+
+function trimmedParts(p: StatementParts): StatementParts {
+  return { ...p, capability: p.capability.trim(), shownBy: p.shownBy.trim() };
+}
+
+const toVersion = (r: typeof outcomeStatements.$inferSelect): StatementVersion => ({
+  id: r.id,
+  version: r.version,
+  capability: r.capability,
+  shownBy: r.shownBy,
+  kind: r.kind,
+  kindSource: r.kindSource,
+  entry: r.entry,
+});
+
+async function loadStatements(ids: (string | null)[]): Promise<Map<string, StatementVersion>> {
+  const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (!wanted.length) return new Map();
+  const rows = await db.select().from(outcomeStatements).where(inArray(outcomeStatements.id, wanted));
+  return new Map(rows.map((r) => [r.id, toVersion(r)]));
 }
 
 /**
@@ -270,6 +316,8 @@ export async function openOutcome(
  * columns stay in the row only until they retire, and nothing reads them.
  */
 export type RegionalOutcome = Omit<Outcome, "mapNodes" | "mapEdges" | "progress"> & {
+  /** The current Outcome Statement version; null on a legacy outcome. Read it through `outcomeStatement`. */
+  statement: StatementVersion | null;
   mapNodes: OutcomeRegion["nodes"];
   mapEdges: OutcomeRegion["edges"];
   progress: OutcomeRegion["progress"];
@@ -279,7 +327,7 @@ export type RegionalOutcome = Omit<Outcome, "mapNodes" | "mapEdges" | "progress"
 async function regionalOutcomes(learnerId: string, rows: Outcome[], view?: LearnerMapView): Promise<RegionalOutcome[]> {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const [map, plans, goals] = await Promise.all([
+  const [map, plans, goals, statements] = await Promise.all([
     view ?? loadLearnerMapView(db, learnerId),
     db
       .select({ outcomeId: attachments.outcomeId, plan: attachments.plan })
@@ -287,15 +335,18 @@ async function regionalOutcomes(learnerId: string, rows: Outcome[], view?: Learn
       .where(and(inArray(attachments.outcomeId, ids), isNotNull(attachments.plan)))
       .orderBy(asc(attachments.createdAt), asc(attachments.id)),
     loadGoalProgress(db, learnerId, ids),
+    loadStatements(rows.map((r) => r.statementId)),
   ]);
   return rows.map(({ mapNodes: _n, mapEdges: _e, progress: _p, ...o }) => {
+    const statement = (o.statementId && statements.get(o.statementId)) || null;
     const region = regionOf(map, {
       id: o.id,
-      label: o.label,
+      label: capabilityOf({ ...o, statement }),
+      kind: statement?.kind ?? null,
       plans: plans.flatMap((p) => (p.outcomeId === o.id && p.plan ? [p.plan] : [])),
       goalProgress: goals.get(o.id) ?? null,
     });
-    return { ...o, mapNodes: region.nodes, mapEdges: region.edges, progress: region.progress, region };
+    return { ...o, statement, mapNodes: region.nodes, mapEdges: region.edges, progress: region.progress, region };
   });
 }
 
@@ -309,7 +360,11 @@ export async function getOutcome(learnerId: string, outcomeId: string): Promise<
   return regionalOutcome(learnerId, row);
 }
 
-export type AttachmentWithResource = Attachment & { resource: Resource };
+export type AttachmentWithResource = Attachment & {
+  resource: Resource;
+  /** The planning parts of the statement version the plan was made for; null on plans made before parts. */
+  planStatement: PlanningParts | null;
+};
 
 /** The full Outcome Workspace: outcome (with its region of the map), its attachments with resources, evidence and open repairs. */
 export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) {
@@ -320,16 +375,31 @@ export async function getOutcomeWorkspace(learnerId: string, outcomeId: string) 
     .innerJoin(resources, eq(resources.id, attachments.resourceId))
     .where(eq(attachments.outcomeId, outcomeId))
     .orderBy(attachments.createdAt);
-  const [ev, openRepairs] = await Promise.all([
+  const [ev, openRepairs, planStatements] = await Promise.all([
     db.query.evidence.findMany({ where: eq(evidence.outcomeId, outcomeId), orderBy: desc(evidence.createdAt) }),
     listOpenRepairs(outcomeId),
+    loadStatements(atts.map((r) => r.attachments.planStatementId)),
   ]);
   return {
     outcome,
-    attachments: atts.map((r) => ({ ...r.attachments, resource: r.resources })) as AttachmentWithResource[],
+    attachments: atts.map((r) => ({
+      ...r.attachments,
+      resource: r.resources,
+      planStatement: planningParts(r.attachments.planStatementId ? planStatements.get(r.attachments.planStatementId) : undefined),
+    })) as AttachmentWithResource[],
     evidence: ev,
     repairs: openRepairs,
   };
+}
+
+function planningParts(v: StatementVersion | undefined): PlanningParts | null {
+  return v ? { capability: v.capability, shownBy: v.shownBy, kind: v.kind } : null;
+}
+
+/** The planning parts of the version an attachment's plan was made for. */
+export async function planStatementOf(attachment: Pick<Attachment, "planStatementId">): Promise<PlanningParts | null> {
+  if (!attachment.planStatementId) return null;
+  return planningParts((await loadStatements([attachment.planStatementId])).get(attachment.planStatementId));
 }
 
 export async function listOutcomes(learnerId: string) {
@@ -405,7 +475,7 @@ export async function savePlan(learnerId: string, attachmentId: string, generate
   const focused = attachment.focus ? focusPlan(generated, resource.understanding?.segments ?? [], attachment.focus) : generated;
   const plan = withoutKnownGaps(focused, held);
   await db.transaction(async (tx) => {
-    await tx.update(attachments).set({ plan, planForLabel: outcome.label }).where(eq(attachments.id, attachmentId));
+    await tx.update(attachments).set({ plan, planForLabel: outcome.label, planStatementId: outcome.statement?.id ?? null }).where(eq(attachments.id, attachmentId));
     await tx.update(outcomes).set({ updatedAt: new Date() }).where(eq(outcomes.id, outcome.id));
     if (resource.understanding) await writeUnderstandingToMap(tx, learnerId, resource, resource.understanding);
     // The region is what the learner sees, so linking the plan's concepts fails the save if it fails.
@@ -414,10 +484,48 @@ export async function savePlan(learnerId: string, attachmentId: string, generate
   await recordEvent(learnerId, "ResourceFitComputed", { attachmentId, verdict: plan.fit.verdict, nodes: plan.map.nodes.length }, outcome.id);
 }
 
-export async function refineOutcome(learnerId: string, outcomeId: string, label: string) {
+/**
+ * A workspace edit. A new headline on an articulated outcome is a rewording:
+ * saved quietly, nothing goes stale. On a legacy outcome it stays an Outcome
+ * Refinement, as before. New planning parts save a new statement version (an
+ * Outcome Refinement); a purpose change stands alone and stales nothing.
+ */
+export async function refineOutcome(
+  learnerId: string,
+  outcomeId: string,
+  edit: { label?: string; purpose?: OutcomePurpose | null; statement?: Omit<StatementParts, "entry"> },
+) {
   const prev = await getOutcome(learnerId, outcomeId);
-  await db.update(outcomes).set({ label: label.trim() }).where(eq(outcomes.id, outcomeId));
-  await recordEvent(learnerId, "OutcomeRefined", { from: prev.label, to: label.trim() }, outcomeId);
+  const label = edit.label?.trim();
+  const now = new Date();
+  let refined: StatementVersion | null = null;
+  await db.transaction(async (tx) => {
+    if (edit.statement) {
+      const [{ latest }] = (await tx
+        .select({ latest: sql<number>`coalesce(max(${outcomeStatements.version}), 0)::int` })
+        .from(outcomeStatements)
+        .where(eq(outcomeStatements.outcomeId, outcomeId))) as [{ latest: number }];
+      const id = newId("stv");
+      const parts = trimmedParts({ ...edit.statement, entry: "refinement" });
+      await tx.insert(outcomeStatements).values({ id, outcomeId, version: latest + 1, ...parts });
+      refined = { id, version: latest + 1, ...parts };
+    }
+    const patch: Partial<typeof outcomes.$inferInsert> = {};
+    if (label) patch.label = label;
+    if (edit.purpose !== undefined) patch.purpose = edit.purpose;
+    if (refined) patch.statementId = (refined as StatementVersion).id;
+    if (Object.keys(patch).length) await tx.update(outcomes).set({ ...patch, updatedAt: now }).where(eq(outcomes.id, outcomeId));
+  });
+  const from = outcomeStatement(prev);
+  if (refined) {
+    const to = refined as StatementVersion;
+    await recordEvent(learnerId, "OutcomeRefined", { fromVersion: prev.statement?.version ?? null, toVersion: to.version, kindChanged: from.kind !== to.kind }, outcomeId);
+  }
+  if (label && label !== prev.label) {
+    if (prev.statement) await recordEvent(learnerId, "OutcomeReworded", { from: prev.label, to: label }, outcomeId);
+    else if (!refined) await recordEvent(learnerId, "OutcomeRefined", { from: prev.label, to: label }, outcomeId);
+  }
+  if (edit.purpose !== undefined) await recordEvent(learnerId, "OutcomePurposeChanged", { blank: edit.purpose === null }, outcomeId);
 }
 
 /**

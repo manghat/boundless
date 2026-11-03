@@ -13,7 +13,7 @@
  * outcome's plans, and its progress is the outcome's own history.
  */
 import type { ConceptEdgeType, MapConcept, MapConceptEdge, OutcomeConceptLink, SameIdeaJudge } from "./learner-map";
-import type { LedgerState, MapConfidence, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
+import type { BloomLevel, LedgerState, MapConfidence, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
 
 /** One concept's current accepted state. A reopen lowers it. */
 export type ConceptProgress = {
@@ -165,7 +165,10 @@ export function sameIdeaOf(view: LearnerMapView): Record<string, SameIdeaOffer[]
 
 export type RegionOutcome = {
   id: string;
+  /** The goal's words when no plan named one: the outcome's capability (its label on a legacy outcome). */
   label: string;
+  /** The outcome's kind, when it has a statement. */
+  kind?: BloomLevel | null;
   /** The outcome's attachments' plans, oldest first: the first names the goal. */
   plans: OutcomePlan[];
   goalProgress?: GoalProgress | null;
@@ -211,7 +214,7 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
   const planGoal = outcome.plans.flatMap((p) => p.map.nodes.filter((n) => n.role === "goal"))[0];
   if (!mine.length && !planGoal) return { nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [], sameIdea: {} };
 
-  const goal: MapNode = planGoal ?? { id: FALLBACK_GOAL_ID, label: outcome.label, description: outcome.label, role: "goal", bloom: "apply", coverage: "covered" };
+  const goal: MapNode = planGoal ?? { id: FALLBACK_GOAL_ID, label: outcome.label, description: outcome.label, role: "goal", bloom: outcome.kind ?? "apply", coverage: "covered" };
   const conceptIds: Record<string, string> = {};
   const keyOf = new Map<string, string>();
   const nodes: MapNode[] = [goal];

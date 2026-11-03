@@ -12,6 +12,7 @@ import { LearningError, recordAiCall, saveEvidence } from "@/lib/learning/servic
 import { normalizeAssessment } from "@/components/coach/assessment";
 import { loadChallengeContext } from "@/app/api/coach/context";
 import { learnerCharCount, MIN_LEARNER_CHARS, toEvidenceTurns, transcriptFor } from "@/app/api/coach/messages";
+import { outcomeStatement } from "@/lib/learning/outcome-statement";
 
 export const maxDuration = 90;
 
@@ -51,7 +52,7 @@ export const POST = route(async (req: Request) => {
     output: Output.object({ schema: evidenceAssessment }),
     providerOptions: googleOptions({ thinkingConfig: { thinkingLevel: "low" } }),
     prompt: assessPrompt({
-      outcomeLabel: ctx.outcome.label,
+      outcome: outcomeStatement(ctx.outcome),
       challenge: ctx.challenge,
       nodes: ctx.nodes,
       transcript: transcriptFor(messages),

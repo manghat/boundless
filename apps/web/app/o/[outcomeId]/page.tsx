@@ -38,7 +38,7 @@ const load = cache(async (outcomeId: string) => {
       getOutcomeUntangle(learner.id, outcomeId),
       practiceEntry(learner, outcomeId),
     ]);
-    const firstMove = firstMoveCard({ outcomeId, calibration: ws.outcome.calibration, goalFirst: ws.attachments.length === 0 }, untangle?.state ?? null);
+    const firstMove = firstMoveCard({ outcomeId, calibration: ws.outcome.calibration, goalFirst: ws.attachments.length === 0, shownBy: ws.outcome.statement?.shownBy ?? null }, untangle?.state ?? null);
     return {
       learner,
       data: toWorkspaceData(ws, finds, repairFinds),

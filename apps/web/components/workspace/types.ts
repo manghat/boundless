@@ -14,6 +14,7 @@ import type {
   ResourceSegment,
 } from "@/lib/learning/schemas";
 import type { AlsoIn, RegionNeighbour } from "@/lib/learning/learner-map-read";
+import type { OutcomePurpose, PlanningParts, StatementVersion } from "@/lib/learning/outcome-statement";
 import type { PlanView } from "./derive";
 import type { RunInfo } from "./plan-runner";
 
@@ -39,7 +40,10 @@ export type WorkspaceAttachment = {
   id: string;
   resource: WorkspaceResource;
   plan: OutcomePlan | null;
+  /** The headline the plan was made under; staleness reads it only for plans from before parts, or on legacy outcomes. */
   planForLabel: string | null;
+  /** The planning parts of the statement version the plan was made for. */
+  planStatement: PlanningParts | null;
   coverage: CoverageRanges;
   lastPositionSeconds: number;
   /** Attached from a Resource Candidate: the gap it is for and the window worth watching. */
@@ -87,6 +91,9 @@ export type WorkspaceData = {
     label: string;
     origin: OutcomeCandidate | null;
     calibration: Calibration;
+    /** The current Outcome Statement version; null on a legacy outcome. */
+    statement: StatementVersion | null;
+    purpose: OutcomePurpose | null;
     nodes: MapNode[];
     edges: MapEdge[];
     progress: MapProgress;
@@ -112,7 +119,7 @@ export type AttachmentEntry = {
   /** Saved plan merged with whatever is streaming — safe to render at any moment. */
   view: PlanView;
   run?: RunInfo;
-  /** The plan was made for earlier wording of the outcome. */
+  /** The plan was made for an earlier statement (or, on a legacy outcome, earlier wording). */
   stale: boolean;
   /** 0..1 of the worthwhile segments the learner has seen. Rendered as a ring and a phrase. */
   seen: number;

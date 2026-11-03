@@ -30,8 +30,10 @@ import type { z } from "zod";
 import { anglesTaught, untangleFactModels, type FactModels } from "./learner-model";
 import { ANGLE_ORDER, anglesForOrder, fallbackAngle, GOAL_EXPLAINS, LOST_ANGLE_ORDER, nextMove, PLAY_ANGLE, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
+import type { OutcomeStatementView } from "./outcome-statement";
 import { callFromPick, choiceSet, contrastSet, MAX_OPTIONS, MIN_OPTIONS, openCheck } from "./options";
 import type {
+  BloomLevel,
   checkAnswer,
   ContrastQuestion,
   ContrastRead,
@@ -189,7 +191,10 @@ export type UntangleDetour = NonNullable<UntangleState["detours"]>[number];
 
 /** Everything a model call sees, built from the state alone. Fixed parts first. */
 export type UntangleContext = {
+  /** The capability (the label on a legacy outcome), never the headline. */
   goal: string;
+  /** The statement's other parts; null on a legacy outcome. Each prompt reads only the parts it takes. */
+  aim: { shownBy: string | null; kind: BloomLevel | null; purpose: string | null } | null;
   /** The video outcome's gaps the Route is pre-filled from, the tapped one first. */
   gaps: { title: string; kind: UntangleGap["kind"]; description: string; closureTarget: string; conceptKey: string | null }[];
   known: { key: string; label: string; held: ProgressState }[];
@@ -326,14 +331,27 @@ export type UntangleTutor = {
 const RECENT_STEPS = 3;
 const HELD_RANK: Record<ProgressState, number> = { "not-yet": 0, "in-view": 1, engaged: 2, demonstrated: 3 };
 
+/** The outcome as an Untangle reads it: from `outcomeStatement`. Legacy outcomes keep no parts. */
+type StartingStatement = Pick<OutcomeStatementView, "capability" | "shownBy" | "kind" | "purpose" | "articulated">;
+
 export function startUntangle(
-  input: Pick<UntangleState, "id" | "outcomeId" | "outcomeLabel" | "held" | "known">,
+  start: Pick<UntangleState, "id" | "outcomeId" | "outcomeLabel" | "held" | "known"> & { statement?: StartingStatement | null },
   opts: { findEdge?: boolean; gaps?: UntangleGap[]; planned?: { stops: RouteStop[]; heldCold: string[] } } = {},
 ): UntangleState {
-  if (opts.findEdge) return { ...startUntangle(input, { gaps: opts.gaps }), status: "finding", edge: startEdgeFinding() };
+  const { statement, ...rest } = start;
+  const input: UntangleStart = statement?.articulated
+    ? { ...rest, statement: { capability: statement.capability, shownBy: statement.shownBy, kind: statement.kind, purpose: statement.purpose } }
+    : rest;
+  return beginUntangle(input, opts);
+}
+
+type UntangleStart = Pick<UntangleState, "id" | "outcomeId" | "outcomeLabel" | "held" | "known" | "statement">;
+
+function beginUntangle(input: UntangleStart, opts: Parameters<typeof startUntangle>[1] = {}): UntangleState {
+  if (opts.findEdge) return { ...beginUntangle(input, { gaps: opts.gaps }), status: "finding", edge: startEdgeFinding() };
   // After Straight to practice: its planned Route, waiting for a yes, starting past what held cold.
   const planned = opts.planned && cleanRoute(opts.planned.stops);
-  if (planned?.length) return { ...startUntangle(input), status: "context", routes: [{ version: 1, stops: planned }], heldCold: opts.planned!.heldCold };
+  if (planned?.length) return { ...beginUntangle(input), status: "context", routes: [{ version: 1, stops: planned }], heldCold: opts.planned!.heldCold };
   return { ...input, ...(opts.gaps?.length ? { gaps: opts.gaps } : {}), status: "planning", routes: [], confirmed: false, dropped: [], steps: [], moment: null, stoppedFor: null, offerSettled: null };
 }
 
@@ -1168,7 +1186,8 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
   const model = step && models.get(step.factSlug);
   const earlier = step ? state.steps.slice(0, -1).filter((s) => sameFact(s, step)) : [];
   return {
-    goal: state.outcomeLabel,
+    goal: state.statement?.capability ?? state.outcomeLabel,
+    aim: state.statement ? { shownBy: state.statement.shownBy, kind: state.statement.kind, purpose: state.statement.purpose } : null,
     gaps: (state.gaps ?? []).map(({ title, kind, description, closureTarget, conceptKey }) => ({ title, kind, description, closureTarget, conceptKey })),
     known: state.known.map((k) => ({ ...k, held: state.held[k.key] ?? "not-yet" })),
     route: route.map((s) => ({

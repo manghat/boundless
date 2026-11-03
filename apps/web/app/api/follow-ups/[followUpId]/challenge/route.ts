@@ -13,6 +13,7 @@ import {
   recordAiCall,
   saveFollowUpChallenge,
 } from "@/lib/learning/service";
+import { outcomeStatement } from "@/lib/learning/outcome-statement";
 
 export const maxDuration = 60;
 
@@ -44,7 +45,7 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ followU
       output: Output.object({ schema: transferChallenge }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       prompt: transferChallengePrompt({
-        outcomeLabel: outcome.label,
+        outcome: outcomeStatement(outcome),
         calibration: outcome.calibration,
         node,
         related: outcome.mapNodes.filter((n) => relatedIds.has(n.id)).slice(0, 4),
