@@ -2,6 +2,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { findResponse } from "@/lib/ai/find";
 import { gapFindStore, spendAiBudget, getFinderGap, getFreshFind } from "@/lib/learning/service";
+import { outcomeStatement } from "@/lib/learning/outcome-statement";
 
 export const maxDuration = 180;
 
@@ -25,7 +26,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
     key: `find:${attachmentId}:${gapId}:${hash}`,
     refresh: Boolean(body.refresh),
     fresh: () => getFreshFind(learner.id, outcomeId, attachmentId, gapId, hash),
-    context: { outcomeLabel: outcome.label, calibration: outcome.calibration, gap },
+    context: { outcome: outcomeStatement(outcome), calibration: outcome.calibration, gap },
     avoid,
     spend: () => spendAiBudget(learner, "find"),
     store: gapFindStore(learner.id, { outcomeId, attachmentId, gapId, gapTargetHash: hash }),

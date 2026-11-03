@@ -12,7 +12,7 @@ const STARTS: { id: Calibration["familiarity"]; label: string }[] = [
   { id: "used-it", label: "I've used it" },
   { id: "teach-it", label: "I could teach it" },
 ];
-const PATHS: { id: Calibration["path"]; label: string }[] = [
+const PATHS: { id: NonNullable<Calibration["path"]>; label: string }[] = [
   { id: "just-the-essentials", label: "Just the essentials" },
   { id: "thorough", label: "Thorough" },
   { id: "hands-on", label: "Hands-on" },
@@ -27,7 +27,7 @@ export function GoalForm() {
   const router = useRouter();
   const [label, setLabel] = useState("");
   const [familiarity, setFamiliarity] = useState<Calibration["familiarity"]>("new");
-  const [path, setPath] = useState<Calibration["path"]>("thorough");
+  const [path, setPath] = useState<NonNullable<Calibration["path"]>>("thorough");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

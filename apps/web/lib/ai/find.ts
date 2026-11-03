@@ -4,7 +4,7 @@ import type { GoogleProviderMetadata } from "@ai-sdk/google";
 import { newId } from "@/lib/id";
 import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
 import { tutor } from "@/lib/ai/tutor";
-import { candidateCheckPrompt, findSearchPrompt } from "@/lib/ai/prompts";
+import { candidateCheckPrompt, findSearchPrompt, type OutcomeReading } from "@/lib/ai/prompts";
 import { modelCandidateCheck, toCandidateCheck } from "@/lib/ai/understanding";
 import {
   CHECK_LIMIT,
@@ -41,7 +41,7 @@ export async function findResponse(input: {
   key: string;
   refresh: boolean;
   fresh: () => Promise<{ searchedFor: string[]; candidates: StoredCandidate[] } | null>;
-  context: { outcomeLabel: string; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
+  context: { outcome: OutcomeReading; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
   avoid: string[];
   store: FindStore;
   /**

@@ -164,10 +164,12 @@ function FitBlock({
         </motion.div>
       ) : null}
 
-      {stale && attachment.planForLabel ? (
+      {stale ? (
         <div className="mt-3 rounded-lg border border-ember/40 bg-ember-wash/70 px-3 py-2.5">
           <p className="text-ui font-medium text-ink">This plan was made for your earlier wording.</p>
-          <p className="mt-0.5 text-small italic text-ink-soft">“{attachment.planForLabel}”</p>
+          {(attachment.planStatement?.capability ?? attachment.planForLabel) ? (
+            <p className="mt-0.5 text-small italic text-ink-soft">“{attachment.planStatement?.capability ?? attachment.planForLabel}”</p>
+          ) : null}
           <Button size="sm" variant="secondary" className="mt-2" onClick={onRefresh} disabled={Boolean(working)}>
             <RefreshCw className={cn("size-3.5", working && "motion-safe:animate-spin")} aria-hidden />
             {working ? "Refreshing…" : "Refresh for your new wording"}

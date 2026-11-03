@@ -30,13 +30,21 @@ async function status() {
   const reports = await sql`select to_regclass('broadly.problem_reports') is not null as present`;
   // #274 drops the guest flag; the release that stops reading it must be live first.
   const guestFlag = await sql`select column_name from information_schema.columns where table_schema = 'broadly' and table_name = 'user' and column_name = 'is_anonymous'`;
+  // Spec #254 (Outcome Statement parts, #256): one table, four columns.
+  const statements = await sql`select to_regclass('broadly.outcome_statements') is not null as present`;
+  const statementCols = await sql`
+    select table_name, column_name from information_schema.columns where table_schema = 'broadly'
+      and ((table_name = 'outcomes' and column_name in ('statement_id', 'purpose', 'branched_from'))
+        or (table_name = 'attachments' and column_name = 'plan_statement_id'))`;
   console.log(`Target: ${target} (endpoint ${host.slice(0, 12)}…)`);
   console.log(`Migrations applied: ${applied} of ${journal.entries.length}${pending.length ? `; pending: ${pending.join(", ")}` : "; none pending"}`);
   console.log(`fact_evidence option columns present: ${cols.length} of 3`);
   console.log(`problem_reports table present: ${reports[0]!.present ? "yes" : "no"}`);
   console.log(`user.is_anonymous dropped: ${guestFlag.length ? "no" : "yes"}`);
+  console.log(`outcome_statements table present: ${statements[0]!.present ? "yes" : "no"}`);
+  console.log(`Outcome Statement columns present (outcomes.statement_id, purpose, branched_from; attachments.plan_statement_id): ${statementCols.length} of 4`);
   // A migration with an earlier timestamp than the latest recorded is skipped by drizzle-kit, so "none pending" can hide a missing one.
-  const present = cols.length === 3 && reports[0]!.present && !guestFlag.length;
+  const present = cols.length === 3 && reports[0]!.present && !guestFlag.length && statements[0]!.present && statementCols.length === 4;
   if (!pending.length && !present) console.log("MISMATCH: none pending, yet this release's schema changes are missing. Do not migrate; a migration is out of order.");
   await sql.end();
   if (!pending.length && !present) process.exit(1);

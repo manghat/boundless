@@ -9,6 +9,7 @@ import { challengeSource } from "@/lib/learning/schemas";
 import { LearningError, spendAiBudget } from "@/lib/learning/service";
 import { loadChallengeContext } from "./context";
 import { learnerTurnCount, MAX_LEARNER_TURNS, toModelTurns } from "./messages";
+import { outcomeStatement } from "@/lib/learning/outcome-statement";
 
 export const maxDuration = 60;
 
@@ -48,7 +49,7 @@ export const POST = route(async (req: Request) => {
   const result = streamText({
     model: tutor().model("coach"),
     instructions: coachSystemPrompt({
-      outcomeLabel: ctx.outcome.label,
+      outcome: outcomeStatement(ctx.outcome),
       challenge: ctx.challenge,
       nodes: ctx.nodes,
       resourceTitle: ctx.resource?.title ?? null,

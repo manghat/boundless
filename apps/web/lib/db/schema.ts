@@ -7,7 +7,8 @@
  * `lib/learning/schemas.ts`; learner-owned state (labels, progress, coverage)
  * is kept separate so regenerating a snapshot never erases learner meaning.
  */
-import { boolean, index, integer, jsonb, pgSchema, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, index, integer, jsonb, pgSchema, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import type { KindSource, OutcomePurpose, StatementEntry } from "@/lib/learning/outcome-statement";
 import type { ConceptEdgeType, ConceptSource, LinkCoverage, LinkRole, MapRecordSource } from "@/lib/learning/learner-map";
 import type {
   AttachmentFocus,
@@ -143,6 +144,12 @@ export const outcomes = broadly.table(
     /** The candidate this outcome started from, kept for history. */
     origin: jsonb("origin").$type<OutcomeCandidate>(),
     calibration: jsonb("calibration").$type<Calibration>().notNull(),
+    /** The current Outcome Statement version. Null on a legacy outcome, which reads its label as its capability. */
+    statementId: text("statement_id").references((): AnyPgColumn => outcomeStatements.id, { onDelete: "set null" }),
+    /** Outcome Purpose: the option tapped or the learner's own words. Null when left blank. Never versioned. */
+    purpose: jsonb("purpose").$type<OutcomePurpose>(),
+    /** Set on an outcome started separately from another (Proactive Outcome Branching). */
+    branchedFrom: text("branched_from").references((): AnyPgColumn => outcomes.id, { onDelete: "set null" }),
     /** The merged Learning Map across all attachments. */
     mapNodes: jsonb("map_nodes").$type<MapNode[]>().notNull().default([]),
     mapEdges: jsonb("map_edges").$type<MapEdge[]>().notNull().default([]),
@@ -153,6 +160,28 @@ export const outcomes = broadly.table(
     updatedAt: updatedAt(),
   },
   (t) => [index("outcomes_learner").on(t.learnerId)],
+);
+
+/**
+ * Outcome Statement versions (spec #254). Every confirmed statement and every
+ * Outcome Refinement saves one; a rewording changes only the outcome's label.
+ */
+export const outcomeStatements = broadly.table(
+  "outcome_statements",
+  {
+    id: text("id").primaryKey(),
+    outcomeId: text("outcome_id")
+      .notNull()
+      .references((): AnyPgColumn => outcomes.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    capability: text("capability").notNull(),
+    shownBy: text("shown_by").notNull(),
+    kind: text("kind").$type<BloomLevel>().notNull(),
+    kindSource: text("kind_source").$type<KindSource>().notNull(),
+    entry: text("entry").$type<StatementEntry>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("outcome_statements_outcome_version").on(t.outcomeId, t.version)],
 );
 
 export const attachments = broadly.table(
@@ -167,7 +196,10 @@ export const attachments = broadly.table(
       .references(() => resources.id, { onDelete: "cascade" }),
     /** Analysis Snapshot: generated for the outcome label + calibration at the time. */
     plan: jsonb("plan").$type<OutcomePlan>(),
+    /** Read only for plans made before parts existed, or on legacy outcomes. */
     planForLabel: text("plan_for_label"),
+    /** The statement version the plan was made for. Staleness compares its planning parts with the current version's. */
+    planStatementId: text("plan_statement_id").references(() => outcomeStatements.id, { onDelete: "set null" }),
     coverage: jsonb("coverage").$type<CoverageRanges>().notNull().default([]),
     lastPositionSeconds: integer("last_position_seconds").notNull().default(0),
     /** Set when attached from a Resource Candidate: the gap it is for and the window worth watching. */

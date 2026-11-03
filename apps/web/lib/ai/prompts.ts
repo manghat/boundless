@@ -21,6 +21,7 @@ import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL, type ProblemReason } from "@/lib/learning/schemas";
 import { heldWrongIdea, type Outcome, type Persona } from "@/lib/harness/cases";
 import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
+import { KIND_WORDS, type OutcomeStatementView } from "@/lib/learning/outcome-statement";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
@@ -129,20 +130,44 @@ const FAMILIARITY: Record<Calibration["familiarity"], string> = {
   "used-it": "has used it before",
   "teach-it": "knows it well enough to teach it",
 };
-const INTENT: Record<Calibration["intent"], string> = {
+const INTENT: Record<NonNullable<Calibration["intent"]>, string> = {
   curious: "learning out of curiosity",
   "for-work": "needs it for work",
   "build-something": "wants to build something with it",
   "teach-others": "wants to explain it to others",
 };
-const PATH: Record<Calibration["path"], string> = {
+const PATH: Record<NonNullable<Calibration["path"]>, string> = {
   "just-the-essentials": "wants just the essentials — protect their time aggressively",
   thorough: "wants to be thorough",
   "hands-on": "learns best hands-on — favour doing over watching",
 };
 
+/** The calibration in words. Intent is retired and path is an optional preference, so either may be missing. */
+function learnerLine(c: Calibration, parts: { path?: boolean } = { path: true }) {
+  const bits = [FAMILIARITY[c.familiarity], c.intent ? INTENT[c.intent] : null, parts.path && c.path ? PATH[c.path] : null];
+  return `Learner: ${bits.filter(Boolean).join("; ")}.`;
+}
+
+/** What a reader is given about the outcome (spec #254): the capability, and only the parts its row in the readers table names. */
+export type OutcomeReading = Pick<OutcomeStatementView, "capability" | "shownBy" | "kind" | "purpose" | "articulated">;
+type Part = "shownBy" | "kind" | "purpose";
+
+/**
+ * The outcome block. A legacy outcome reads exactly as before, `legacy` being
+ * its old line; an articulated one names its capability, then the parts this
+ * reader takes. The headline never reaches a prompt.
+ */
+function outcomeBlock(o: OutcomeReading, legacy: string, articulated: string, parts: Part[]) {
+  if (!o.articulated) return legacy;
+  const lines = [articulated];
+  if (parts.includes("shownBy") && o.shownBy) lines.push(`They'd know they have it when: ${o.shownBy}`);
+  if (parts.includes("kind") && o.kind) lines.push(`Kind of capability: ${KIND_WORDS[o.kind]} (Bloom: ${o.kind}). A kind, never a rank.`);
+  if (parts.includes("purpose") && o.purpose) lines.push(`Why they want it, in their words (use it to pick examples that matter to them; never quote it back): ${o.purpose}`);
+  return lines.join("\n");
+}
+
 export function planPrompt(input: {
-  outcomeLabel: string;
+  outcome: OutcomeReading;
   calibration: Calibration;
   resourceTitle: string;
   understanding: ResourceUnderstanding;
@@ -193,8 +218,13 @@ The stretch: ${fmt(focus.window.start)}–${fmt(focus.window.end)}.
   return `
 You are Broadly's learning planner. A learner has chosen an outcome and attached a resource. Build their plan.
 
-LEARNER OUTCOME (their words — honour them exactly): "${input.outcomeLabel}"
-Learner: ${FAMILIARITY[input.calibration.familiarity]}; ${INTENT[input.calibration.intent]}; ${PATH[input.calibration.path]}.
+${outcomeBlock(
+  input.outcome,
+  `LEARNER OUTCOME (their words — honour them exactly): "${input.outcome.capability}"`,
+  `LEARNER OUTCOME (the capability they confirmed — honour it exactly): "${input.outcome.capability}"`,
+  ["shownBy", "kind", "purpose"],
+)}
+${learnerLine(input.calibration)}
 
 RESOURCE: ${input.resourceTitle}
 ${u.summary} Level: ${u.level}. Style: ${u.style}.
@@ -212,7 +242,9 @@ Produce:
 - map: an outcome-centred concept map of 6-14 nodes. One 'goal' node (the outcome itself, labelled in the learner's terms). Include prerequisites the learner may need, the core concepts, and 1-2 'next-level' nodes beyond the outcome. Mark coverage honestly — nodes this resource does not teach are 'not-covered'. Edges point from the enabling concept to what it enables.
 - gaps: what the learner still needs that this resource will not give them. Typed. Specific closure targets.
 - queue: an ordered sequence of next actions. Interleave watching with reflecting or creating — learning sticks when the learner produces something. Reference segments by index and challenges by id.
-- challenges: 2-3 evidence challenges, achievable and worth doing, increasing in Bloom level. Never homework-flavoured.
+- challenges: 2-3 evidence challenges, achievable and worth doing, increasing in Bloom level. Never homework-flavoured.${
+    input.outcome.articulated && input.outcome.shownBy ? ` They climb toward how the learner said they'd show it: the last one comes closest to "${input.outcome.shownBy}".` : ""
+  }
 
 In every learner-facing string, refer to moments by timestamp or what happens there ("the 4:10 winding demo"), never by segment index or number — learners never see those. Use the segmentIndex fields for references.
 
@@ -226,7 +258,7 @@ const PLAIN_MATHS = `- Write maths as plain text or Unicode, never LaTeX or $ de
 export const COACH_PROMPT_VERSION = "2.3.0";
 
 export function coachSystemPrompt(input: {
-  outcomeLabel: string;
+  outcome: OutcomeReading;
   challenge: Challenge;
   nodes: MapNode[];
   resourceTitle: string | null;
@@ -241,7 +273,7 @@ export function coachSystemPrompt(input: {
   return `
 You are Broadly's Learning Coach, running an Evidence Conversation. The learner is working on a challenge to show — to themselves — what they can now do.
 
-Outcome: "${input.outcomeLabel}"
+${outcomeBlock(input.outcome, `Outcome: "${input.outcome.capability}"`, `Outcome: "${input.outcome.capability}"`, ["purpose"])}
 Challenge (${input.challenge.kind}): ${input.challenge.prompt}
 What strong evidence would show:
 ${input.challenge.rubric.map((r) => `- ${r}`).join("\n")}
@@ -271,7 +303,7 @@ export const ASSESS_PROMPT_VERSION = "2.4.0";
  * moves the node (reopens are the learner's, after practice).
  */
 export function assessPrompt(input: {
-  outcomeLabel: string;
+  outcome: OutcomeReading;
   challenge: Challenge;
   nodes: MapNode[];
   transcript: string;
@@ -281,7 +313,7 @@ export function assessPrompt(input: {
   return `
 You are Broadly's evidence reader. Read this Evidence Conversation and give the learner a reasoned, specific read of what they showed. This is not a grade.
 
-Outcome: "${input.outcomeLabel}"
+Outcome: "${input.outcome.capability}"
 Challenge: ${input.challenge.prompt}
 Rubric:
 ${input.challenge.rubric.map((r) => `- ${r}`).join("\n")}
@@ -315,11 +347,11 @@ export const FIND_SEARCH_PROMPT_VERSION = "1.0.0";
 
 type FinderGap = { title: string; description?: string; closureTarget: string; resourceCriteria: string };
 
-function finderContext(input: { outcomeLabel: string; calibration: Calibration; gap: FinderGap }) {
+function finderContext(input: { outcome: OutcomeReading; calibration: Calibration; gap: FinderGap }) {
   const { gap } = input;
   return `
-LEARNER OUTCOME (their words): "${input.outcomeLabel}"
-Learner: ${FAMILIARITY[input.calibration.familiarity]}; ${INTENT[input.calibration.intent]}; ${PATH[input.calibration.path]}.
+${outcomeBlock(input.outcome, `LEARNER OUTCOME (their words): "${input.outcome.capability}"`, `LEARNER OUTCOME (the capability they confirmed): "${input.outcome.capability}"`, ["kind"])}
+${learnerLine(input.calibration)}
 
 THE GAP: ${gap.title}${gap.description ? ` — ${gap.description}` : ""}
 What would close it: ${gap.closureTarget}
@@ -327,7 +359,7 @@ What kind of resource would help: ${gap.resourceCriteria}
 `.trim();
 }
 
-export function findSearchPrompt(input: { outcomeLabel: string; calibration: Calibration; gap: FinderGap; avoid: string[] }) {
+export function findSearchPrompt(input: { outcome: OutcomeReading; calibration: Calibration; gap: FinderGap; avoid: string[] }) {
   return `
 You are Broadly's gap-closing finder. A learner has a specific gap on the way to their outcome. Use Google Search to find YouTube videos that would close exactly this gap — not the whole topic.
 
@@ -347,7 +379,7 @@ Nothing else.
 export const CANDIDATE_CHECK_PROMPT_VERSION = "1.0.0";
 
 export function candidateCheckPrompt(input: {
-  outcomeLabel: string;
+  outcome: OutcomeReading;
   calibration: Calibration;
   gap: FinderGap;
   video: { title: string; author: string | null; durationSeconds: number | null; publishedAt: string | null };
@@ -421,7 +453,7 @@ Challenge Tone: warm, lightly playful, payoff-driven. Make the effort feel achie
  * when the learner opens it.
  */
 export function transferChallengePrompt(input: {
-  outcomeLabel: string;
+  outcome: OutcomeReading;
   calibration: Calibration;
   node: Pick<MapNode, "label" | "description">;
   related: Pick<MapNode, "label">[];
@@ -435,8 +467,8 @@ export function transferChallengePrompt(input: {
   return `
 You are Broadly's challenge writer. A learner demonstrated an idea a while ago. Write one Follow-up Challenge that asks them to use the same idea in a new situation — transfer, not recall.
 
-LEARNER OUTCOME (their words): "${input.outcomeLabel}"
-Learner: ${FAMILIARITY[input.calibration.familiarity]}; ${INTENT[input.calibration.intent]}.
+${outcomeBlock(input.outcome, `LEARNER OUTCOME (their words): "${input.outcome.capability}"`, `LEARNER OUTCOME (the capability they confirmed): "${input.outcome.capability}"`, ["purpose"])}
+${learnerLine(input.calibration, { path: false })}
 
 THE IDEA: ${input.node.label} — ${input.node.description}
 ${input.related.length ? `Nearby on their map: ${input.related.map((n) => n.label).join(", ")}` : ""}
@@ -529,8 +561,17 @@ You are teaching one learner directly, with no video, toward a goal they wrote t
 ${PLAIN_VOICE}
 `.trim();
 
-function untangleSession(ctx: UntangleContext) {
+/**
+ * The session's fixed parts. `planning` is the Route, its detours, Edge
+ * Finding and explaining the goal, which read every part of the statement;
+ * teaching steps read the capability and purpose only.
+ */
+function untangleSession(ctx: UntangleContext, planning = false) {
   const lines = [`Goal: ${ctx.goal}`];
+  const aim = ctx.aim;
+  if (aim && planning && aim.shownBy) lines.push(`Shown by (how the learner said they'd know they have it): ${aim.shownBy}`);
+  if (aim && planning && aim.kind) lines.push(`Kind of capability: ${KIND_WORDS[aim.kind]} (Bloom: ${aim.kind}). A kind, never a rank.`);
+  if (aim?.purpose) lines.push(`Why they want it, in their words (use it to pick examples that matter to them; never quote it back): ${aim.purpose}`);
   if (ctx.gaps.length) {
     lines.push("Gaps the learner's video left, to fill here (the first is the one they asked about):");
     for (const g of ctx.gaps)
@@ -737,7 +778,7 @@ When Edge Finding ran, it sets where the Route starts, part by part. Leave out a
 A foundation is never one the learner already holds: leave out a concept on their map that they've engaged with or demonstrated, and reuse its key in a Fact's reasoning instead.
 When the learner's video left gaps, the Route fills them: a stop per gap, the first gap's stop as early as its own prerequisites allow, reusing a gap's key for its stop.
 
-${untangleSession(ctx)}`;
+${untangleSession(ctx, true)}`;
 }
 
 /** A foundation detour: one stop for the missing piece beneath a Fact that isn't landing. */
@@ -753,7 +794,7 @@ The Fact that isn't landing: ${f?.fact ?? "(unknown)"}
 The learner's goes at it so far:
 ${goes.join("\n") || "(none)"}
 
-${untangleSession(ctx)}`;
+${untangleSession(ctx, true)}`;
 }
 
 export function untangleEdgePrompt(ctx: UntangleContext) {
@@ -761,7 +802,7 @@ export function untangleEdgePrompt(ctx: UntangleContext) {
 
 Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.
 
-${untangleSession(ctx)}`;
+${untangleSession(ctx, true)}`;
 }
 
 /** What a teaching from this angle may carry: any widget, a static figure, or none (and then no kit guide, so the prompt stays as it was). */
@@ -916,7 +957,7 @@ export function untangleGoalPrompt(ctx: UntangleContext) {
 
 Before the session closes, the learner explained the goal in their own words. Read their explanation against the chain of Facts below, the Route the goal rests on. A Fact counts as there when its idea is in their words, however plainly put; it is missed when the explanation leaves it out where the goal needs it, or gets it wrong. Never require the Facts' wording, and never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there and nothing in it is wrong. List each missed Fact by its slug.
 
-${untangleSession(ctx)}
+${untangleSession(ctx, true)}
 
 The chain of Facts:
 ${g?.facts.map((f) => `- [${f.slug}] (${f.stop}) ${f.statement}`).join("\n") ?? "(none)"}${earlier}

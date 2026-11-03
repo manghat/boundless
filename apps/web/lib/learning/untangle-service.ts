@@ -13,6 +13,7 @@ import { storeUntangleShakyDue } from "./due-store";
 import { heldCold, type PracticeState } from "./practice";
 import { readPracticeRow } from "./practice-store";
 import { LearningError, recordEvent, getOutcome } from "./service";
+import { outcomeStatement } from "./outcome-statement";
 
 /** Untangle, server side (engine: ./untangle.ts; stores: ./untangle-store.ts). Always scoped by learnerId. */
 
@@ -69,7 +70,7 @@ export async function createUntangle(learnerId: string, outcomeId: string, opts:
   const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
   const straight = !opts.findEdge && !opts.gaps?.length ? await latestStraightPractice(learnerId, outcomeId) : null;
   const planned = straight?.plan ? { stops: straight.plan, heldCold: heldCold(straight) } : undefined;
-  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, held, known }, { ...opts, planned });
+  const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, statement: outcomeStatement(outcome), held, known }, { ...opts, planned });
   const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
   await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);
   return row!;

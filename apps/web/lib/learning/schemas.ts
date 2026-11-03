@@ -123,13 +123,18 @@ export const resourceUnderstanding = z.object({
 export type ResourceUnderstanding = z.infer<typeof resourceUnderstanding>;
 
 // ---------------------------------------------------------------------------
-// 2. Learner Calibration — three taps, never a test
+// 2. Learner Calibration — the starting point, never a test
 // ---------------------------------------------------------------------------
 
+/**
+ * Familiarity is the starting point. `intent` is retired (Outcome Purpose
+ * replaces it; old rows keep theirs), and `path` becomes an optional
+ * workspace preference (spec #254).
+ */
 export const calibration = z.object({
   familiarity: z.enum(["new", "heard-of-it", "used-it", "teach-it"]),
-  intent: z.enum(["curious", "for-work", "build-something", "teach-others"]),
-  path: z.enum(["just-the-essentials", "thorough", "hands-on"]),
+  intent: z.enum(["curious", "for-work", "build-something", "teach-others"]).optional(),
+  path: z.enum(["just-the-essentials", "thorough", "hands-on"]).optional(),
 });
 export type Calibration = z.infer<typeof calibration>;
 
@@ -1092,7 +1097,16 @@ export const goalExplain = z.object({
 export const untangleState = z.object({
   id: z.string(),
   outcomeId: z.string(),
+  /** The headline: display only. */
   outcomeLabel: z.string(),
+  /**
+   * The Outcome Statement's parts when the Untangle started (spec #254), read
+   * by its prompts in place of the headline. Absent on a legacy outcome and
+   * on Untangles from before parts.
+   */
+  statement: z
+    .object({ capability: z.string(), shownBy: z.string().nullable(), kind: bloomLevel.nullable(), purpose: z.string().nullable() })
+    .optional(),
   status: z.enum(["finding", "planning", "context", "lesson", "closed"]),
   /** Find your edge: the Edge Finding run before the Route is planned. Absent on the other First Moves. */
   edge: edgeFinding.nullable().optional(),

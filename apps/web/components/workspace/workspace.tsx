@@ -22,6 +22,7 @@ import { MapPanel } from "./map-panel";
 import { NextUp, type QueueAction, type QueueEntry } from "./next-up";
 import { NodeInspector } from "./node-inspector";
 import { OutcomeHero } from "./outcome-hero";
+import { capabilityOf, planIsStale } from "@/lib/learning/outcome-statement";
 import { PipelineStrip, type StripRun } from "./pipeline-strip";
 import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
@@ -68,6 +69,8 @@ export function Workspace({
   useEffect(() => {
     if (pendingLabel !== null && pendingLabel === outcome.label) setPendingLabel(null);
   }, [outcome.label, pendingLabel]);
+  // The outcome as staleness and readers see it, with the learner's latest headline.
+  const current = useMemo(() => ({ label, statement: outcome.statement, purpose: outcome.purpose }), [label, outcome.statement, outcome.purpose]);
 
   const [detached, setDetached] = useState<string[]>([]);
   const attachments = useMemo(() => data.attachments.filter((a) => !detached.includes(a.id)), [data.attachments, detached]);
@@ -110,12 +113,12 @@ export function Workspace({
     for (const a of attachments) {
       if (runs[a.id]?.status !== "saving") continue;
       const wasRefresh = (refreshing[a.id] ?? 0) > 0;
-      if (a.plan && (!wasRefresh || a.planForLabel === outcome.label)) settled.push(a.id);
+      if (a.plan && (!wasRefresh || !planIsStale(a, { label: outcome.label, statement: outcome.statement, purpose: outcome.purpose }))) settled.push(a.id);
     }
     if (!settled.length) return;
     setRuns((prev) => omit(prev, settled));
     setRefreshing((prev) => omit(prev, settled));
-  }, [attachments, runs, refreshing, outcome.label]);
+  }, [attachments, runs, refreshing, outcome.label, outcome.statement, outcome.purpose]);
 
   // Drop reports from jobs that no longer exist (detached, or planned elsewhere).
   useEffect(() => {
@@ -169,11 +172,11 @@ export function Workspace({
           attachment: a,
           view,
           run,
-          stale: Boolean(a.plan) && a.planForLabel !== null && a.planForLabel !== label && !inFlight,
+          stale: Boolean(a.plan) && planIsStale(a, current) && !inFlight,
           seen: a.plan ? resourceCoverage(a.plan, a.resource.segments, a.coverage) : 0,
         };
       }),
-    [attachments, runs, label],
+    [attachments, runs, current],
   );
 
   const busy = jobs.some((j) => runs[j.attachmentId]?.status !== "error");
@@ -506,6 +509,8 @@ export function Workspace({
             label={label}
             origin={outcome.origin}
             calibration={outcome.calibration}
+            statement={outcome.statement}
+            purpose={outcome.purpose}
             onRefined={(next) => {
               setPendingLabel(next);
               router.refresh();
@@ -657,7 +662,7 @@ export function Workspace({
               <ResourcesSection
                 entries={entries}
                 outcomeId={outcome.id}
-                searchFor={findingToWatch ? outcome.label : null}
+                searchFor={findingToWatch ? capabilityOf(current) : null}
                 onAttached={() => router.refresh()}
                 onDetached={(id) => {
                   setDetached((d) => [...d, id]);

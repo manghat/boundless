@@ -1,8 +1,11 @@
 "use client";
 /**
  * The outcome, in the learner's words, as a one-line headline they can refine
- * in place. The Bloom lens rides beside it; the lede and the rest of the
- * metadata sit behind "About".
+ * in place. An articulated outcome (spec #254) rests as its headline, a
+ * quieter "Shown by: …" line, "Here's what I'll plan for" when the capability
+ * differs, one plain-words kind chip (Bloom is named only under "Why this
+ * kind?") and its purpose one tap away. A legacy outcome keeps its Bloom lens
+ * and bars. The lede and the rest of the metadata sit behind "About".
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -10,6 +13,7 @@ import { Check, Info, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Calibration, OutcomeCandidate } from "@/lib/learning/schemas";
+import { KIND_WORDS, outcomeStatement, showsPlanFor, type OutcomePurpose, type PurposeOption, type StatementVersion } from "@/lib/learning/outcome-statement";
 import { friendlyError } from "./derive";
 import { BLOOM_WORDS, BloomMark } from "./ui";
 
@@ -19,13 +23,13 @@ const FAMILIARITY: Record<Calibration["familiarity"], string> = {
   "used-it": "Have used it",
   "teach-it": "Could teach it",
 };
-const INTENT: Record<Calibration["intent"], string> = {
+const INTENT: Record<NonNullable<Calibration["intent"]>, string> = {
   curious: "Curious",
   "for-work": "For work",
   "build-something": "To build something",
   "teach-others": "To teach others",
 };
-const PATH: Record<Calibration["path"], string> = {
+const PATH: Record<NonNullable<Calibration["path"]>, string> = {
   "just-the-essentials": "Just the essentials",
   thorough: "Thorough",
   "hands-on": "Hands-on",
@@ -38,12 +42,17 @@ export function OutcomeHero({
   label,
   origin,
   calibration,
+  statement = null,
+  purpose = null,
   onRefined,
 }: {
   outcomeId: string;
   label: string;
   origin: OutcomeCandidate | null;
   calibration: Calibration;
+  /** The current Outcome Statement version; null on a legacy outcome. */
+  statement?: StatementVersion | null;
+  purpose?: OutcomePurpose | null;
   /** The server accepted new wording. */
   onRefined: (label: string) => void;
 }) {
@@ -114,6 +123,8 @@ export function OutcomeHero({
     }
   }
 
+  const parts = outcomeStatement({ label, statement, purpose });
+  const planFor = showsPlanFor({ label, statement, purpose });
   const beganAs = origin && origin.label.trim() !== label.trim() ? origin.label : null;
   const support = origin ? (origin.support === "extension" ? "Stretches beyond one video" : "Within reach of the video") : "In your own words from the start";
 
@@ -198,7 +209,26 @@ export function OutcomeHero({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {origin ? (
+            {parts.articulated && parts.kind ? (
+              <>
+                <span className={chip}>
+                  <span className="sr-only">Kind: </span>
+                  <span className="text-ink">{KIND_WORDS[parts.kind]}</span>
+                </span>
+                <Pop label="Why this kind?">
+                  <p className="text-small leading-snug text-ink-soft">
+                    <span className="text-ink">{KIND_WORDS[parts.kind]}</span>
+                    {parts.kindSource === "chosen" ? " is the kind you picked" : " is the kind your words point to"}
+                    {parts.shownBy ? <>: you&rsquo;d show it by {lowerFirst(parts.shownBy)}</> : null}
+                    {purpose ? <>, {purposeClause(purpose)}</> : null}.
+                  </p>
+                  <p className="mt-2 text-caption text-ink-faint">In Bloom&rsquo;s terms, it&rsquo;s {BLOOM_WORDS[parts.kind].toLowerCase()}. A kind of capability, never a rank.</p>
+                </Pop>
+                <Pop label="Your reason">
+                  <p className="text-small leading-snug text-ink">{parts.purpose ?? "No particular reason given, and that’s fine."}</p>
+                </Pop>
+              </>
+            ) : origin ? (
               <span className={chip} title={`${BLOOM_WORDS[origin.bloom]} lens`}>
                 <BloomMark level={origin.bloom} className="h-3 w-5" />
                 <span>
@@ -207,10 +237,25 @@ export function OutcomeHero({
               </span>
             ) : null}
             <span className={cn(chip, "hidden xl:inline-flex")}>{support}</span>
-            <About origin={origin} calibration={calibration} beganAs={beganAs} support={support} />
+            <About origin={origin} calibration={calibration} beganAs={beganAs} support={support} articulated={parts.articulated} />
           </div>
         </div>
       )}
+
+      {!editing && parts.articulated ? (
+        <div className="mt-0.5 max-w-3xl space-y-0.5">
+          {parts.shownBy ? (
+            <p className="text-small text-ink-soft">
+              <span className="text-ink-faint">Shown by:</span> {parts.shownBy}
+            </p>
+          ) : null}
+          {planFor ? (
+            <p className="text-small text-ink-soft">
+              <span className="text-ink-faint">Here&rsquo;s what I&rsquo;ll plan for:</span> <span className="text-ink">{parts.capability}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       <div aria-live="polite">
         <AnimatePresence initial={false}>
@@ -223,7 +268,7 @@ export function OutcomeHero({
             >
               <span className="mt-1 flex items-start gap-1.5 text-small text-living">
                 <Check className="mt-px size-3.5 shrink-0" aria-hidden />
-                Your words stand. Plans made for the old wording will offer a refresh — only when you’re ready.
+                {parts.articulated ? "Your words stand. Your plans still fit, since what you’re after hasn’t changed." : "Your words stand. Plans made for the old wording will offer a refresh — only when you’re ready."}
               </span>
             </motion.p>
           ) : null}
@@ -235,18 +280,19 @@ export function OutcomeHero({
 
 const chip = "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-rule-soft px-2 text-caption text-ink-soft";
 
-/** The lede and the quiet metadata, one tap away so the map keeps its height. */
-function About({
-  origin,
-  calibration,
-  beganAs,
-  support,
-}: {
-  origin: OutcomeCandidate | null;
-  calibration: Calibration;
-  beganAs: string | null;
-  support: string;
-}) {
+const lowerFirst = (s: string) => (/^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+
+/** Purpose in the sentence: an option reads as a phrase, the learner's own words as "because …". */
+const PURPOSE_CLAUSES: Record<PurposeOption, string> = {
+  "for-work": "for work",
+  "a-project": "for a project of yours",
+  curiosity: "out of curiosity",
+  "to-teach": "to teach someone",
+};
+const purposeClause = (p: OutcomePurpose) => ("option" in p ? PURPOSE_CLAUSES[p.option] : `because ${lowerFirst(p.words.trim())}`);
+
+/** A quiet chip that opens a small panel; closed, its contents aren't on the page. */
+function Pop({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -276,43 +322,63 @@ function About({
         onClick={() => setOpen((o) => !o)}
         className={cn(chip, "transition-colors hover:border-rule hover:text-ink", open && "border-rule text-ink")}
       >
-        <Info className="size-3" aria-hidden />
-        About
+        {icon}
+        {label}
       </button>
       {open ? (
         <div
           id={panelId}
           className="card absolute inset-x-4 top-full z-30 mt-1 p-3.5 shadow-[var(--shadow-float)] sm:inset-x-6 lg:inset-x-auto lg:right-0 lg:mt-2 lg:w-[22rem]"
         >
-          {origin?.payoff ? <p className="display-italic text-body leading-snug text-ink">{origin.payoff}</p> : null}
-          <dl className={cn("space-y-1.5 text-small text-ink-soft", origin?.payoff && "mt-3 border-t border-rule-soft pt-3")}>
-            {origin ? (
-              <div className="flex items-center gap-2">
-                <dt className="sr-only">Bloom lens</dt>
-                <dd className="flex items-center gap-2">
-                  <BloomMark level={origin.bloom} />
-                  <span>
-                    <span className="text-ink">{BLOOM_WORDS[origin.bloom]}</span> lens
-                  </span>
-                </dd>
-              </div>
-            ) : null}
-            <div>
-              <dt className="sr-only">Where it began</dt>
-              <dd>
-                {support}
-                {beganAs ? <span className="text-ink-faint"> · began as “{beganAs}”</span> : null}
-              </dd>
-            </div>
-            <div>
-              <dt className="sr-only">What you told us</dt>
-              <dd>
-                {FAMILIARITY[calibration.familiarity]} · {INTENT[calibration.intent]} · {PATH[calibration.path]}
-              </dd>
-            </div>
-          </dl>
+          {children}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The lede and the quiet metadata, one tap away so the map keeps its height. */
+function About({
+  origin,
+  calibration,
+  beganAs,
+  support,
+  articulated,
+}: {
+  origin: OutcomeCandidate | null;
+  calibration: Calibration;
+  beganAs: string | null;
+  support: string;
+  articulated: boolean;
+}) {
+  const told = [FAMILIARITY[calibration.familiarity], calibration.intent ? INTENT[calibration.intent] : null, calibration.path ? PATH[calibration.path] : null].filter(Boolean).join(" · ");
+  return (
+    <Pop label="About" icon={<Info className="size-3" aria-hidden />}>
+      {origin?.payoff ? <p className="display-italic text-body leading-snug text-ink">{origin.payoff}</p> : null}
+      <dl className={cn("space-y-1.5 text-small text-ink-soft", origin?.payoff && "mt-3 border-t border-rule-soft pt-3")}>
+        {origin && !articulated ? (
+          <div className="flex items-center gap-2">
+            <dt className="sr-only">Bloom lens</dt>
+            <dd className="flex items-center gap-2">
+              <BloomMark level={origin.bloom} />
+              <span>
+                <span className="text-ink">{BLOOM_WORDS[origin.bloom]}</span> lens
+              </span>
+            </dd>
+          </div>
+        ) : null}
+        <div>
+          <dt className="sr-only">Where it began</dt>
+          <dd>
+            {support}
+            {beganAs ? <span className="text-ink-faint"> · began as “{beganAs}”</span> : null}
+          </dd>
+        </div>
+        <div>
+          <dt className="sr-only">What you told us</dt>
+          <dd>{told}</dd>
+        </div>
+      </dl>
+    </Pop>
   );
 }

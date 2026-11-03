@@ -186,7 +186,7 @@ export type FirstMoveCard =
 
 /** The workspace's opening card: one suggested First Move on a goal-first outcome, or one Continue once an Untangle exists. */
 export function firstMoveCard(
-  outcome: { outcomeId: string; calibration: Calibration; goalFirst: boolean },
+  outcome: { outcomeId: string; calibration: Calibration; goalFirst: boolean; shownBy?: string | null },
   untangle: UntangleState | null,
 ): FirstMoveCard | null {
   if (untangle) {
@@ -196,7 +196,7 @@ export function firstMoveCard(
   }
   if (!outcome.goalFirst) return null;
   const option = (move: FirstMove): FirstMoveOption => ({ move, ...FIRST_MOVE_COPY[move], ready: READY[move] });
-  const { suggested, others } = firstMove({ kind: "goal-first", familiarity: outcome.calibration.familiarity, path: outcome.calibration.path, shownBy: null });
+  const { suggested, others } = firstMove({ kind: "goal-first", familiarity: outcome.calibration.familiarity, path: outcome.calibration.path, shownBy: outcome.shownBy ?? null });
   return { kind: "choose", suggested: option(suggested), others: others.map(option) };
 }
 

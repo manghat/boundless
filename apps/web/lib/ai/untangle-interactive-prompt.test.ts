@@ -13,6 +13,7 @@ const words = { resolution: "r", fact: "The slope of eˣ at any point equals eˣ
 function ctx(current: Partial<NonNullable<UntangleContext["current"]>>): UntangleContext {
   return {
     goal: "Explain why the derivative of eˣ is eˣ",
+    aim: null,
     gaps: [],
     known: [],
     route: [],

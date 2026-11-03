@@ -2,6 +2,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { findResponse } from "@/lib/ai/find";
 import { gapFindStore, spendAiBudget, getFinderRepair, getFreshRepairFind } from "@/lib/learning/service";
+import { outcomeStatement } from "@/lib/learning/outcome-statement";
 
 export const maxDuration = 180;
 
@@ -24,7 +25,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ repairId
     key: `find:repair:${repairId}:${hash}`,
     refresh: Boolean(body.refresh),
     fresh: () => getFreshRepairFind(learner.id, outcomeId, repairId, hash),
-    context: { outcomeLabel: outcome.label, calibration: outcome.calibration, gap },
+    context: { outcome: outcomeStatement(outcome), calibration: outcome.calibration, gap },
     avoid,
     spend: () => spendAiBudget(learner, "find"),
     store: gapFindStore(learner.id, { outcomeId, attachmentId: null, gapId: repairId, repairId, gapTargetHash: hash }),
