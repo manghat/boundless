@@ -1,0 +1,363 @@
+[
+  {
+    "key": "i01",
+    "field": "reply",
+    "text": "That's it. Since the whole trip takes 12 months, traveling halfway along the loop takes 6 months.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i02",
+    "field": "reply",
+    "text": "A base of 0.8 would curve downward as x increases, giving a negative slope. The multiplier is the slope at x = 0, which is different from the base number.",
+    "judgeFails": false,
+    "label": "effortful",
+    "note": "Complex use of language. Not easy to follow"
+  },
+  {
+    "key": "i03",
+    "field": "reply",
+    "text": "Earth's orbit is far too close to a circle to look like an elongated oval. The distance changes by only about 3 percent.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i04",
+    "field": "option",
+    "text": "The flag stays in darkness for six months before rotating into the daylight.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i05",
+    "field": "check",
+    "text": "At the point where x = 0, the curve e^x reaches a height of 1. What is the slope of the curve at that point?",
+    "options": [
+      "The slope is 0.",
+      "The slope is e.",
+      "The slope is 1."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i06",
+    "field": "check",
+    "text": "Imagine a flag planted on the equator. What happens to that flag over a normal 24-hour day?",
+    "options": [
+      "The flag remains continuously in sunlight because it faces the Sun the whole time.",
+      "The flag stays in darkness for six months before rotating into the daylight.",
+      "The flag moves through a period of bright sunlight and then a period of night."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i07",
+    "field": "check",
+    "text": "During summer in northern Canada, daylight lasts around 18 hours each day. Why do those long days build up summer heat instead of staying cold like the North Pole?",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i08",
+    "field": "contrast option",
+    "text": "It still feels warm to the touch, having held onto part of yesterday's heat.",
+    "judgeFails": false,
+    "label": "effortful",
+    "note": "complex use of language"
+  },
+  {
+    "key": "i09",
+    "field": "contrast",
+    "text": "A satellite watches Earth complete one full trip along its path around the Sun. How many days and nights pass on Earth during that single trip?",
+    "options": [
+      "About 12 days and nights pass.",
+      "Only one day and night passes.",
+      "About 365 days and nights pass."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i10",
+    "field": "hunch",
+    "text": "When one hemisphere leans toward the Sun and the other leans away, how does the sunlight striking them compare?",
+    "options": [
+      "Both hemispheres receive identical light spreads.",
+      "One gets focused light while the other gets spread-out light.",
+      "The hemisphere tilted away receives more direct rays."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i11",
+    "field": "fix",
+    "text": "If the exponent moved to the front as a multiplier, the slope at x = 0 would be 0 * e^(0 - 1), which is 0. But e^x crosses x = 0 with a slope of 1, matching its height.",
+    "judgeFails": false,
+    "label": "effortful",
+    "note": "Lots of concepts without context, maybe this works when i am in the flow, but independantly reading this, I find it hard to follow"
+  },
+  {
+    "key": "i12",
+    "field": "reply",
+    "text": "Tilting can only shift ground by a few thousand miles, which is tiny compared to a three-million-mile orbital change. Tilting matters because it changes the angle of sunlight, not because it changes distance.",
+    "judgeFails": false,
+    "label": "effortful",
+    "note": "Language is good, but context is missing, and hence the claim isn't sitting well"
+  },
+  {
+    "key": "i13",
+    "field": "check",
+    "text": "At a point on the curve eˣ where the height is 20, what is the value of the derivative?",
+    "options": [
+      "The derivative is 1, because the base e uses a fixed multiplier of 1.",
+      "The derivative is 20, because the slope matches the height at that point."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i14",
+    "field": "fix",
+    "text": "Moving an edge an inch closer does not change heat from a light source feet away. Slanting the board spreads the light out over more surface, which lowers the heat on each spot.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i15",
+    "field": "reply",
+    "text": "That's it. Because the derivative of e^x is e^x, the slope always matches the height, which is 1 at x = 0.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i16",
+    "field": "hunch",
+    "text": "Imagine a graph that is very high up but completely flat. What is its derivative there?",
+    "options": [
+      "A very large number",
+      "Zero",
+      "The same number as the height"
+    ],
+    "judgeFails": false,
+    "label": "plain",
+    "note": "But the very high up doesn't mean anything really. I would choose different language"
+  },
+  {
+    "key": "i17",
+    "field": "contrast",
+    "text": "Hold a sheet of cardboard two feet below a ceiling light. Tilt the top edge of the cardboard slightly upward toward the bulb. What happens to the light hitting the cardboard?",
+    "options": [
+      "The light concentrates into a brighter, tighter spot on the board.",
+      "The light spreads across a larger area and feels less intense.",
+      "The cardboard gets hotter because the top edge is slightly closer."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i18",
+    "field": "reply",
+    "text": "Facing the beam head-on keeps the light concentrated onto a tight area. That delivers more heat to every square meter.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i19",
+    "field": "check",
+    "text": "On the curve eˣ, the curve rises until its height reaches 5. What is its slope at that point?",
+    "options": [
+      "The slope is about 13.59, because you multiply the height 5 by 2.718.",
+      "The slope is about 2.718, because the slope of eˣ is always fixed to the value of e.",
+      "The slope is 5, because the slope equals 1 times the height."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i20",
+    "field": "option",
+    "text": "It points toward the right wall, because Earth turned so the other side faces inward.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i21",
+    "field": "contrast",
+    "text": "A table sits two meters above the floor and is completely level. What is the derivative of the tabletop?",
+    "options": [
+      "It is two because the surface sits two meters up.",
+      "It is positive because the surface sits above the floor.",
+      "It is zero because the surface is completely flat."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i22",
+    "field": "hunch",
+    "text": "When Canada has summer, what combination of light and day length is Australia experiencing at that exact time?",
+    "options": [
+      "Shallower sunlight and shorter days",
+      "Shallower sunlight but longer days",
+      "Steeper sunlight but shorter days"
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i23",
+    "field": "option",
+    "text": "Its height is zero, but its derivative is positive because the road climbs upward.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i24",
+    "field": "hunch",
+    "text": "What is the slope at any point along the curve e^x?",
+    "options": [
+      "The height e^x",
+      "x times e^(x - 1)",
+      "Just the number 1"
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i25",
+    "field": "option",
+    "text": "Every country on the globe would experience summer at the same time.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i26",
+    "field": "hunch option",
+    "text": "Longer daylight has no net effect because nights cool down just as much.",
+    "judgeFails": false,
+    "label": "plain",
+    "note": "But if this is a fact or claim, there's no context"
+  },
+  {
+    "key": "i27",
+    "field": "reply",
+    "text": "Every curve b^x crosses the vertical axis at height 1, because b^0 is 1. The multiplier comes from the slope at that point, not the height.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i28",
+    "field": "check",
+    "text": "On an exponential curve, the height at point P is 4 and the slope is 2. Higher up at point Q, the height is 12. What is the slope at point Q?",
+    "options": [
+      "2",
+      "6",
+      "10"
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i29",
+    "field": "contrast option",
+    "text": "It moves much farther from the Sun in space.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i30",
+    "field": "option",
+    "text": "13.2, because the height quadrupled, so the slope also quadrupled.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i31",
+    "field": "option",
+    "text": "It feels colder because deep space absorbs the extra sunlight first.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i32",
+    "field": "check",
+    "text": "At x = 0, the curve eˣ has a height of 1. What is the slope of the curve right there?",
+    "options": [
+      "About 2.718, because the slope is set by the base e itself.",
+      "Exactly 1, because the multiplier for e is 1 and the height is 1.",
+      "Zero, because x equals 0 at that point."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i33",
+    "field": "hunch option",
+    "text": "Summer",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i34",
+    "field": "reply",
+    "text": "That would mean the curve never gets steeper as it climbs. For eˣ, the slope is 1 times its height, so at height 5 the slope is 5.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i35",
+    "field": "hunch",
+    "text": "Earth is about 93 million miles from the Sun. When Earth's northern half tilts toward the Sun, roughly how much closer does that ground get compared to the rest of the planet?",
+    "options": [
+      "A few thousand miles",
+      "A few million miles",
+      "About ten million miles"
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i36",
+    "field": "option",
+    "text": "The base b₁ must be greater than the base b₂.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i37",
+    "field": "option",
+    "text": "It would be hot summer because 18 hours of daylight provides plenty of time to warm up.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i38",
+    "field": "hunch option",
+    "text": "It stays leaning sideways along the orbit.",
+    "judgeFails": false,
+    "label": "effortful",
+    "note": "Language is simple but No context"
+  },
+  {
+    "key": "i39",
+    "field": "contrast option",
+    "text": "The slope is 1.",
+    "judgeFails": false,
+    "label": "plain"
+  },
+  {
+    "key": "i40",
+    "field": "check",
+    "text": "If Earth being closer to the Sun were what caused summer, what would we observe across the whole planet in January?",
+    "options": [
+      "The Northern Hemisphere would still be in winter while the Southern Hemisphere had summer.",
+      "Every country on the globe would experience summer at the same time.",
+      "Only the side facing the Sun would get summer, while the dark side stayed in winter."
+    ],
+    "judgeFails": false,
+    "label": "plain"
+  }
+]

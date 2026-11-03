@@ -30,14 +30,12 @@ export type GateTotals = {
 
 export type GateCheck = { name: string; status: "pass" | "fail" | "report"; detail: string };
 
-/** Over this share of items flagged (or failing the judge) fails a run, once calibration (#239) switches the floors on. */
+/** Over this share of items flagged (or failing the judge) fails a run. On since calibration (#239). */
 export const WORDING_FLOOR = 0.1;
-/** Until calibration, the wording floors are reported only. */
-export const WORDING_FLOORS_ON = false;
 /**
  * Wording no-regress compares shares, not counts, within a band: the same prompt
  * gave 22% and 32% script-flagged items over two 8-session runs on 2026-10-30, so
- * a smaller rise is noise. Calibration (#239) replaces this with real floors.
+ * a smaller rise is noise. It stays beside the floors (#239) to catch a rise under them.
  */
 export const FLAGGED_BAND = 0.1;
 export const JUDGE_BAND = 0.02;
@@ -62,8 +60,7 @@ export function gateChecks(run: GateTotals, baseline: Partial<GateTotals> | null
   );
   const floor = (name: string, n: number, of: number) => {
     const over = of > 0 && n / of > WORDING_FLOOR;
-    const detail = `${n} of ${of} (${pct(n, of)}%)${over ? `, over the ${WORDING_FLOOR * 100}% floor` : ""}${WORDING_FLOORS_ON ? "" : "; reported until calibration (#239)"}`;
-    checks.push({ name, status: !WORDING_FLOORS_ON ? "report" : over ? "fail" : "pass", detail });
+    checks.push({ name, status: over ? "fail" : "pass", detail: `${n} of ${of} (${pct(n, of)}%)${over ? `, over the ${WORDING_FLOOR * 100}% floor` : ""}` });
   };
   floor("Script-flagged items", w.flagged, w.items);
   floor("Judge-failing items", w.judgeFailing, w.judged);

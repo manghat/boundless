@@ -22,7 +22,7 @@ export type StepItem = WordingItem & {
   measure: WordingMeasure;
 };
 
-const KIND: Record<WordingField, WordingItem["kind"]> = {
+export const WORDING_KIND: Record<WordingField, WordingItem["kind"]> = {
   hunch: "hunch",
   "hunch option": "option",
   teaching: "teaching",
@@ -38,7 +38,7 @@ const KIND: Record<WordingField, WordingItem["kind"]> = {
 const ASKS = new Set<WordingField>(["check", "option", "contrast", "contrast option"]);
 
 function item(field: WordingField, id: string, step: number, text: string, known: Set<string>, options?: string[]): StepItem {
-  const base: WordingItem = { kind: KIND[field], text, ...(options?.length ? { options } : {}) };
+  const base: WordingItem = { kind: WORDING_KIND[field], text, ...(options?.length ? { options } : {}) };
   return { ...base, id, field, step, asks: ASKS.has(field), measure: measureWording(base, known) };
 }
 
