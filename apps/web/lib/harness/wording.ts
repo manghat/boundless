@@ -32,13 +32,17 @@ export type WordingMeasure = {
   flags: WordingFlag[];
 };
 
-/** The caps an item is flagged against. Calibration (#239) may move them. */
+/**
+ * The caps an item is flagged against, set by calibration (#239): against 40
+ * hand-labelled items (lib/harness/fixtures/plain-labels.json) the first caps
+ * (sentences 20, stems 20, options 12, replies 25) agreed on 23; these on 36.
+ */
 export const WORDING_CAPS = {
-  sentenceWords: 20,
+  sentenceWords: 25,
   replySentenceWords: 25,
-  stemWords: 20,
-  optionWords: 12,
-  replyWords: 25,
+  stemWords: 35,
+  optionWords: 17,
+  replyWords: 28,
   replySentences: 2,
   optionRatio: 2,
   rareWords: 2,

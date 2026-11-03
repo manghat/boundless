@@ -49,12 +49,15 @@ describe("the gate", () => {
     expect(status(gateChecks(judged, totals()), "Wording no-regress")).toBe("fail");
   });
 
-  it("only reports the 10% wording floors until calibration", () => {
+  it("fails a run over the 10% wording floors", () => {
     const run = totals({ wording: { items: 100, flagged: 30, judged: 50, judgeFailing: 20, untaught: 0 } });
     const checks = gateChecks(run, null);
-    expect(status(checks, "Script-flagged items")).toBe("report");
-    expect(status(checks, "Judge-failing items")).toBe("report");
+    expect(status(checks, "Script-flagged items")).toBe("fail");
+    expect(status(checks, "Judge-failing items")).toBe("fail");
     expect(checks.find((c) => c.name === "Script-flagged items")?.detail).toMatch(/30%.*over the 10% floor/);
+    const under = gateChecks(totals({ wording: { items: 100, flagged: 10, judged: 50, judgeFailing: 5, untaught: 0 } }), null);
+    expect(status(under, "Script-flagged items")).toBe("pass");
+    expect(status(under, "Judge-failing items")).toBe("pass");
   });
 
   it("reports wrong idea caught, never failing on it", () => {

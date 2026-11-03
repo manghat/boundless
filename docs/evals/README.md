@@ -6,7 +6,7 @@ Plays learner personas against the real Untangle tutor and scores every session,
 - **Driver**: `apps/web/lib/harness/play.ts` runs the Untangle engine in memory (reducer and real tutor). No database is touched; the script clears every `*DATABASE_URL` before loading anything.
 - **Personas** (`cases.ts`) each hold one wrong idea per outcome (`holds`, an index into the outcome's `wrongIdeas`). On a hunch, check or contrast question with options a persona replies as on Edge Finding: a 1-based choice (or null for "I don't know"), its thinking, the Gut Check, and a control in place of answering. A check with no options (an own-words check, or one whose options fell back to free text) is answered in the persona's own words.
 - **Models**: a persona model answers in character; a grader model reads the whole transcript (Broadly's private reading included) and scores it on the rubric; a step reviewer reads each step with its teaching as context, as the wording judge (#220's six questions) and option grader (#228). Their cost is reported apart from the tutor's.
-- **Script measures** (`wording.ts`, free, no model): words per sentence and per field, negations, the option length ratio, rare words (Zipf < 3, from the static table `zipf-en.ts`, built once from wordfreq; words of the Fact, its stop's name and earlier teaching don't count) and nested clauses (reported only). An item is flagged when a sentence runs over 20 words (25 in a reply), a field is over its cap (hunch or check stem 20 words, option 12, reply 2 sentences and 25 words), a hunch or check has a negation, a question's options differ more than 2× in length, or more than 2 rare words are left.
+- **Script measures** (`wording.ts`, free, no model): words per sentence and per field, negations, the option length ratio, rare words (Zipf < 3, from the static table `zipf-en.ts`, built once from wordfreq; words of the Fact, its stop's name and earlier teaching don't count) and nested clauses (reported only). An item is flagged when a sentence runs over 25 words, a field is over its cap (hunch or check stem 35 words, option 17, reply 2 sentences and 28 words), a hunch or check has a negation, a question's options differ more than 2× in length, or more than 2 rare words are left. The caps are calibrated (#239) against 40 hand-labelled items in `lib/harness/fixtures/plain-labels.json`: script and judge together agree with the labels on 36 (the first caps, 20/12/25, agreed on 23). A test holds that at 80% or better; move the caps, never the labels.
 - **Report**: Markdown, one row per session, totals, tutor cost per struggling Fact, the interactives table, the gate's checks, wording counts per field type, option faults, wrong idea caught per session, and each session's findings by step. The run's gate totals are embedded at the end (`<!-- gate-totals: … -->`) so the next run can compare against them.
 - **Interactives** (spec #244): the rubric scores *Interactive wrong/leaks* (an interactive shown that is wrong, doesn't show the Fact, or gives away the hunch's or check's answer). A second table counts, per session, the teachings shown with an interactive, with none (null) and with one dropped by the checks, and gives latency and cost per teaching for the call that wrote it (`teaching`) and its fact-check (`teachingcheck`). Below it: the interactive rate and null rate (of teachings), and the drop rate (of interactives the tutor gave) with the drop reasons. Latency comes from the `latencyMs` on every call record.
 
@@ -18,7 +18,7 @@ From `apps/web`, with `GEMINI_API_KEY` in `.env.local`:
 bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
   --title "Untangle after <change>" --out ../../docs/evals/untangle-<date>.md \
   [--personas lost-beginner,expert] [--outcomes seasons] [--runs 2] [--transcripts <dir>] \
-  [--baseline ../../docs/evals/untangle-2026-11-01-spec-229-merged-244.md]
+  [--baseline ../../docs/evals/untangle-2026-11-03-wording-calibrated.md]
 ```
 
 `--baseline` defaults to the baseline below; the report's gate section compares against it. The cost of a run is in its report (tutor and harness apart); the step reviewer adds one call per step to the harness's share. It is not part of CI.
@@ -27,7 +27,7 @@ bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
 
 **A prompt-version bump to the Untangle (`UNTANGLE_PROMPT_VERSION` in `apps/web/lib/ai/prompts.ts`), or a change to its teaching policy, needs a harness run that doesn't regress before it merges.** Commit the run's report next to the baseline and link it from the PR.
 
-Doesn't regress means, against [the baseline](untangle-2026-11-01-spec-229-merged-244.md) (spec #229 merged with #244, prompt 1.15.0; `untangle-baseline.md` is the first, from before spec #204):
+Doesn't regress means, against [the baseline](untangle-2026-11-03-wording-calibrated.md) (prompt 1.15.0 with the wording caps calibrated and floors on, #239; the one before is `untangle-2026-11-01-spec-229-merged-244.md`; `untangle-baseline.md` is the first, from before spec #204):
 
 - No more premature advances, hunch leaks, echoes accepted or factual errors in total.
 - No fewer sessions where the goal landed.
@@ -38,8 +38,8 @@ Doesn't regress means, against [the baseline](untangle-2026-11-01-spec-229-merge
 - **Filler options**: wrong options the step reviewer reads as standing for no real wrong idea. Judge reads are noisy, so these fail only when they rise against the baseline (#228, rectified).
 - **Plain wording** (#220), counted per field type:
   - **No untaught term** in a check or option (contrast ones included), by the judge's question 2. Any one fails the run.
-  - **No rise** past a band in the *share* of script-flagged items (+10 points) or judge-failing items (+2 points, questions 1-4) against the baseline. The same prompt flagged 22% and 32% over two 8-session runs, so smaller moves are noise; calibration (#239) replaces the band with real floors.
-  - Over **10%** of items flagged by the script, or over 10% failing the judge, fails the run **once calibration (#239) switches the floors on**. Until then they are reported only.
+  - **No rise** past a band in the *share* of script-flagged items (+10 points) or judge-failing items (+2 points, questions 1-4) against the baseline. The same prompt flagged 22% and 32% over two 8-session runs, so smaller moves are noise; it stays beside the floors to catch a rise under them.
+  - Over **10%** of items flagged by the script, or over 10% failing the judge, fails the run (on since calibration, #239).
   - When Report a problem lands (#233), learners' *the question is unclear* reports count as wording failures.
 - **Spend per session** (the tutor's) rises no more than **20%** against the baseline.
 - **Wrong idea caught**: of the checks offering an option for the persona's own wrong idea, how many the persona picked. Reported only; it becomes a floor after this baseline.

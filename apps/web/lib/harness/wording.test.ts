@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { measureWording, negations, optionLengthRatio, rareWords, sentences, words } from "./wording";
+import labels from "./fixtures/plain-labels.json";
+import { WORDING_KIND, type WordingField } from "./steps";
+import { knownWords, measureWording, negations, optionLengthRatio, rareWords, sentences, words } from "./wording";
 
 const none = new Set<string>();
 
@@ -39,9 +41,9 @@ describe("plain-wording script measures", () => {
   });
 
   it("flags a check over the field cap", () => {
-    const text = "When the northern half of the planet leans in toward the Sun in June, what season do people living there get?";
+    const text = "When the northern half of the planet leans in toward the Sun in June and the days there grow long and warm while the south gets short cool days, what season do people living there get?";
     const m = measureWording({ kind: "check", text }, none);
-    expect(m.words).toBe(21);
+    expect(m.words).toBe(36);
     expect(m.flags).toContain("long-field");
     expect(m.flags).toContain("long-sentence");
   });
@@ -53,22 +55,23 @@ describe("plain-wording script measures", () => {
     expect(taught.flags).toEqual([]);
   });
 
-  it("flags an option over twelve words", () => {
-    expect(measureWording({ kind: "option", text: "Because the light comes in at a low angle and spreads over much more ground" }, none).flags).toEqual(["long-field"]);
+  it("flags an option over seventeen words", () => {
+    expect(measureWording({ kind: "option", text: "Because the light comes in at a low angle and spreads over much more ground" }, none).flags).toEqual([]);
+    expect(measureWording({ kind: "option", text: "Because the light comes in at a low angle and spreads over much more of the flat ground there" }, none).flags).toEqual(["long-field"]);
   });
 
-  it("flags a reply of three sentences, or over 25 words", () => {
+  it("flags a reply of three sentences, or over 28 words", () => {
     expect(measureWording({ kind: "reply", text: "That's it. The tilt sets it. Well done." }, none).flags).toEqual(["long-field"]);
-    expect(measureWording({ kind: "reply", text: "Not quite. Distance changes very little over the year, so the light's angle, set by the tilt of the axis, is what decides how warm each half gets." }, none).flags).toEqual([
+    expect(measureWording({ kind: "reply", text: "Not quite. Distance changes very little over the year, so the light's angle, set by the tilt of the axis, is what decides how warm each half of it gets." }, none).flags).toEqual([
       "long-sentence",
       "long-field",
     ]);
   });
 
-  it("allows a reply sentence up to 25 words but a teaching sentence only 20", () => {
+  it("allows a sentence up to 25 words, in a teaching or a reply", () => {
     const s = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two.";
-    expect(measureWording({ kind: "teaching", text: s }, none).flags).toEqual(["long-sentence"]);
-    expect(measureWording({ kind: "reply", text: s }, none).flags).toEqual([]);
+    expect(measureWording({ kind: "teaching", text: s }, none).flags).toEqual([]);
+    expect(measureWording({ kind: "teaching", text: `${s.slice(0, -1)} more words now.` }, none).flags).toEqual(["long-sentence"]);
   });
 
   it("flags a question whose options differ more than twofold in length", () => {
@@ -86,5 +89,24 @@ describe("plain-wording script measures", () => {
     const m = measureWording({ kind: "teaching", text: "The axis, which leans (about 23 degrees), means that light slants." }, none);
     expect(m.nested).toBe(3);
     expect(m.flags).toEqual([]);
+  });
+});
+
+type Labelled = { key: string; field: WordingField; text: string; options?: string[]; judgeFails: boolean; label: "plain" | "effortful"; note?: string };
+
+describe("calibration against hand labels (#239)", () => {
+  // 40 items from the 2026-11-01 eval run, labelled plain or effortful by hand.
+  const labelled = labels as Labelled[];
+
+  it("agrees with the hand labels on at least 80% of items, script and judge together", () => {
+    // The Facts aren't kept with the labels, so every labelled word counts as known: rare words aren't calibrated here.
+    const known = knownWords(...labelled.map((l) => l.text));
+    const agree = labelled.filter((l) => {
+      const kind = WORDING_KIND[l.field];
+      const m = measureWording({ kind, text: l.text, ...(kind !== "option" && l.options ? { options: l.options } : {}) }, known);
+      return (m.flags.length > 0 || l.judgeFails) === (l.label === "effortful");
+    });
+    expect(labelled).toHaveLength(40);
+    expect(agree.length / labelled.length).toBeGreaterThanOrEqual(0.8);
   });
 });

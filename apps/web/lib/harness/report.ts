@@ -190,7 +190,7 @@ export function renderReport(
     lines.push(
       "## Gate",
       "",
-      `Against ${meta.baseline?.totals ? meta.baseline.label : "no baseline"}. Fail: any option fault or untaught term, a rise in flagged or judge-failing items, or spend per session up more than 20%. The 10% wording floors are reported until calibration (#239).`,
+      `Against ${meta.baseline?.totals ? meta.baseline.label : "no baseline"}. Fail: any option fault or untaught term, over 10% of items flagged or failing the judge, a rise in either, or spend per session up more than 20%.`,
       "",
       "| Check | Result | Detail |",
       "|---|---|---|",
