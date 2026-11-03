@@ -9,6 +9,7 @@ Start with `docs/VISION.md` (product, experience, architecture) and `GLOSSARY.md
 - App: `apps/web` (Next.js 16, React 19, Tailwind 4, AI SDK 7 + Gemini, Drizzle on Postgres schema `broadly`, Better Auth with Google sign-in; no guest mode).
 - Dev server: `bun run dev` → http://localhost:3100. Env in `apps/web/.env.local` (see `.env.example`).
 - Checks: `bun run typecheck`, `bun run test` (Vitest).
+- Evals: keep every eval set and every run's transcripts and items in the repo, so a new model can be tested on them later. See `docs/evals/README.md`.
 - Migrations: edit `apps/web/lib/db/schema.ts`, then `bun run db:generate` and `bun run db:migrate` inside `apps/web`.
 
 ## Agent skills

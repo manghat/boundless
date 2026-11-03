@@ -17,11 +17,19 @@ From `apps/web`, with `GEMINI_API_KEY` in `.env.local`:
 ```sh
 bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
   --title "Untangle after <change>" --out ../../docs/evals/untangle-<date>.md \
-  [--personas lost-beginner,expert] [--outcomes seasons] [--runs 2] [--articulated] [--transcripts <dir>] \
+  [--personas lost-beginner,expert] [--outcomes seasons] [--runs 2] [--articulated] [--transcripts <dir>] [--items <file.json>] \
   [--baseline ../../docs/evals/untangle-2026-11-03-wording-calibrated.md]
 ```
 
 `--articulated` plays each outcome as an Outcome Statement in parts (`statement` in `cases.ts`: the capability is the label, plus a Shown By, kind and purpose), so the Untangle reads them as it does for outcomes confirmed in the Outcome Reflection (#257). Without it, outcomes are label-only, as legacy outcomes are. The cases are the same either way, so both compare with the baseline. `--baseline` defaults to the baseline below; the report's gate section compares against it. The cost of a run is in its report (tutor and harness apart); the step reviewer adds one call per step to the harness's share. It is not part of CI.
+
+## Keep every eval for later
+
+Evals are kept so a new model, prompt or judge can be tried on the same material later. Nothing used to judge Broadly lives only in a scratch folder.
+
+- **Every run keeps its raw material** in `docs/evals/runs/<report name>/`, beside its report: each session's transcript and grade (`transcripts/`) and every judged item with the script's flags and the judge's full read (`items.json`). The harness writes them by default; `--transcripts` and `--items` only move them. Commit them with the report.
+- **Every eval set is committed** next to the code it tests: the personas and outcomes (`lib/harness/cases.ts`), the hand labels (`lib/harness/fixtures/plain-labels.json`), the Same Idea pairs (`lib/learning/fixtures/same-idea-pairs.ts`), and any new set of cases (such as the articulation eval, #270). Hand labels and hand-written cases are never edited to make a run pass; a new set gets a new file.
+- **A report names what produced it**: the date, the tutor model and the prompt and harness versions are in its header, so a later run on a new model can be read against it.
 
 ## The gate
 
