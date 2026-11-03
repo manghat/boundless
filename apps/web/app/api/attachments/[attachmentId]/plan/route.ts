@@ -4,7 +4,7 @@ import { route } from "@/lib/http";
 import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
 import { tutor } from "@/lib/ai/tutor";
 import { planPrompt } from "@/lib/ai/prompts";
-import { outcomePlan } from "@/lib/learning/schemas";
+import { generatedOutcomePlan } from "@/lib/learning/schemas";
 import { callRecordFromEnd } from "@/lib/learning/cost";
 import { getAttachment, LearningError, recordAiCall, savePlan } from "@/lib/learning/service";
 import { plannerHeldConcepts } from "@/lib/learning/map-service";
@@ -42,7 +42,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
     const startedAt = Date.now();
     const result = streamText({
       model: tutor().model("reason"),
-      output: Output.object({ schema: outcomePlan }),
+      output: Output.object({ schema: generatedOutcomePlan }),
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       prompt: planPrompt({
         outcomeLabel: outcome.label,

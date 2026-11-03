@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EvidenceAssessment, ResourceSegment } from "./schemas";
 import { gapTargetHash } from "./finder";
-import { MAX_REPAIRS_PER_READ, offersFinder, recheckClears, repairFinderTarget, repairQueueItems, repairsToCreate, teachingSegment, withRepairsFirst, type TeachingSource } from "./repairs";
+import { MAX_REPAIRS_PER_READ, offersFinder, recheckClears, repairFinderTarget, repairQueueItems, repairsToCreate, teachingSegment, teachingSourcesOf, withRepairsFirst, type TeachingSource } from "./repairs";
 
 const seg = (start: number, end: number, conceptIds: string[]): ResourceSegment => ({
   start,
@@ -124,6 +124,54 @@ describe("teachingSegment", () => {
       expect(teachingSegment("multivariate-chain-rule", [video("not-covered")])).toBeNull();
       expect(offersFinder({ nodeId: "multivariate-chain-rule" }, [video("not-covered")])).toBe(true);
       expect(offersFinder({ nodeId: "something-else" }, [video("covered")])).toBe(true);
+    });
+  });
+
+  describe("through the plan's own word on which nodes a segment teaches", () => {
+    // A long video: the plan covers the node, and says segment 3 is where it is taught.
+    const video = (nodeIds: Record<number, string[]> = {}): TeachingSource => ({
+      attachmentId: "att-bp",
+      resourceTitle: "Backpropagation calculus",
+      plan: {
+        segments: [0, 1, 2, 3, 4].map((index) => ({ index, fit: index === 0 ? ("skip" as const) : index === 3 ? ("useful" as const) : ("core" as const), nodeIds: nodeIds[index] })),
+        nodes: [{ id: "multivariate-chain-rule", coverage: "covered" }],
+      },
+      segments: [seg(0, 30, ["intro"]), seg(30, 90, ["cost"]), seg(90, 200, ["one-path"]), seg(200, 300, ["many-paths"]), seg(300, 400, ["sensitivity"])],
+    });
+
+    it("points at the segment the plan says teaches the node, ahead of an earlier core one", () => {
+      expect(teachingSegment("multivariate-chain-rule", [video({ 3: ["multivariate-chain-rule"] })])?.index).toBe(3);
+    });
+
+    it("beats a segment tagged with the node in the resource's concepts", () => {
+      const tagged: TeachingSource = { attachmentId: "att-t", resourceTitle: "T", plan: { segments: [{ index: 0, fit: "core" }] }, segments: [seg(0, 60, ["multivariate-chain-rule"])] };
+      expect(teachingSegment("multivariate-chain-rule", [tagged, video({ 3: ["multivariate-chain-rule"] })])).toMatchObject({ attachmentId: "att-bp", index: 3 });
+    });
+
+    it("among segments the plan names, prefers core, then the most focused, then timeline order", () => {
+      expect(teachingSegment("multivariate-chain-rule", [video({ 3: ["multivariate-chain-rule"], 4: ["multivariate-chain-rule"] })])?.index).toBe(4);
+      expect(teachingSegment("multivariate-chain-rule", [video({ 2: ["multivariate-chain-rule", "cost"], 4: ["multivariate-chain-rule"] })])?.index).toBe(4);
+      expect(teachingSegment("multivariate-chain-rule", [video({ 2: ["multivariate-chain-rule"], 4: ["multivariate-chain-rule"] })])?.index).toBe(2);
+    });
+
+    it("never points at a skip, even when the plan names the node on it", () => {
+      expect(teachingSegment("multivariate-chain-rule", [video({ 0: ["multivariate-chain-rule"] })])?.index).toBe(1);
+    });
+
+    it("keeps today's order when no segment names the node", () => {
+      expect(teachingSegment("multivariate-chain-rule", [video({ 3: ["something-else"] })])?.index).toBe(1);
+      expect(teachingSegment("multivariate-chain-rule", [video()])?.index).toBe(1);
+    });
+
+    it("comes through teachingSourcesOf from a stored plan", () => {
+      const [src] = teachingSourcesOf([
+        {
+          id: "att-bp",
+          plan: { segments: [{ index: 0, fit: "core", guidance: "g", nodeIds: ["n"] }, { index: 1, fit: "core", guidance: "g" }], map: { nodes: [], edges: [] } },
+          resource: { title: "R", understanding: { segments: [seg(0, 60, ["x"]), seg(60, 120, ["y"])] } },
+        },
+      ]);
+      expect(teachingSegment("n", [src!])?.index).toBe(0);
     });
   });
 });
