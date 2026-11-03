@@ -28,24 +28,24 @@ v1 was built architecture-first: 34 ADRs, 8 packages, an outbox, a worker fleet 
 ## The journey
 
 ### 1. The Desk — `/`
-A warm paper desk. One generous input: *"Paste something you're learning from."* A few beautiful sample videos to try. Below, your active outcomes as small living-map tiles, then recent resources. First-time learners see a short, confident promise of what will happen.
+A warm paper desk. One generous input: *"Paste something you're learning from."* No video yet? The hero carries on: *"Finish the sentence: I want to be able to ___"*, and the Outcome Reflection opens underneath. A few beautiful sample videos to try. Below, your active outcomes as small living-map tiles, then recent resources. First-time learners see a short, confident promise of what will happen.
 
 ### 2. The Reading Room — `/read/[resourceId]`
 The signature moment. Broadly watches the video and you watch it think:
 - Instantly: thumbnail, title, creator. A calm "watching" state that feels like attention, not loading.
 - As the stream arrives: the one-liner types in; concepts bloom as nodes in a small constellation; segments lay down along a timeline ribbon, demonstrations marked distinctly; then outcome candidates rise in.
-- Candidates are offers: *supported* vs *extension* (needs more than this video), each with Bloom lens and payoff ("You'll be able to…"). The learner picks one **and can rewrite it in their own words**, or write their own from scratch.
-- Calibration: three quick, tappable questions (familiarity, intent, path). Not a test.
+- Candidates are offers: *supported* vs *extension* (needs more than this video), each a capability with a plain-words kind (Recall it · Explain it · Use it · Take it apart · Weigh it up · Build with it) and a few ways the learner could show it. Picking one expands it into the **Outcome Reflection**: *"Sounds like you want to ___, ___, and you'd know because ___. Close?"*, each part a tappable slot. The learner can rewrite any part in their own words, start from a kind, or write their own from scratch.
+- At most three taps: why they want it (Outcome Purpose, never drafted for them), how they'd show it (Shown By), and where they're starting. Not a test.
 - "Open this outcome" → creates the outcome and goes to the workspace, where the plan streams in.
 
 ### 3. The Outcome Workspace — `/o/[outcomeId]`
-Your outcome, in your words, as a headline you can refine in place.
+Your outcome, in your words, as a headline you can refine in place, with a quieter "Shown by: …" line and its kind. When the headline is vague, "Here's what I'll plan for" shows the capability Broadly aims at.
 - **The Living Map** is the hero: an organic, force-laid concept graph. Goal node at the heart; prerequisites, core concepts and next-level nodes around it. Node style encodes progress state (outline → tinted → filled → glowing) *and* coverage (dashed = not covered by any resource = gap). Edges are typed. Hover/tap a node for its description, the segments that teach it, and its state.
 - **Next up**: the Learning Queue — a short ordered list mixing watch, skip-ahead, reflect and create. Each item says why, in one warm sentence, with an honest time estimate.
 - **Fit**: the candid verdict headline, rationale behind a tap, confidence in words, salvage note when partial.
 - **Gaps** → Exploration Pockets: what this resource won't give you, and what kind of resource would. "Add another resource" attaches a new video; its plan merges into the same map (the map evolves, it isn't replaced).
 - **Resources**: attached resources with coverage rings.
-- When the outcome label is refined, existing plans are marked stale (Analysis Snapshot) with a gentle "Refresh for your new wording" — never auto-recomputed.
+- Rewording the headline saves quietly. An Outcome Refinement (a changed capability, Shown By or kind) marks existing plans stale (Analysis Snapshot) with a gentle "Refresh for your new wording", never auto-recomputed. An edit that points somewhere new offers to start it separately.
 
 ### 4. The Study View — `/o/[outcomeId]/watch/[attachmentId]`
 Watching with a friend who's seen it.
