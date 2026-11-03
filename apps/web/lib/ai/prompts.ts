@@ -715,6 +715,10 @@ function untangleCurrent(ctx: UntangleContext) {
   if (c.angle && !c.recheckOf) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
   if (c.played) lines.push("The learner pressed Let me play with it: they want something to operate.");
   if (c.belief) lines.push(`From their thinking, the learner seems to believe: ${c.belief} Address that directly: start from it, and show where it holds and where it gives way.`);
+  if (c.deep)
+    lines.push(
+      "That belief is a whole picture, not a slip: one broken case got waved away. Set it against a new case unlike every earlier contrast and check above (a different situation, not new numbers in the same one), where it plainly predicts the wrong thing. Never call it deep, or a misconception, to the learner.",
+    );
   if (c.teaching)
     lines.push(
       `You taught: ${c.teaching.fact} ${c.teaching.because}`,
@@ -961,9 +965,11 @@ export function untangleNextPlanPrompt(ctx: UntangleContext) {
   const p = ctx.nextPlan;
   return `${UNTANGLE_GUIDANCE}
 
-A check on this Fact just missed, and ${p?.freshCheck ? "a fresh check on it comes next, with no new teaching" : "the Fact will be taught again from a new angle"}. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and plan what comes next:
+A check on this Fact just missed, and ${p?.freshCheck ? "a fresh check on it comes next, with no new teaching, unless the wrong idea is deep" : "the Fact will be taught again from a new angle"}. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and decide what kind of miss it is before you plan what comes next:
+- \`missKind\`, decided first, from their own words: "missing-piece" when their reasoning is sound as far as it goes but a piece of the Fact is absent; "wrong-idea" when they reason from something false; "slip" when their thinking shows the right idea and only the pick or the wording went astray; "lost" when nothing in it engages the Fact. Null when their thinking gives nothing to go on: never guess one.
+- \`wrongIdeaDepth\`, only for "wrong-idea" (else null): "surface" when it is one mixed-up term or one bad assumption; "deep" when it is a whole picture that hangs together and predicts wrongly in more than one case (they explain other things with it, or it stood up to a contrast). One counterexample is easily waved away as a special case, so a deep wrong idea is taught again against another case, unlike every earlier one, before the Fact can land.
 - \`belief\`: one plain line on what the learner seems to believe about this Fact, built from their own words. Null when their thinking gives nothing to go on.
-- \`angle\`: ${p?.freshCheck ? "null: the teaching stands." : "of the angles offered, the one most likely to meet that belief. Null when nothing in the thinking points to one."}
+- \`angle\`: ${p?.freshCheck ? "null: the teaching stands. For a deep wrong idea, the angle offered that best sets it against a new case." : "of the angles offered, the one that follows from the miss and meets that belief: a missing piece wants an angle that supplies it (a derivation, a worked example); a wrong idea, one that sets it against a case where it breaks (for a deep one, a case unlike every earlier contrast); lost, the most concrete. Null when nothing in the thinking points to one."}
 - \`ownWords\`: ${
     p?.ownWords
       ? "true to ask the next check in their own words instead of options, only when the miss is about why, not which: a right pick for the wrong reason, a muddled chain of reasoning, or a wrong idea broken but not yet replaced. False when it is about which (a specific wrong idea still worth catching with options), or when they have said little. Most misses are false."

@@ -219,6 +219,8 @@ export type UntangleContext = {
     recheckOf: Teaching | null;
     /** On a re-teach after a miss: what the learner seems to believe, from their thinking. The teaching addresses it. */
     belief: string | null;
+    /** On a re-teach: the wrong idea is deep, so the teaching sets it against a case unlike every earlier one (#287). */
+    deep: boolean;
     /** The check is asked in the learner's own words: open, with no options shown. */
     ownWords: boolean;
     /** On the interactive angle: the angle to teach through instead when no widget fits (null: none left, teach it its own way). Else null. */
@@ -457,6 +459,7 @@ function policyInput(state: UntangleState, prior: FactModels): PolicyInput {
           followUp: followUpOf(step),
           recheck: freshCheckSpent(state, state.steps.length - 1),
           proposed: step.plan?.angle ?? null,
+          deep: step.plan?.wrongIdeaDepth === "deep",
         }
       : null,
     detours: (state.detours ?? []).map((d) => ({
@@ -661,6 +664,7 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
   // A fresh check keeps the teaching before it, and so its angle.
   const angle = move.checkOnly ? state.steps.findLast((s) => sameFact(s, move) && s.teaching)?.angle : move.angle;
   const belief = !move.checkOnly && move.again ? after?.plan?.belief?.trim() : undefined;
+  const deep = !move.checkOnly && move.again && after?.plan?.wrongIdeaDepth === "deep";
   // The planning call may ask for own words; code caps it at one per Fact per Untangle.
   const ownWords = !!after?.plan?.ownWords && ownWordsOpen(state, move);
   const step: UntangleStep = {
@@ -673,6 +677,7 @@ function openNext(before: UntangleState, prior: FactModels): Reduced {
     ...(angle ? { angle } : {}),
     ...(move.checkOnly ? { recheck: true } : {}),
     ...(belief ? { belief } : {}),
+    ...(deep ? { deep: true } : {}),
     ...(ownWords ? { ownWords: true } : {}),
   };
   return done({ ...state, steps: [...state.steps, step] });
@@ -1102,7 +1107,15 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     }
     case "next-planned": {
       if (state.status !== "lesson" || pendingWork(state, prior) !== "plan-next") return unchanged(state);
-      const plan = { angle: event.plan.angle?.trim() || null, belief: event.plan.belief?.trim() || null, ...(event.plan.ownWords ? { ownWords: true } : {}) };
+      const { missKind, wrongIdeaDepth } = event.plan;
+      const plan = {
+        angle: event.plan.angle?.trim() || null,
+        belief: event.plan.belief?.trim() || null,
+        ...(event.plan.ownWords ? { ownWords: true } : {}),
+        ...(missKind ? { missKind } : {}),
+        // Depth belongs to a wrong idea only.
+        ...(missKind === "wrong-idea" && wrongIdeaDepth ? { wrongIdeaDepth } : {}),
+      };
       return openNext(withCurrent(state, { plan }), prior);
     }
     case "contrast-read": {
@@ -1213,6 +1226,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             angle: step.angle ?? null,
             recheckOf: step.recheck ? (earlier.findLast((s) => s.teaching)?.teaching ?? null) : null,
             belief: step.belief ?? null,
+            deep: !!step.deep,
             ownWords: !!step.ownWords,
             fallback: step.angle === PLAY_ANGLE ? fallbackAngle(model?.anglesTried ?? [], model?.lost ?? false) : null,
             played: askedToPlay(state, state.steps.length - 1),

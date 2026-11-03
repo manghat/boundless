@@ -39,6 +39,9 @@ export const EXAMPLE_ANGLE: TeachingAngle = "worked-example";
 /** The angle Let me play with it asks for, even when it's been tried. */
 export const PLAY_ANGLE: TeachingAngle = "interactive";
 
+/** The angle a deep wrong idea's next teaching takes when the planning call proposes none it can use: another case set against the idea. */
+export const DEEP_ANGLE: TeachingAngle = "contrasting-case";
+
 /**
  * Asked for the interactive angle, with no widget that fits the Fact: the
  * angle the teaching takes instead, the next not yet tried past the
@@ -118,6 +121,12 @@ export type PolicyInput = {
         recheck?: boolean;
         /** The angle the planning call after the miss proposed from the learner's thinking. Taken only if valid and untried. */
         proposed?: string | null;
+        /**
+         * The planning call read the wrong idea behind the miss as deep: a whole
+         * picture, not one slip. One counterexample is easily waved away, so it
+         * gets another contrast (a re-teach, never only a fresh check) before the Fact can land.
+         */
+        deep?: boolean;
       })
     | null;
   /** The detours taken so far, oldest first. */
@@ -217,11 +226,12 @@ function again(input: PolicyInput): Move | null {
   if (openDetours(input).some((d) => d.factSlug === last.factSlug)) return null;
   const m = factModel(input.models, last.factSlug);
   if (m.grasp === "landed" && !last.asked) return null;
-  // Partly, or a wrong idea the contrast broke: the teaching stands, and a fresh check confirms it while it's fresh. Once.
-  if (last.followUp === "check" && !last.recheck && !last.asked) return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle: null, again: true, checkOnly: true };
-  // Show me an example and Let me play with it ask for their angle. Otherwise the model proposes from the thinking and the policy decides (a dropped interactive counts as tried for the order). Lost (the learner said so, or the judge read their answer that way): the most concrete angle left.
+  // Partly, or a wrong idea the contrast broke: the teaching stands, and a fresh check confirms it while it's fresh. Once. Not for a deep wrong idea: one broken case isn't enough, so it is taught again against another.
+  if (last.followUp === "check" && !last.recheck && !last.asked && !last.deep) return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle: null, again: true, checkOnly: true };
+  // Show me an example and Let me play with it ask for their angle. Otherwise the model proposes from the thinking and the policy decides (a dropped interactive counts as tried for the order). Lost (the learner said so, or the judge read their answer that way): the most concrete angle left. A deep wrong idea with no usable proposal: the contrasting case, if untried.
   const order = anglesForOrder(m);
-  const angle = last.asked === "example" ? EXAMPLE_ANGLE : last.asked === "play" ? PLAY_ANGLE : (validProposal(last.proposed, order) ?? nextAngle(order, m.lost));
+  const contrast = last.deep && !order.includes(DEEP_ANGLE) ? DEEP_ANGLE : null;
+  const angle = last.asked === "example" ? EXAMPLE_ANGLE : last.asked === "play" ? PLAY_ANGLE : (validProposal(last.proposed, order) ?? contrast ?? nextAngle(order, m.lost));
   if (!angle) return null;
   return { kind: "teach", stopKey: last.stopKey, factSlug: last.factSlug, angle, again: true };
 }
