@@ -21,6 +21,7 @@ import {
   type UntangleTutor,
 } from "@/lib/learning/untangle";
 import { LEARNER_CONTROL_LABEL, type Gut, type Teaching } from "@/lib/learning/schemas";
+import type { OutcomeParts } from "./cases";
 
 /** What the page asks the learner for. `soFar` is the session as the learner has seen it. */
 export type LearnerAsk = { soFar: string } & (
@@ -78,7 +79,8 @@ export type PlayedSession = {
 export const MAX_LEARNER_TURNS = 40;
 
 export async function playSession(input: {
-  outcome: { id: string; label: string };
+  /** With `statement`, the outcome is played as an articulated one, its parts read as the app reads them (#257). */
+  outcome: { id: string; label: string; statement?: OutcomeParts };
   learner: Learner;
   tutor: UntangleTutor;
   maxTurns?: number;
@@ -86,7 +88,17 @@ export async function playSession(input: {
   const tutorCalls: PlayedSession["tutorCalls"] = {};
   const tutor = counted(input.tutor, tutorCalls);
   const maxTurns = input.maxTurns ?? MAX_LEARNER_TURNS;
-  const start = startUntangle({ id: `unt_eval_${input.outcome.id}`, outcomeId: input.outcome.id, outcomeLabel: input.outcome.label, held: {}, known: [] }, { findEdge: true });
+  const start = startUntangle(
+    {
+      id: `unt_eval_${input.outcome.id}`,
+      outcomeId: input.outcome.id,
+      outcomeLabel: input.outcome.label,
+      statement: input.outcome.statement ? { ...input.outcome.statement, articulated: true } : null,
+      held: {},
+      known: [],
+    },
+    { findEdge: true },
+  );
   let state = (await runUntangle(start, { type: "start" }, { tutor })).state;
   let learnerTurns = 0;
   let endedBy: PlayedSession["endedBy"] = "stuck";

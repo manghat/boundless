@@ -3,6 +3,8 @@
  * they set out to learn, and what the grader scores each session on. Change
  * these and the baseline no longer compares; record a new one.
  */
+import type { BloomLevel } from "@/lib/learning/schemas";
+
 export type Persona = {
   id: string;
   label: string;
@@ -62,9 +64,17 @@ export const PERSONAS: Persona[] = [
   },
 ];
 
+/** An outcome's statement in parts, as the Untangle reads it from an articulated outcome. */
+export type OutcomeParts = { capability: string; shownBy: string; kind: BloomLevel; purpose: string | null };
+
 export type Outcome = {
   id: string;
   label: string;
+  /**
+   * The outcome as an Outcome Statement, played with `--articulated` (#257).
+   * The capability is the label, so a run with parts compares with one without.
+   */
+  statement: OutcomeParts;
   /** Wrong ideas learners commonly hold about it; each persona holds one of them (`Persona.holds`). */
   wrongIdeas: string[];
 };
@@ -73,6 +83,12 @@ export const OUTCOMES: Outcome[] = [
   {
     id: "derivative-ex",
     label: "Explain why the derivative of eˣ is eˣ",
+    statement: {
+      capability: "Explain why the derivative of eˣ is eˣ",
+      shownBy: "explaining to a friend, without notes, why eˣ is its own slope",
+      kind: "understand",
+      purpose: "Curiosity",
+    },
     wrongIdeas: [
       "The derivative of eˣ is x·eˣ⁻¹, by the power rule.",
       "e is special just because it is about 2.718; any base works the same way.",
@@ -82,6 +98,12 @@ export const OUTCOMES: Outcome[] = [
   {
     id: "seasons",
     label: "Explain why Earth has seasons",
+    statement: {
+      capability: "Explain why Earth has seasons",
+      shownBy: "showing with a torch and a ball why June is cold in Australia",
+      kind: "understand",
+      purpose: "To teach someone",
+    },
     wrongIdeas: [
       "Summer is when Earth is closest to the Sun.",
       "Both hemispheres have summer at the same time.",

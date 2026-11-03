@@ -5,7 +5,7 @@
  * real Gemini calls (about $0.40 for the default 4 × 2 run).
  *
  *   bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
- *     [--personas lost-beginner,expert] [--outcomes seasons] [--runs 1] \
+ *     [--personas lost-beginner,expert] [--outcomes seasons] [--runs 1] [--articulated] \
  *     [--out ../../docs/evals/untangle-<date>.md] [--transcripts <dir>] [--items <file.json>] [--title "…"] \
  *     [--baseline ../../docs/evals/untangle-2026-11-03-wording-calibrated.md]
  *
@@ -39,6 +39,8 @@ const { values: args } = parseArgs({
   options: {
     personas: { type: "string" },
     outcomes: { type: "string" },
+    /** Play each outcome as an articulated one, with its Outcome Statement parts (#257). */
+    articulated: { type: "boolean" },
     runs: { type: "string" },
     out: { type: "string" },
     transcripts: { type: "string" },
@@ -69,7 +71,7 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
   const tag = `${persona.id} × ${outcome.id}${runs > 1 ? ` #${run + 1}` : ""}`;
   try {
     const played = await playSession({
-      outcome: { id: `${outcome.id}-${persona.id}-${run}`, label: outcome.label },
+      outcome: { id: `${outcome.id}-${persona.id}-${run}`, label: outcome.label, ...(args.articulated ? { statement: outcome.statement } : {}) },
       learner: personaLearner(persona, outcome, (c) => harnessCalls.push(c)),
       tutor: untangleTutor((c) => void tutorCalls.push(c)),
     });

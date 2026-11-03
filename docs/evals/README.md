@@ -17,11 +17,11 @@ From `apps/web`, with `GEMINI_API_KEY` in `.env.local`:
 ```sh
 bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
   --title "Untangle after <change>" --out ../../docs/evals/untangle-<date>.md \
-  [--personas lost-beginner,expert] [--outcomes seasons] [--runs 2] [--transcripts <dir>] \
+  [--personas lost-beginner,expert] [--outcomes seasons] [--runs 2] [--articulated] [--transcripts <dir>] \
   [--baseline ../../docs/evals/untangle-2026-11-03-wording-calibrated.md]
 ```
 
-`--baseline` defaults to the baseline below; the report's gate section compares against it. The cost of a run is in its report (tutor and harness apart); the step reviewer adds one call per step to the harness's share. It is not part of CI.
+`--articulated` plays each outcome as an Outcome Statement in parts (`statement` in `cases.ts`: the capability is the label, plus a Shown By, kind and purpose), so the Untangle reads them as it does for outcomes confirmed in the Outcome Reflection (#257). Without it, outcomes are label-only, as legacy outcomes are. The cases are the same either way, so both compare with the baseline. `--baseline` defaults to the baseline below; the report's gate section compares against it. The cost of a run is in its report (tutor and harness apart); the step reviewer adds one call per step to the harness's share. It is not part of CI.
 
 ## The gate
 

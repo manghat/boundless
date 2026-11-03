@@ -274,3 +274,22 @@ describe("interactives in a played session", () => {
     expect(learner).not.toContain("[interactive dropped");
   });
 });
+
+describe("playing an articulated outcome", () => {
+  it("hands the tutor the capability and the statement's other parts, as the app does", async () => {
+    const seen: unknown[] = [];
+    const base = fakeTutor([said("it"), said("it")]);
+    const tutor: UntangleTutor = { ...base, planRoute: async (ctx) => (seen.push({ goal: ctx.goal, aim: ctx.aim }), base.planRoute(ctx)) };
+    const statement = { capability: "Explain why Earth has seasons", shownBy: "explaining with a torch and a ball why June is cold in Australia", kind: "understand" as const, purpose: "To teach someone" };
+    await playSession({ outcome: { ...OUTCOME, statement }, learner: scriptedLearner(), tutor });
+    expect(seen[0]).toEqual({ goal: statement.capability, aim: { shownBy: statement.shownBy, kind: "understand", purpose: "To teach someone" } });
+  });
+
+  it("plays a label-only outcome exactly as before, with no parts", async () => {
+    const seen: unknown[] = [];
+    const base = fakeTutor([said("it"), said("it")]);
+    const tutor: UntangleTutor = { ...base, planRoute: async (ctx) => (seen.push(ctx.aim), base.planRoute(ctx)) };
+    await playSession({ outcome: OUTCOME, learner: scriptedLearner(), tutor });
+    expect(seen[0]).toBeNull();
+  });
+});
