@@ -40,6 +40,32 @@ const planning = (freshCheck: boolean): UntangleContext => ({
   nextPlan: { fact: "Softmax makes every weight positive.", goes: [], angles: ["analogy", "contrasting-case"], freshCheck, ownWords: false },
 });
 
+describe("edge questions only a holder can answer (#287, change 2)", () => {
+  const edge = prompts.untangleEdgePrompt(base);
+
+  it("asks for questions a non-holder can't reach by elimination, wording or general sense, with a test and a never-say guard", () => {
+    expect(edge).toMatch(/Only a learner who holds the Fact gets it right/);
+    expect(edge).toMatch(/ruling options out, by the wording, or by general good sense/);
+    expect(edge).toMatch(/must still have to guess/);
+    expect(edge).toMatch(/never say this to the learner/);
+  });
+
+  it("prefers three or four options where real wrong ideas exist, two only with one", () => {
+    expect(edge).toMatch(/Prefer three or four options/);
+    expect(edge).toMatch(/Two options in all only when there is just one real wrong idea/);
+    expect(edge).not.toMatch(/two options in all is fine/);
+  });
+
+  it("never says diagnostic, here or in the harness persona's Edge Finding ask", () => {
+    expect(edge).not.toMatch(/diagnostic/i);
+    const persona = { id: "p", label: "P", brief: "b", holds: {} } as unknown as Parameters<typeof prompts.harnessPersonaPrompt>[0];
+    const outcome = { id: "o", label: "Explain seasons", wrongIdeas: [] } as unknown as Parameters<typeof prompts.harnessPersonaPrompt>[1];
+    const ask = prompts.harnessPersonaPrompt(persona, outcome, { kind: "edge", soFar: "", question: "Why?", options: ["A", "B", "C"] } as Parameters<typeof prompts.harnessPersonaPrompt>[2]);
+    expect(ask).not.toMatch(/diagnostic/i);
+    expect(ask).toMatch(/where your understanding ends/);
+  });
+});
+
 describe("name the miss before re-teaching (#287, change 1)", () => {
   it("asks for the kind of miss, and a wrong idea's depth, before the angle", () => {
     const p = prompts.untangleNextPlanPrompt(planning(false));

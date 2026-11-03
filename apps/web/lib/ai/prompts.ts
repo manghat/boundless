@@ -581,7 +581,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.17.0";
+export const UNTANGLE_PROMPT_VERSION = "1.18.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -836,7 +836,7 @@ ${untangleSession(ctx, true)}`;
 export function untangleEdgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.
+Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each a multiple-choice question on one Fact that locates the edge. Only a learner who holds the Fact gets it right: one who doesn't can't reach it by ruling options out, by the wording, or by general good sense (a discriminating question, in assessment terms; never say this to the learner). Test each before you keep it: someone clever who has never met this Fact, reading only the question and options, must still have to guess. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones, never one invented to fill a slot) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Prefer three or four options, two or three wrong ideas, wherever that many real ones exist: with two options a guesser is right half the time, and looks like they hold it. Two options in all only when there is just one real wrong idea. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.
 
 ${untangleSession(ctx, true)}`;
 }
@@ -1113,7 +1113,7 @@ function harnessOptions(options: string[] | undefined): string {
 function harnessAskText(ask: PageAsk): string {
   switch (ask.kind) {
     case "edge":
-      return `A diagnostic question (you may pick "I don't know"):\n${ask.question}\n${ask.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
+      return `Before teaching, Broadly asks a question to find where your understanding ends (you may pick "I don't know"):\n${ask.question}\n${ask.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
     case "hunch":
       return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}${harnessOptions(ask.options)}\n\nInstead of guessing you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
     case "check":

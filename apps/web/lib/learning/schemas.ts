@@ -531,7 +531,7 @@ export const edgeOption = z.object({
   text: z.string().describe("The option, written from its wrong idea (or from the Fact, on the right one)."),
 });
 
-/** One Edge Finding question, as the model writes it: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
+/** One Edge Finding question, as the model writes it: multiple choice on one Fact that only a learner who holds it gets right. "I don't know" is always offered beside the options. */
 export const plannedEdgeQuestion = z.object({
   factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
   fact: z.string().describe("The Fact probed, one true claim in plain words."),
@@ -540,7 +540,7 @@ export const plannedEdgeQuestion = z.object({
     .array(edgeOption)
     .min(2)
     .max(4)
-    .describe("2-4 options, alike in length and grammar: the right one, and one per real wrong idea, each tagged with it."),
+    .describe("2-4 options, alike in length and grammar: the right one, and one per real wrong idea, each tagged with it. Three or four wherever that many real wrong ideas exist."),
   answer: z.number().int().describe("Index into options of the right one."),
 });
 export type PlannedEdgeQuestion = z.infer<typeof plannedEdgeQuestion>;
