@@ -581,7 +581,17 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.19.0";
+export const UNTANGLE_PROMPT_VERSION = "1.20.0";
+
+/**
+ * How a judge reads the Gut Check and a different path (#287): shared by the
+ * Untangle's judges and Practice's. `worth` is what a sure wrong answer earns.
+ */
+function gutCheckReading(worth: string) {
+  return `Read their Gut Check with the answer. "sure" on a wrong answer means the wrong idea is firmly held, and ${worth}: a confident error is the easiest to correct once a case breaks it (the hypercorrection effect; never say this to the learner). "guessing" on a right answer is weak evidence: count it only for the reasoning their words give, never for the answer alone. The Gut Check never decides the call by itself: an unsure answer with sound reasoning still counts in full.`;
+}
+
+const FAIR_PATH = `Sound reasoning that reaches the Fact by another path than the one taught (a different case, a different argument, their own words for it) counts in full. Never require the Fact's or the teaching's wording, and never fish for an expected phrase: what must be there is the idea and a reason for it.`;
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -915,6 +925,8 @@ Call the learner's answer to the check. "it" when the Fact is there in their own
 Set \`lost\` when the answer or thinking shows they are lost on this Fact: they say so, or nothing in it engages with the Fact. Set \`needsFoundation\` only when the answer shows a missing piece underneath the Fact, a plainer idea it rests on that the Route hasn't taught (say, what a ratio means, or that a limit is where values head): name it in a few words. Else null.
 Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
 Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
+${gutCheckReading("a wrong idea it shows is the one most worth a contrast question")}
+${FAIR_PATH}
 
 Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
 
@@ -931,6 +943,8 @@ The learner picked an option on the check and thought out loud as they did. Whet
 - On a right pick, set \`rightForWrongReason\` when the thinking shows they got there by a wrong reason or a wrong idea, and name in \`missing\` what their reasoning missed, in one plain sentence. Uncertainty alone is not a wrong reason.
 - On a wrong pick, set \`wrongIdeaHeld\` when the thinking shows they really believe the wrong idea tagged on the option they picked; not when they were torn between options or reasoned toward something else.
 - On a right pick, when the thinking repeats a wrong idea already listed as shown, set \`repeats\` to that idea in exactly those words. Else null.
+- A right pick reached by sound reasoning along another path than the one taught is not a wrong reason. Never fish for the teaching's wording.
+${gutCheckReading("when the thinking leans on the tagged idea at all, set `wrongIdeaHeld`: the contrast question that follows is most worth it here")}
 Set \`lost\` when they say they're lost or nothing in the thinking engages with the Fact. Set \`needsFoundation\` only when the thinking shows a missing piece underneath the Fact that the Route hasn't taught: name it in a few words. Else null.
 Credit one specific move from their thinking, even on a miss. Quote a few of their own words back, exactly, when that helps.
 
@@ -1028,7 +1042,7 @@ ${untangleSession(ctx)}`;
 // alone (see `practiceContext`).
 // ---------------------------------------------------------------------------
 
-export const PRACTICE_PROMPT_VERSION = "1.2.0";
+export const PRACTICE_PROMPT_VERSION = "1.3.0";
 
 const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
   recall: "recall",
@@ -1089,6 +1103,8 @@ export function practiceJudgePrompt(ctx: PracticeContext) {
   return `${PRACTICE_GUIDANCE}
 
 Call the learner's answer. "it" when the target Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. A hint taken changes nothing about the call. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
+${gutCheckReading("a wrong idea it shows is the one most worth naming")}
+${FAIR_PATH}
 
 ${practiceSession(ctx)}
 

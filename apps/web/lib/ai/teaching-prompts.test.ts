@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { startUntangle, untangleContext, type UntangleContext } from "@/lib/learning/untangle";
+import { practiceContext, startPractice } from "@/lib/learning/practice";
 
 vi.mock("server-only", () => ({}));
 
@@ -105,5 +106,32 @@ describe("fade support as the learner shows they hold it (#287, change 3)", () =
   it("says nothing about support when there is no reason to change it", () => {
     const p = prompts.untangleTeachPrompt(withCurrent());
     expect(p).not.toMatch(/expertise-reversal|concreteness fading/);
+  });
+});
+
+describe("judge fairly (#287, change 4)", () => {
+  const practice = practiceContext(
+    startPractice({ id: "prc_1", outcomeId: "out_1", outcomeLabel: "Explain attention", facts: [{ id: "f1", conceptKey: "softmax", conceptLabel: "Softmax", statement: "Softmax makes every weight positive.", recent: false }] }),
+  );
+  const judges = {
+    untangle: prompts.untangleJudgePrompt(withCurrent()),
+    pick: prompts.untanglePickJudgePrompt(withCurrent()),
+    practice: prompts.practiceJudgePrompt(practice),
+  };
+
+  it.each(Object.entries(judges))("the %s judge says what the Gut Check means, and keeps the term from the learner", (_, p) => {
+    expect(p).toMatch(/"sure" on a wrong answer means the wrong idea is firmly held/);
+    expect(p).toMatch(/"guessing" on a right answer is weak evidence/);
+    expect(p).toMatch(/hypercorrection effect; never say this to the learner/);
+  });
+
+  it.each(Object.entries(judges))("the %s judge counts sound reasoning by another path and never fishes for wording", (_, p) => {
+    expect(p).toMatch(/another path than the one taught/);
+    expect(p).toMatch(/Never fish for the teaching's wording|never fish for an expected phrase/);
+  });
+
+  it("a sure wrong idea is worth a contrast in the Untangle, and is held on a pick", () => {
+    expect(judges.untangle).toMatch(/the one most worth a contrast question/);
+    expect(judges.pick).toMatch(/set `wrongIdeaHeld`/);
   });
 });
