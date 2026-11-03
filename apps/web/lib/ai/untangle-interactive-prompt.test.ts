@@ -31,6 +31,7 @@ function ctx(current: Partial<NonNullable<UntangleContext["current"]>>): Untangl
       recheckOf: null,
       belief: null,
       deep: false,
+      support: null,
       ownWords: false,
       earlier: [],
       wrongIdeas: [],

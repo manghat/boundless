@@ -581,7 +581,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.18.0";
+export const UNTANGLE_PROMPT_VERSION = "1.19.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -711,6 +711,14 @@ function untangleCurrent(ctx: UntangleContext) {
     if (c.cameBack) lines.push(`Since then, Broadly stepped down to teach a foundation beneath this Fact: ${c.cameBack.join(" | ")}. Build on it: name it where the teaching leans on it.`);
     if (c.reopened) lines.push(`Reopened: asked to explain the goal in their own words, the learner said "${c.reopened}", and that missed this Fact or got it wrong. Start from what they said there.`);
   }
+  if (c.support === "less")
+    lines.push(
+      "They have shown they hold the ground beneath this Fact, so give less support: two or three moves, not every step, each still in short plain sentences (fewer moves, never longer sentences), and where you work an example, stop before its last step and let the check ask for that step (full working slows a learner who already has the basics: the expertise-reversal effect; never say this to the learner). Done right, the teaching is shorter than a first teaching from scratch, no sentence in it is long, and the learner takes the final step.",
+    );
+  if (c.support === "concrete")
+    lines.push(
+      "Start from one concrete case (real numbers, a real thing) and only then name the general rule it shows, in your last move (concreteness fading; never say this to the learner). Done right, the first move is a specific case and the rule comes last, in words.",
+    );
   if (c.beneath) lines.push(`This stop is a foundation, taught because the learner was missing it beneath: ${c.beneath}. Teach only this plainer idea, from the ground; the Fact above comes after.`);
   if (c.angle && !c.recheckOf) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
   if (c.played) lines.push("The learner pressed Let me play with it: they want something to operate.");

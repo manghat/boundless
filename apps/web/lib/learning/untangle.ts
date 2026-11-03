@@ -221,6 +221,14 @@ export type UntangleContext = {
     belief: string | null;
     /** On a re-teach: the wrong idea is deep, so the teaching sets it against a case unlike every earlier one (#287). */
     deep: boolean;
+    /**
+     * How much support the teaching gives (#287): `less` on a first teaching
+     * when the learner has shown they hold the ground (a Fact under this stop
+     * landed, every premise landed, or Edge Finding found them right here);
+     * `concrete` when they are lost or Edge Finding found they don't know this
+     * part; null otherwise. A re-teach after a miss is never `less`.
+     */
+    support: "less" | "concrete" | null;
     /** The check is asked in the learner's own words: open, with no options shown. */
     ownWords: boolean;
     /** On the interactive angle: the angle to teach through instead when no widget fits (null: none left, teach it its own way). Else null. */
@@ -1227,6 +1235,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             recheckOf: step.recheck ? (earlier.findLast((s) => s.teaching)?.teaching ?? null) : null,
             belief: step.belief ?? null,
             deep: !!step.deep,
+            support: supportFor(state, models, currentStop, currentFact, earlier.length > 0, model?.lost ?? false),
             ownWords: !!step.ownWords,
             fallback: step.angle === PLAY_ANGLE ? fallbackAngle(model?.anglesTried ?? [], model?.lost ?? false) : null,
             played: askedToPlay(state, state.steps.length - 1),
@@ -1263,6 +1272,18 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
         verdict: s.judgement?.verdict ?? null,
       })),
   };
+}
+
+/** How much support a teaching gives, from what the learner has shown (see `UntangleContext["current"]["support"]`). */
+function supportFor(state: UntangleState, models: FactModels, stop: RouteStop, fact: RouteFact, again: boolean, lost: boolean): "less" | "concrete" | null {
+  const part = edgeContext(state.edge).find((p) => p.key === stop.key);
+  if (lost || (!again && part?.knows === "dont-know")) return "concrete";
+  if (again) return null;
+  const landed = (slug: string) => models.get(slug)?.grasp === "landed";
+  const sibling = stop.facts.some((f) => f.slug !== fact.slug && landed(f.slug));
+  const premises = fact.premises.length > 0 && fact.premises.every(landed);
+  const edgeRight = part?.knows === "edge" && part.answers.some((a) => a.right);
+  return sibling || premises || edgeRight ? "less" : null;
 }
 
 function edgeContext(edge: EdgeFinding | null | undefined): UntangleContext["edge"] {

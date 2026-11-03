@@ -1705,3 +1705,32 @@ describe("reportOpensRecheck", () => {
     expect(reportOpensRecheck(state, { step: 2, about: "check" })).toBe(false);
   });
 });
+
+describe("support fades as the learner shows they hold it, and comes back on a miss (#287)", () => {
+  const support = (state: UntangleState) => untangleContext(state).current?.support;
+
+  it("a first teaching starts with the usual support", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
+    expect(support(state)).toBeNull();
+  });
+
+  it("once a Fact under the stop lands, the next Fact under it gets less; a miss on it brings the support back", async () => {
+    scripted([judged("it"), judged("notquite")]);
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, answer()]);
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one" });
+    expect(support(state)).toBe("less");
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer("No idea, honestly.")]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", angle: "worked-example" });
+    expect(support(state)).toBeNull();
+  });
+
+  it("a lost learner is taught from one concrete case, back on the Fact after the detour", async () => {
+    structuredTutorWith({ foundation: () => ({ stop: FOUNDATION }), judgement: () => judged("it") });
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, { type: "control", control: "lost" }]);
+    expect(currentStep(state)).toMatchObject({ factSlug: "ratio-compares" });
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive" });
+    expect(support(state)).toBe("concrete");
+  });
+});

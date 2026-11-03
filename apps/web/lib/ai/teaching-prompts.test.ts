@@ -23,6 +23,7 @@ const current = (over: Partial<Current> = {}): Current => ({
   recheckOf: null,
   belief: null,
   deep: false,
+  support: null,
   ownWords: false,
   fallback: null,
   played: false,
@@ -84,5 +85,25 @@ describe("name the miss before re-teaching (#287, change 1)", () => {
     expect(deep).toMatch(/unlike every earlier contrast/);
     expect(deep).toMatch(/Never call it deep, or a misconception, to the learner/);
     expect(prompts.untangleTeachPrompt(withCurrent())).not.toMatch(/unlike every earlier contrast/);
+  });
+});
+
+describe("fade support as the learner shows they hold it (#287, change 3)", () => {
+  it("less support: fewer, larger moves, the worked example's last step left for the check, never named to the learner", () => {
+    const p = prompts.untangleTeachPrompt(withCurrent({ support: "less" }));
+    expect(p).toMatch(/two or three moves, not every step, each still in short plain sentences/);
+    expect(p).toMatch(/stop before its last step and let the check ask for that step/);
+    expect(p).toMatch(/expertise-reversal effect; never say this to the learner/);
+  });
+
+  it("a lost learner: one concrete case first, the general rule last, never named to the learner", () => {
+    const p = prompts.untangleTeachPrompt(withCurrent({ support: "concrete" }));
+    expect(p).toMatch(/Start from one concrete case/);
+    expect(p).toMatch(/concreteness fading; never say this to the learner/);
+  });
+
+  it("says nothing about support when there is no reason to change it", () => {
+    const p = prompts.untangleTeachPrompt(withCurrent());
+    expect(p).not.toMatch(/expertise-reversal|concreteness fading/);
   });
 });
