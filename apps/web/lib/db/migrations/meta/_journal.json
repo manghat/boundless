@@ -204,6 +204,13 @@
       "when": 1793515451430,
       "tag": "0028_spec_229_options_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1793699537417,
+      "tag": "0029_drop_user_is_anonymous",
+      "breakpoints": true
     }
   ]
 }

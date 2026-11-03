@@ -5,13 +5,10 @@ import { isOwnerEmail } from "@/lib/learning/allowance";
 
 export type Learner = { id: string; name: string; image: string | null; email: string; isOwner: boolean };
 
-/**
- * The signed-in learner, or null. Every learner signs in with Google; a
- * session left over from guest mode counts as signed out.
- */
+/** The signed-in learner, or null. Every learner signs in with Google. */
 export async function getLearner(): Promise<Learner | null> {
   const s = await auth.api.getSession({ headers: await headers() });
-  if (!s || (s.user as { isAnonymous?: boolean | null }).isAnonymous) return null;
+  if (!s) return null;
   return {
     id: s.user.id,
     name: s.user.name,

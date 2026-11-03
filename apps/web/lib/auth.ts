@@ -21,10 +21,6 @@ export const auth = betterAuth({
   baseURL: process.env.VERCEL_ENV === "production" ? productionURL : https(process.env.VERCEL_URL),
   trustedOrigins: [productionURL, ...deploymentOrigins].filter((o): o is string => Boolean(o)),
   database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification } }),
-  // Guest mode is gone (#168), but sessions guests opened before then may
-  // linger until scripts/rollout.ts retires them. Read the flag so getLearner
-  // can treat them as signed out; nothing sets it any more.
-  user: { additionalFields: { isAnonymous: { type: "boolean", required: false, defaultValue: false, input: false } } },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID!,
