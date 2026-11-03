@@ -5,9 +5,9 @@ vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 const getSession = vi.fn();
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: (...a: unknown[]) => getSession(...a) } } }));
 
-const { getLearner, requireLearner, UnauthorizedError } = await import("./learner");
+const { getLearner, requireLearner } = await import("./learner");
 
-const google = { id: "usr_1", name: "Ada Lovelace", email: "ada@example.com", image: null, isAnonymous: false };
+const google = { id: "usr_1", name: "Ada Lovelace", email: "ada@example.com", image: null };
 
 beforeEach(() => {
   getSession.mockReset();
@@ -31,9 +31,9 @@ describe("getLearner", () => {
     expect((await getLearner())?.isOwner).toBe(true);
   });
 
-  it("treats a leftover guest session as signed out", async () => {
-    getSession.mockResolvedValue({ user: { ...google, id: "usr_g", email: "x@guest.broadly.local", isAnonymous: true } });
-    expect(await getLearner()).toBeNull();
-    await expect(requireLearner()).rejects.toBeInstanceOf(UnauthorizedError);
+  it("reads no guest flag: any session is the signed-in learner (#274)", async () => {
+    getSession.mockResolvedValue({ user: { ...google, isAnonymous: true } });
+    expect(await getLearner()).toEqual({ id: "usr_1", name: "Ada Lovelace", image: null, email: "ada@example.com", isOwner: false });
+    await expect(requireLearner()).resolves.toMatchObject({ id: "usr_1" });
   });
 });
