@@ -516,7 +516,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.15.0";
+export const UNTANGLE_PROMPT_VERSION = "1.16.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -780,18 +780,23 @@ function interactiveTask(c: UntangleContext["current"]): { guide: string; task: 
   return none;
 }
 
-export function untangleTeachPrompt(ctx: UntangleContext) {
+export function untangleTeachPrompt(ctx: UntangleContext, redo: string | null = null) {
   const kit = interactiveTask(ctx.current);
   const task = ctx.current?.earlier.length
     ? "Teach the current Fact again: it hasn't landed yet. Start from what the learner actually said and thought and what was missing, and meet that; where a wrong idea is still open, the teaching shows where it breaks. Use the angle given, as described: it must look different from every earlier teaching listed, never the same steps under a new name. In `resolution`, one or two sentences picking up from their own words, never judging them. End with one check different from every earlier one."
     : "Teach the current Fact. First answer the learner's hunch in its own words (never call it right or wrong), then state the Fact, why it's true, and the reasoning in a few short moves. End with one check.";
   return `${UNTANGLE_GUIDANCE}
 ${kit.guide ? `\n${kit.guide}\n` : ""}
-${task} The check can't be passed by matching your teaching's or the hunch's words: ask for a prediction on a new case you haven't shown, or for the reason something is so, with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question, since the options and the learner's thinking carry the why. Write its options this way: first list the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine), naming each one in a few plain words as \`wrongIdea\`; then write each wrong option from its idea, and the right option from the Fact, all alike in length and grammar. Give every option a reply, two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead. Mark the right option's index in \`right\`. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).${kit.task}${ownWordsNote(ctx)}
+${task} The check can't be passed by matching your teaching's or the hunch's words: ask for a prediction on a new case you haven't shown, or for the reason something is so, with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question, since the options and the learner's thinking carry the why. Write its options this way: first list the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine), naming each one in a few plain words as \`wrongIdea\`; then write each wrong option from its idea, and the right option from the Fact, all alike in length and grammar. Give every option a reply, two short sentences at most, said to a learner who picked it: why it is right, or why it is wrong and what is true instead. Mark the right option's index in \`right\`. The Fact has been fact-checked: state it as given, and don't add claims or numbers beyond the checked Facts on the Route (a worked example's own numbers are fine).${kit.task}${ownWordsNote(ctx)}${redoNote(redo)}
 
 ${untangleSession(ctx)}
 
 ${untangleCurrent(ctx)}`;
+}
+
+/** Said to the teaching and fresh-check calls when the check before was turned back by the code checks: what was wrong with it (#250). */
+function redoNote(redo: string | null) {
+  return redo?.trim() ? `\nYou wrote this once already, and its check was turned back: ${redo.trim()} Write it again with that fixed.` : "";
 }
 
 /** Said to the teaching and fresh-check calls when the check is asked in the learner's own words. */
@@ -802,14 +807,14 @@ function ownWordsNote(ctx: UntangleContext) {
 }
 
 /** A fresh check on the same Fact, with no new teaching: after Partly, or a contrast that broke the wrong idea. */
-export function untangleFreshCheckPrompt(ctx: UntangleContext) {
+export function untangleFreshCheckPrompt(ctx: UntangleContext, redo: string | null = null) {
   const t = ctx.current?.recheckOf;
   const why = ctx.current?.earlier.at(-1)?.reported
     ? "The learner reported a problem with their last check before answering it, so it was set aside and won't count"
     : "The learner has just been taught the current Fact and their last check missed";
   return `${UNTANGLE_GUIDANCE}
 
-${why}, so write one fresh check on the same Fact, with no new teaching: the teaching below stands, along with what the reply and any contrast already said. The fresh check confirms the Fact while it's fresh. It must be different from every earlier check listed, and still can't be passed by matching the teaching's words: ask for a prediction on a new case, or for the reason something is so with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question. Write its options the same way: first the real wrong ideas (one per wrong option, only real ones, never one invented to fill a slot, as \`wrongIdea\`), then each wrong option from its idea and the right option from the Fact, all alike in length and grammar, with a reply for each and the right index in \`right\`.${ownWordsNote(ctx)}
+${why}, so write one fresh check on the same Fact, with no new teaching: the teaching below stands, along with what the reply and any contrast already said. The fresh check confirms the Fact while it's fresh. It must be different from every earlier check listed, and still can't be passed by matching the teaching's words: ask for a prediction on a new case, or for the reason something is so with the options as the candidate reasons. Ask one thing: never tack "and why?" onto the question. Write its options the same way: first the real wrong ideas (one per wrong option, only real ones, never one invented to fill a slot, as \`wrongIdea\`), then each wrong option from its idea and the right option from the Fact, all alike in length and grammar, with a reply for each and the right index in \`right\`.${ownWordsNote(ctx)}${redoNote(redo)}
 
 ${untangleSession(ctx)}
 

@@ -24,7 +24,8 @@ import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
 import type { AiCallRecord } from "@/lib/learning/cost";
 import { edgeQuestionFaults, storedEdgePlan } from "@/lib/learning/edge-finding";
 import { applyFactCheck, applyTeachingCheck } from "@/lib/learning/fact-check";
-import { optionSetFaults, openCheck, shuffleOptions, type OptionFault } from "@/lib/learning/options";
+import { taughtTexts, untaughtNote, untaughtTerms } from "@/lib/learning/check-terms";
+import { optionFaultNotes, optionSetFaults, openCheck, shuffleOptions, type OptionFault } from "@/lib/learning/options";
 import {
   contrastQuestion,
   contrastRead,
@@ -48,8 +49,13 @@ import {
 import { interactiveAllowed } from "@/lib/learning/teaching-policy";
 import type { UntangleContext, UntangleTutor } from "@/lib/learning/untangle";
 
-/** A teaching as written (with its interactive, or why one was dropped), the faults its option set has, and whether it has been fact-checked. */
-type Written = { taught: TaughtTeaching; faults: OptionFault[]; factChecked: boolean };
+/** A teaching as written (with its interactive, or why one was dropped), the faults its option set has, the untaught terms its check uses, and whether it has been fact-checked. */
+type Written = { taught: TaughtTeaching; faults: OptionFault[]; untaught: string[]; factChecked: boolean };
+
+/** What a rewrite is told about the check before it: empty when nothing was wrong. */
+const rewriteNote = (w: Written) => [optionFaultNotes(w.taught.check, w.faults), untaughtNote(w.untaught)].filter(Boolean).join(" ");
+/** A written check whose options pass the code check. */
+const fairSet = (w: Written) => !w.faults.length && !!w.taught.check.options && w.taught.check.right !== undefined;
 
 /**
  * The model behind an Untangle: structured calls on the reason role. Each is
@@ -60,6 +66,10 @@ type Written = { taught: TaughtTeaching; faults: OptionFault[]; factChecked: boo
  * its options included; its option set must also pass the code check (./options.ts).
  * A fresh check keeps the teaching already shown word for word: only its new
  * check is written, and its options pass the code check.
+ *
+ * A check that fails the code check, or uses a term or symbol nothing shown
+ * has taught (./check-terms.ts), is written again once, told what was wrong:
+ * which option, by how much, which term (#250).
  *
  * A teaching may carry an interactive (spec #244). It passes the deterministic
  * checks first, then the same teaching check, extended and given the sample
@@ -99,41 +109,57 @@ export function untangleTutor(
       return { taught: w ? { ...words, interactive: null, interactiveDropped: drop("teachingcheck failed") } : taught, oneRight: true };
     }
   };
-  /** One teaching, fact-checked when its option set passes the code check (one that fails is written again, so it isn't checked yet), with the faults found. */
+  const untaughtIn = (ctx: UntangleContext, t: TaughtTeaching) => untaughtTerms(t.check, taughtTexts(ctx, t));
+  /** One teaching, fact-checked when its option set passes the code check (one that fails is written again, so it isn't checked yet), with the faults and untaught terms found. */
   const checkedTeaching = async (ctx: UntangleContext, write: () => Promise<TaughtTeaching>): Promise<Written> => {
     const taught = await write();
     const faults = optionSetFaults(taught.check);
-    if (faults.length) return { taught, faults, factChecked: false };
+    if (faults.length) return { taught, faults, untaught: untaughtIn(ctx, taught), factChecked: false };
     const checked = await factChecked(ctx, taught);
-    return { taught: checked.taught, faults: [...optionSetFaults(checked.taught.check), ...(checked.oneRight ? [] : (["two-right"] as const))], factChecked: true };
+    return {
+      taught: checked.taught,
+      faults: [...optionSetFaults(checked.taught.check), ...(checked.oneRight ? [] : (["two-right"] as const))],
+      untaught: untaughtIn(ctx, checked.taught),
+      factChecked: true,
+    };
   };
-  /** The option set is checked in code: a fair one is shuffled and kept; an unfair one is written again once, then the check goes open. */
-  const fairOptions = async (write: () => Promise<Written>, open: (last: Written) => Promise<TaughtTeaching>): Promise<TaughtTeaching> => {
-    let last: Written | null = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const written = await write();
-      const { taught, faults } = written;
-      if (!faults.length && taught.check.options && taught.check.right !== undefined) {
-        return { ...taught, check: shuffleOptions({ ...taught.check, options: taught.check.options, right: taught.check.right }) };
-      }
-      console.warn("A teaching's options failed the option-set check", faults);
-      last = written;
-    }
-    return open(last!);
+  /**
+   * The option set is checked in code: a fair one with no untaught term is shuffled and kept. Anything else is written
+   * again once, told what was wrong. Of the two, a fair set is kept (the one with fewer untaught terms, the rewrite on a
+   * tie); with neither fair, the check goes open.
+   */
+  const fairOptions = async (write: (redo: string | null) => Promise<Written>, open: (last: Written) => Promise<TaughtTeaching>): Promise<TaughtTeaching> => {
+    const first = await write(null);
+    if (fairSet(first) && !first.untaught.length) return shuffled(first.taught);
+    console.warn("A teaching's check failed its checks; writing it again", first.faults, first.untaught);
+    const second = await write(rewriteNote(first));
+    const kept = [second, first].filter(fairSet).sort((a, b) => a.untaught.length - b.untaught.length)[0];
+    if (kept) return shuffled(kept.taught);
+    console.warn("A teaching's options failed the option-set check twice; asking it open", second.faults);
+    return open(second);
+  };
+  /** An open check (own words) with an untaught term is written again once, told which; the one with fewer is kept, the rewrite on a tie. */
+  const plainOpen = async <T extends TaughtTeaching>(ctx: UntangleContext, write: (redo: string | null) => Promise<T>): Promise<T> => {
+    const first = openCheck(await write(null));
+    const untaught = untaughtIn(ctx, first);
+    if (!untaught.length) return first;
+    console.warn("An open check used untaught terms; writing it again", untaught);
+    const second = openCheck(await write(untaughtNote(untaught)));
+    return untaughtIn(ctx, second).length <= untaught.length ? second : first;
   };
   /** A teaching with fair options, or asked open: fact-checked either way before it is shown. */
-  const fairTeaching = async (ctx: UntangleContext, write: () => Promise<TaughtTeaching>): Promise<TaughtTeaching> => {
-    // An own-words check is asked open: its options are never shown, so they aren't written again (or checked).
-    if (ctx.current?.ownWords) return (await factChecked(ctx, openCheck(await write()))).taught;
+  const fairTeaching = async (ctx: UntangleContext, write: (redo: string | null) => Promise<TaughtTeaching>): Promise<TaughtTeaching> => {
+    // An own-words check is asked open: its options are never shown, so they aren't written again for them (or checked).
+    if (ctx.current?.ownWords) return (await factChecked(ctx, await plainOpen(ctx, write))).taught;
     // The open check is what's shown: fact-checked, unless the teaching already was.
     return fairOptions(
-      () => checkedTeaching(ctx, write),
+      (redo) => checkedTeaching(ctx, () => write(redo)),
       async (last) => (last.factChecked ? openCheck(last.taught) : (await factChecked(ctx, openCheck(last.taught))).taught),
     );
   };
   /** The tutor's teaching, its interactive through the deterministic checks: kept to be fact-checked with the words, stripped, or dropped with its reason. */
-  const writeTeaching = async (ctx: UntangleContext): Promise<TaughtTeaching> => {
-    const { interactive: wire, ...words } = await call("teaching", teaching, untangleTeachPrompt(ctx));
+  const writeTeaching = async (ctx: UntangleContext, redo: string | null): Promise<TaughtTeaching> => {
+    const { interactive: wire, ...words } = await call("teaching", teaching, untangleTeachPrompt(ctx, redo));
     const built = deterministic(wire ?? null, ctx.current?.angle ?? null);
     if (built.kind === "checked") return { ...words, interactive: built.interactive };
     if (built.kind === "dropped") return { ...words, interactive: null, interactiveDropped: built.reason };
@@ -169,7 +195,7 @@ export function untangleTutor(
       }
     },
     teachStep: async (ctx) => {
-      const taught = await fairTeaching(ctx, () => writeTeaching(ctx));
+      const taught = await fairTeaching(ctx, (redo) => writeTeaching(ctx, redo));
       if (taught.interactive || taught.interactiveDropped) return taught;
       // The learner asked through Let me play with it and the kit found no widget: with the generated-HTML
       // fallback on, mark one to be built. Never for a first teaching. The route builds it after the words are sent (#247).
@@ -179,12 +205,12 @@ export function untangleTutor(
     // No new teaching: the one before, shown and fact-checked already, kept word for word. Only its check is new, and its options pass the code check.
     writeCheck: async (ctx) => {
       const before = ctx.current!.recheckOf!;
-      const write = async (): Promise<Teaching> => ({ ...before, check: await call("freshcheck", teaching.shape.check, untangleFreshCheckPrompt(ctx)) });
-      if (ctx.current?.ownWords) return openCheck(await write());
+      const write = async (redo: string | null): Promise<Teaching> => ({ ...before, check: await call("freshcheck", teaching.shape.check, untangleFreshCheckPrompt(ctx, redo)) });
+      if (ctx.current?.ownWords) return plainOpen(ctx, write);
       return fairOptions(
-        async () => {
-          const taught = await write();
-          return { taught, faults: optionSetFaults(taught.check), factChecked: false };
+        async (redo) => {
+          const taught = await write(redo);
+          return { taught, faults: optionSetFaults(taught.check), untaught: untaughtIn(ctx, taught), factChecked: false };
         },
         async (last) => openCheck(last.taught),
       );
@@ -197,6 +223,11 @@ export function untangleTutor(
     readGoal: (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx)),
     teachableMoment: (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx)),
   };
+}
+
+/** A fair set, its options in a fresh order. */
+function shuffled(t: TaughtTeaching): TaughtTeaching {
+  return { ...t, check: shuffleOptions({ ...t.check, options: t.check.options!, right: t.check.right! }) };
 }
 
 type Built = { kind: "none" } | { kind: "dropped"; reason: string } | { kind: "checked"; interactive: Interactive };
