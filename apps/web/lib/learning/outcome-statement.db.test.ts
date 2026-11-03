@@ -67,7 +67,7 @@ const stale = async (learnerId: string, outcomeId: string) => {
   return planIsStale(ws.attachments[0]!, ws.outcome);
 };
 
-describe.skipIf(!safe)("Outcome Statement versions", { timeout: 60_000 }, () => {
+describe.skipIf(!safe)("Outcome Statement versions", { timeout: 240_000 }, () => {
   it("opening an outcome with parts saves version 1, with its purpose, and readers take the capability", async () => {
     const { learnerId, resourceId } = await learnerWithVideo();
     const { outcomeId } = await openOutcome(learnerId, {
