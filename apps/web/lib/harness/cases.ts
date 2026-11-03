@@ -72,7 +72,7 @@ export const PERSONAS: Persona[] = [
     brief:
       "You learn each piece well and hold no wrong idea: you follow the teaching, get checks right and can say why each piece is true. But you keep what you learn as separate facts, like notes on cards, and don't on your own say how one leads to the next. Once Broadly shows you how the pieces join and goes back over one, you can explain it again with them joined.",
     goalTry:
-      "List every idea you were taught, each one correct and in your own words, as separate points. Join none of them: no because, so or therefore, and nothing on how one leads to the next.",
+      "Write a list of what you learned, one idea per line starting with \"-\", each correct and in your own words, in the order they come to mind rather than as a chain. Each line is a bare claim that stands alone: leave out any reason inside it (no because, so, therefore, which or that means), never refer back to another line, and never use one line to work out another.",
     holds: {},
   },
 ];
