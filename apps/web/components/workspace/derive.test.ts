@@ -64,6 +64,18 @@ describe("viewOfPlan", () => {
     expect(v.segments).toEqual([{ index: 0, fit: "core", guidance: "Notice" }]);
   });
 
+  it("keeps the nodes a segment teaches, but only once they have finished arriving", () => {
+    const saved = viewOfPlan({ saved: { ...samplePlan, segments: [{ index: 0, fit: "core", guidance: "g", nodeIds: ["a", "b"] }] } });
+    expect(saved.segments[0]?.nodeIds).toEqual(["a", "b"]);
+    // Mid-stream, the last id may be half-typed ("multivar…") until guidance, which follows it, begins.
+    const typing = viewOfPlan({ saved: null, streamed: { segments: [{ index: 0, fit: "core", nodeIds: ["a", "multivar"] }] } });
+    expect(typing.segments[0]?.nodeIds).toBeUndefined();
+    const whole = viewOfPlan({ saved: null, streamed: { segments: [{ index: 0, fit: "core", nodeIds: ["a", "multivariate"], guidance: "N" }] } });
+    expect(whole.segments[0]?.nodeIds).toEqual(["a", "multivariate"]);
+    const done = viewOfPlan({ saved: null, streamed: { segments: [{ index: 0, fit: "core", nodeIds: ["a"] }] }, done: true });
+    expect(done.segments[0]?.nodeIds).toEqual(["a"]);
+  });
+
   it("shows a queue item as it types, but never offers a challenge before it is whole", () => {
     const streaming: PartialPlan = {
       queue: [{ id: "q1", kind: "watch", title: "Watch the", segmentIndex: 1 }],

@@ -210,6 +210,23 @@ export const transferChallenge = challenge.omit({ id: true, nodeIds: true }).ext
 });
 export type TransferChallenge = z.infer<typeof transferChallenge>;
 
+const segmentNodeIds = z
+  .array(z.string())
+  // No min/max: bounds beside the rest of the plan risk Gemini's "invalid argument".
+  .describe("Ids of the map nodes this segment teaches, from `map.nodes`. Empty when it teaches none of them, e.g. intros and skips.");
+
+/**
+ * One segment's call in a plan. `nodeIds` comes before `guidance` so a
+ * streaming reader knows the ids are whole once guidance starts. Plans made
+ * before it was asked for (PLAN_PROMPT_VERSION < 2.5.0) don't have it.
+ */
+const planSegment = z.object({
+  index: z.number().describe("Index into the resource's segments. One entry per segment, in order."),
+  fit: segmentFit,
+  nodeIds: segmentNodeIds.optional(),
+  guidance: z.string().describe("What to notice or do while watching, for THIS outcome. One sentence. For skips, why it is safe to skip."),
+});
+
 export const outcomePlan = z.object({
   fit: z.object({
     verdict: z.enum(["strong", "partial", "low"]),
@@ -218,21 +235,18 @@ export const outcomePlan = z.object({
     confidence: confidenceSignal,
     salvage: z.string().nullable().describe("Required when verdict is partial or low: how to still get value."),
   }),
-  segments: z
-    .array(
-      z.object({
-        index: z.number().describe("Index into the resource's segments. One entry per segment, in order."),
-        fit: segmentFit,
-        guidance: z.string().describe("What to notice or do while watching, for THIS outcome. One sentence. For skips, why it is safe to skip."),
-      }),
-    )
-    .describe("Exactly one entry per resource segment."),
+  segments: z.array(planSegment).describe("Exactly one entry per resource segment."),
   map: z.object({ nodes: z.array(mapNode), edges: z.array(mapEdge) }),
   gaps: z.array(learningGap).describe("0-5 gaps, most important first."),
   queue: z.array(queueItem).describe("4-8 ordered next actions mixing watching, skipping, reflecting and creating."),
   challenges: z.array(challenge).describe("2-3 evidence challenges at increasing Bloom levels."),
 });
 export type OutcomePlan = z.infer<typeof outcomePlan>;
+
+/** The plan as the planner must write it: every segment names the map nodes it teaches. Stored plans are read with `outcomePlan`. */
+export const generatedOutcomePlan = outcomePlan.extend({
+  segments: z.array(planSegment.extend({ nodeIds: segmentNodeIds })).describe("Exactly one entry per resource segment."),
+});
 
 // ---------------------------------------------------------------------------
 // 4. Evidence Assessment — a reasoned read, never a grade

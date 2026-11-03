@@ -39,7 +39,8 @@ export type FitView = {
   salvage?: string | null;
 };
 
-export type SegmentCall = { index: number; fit: SegmentFit; guidance?: string };
+/** `nodeIds`: the map nodes the plan says this segment teaches, once whole; absent on older plans. */
+export type SegmentCall = { index: number; fit: SegmentFit; guidance?: string; nodeIds?: string[] };
 
 export type QueueView = {
   id: string;
@@ -133,13 +134,20 @@ function gapsOf(items: PartialPlan["gaps"]): GapView[] {
   return out;
 }
 
-function segmentsOf(items: PartialPlan["segments"]): SegmentCall[] {
+/**
+ * A segment's nodeIds stream before its guidance, so they are only whole once
+ * guidance has begun (or the plan is saved or done); until then the last id may
+ * be half-typed, and a prefix of one id can be another.
+ */
+function segmentsOf(items: PartialPlan["segments"], whole: boolean): SegmentCall[] {
   const out: SegmentCall[] = [];
   for (const s of items ?? []) {
     if (!s || typeof s.index !== "number") continue;
     const fit = segmentFit.safeParse(s.fit);
     if (!fit.success) continue;
-    out.push({ index: s.index, fit: fit.data, guidance: str(s.guidance) });
+    const call: SegmentCall = { index: s.index, fit: fit.data, guidance: str(s.guidance) };
+    if ((whole || s.guidance !== undefined) && Array.isArray(s.nodeIds)) call.nodeIds = s.nodeIds.filter((id): id is string => typeof id === "string");
+    out.push(call);
   }
   return out;
 }
@@ -166,7 +174,7 @@ export function viewOfPlan(input: { saved: OutcomePlan | null; streamed?: Partia
       }
     : null;
 
-  const segments = segmentsOf(s.segments?.length ? s.segments : saved?.segments);
+  const segments = s.segments?.length ? segmentsOf(s.segments, done) : segmentsOf(saved?.segments, true);
   const queue = queueOf(s.queue?.length ? s.queue : saved?.queue);
   const gaps = s.gaps?.length ? gapsOf(s.gaps) : gapsOf(saved?.gaps);
 

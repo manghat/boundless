@@ -55,11 +55,13 @@ export type TeachingSource = {
   attachmentId: string;
   resourceTitle: string;
   /**
-   * Only segment fits and node coverage are read, so a plan that is still
-   * streaming is fine. Coverage is how the plan says the resource teaches a
-   * map node, since segments are tagged with the resource's own concept ids.
+   * Only segment fits, the nodes each segment teaches and node coverage are
+   * read, so a plan that is still streaming is fine. A segment's `nodeIds`
+   * is the plan saying where it teaches a map node; older plans lack it, and
+   * coverage only says the resource teaches it somewhere (segments are tagged
+   * with the resource's own concept ids).
    */
-  plan: { segments: { index: number; fit: SegmentFit }[]; nodes?: Pick<MapNode, "id" | "coverage">[] } | null;
+  plan: { segments: { index: number; fit: SegmentFit; nodeIds?: string[] }[]; nodes?: Pick<MapNode, "id" | "coverage">[] } | null;
   segments: ResourceSegment[];
 };
 
@@ -81,10 +83,11 @@ const FIT_RANK = { core: 0, useful: 1 } as const;
 
 /**
  * The attached segment that best teaches a node, chosen deterministically.
- * A segment teaches it when it isn't skipped and either is tagged with the
- * node's id or belongs to a resource whose plan covers the node (fully or
- * partly). Tagged segments come first; then core before useful, then the most
- * focused tagged segment (fewest concepts), then attachment and timeline order.
+ * A skipped segment never does. Otherwise, in order of trust: the plan says the
+ * segment teaches the node; the segment is tagged with the node's id in the
+ * resource's concepts; or the resource's plan covers the node (fully or partly)
+ * somewhere. Within each, core before useful, then the most focused segment
+ * (fewest nodes or concepts), then attachment and timeline order.
  */
 export function teachingSegment(nodeId: string | null, sources: TeachingSource[]): TeachingSegment | null {
   if (!nodeId) return null;
@@ -96,9 +99,14 @@ export function teachingSegment(nodeId: string | null, sources: TeachingSource[]
       if (call.fit === "skip") continue;
       const segment = src.segments[call.index];
       if (!segment) continue;
+      const named = call.nodeIds?.includes(nodeId) ?? false;
       const tagged = segment.conceptIds.includes(nodeId);
-      if (!tagged && !covered) continue;
-      const rank = tagged ? [0, FIT_RANK[call.fit], segment.conceptIds.length, order, call.index] : [1, FIT_RANK[call.fit], 0, order, call.index];
+      if (!named && !tagged && !covered) continue;
+      const rank = named
+        ? [0, FIT_RANK[call.fit], call.nodeIds!.length, order, call.index]
+        : tagged
+          ? [1, FIT_RANK[call.fit], segment.conceptIds.length, order, call.index]
+          : [2, FIT_RANK[call.fit], 0, order, call.index];
       if (!best || compare(rank, bestRank) < 0) {
         best = { attachmentId: src.attachmentId, resourceTitle: src.resourceTitle, index: call.index, segment };
         bestRank = rank;

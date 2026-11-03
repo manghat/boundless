@@ -121,7 +121,7 @@ Be faithful: only what the video says or shows.
 `.trim();
 }
 
-export const PLAN_PROMPT_VERSION = "2.4.0";
+export const PLAN_PROMPT_VERSION = "2.5.0";
 
 const FAMILIARITY: Record<Calibration["familiarity"], string> = {
   new: "brand new to this",
@@ -208,6 +208,7 @@ ${existing}${ledger}${focused}
 Produce:
 - fit: a candid verdict on how much of this resource serves THIS outcome for THIS learner. Calibration is self-reported, not evidence; use it to shape advice, not to judge.
 - segments: one entry per segment above, in order. 'core' = watch closely; 'useful' = worth it with a specific caveat; 'skip' = safe to skip for this outcome (say why, e.g. "you already use this daily").
+  Give each its nodeIds: the ids of your map nodes this segment actually teaches or shows at work, using the same ids as in map. Only nodes it teaches, not ones it merely mentions; empty when it teaches none (intros, outros, asides). A node can appear on several segments.
 - map: an outcome-centred concept map of 6-14 nodes. One 'goal' node (the outcome itself, labelled in the learner's terms). Include prerequisites the learner may need, the core concepts, and 1-2 'next-level' nodes beyond the outcome. Mark coverage honestly — nodes this resource does not teach are 'not-covered'. Edges point from the enabling concept to what it enables.
 - gaps: what the learner still needs that this resource will not give them. Typed. Specific closure targets.
 - queue: an ordered sequence of next actions. Interleave watching with reflecting or creating — learning sticks when the learner produces something. Reference segments by index and challenges by id.
