@@ -1,0 +1,38 @@
+{
+  "case": {
+    "id": "lv-compare",
+    "call": "level",
+    "note": "Judging options: Weigh it up",
+    "input": {
+      "words": "pick a database",
+      "capability": "Choose a database for a side project",
+      "shownBy": "deciding between Postgres and SQLite for my app and saying why",
+      "purpose": null
+    },
+    "accepted": [
+      "evaluate"
+    ]
+  },
+  "prompt": "A learner is putting what they want to learn into words. They wrote, in their own words, how they'd show they've got it. Read which kind of capability the statement asks for, giving most weight to how they'd show it: that is what they'd actually do.\n\nTHE LEARNER'S WORDS: \"pick a database\"\n\nCAPABILITY: Choose a database for a side project\nHOW THEY'D SHOW IT (their own words): deciding between Postgres and SQLite for my app and saying why\n\nbloom: one of remember (Recall it), understand (Explain it), apply (Use it), analyze (Take it apart), evaluate (Weigh it up), create (Build with it). A kind, never a rank. Explaining or teaching it is understand; doing a known task with it is apply; making something new is create; comparing or judging options is evaluate; breaking it into parts or finding why something fails is analyze; recalling it is remember.",
+  "reply": {
+    "bloom": "evaluate"
+  },
+  "checks": [
+    {
+      "check": "kind accepted",
+      "pass": true,
+      "detail": "evaluate"
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-level",
+      "latencyMs": 2998,
+      "inputTokens": 202,
+      "cachedInputTokens": 0,
+      "outputTokens": 78,
+      "searchQueries": 0
+    }
+  ]
+}

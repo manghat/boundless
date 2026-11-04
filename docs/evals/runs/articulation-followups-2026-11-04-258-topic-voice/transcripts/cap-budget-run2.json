@@ -1,0 +1,62 @@
+{
+  "case": {
+    "id": "cap-budget",
+    "call": "alternatives",
+    "note": "Capability reopened, apply kind, no purpose",
+    "input": {
+      "slot": "capability",
+      "words": "make a budget",
+      "capability": "Make a monthly budget from my bank statements",
+      "shownBy": "setting up next month's budget from last month's spending",
+      "purpose": null,
+      "kind": "apply",
+      "current": "Make a monthly budget from my bank statements"
+    },
+    "example": [
+      "Set up a monthly budget from my own spending",
+      "Plan next month's spending from my bank statements"
+    ]
+  },
+  "prompt": "You help a learner put what they want to learn into words. They finished the sentence \"I want to be able to ___\", and a draft was put back to them. One part of it didn't fit.\n\nTHE LEARNER'S WORDS: \"make a budget\"\nTHEIR REASON: none given. Never invent one, and never mention one.\nCAPABILITY (being replaced): Make a monthly budget from my bank statements\nHOW THEY'D SHOW IT (kept): setting up next month's budget from last month's spending\n\nThey said the capability is off. Offer 2-3 rewordings of it that fit how they said they'd show it, which stays exactly as it is. Each is one verb-first phrase under 14 words, with a verb someone could watch them do (explain, build, debug, compare, sketch, choose...), never understand, learn, know, master or get better at. Keep the learner's own content words: their topic stays their topic. Keep the kind Use it (apply).\n\nMake the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No \"higher\", \"level up\" or \"step up\".",
+  "reply": {
+    "alternatives": [
+      "Build a budget based on recent spending patterns",
+      "Calculate budget amounts using my actual spending records",
+      "Draft a personal budget directly from past expense data"
+    ]
+  },
+  "checks": [
+    {
+      "check": "2-3 alternatives",
+      "pass": true,
+      "detail": "3 after shaping"
+    },
+    {
+      "check": "none repeats the replaced wording",
+      "pass": true
+    },
+    {
+      "check": "an observable verb",
+      "pass": true
+    },
+    {
+      "check": "under 14 words",
+      "pass": true
+    },
+    {
+      "check": "keeps the learner's content",
+      "pass": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-alternatives",
+      "latencyMs": 2539,
+      "inputTokens": 261,
+      "cachedInputTokens": 0,
+      "outputTokens": 50,
+      "searchQueries": 0
+    }
+  ]
+}

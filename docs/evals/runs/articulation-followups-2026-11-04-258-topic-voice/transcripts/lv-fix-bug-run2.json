@@ -1,0 +1,41 @@
+{
+  "case": {
+    "id": "lv-fix-bug",
+    "call": "level",
+    "note": "Doing a known task: Use it",
+    "input": {
+      "words": "learn React",
+      "capability": "Explain when and why a React component re-renders",
+      "shownBy": "fixing the re-render bug in our checkout page",
+      "purpose": {
+        "option": "for-work"
+      }
+    },
+    "accepted": [
+      "apply",
+      "analyze"
+    ]
+  },
+  "prompt": "A learner is putting what they want to learn into words. They wrote, in their own words, how they'd show they've got it. Read which kind of capability the statement asks for, giving most weight to how they'd show it: that is what they'd actually do.\n\nTHE LEARNER'S WORDS: \"learn React\"\nTHEIR REASON: For work\nCAPABILITY: Explain when and why a React component re-renders\nHOW THEY'D SHOW IT (their own words): fixing the re-render bug in our checkout page\n\nbloom: one of remember (Recall it), understand (Explain it), apply (Use it), analyze (Take it apart), evaluate (Weigh it up), create (Build with it). A kind, never a rank. Explaining or teaching it is understand; doing a known task with it is apply; making something new is create; comparing or judging options is evaluate; breaking it into parts or finding why something fails is analyze; recalling it is remember.",
+  "reply": {
+    "bloom": "analyze"
+  },
+  "checks": [
+    {
+      "check": "kind accepted",
+      "pass": true,
+      "detail": "analyze"
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-level",
+      "latencyMs": 4549,
+      "inputTokens": 211,
+      "cachedInputTokens": 0,
+      "outputTokens": 111,
+      "searchQueries": 0
+    }
+  ]
+}
