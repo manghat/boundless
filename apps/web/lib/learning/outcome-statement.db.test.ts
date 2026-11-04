@@ -86,7 +86,7 @@ describe.skipIf(!safe)("Outcome Statement versions", { timeout: 240_000 }, () =>
 
   it("a goal-first confirm opens the outcome with its parts and records OutcomeStatementConfirmed, flags only", async () => {
     const { learnerId } = await learnerWithVideo();
-    const confirm = { entry: "goal" as const, purpose: "own-words" as const, shownBy: "draft" as const, levelSource: "inferred" as const, reflection: "thats-it" as const, headlineEdited: false, secondsToConfirm: 18 };
+    const confirm = { entry: "goal" as const, purpose: "own-words" as const, shownBy: "draft" as const, levelSource: "inferred" as const, reflection: "not-quite" as const, notQuitePart: "shownBy" as const, kindTension: "none" as const, headlineEdited: false, secondsToConfirm: 18 };
     const { outcomeId, attachmentId } = await openOutcome(learnerId, {
       resourceId: null,
       label: "learn React",

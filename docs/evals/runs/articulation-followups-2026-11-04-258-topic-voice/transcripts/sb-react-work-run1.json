@@ -1,0 +1,72 @@
+{
+  "case": {
+    "id": "sb-react-work",
+    "call": "alternatives",
+    "note": "Shown By reopened, broad purpose, explain kind",
+    "input": {
+      "slot": "shownBy",
+      "words": "learn React",
+      "capability": "Explain when and why a React component re-renders",
+      "shownBy": null,
+      "purpose": {
+        "option": "for-work"
+      },
+      "kind": "understand",
+      "current": "explaining to a teammate when a component re-renders"
+    },
+    "example": [
+      "walking a new hire through why their list re-renders",
+      "sketching the render cycle for my team on a whiteboard"
+    ]
+  },
+  "prompt": "You help a learner put what they want to learn into words. They finished the sentence \"I want to be able to ___\", and a draft was put back to them. One part of it didn't fit.\n\nTHE LEARNER'S WORDS: \"learn React\"\nTHEIR REASON (theirs, never yours to change): For work\nCAPABILITY (kept): Explain when and why a React component re-renders\n\nHOW THEY'D SHOW IT (being replaced, don't offer it again): explaining to a teammate when a component re-renders\n\nThey said how they'd show it is off. Offer 2-3 other ways they could show it, each a demonstration they could do, never a score, test result or certificate: an -ing phrase of about 10 words that reads after \"you'd show it by\" and after \"Shown by:\". Each fits the capability, which stays exactly as it is, and is the kind Explain it (understand). Each names the learner's topic in their own terms (if they said \"p-values\", say p-values, not \"a result\" or \"findings\"). Write it in the learner's voice, as they'd say it themselves (\"my team\", never \"you\" or \"your\"). In the learner's world, fitting their reason when they gave one, without quoting it; when they gave none, don't add an occasion, audience or reason for them.\n\nMake the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No \"higher\", \"level up\" or \"step up\".",
+  "reply": {
+    "alternatives": [
+      "walking through a React code review to point out unnecessary re-renders",
+      "mapping out on a whiteboard what triggers each component's re-render",
+      "documenting in a pull request why a specific component re-rendered"
+    ]
+  },
+  "checks": [
+    {
+      "check": "2-3 alternatives",
+      "pass": true,
+      "detail": "3 after shaping"
+    },
+    {
+      "check": "none repeats the replaced wording",
+      "pass": true
+    },
+    {
+      "check": "an -ing phrase",
+      "pass": true
+    },
+    {
+      "check": "a demonstration, never a score",
+      "pass": true
+    },
+    {
+      "check": "about 10 words (16 at most)",
+      "pass": true
+    },
+    {
+      "check": "keeps the learner's topic",
+      "pass": true
+    },
+    {
+      "check": "in the learner's voice (no you/your)",
+      "pass": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-alternatives",
+      "latencyMs": 4673,
+      "inputTokens": 346,
+      "cachedInputTokens": 0,
+      "outputTokens": 65,
+      "searchQueries": 0
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import {
   capabilityOf,
   confirmClass,
   confirmFlags,
+  kindTension,
   outcomeStatement,
   planFor,
   planIsStale,
@@ -231,9 +232,30 @@ describe("The confirm event", () => {
     shownBy: "draft",
     levelSource: "inferred",
     reflection: "thats-it",
+    notQuitePart: null,
+    kindTension: "none",
     headlineEdited: false,
     secondsToConfirm: 21,
   };
+
+  it("reads a confirm from before Not quite existed as That's it with no tension", () => {
+    const { notQuitePart: _p, kindTension: _t, ...older } = flags;
+    expect(confirmFlags.strict().parse(older)).toEqual(flags);
+  });
+
+  it("records Not quite with the part, and the tension prompt with the button chosen, as flags", () => {
+    const f = { ...flags, reflection: "not-quite" as const, notQuitePart: "shownBy" as const, kindTension: "kept" as const };
+    expect(confirmFlags.parse(f)).toEqual(f);
+    expect(() => confirmFlags.parse({ ...flags, notQuitePart: "the second bit" })).toThrow();
+    expect(() => confirmFlags.parse({ ...flags, kindTension: "Explain it" })).toThrow();
+  });
+
+  it("is engaged when the learner corrected the draft through Not quite or the tension prompt", () => {
+    const weak = { ...flags, purpose: "skipped" as const };
+    expect(confirmClass({ ...weak, reflection: "not-quite", notQuitePart: "capability" })).toBe("engaged");
+    expect(confirmClass({ ...weak, kindTension: "switched" })).toBe("engaged");
+    expect(confirmClass({ ...weak, kindTension: "kept" })).toBe("engaged");
+  });
 
   it("holds flags only: no free text gets through", () => {
     expect(confirmFlags.parse(flags)).toEqual(flags);
@@ -250,5 +272,23 @@ describe("The confirm event", () => {
   it("is weak when the only touch was picking a drafted Shown By", () => {
     expect(confirmClass({ ...flags, purpose: "skipped" })).toBe("weak");
     expect(confirmClass({ ...flags, purpose: "none" })).toBe("weak");
+  });
+});
+
+describe("Kind tension", () => {
+  it("is a guess naming the chosen kind, the learner's Shown By and the kind it sounds like", () => {
+    const t = kindTension({ chosen: "create", inferred: "understand", shownBy: "explain it to a friend" });
+    expect(t).toEqual({ chosen: "create", inferred: "understand", shownBy: "explain it to a friend", question: "You picked Build with it, but \u2018explain it to a friend\u2019 sounds more like Explain it. Which is closer?" });
+  });
+
+  it("isn't there when no kind was chosen, nothing was inferred, or they agree", () => {
+    expect(kindTension({ chosen: null, inferred: "understand", shownBy: "x y z" })).toBeNull();
+    expect(kindTension({ chosen: "create", inferred: null, shownBy: "x y z" })).toBeNull();
+    expect(kindTension({ chosen: "create", inferred: "create", shownBy: "x y z" })).toBeNull();
+  });
+
+  it("never names a ladder", () => {
+    const kinds = Object.keys(KIND_WORDS) as (keyof typeof KIND_WORDS)[];
+    for (const chosen of kinds) for (const inferred of kinds) expect(kindTension({ chosen, inferred, shownBy: "building a thing" })?.question ?? "").not.toMatch(/higher|lower|step up|level up/i);
   });
 });

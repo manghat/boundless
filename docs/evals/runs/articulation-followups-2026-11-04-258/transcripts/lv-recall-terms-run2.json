@@ -1,0 +1,40 @@
+{
+  "case": {
+    "id": "lv-recall-terms",
+    "call": "level",
+    "note": "Recalling: Recall it",
+    "input": {
+      "words": "learn the bones of the hand",
+      "capability": "Name the bones of the hand",
+      "shownBy": "naming every bone on a blank diagram from memory",
+      "purpose": {
+        "option": "curiosity"
+      }
+    },
+    "accepted": [
+      "remember"
+    ]
+  },
+  "prompt": "A learner is putting what they want to learn into words. They wrote, in their own words, how they'd show they've got it. Read which kind of capability the statement asks for, giving most weight to how they'd show it: that is what they'd actually do.\n\nTHE LEARNER'S WORDS: \"learn the bones of the hand\"\nTHEIR REASON: Curiosity\nCAPABILITY: Name the bones of the hand\nHOW THEY'D SHOW IT (their own words): naming every bone on a blank diagram from memory\n\nbloom: one of remember (Recall it), understand (Explain it), apply (Use it), analyze (Take it apart), evaluate (Weigh it up), create (Build with it). A kind, never a rank. Explaining or teaching it is understand; doing a known task with it is apply; making something new is create; comparing or judging options is evaluate; breaking it into parts or finding why something fails is analyze; recalling it is remember.",
+  "reply": {
+    "bloom": "remember"
+  },
+  "checks": [
+    {
+      "check": "kind accepted",
+      "pass": true,
+      "detail": "remember"
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-level",
+      "latencyMs": 2504,
+      "inputTokens": 209,
+      "cachedInputTokens": 0,
+      "outputTokens": 78,
+      "searchQueries": 0
+    }
+  ]
+}

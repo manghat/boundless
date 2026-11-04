@@ -1,0 +1,64 @@
+{
+  "case": {
+    "id": "sb-guitar-own-purpose",
+    "call": "alternatives",
+    "note": "Shown By reopened, own-words purpose",
+    "input": {
+      "slot": "shownBy",
+      "words": "play barre chords",
+      "capability": "Play a song with barre chords without the strings buzzing",
+      "shownBy": null,
+      "purpose": {
+        "words": "I'm joining a band with friends"
+      },
+      "kind": "apply",
+      "current": "playing a full song at practice without stopping"
+    },
+    "example": [
+      "playing through our set's chord changes cleanly",
+      "switching between F and B-flat barre chords in time"
+    ]
+  },
+  "prompt": "You help a learner put what they want to learn into words. They finished the sentence \"I want to be able to ___\", and a draft was put back to them. One part of it didn't fit.\n\nTHE LEARNER'S WORDS: \"play barre chords\"\nTHEIR REASON (theirs, never yours to change): I'm joining a band with friends\nCAPABILITY (kept): Play a song with barre chords without the strings buzzing\n\nHOW THEY'D SHOW IT (being replaced, don't offer it again): playing a full song at practice without stopping\n\nThey said how they'd show it is off. Offer 2-3 other ways they could show it, each a demonstration they could do, never a score, test result or certificate: an -ing phrase of about 10 words that reads after \"you'd show it by\" and after \"Shown by:\". Each fits the capability, which stays exactly as it is, and is the kind Use it (apply). In the learner's world, fitting their reason when they gave one, without quoting it.\n\nMake the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No \"higher\", \"level up\" or \"step up\".",
+  "reply": {
+    "alternatives": [
+      "jamming through a cover song cleanly alongside the other musicians",
+      "switching into barre chord shapes cleanly during rehearsal transitions",
+      "strumming your part on rhythm without any dead strings ringing"
+    ]
+  },
+  "checks": [
+    {
+      "check": "2-3 alternatives",
+      "pass": true,
+      "detail": "3 after shaping"
+    },
+    {
+      "check": "none repeats the replaced wording",
+      "pass": true
+    },
+    {
+      "check": "an -ing phrase",
+      "pass": true
+    },
+    {
+      "check": "a demonstration, never a score",
+      "pass": true
+    },
+    {
+      "check": "about 10 words (16 at most)",
+      "pass": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-alternatives",
+      "latencyMs": 2051,
+      "inputTokens": 271,
+      "cachedInputTokens": 0,
+      "outputTokens": 57,
+      "searchQueries": 0
+    }
+  ]
+}

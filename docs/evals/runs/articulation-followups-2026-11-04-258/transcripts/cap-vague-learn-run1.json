@@ -1,0 +1,64 @@
+{
+  "case": {
+    "id": "cap-vague-learn",
+    "call": "alternatives",
+    "note": "Capability reopened from vague learner words (\"understand\")",
+    "input": {
+      "slot": "capability",
+      "words": "understand photosynthesis",
+      "capability": "Explain how a leaf turns light into sugar",
+      "shownBy": "drawing the process for my niece and talking it through",
+      "purpose": {
+        "option": "to-teach"
+      },
+      "kind": "understand",
+      "current": "Explain how a leaf turns light into sugar"
+    },
+    "example": [
+      "Explain to a child how a plant makes food from light",
+      "Talk through how photosynthesis turns light into sugar"
+    ]
+  },
+  "prompt": "You help a learner put what they want to learn into words. They finished the sentence \"I want to be able to ___\", and a draft was put back to them. One part of it didn't fit.\n\nTHE LEARNER'S WORDS: \"understand photosynthesis\"\nTHEIR REASON (theirs, never yours to change): To teach someone\nCAPABILITY (being replaced): Explain how a leaf turns light into sugar\nHOW THEY'D SHOW IT (kept): drawing the process for my niece and talking it through\n\nThey said the capability is off. Offer 2-3 rewordings of it that fit how they said they'd show it, which stays exactly as it is. Each is one verb-first phrase under 14 words, with a verb someone could watch them do (explain, build, debug, compare, sketch, choose...), never understand, learn, know, master or get better at. Keep the learner's own content words: their topic stays their topic. Keep the kind Explain it (understand).\n\nMake the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No \"higher\", \"level up\" or \"step up\".",
+  "reply": {
+    "alternatives": [
+      "Explain the step-by-step stages of photosynthesis in clear, simple language",
+      "Describe what plants take in and create during photosynthesis",
+      "Walk someone through the core science of photosynthesis using everyday comparisons"
+    ]
+  },
+  "checks": [
+    {
+      "check": "2-3 alternatives",
+      "pass": true,
+      "detail": "3 after shaping"
+    },
+    {
+      "check": "none repeats the replaced wording",
+      "pass": true
+    },
+    {
+      "check": "an observable verb",
+      "pass": true
+    },
+    {
+      "check": "under 14 words",
+      "pass": true
+    },
+    {
+      "check": "keeps the learner's content",
+      "pass": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-alternatives",
+      "latencyMs": 2395,
+      "inputTokens": 256,
+      "cachedInputTokens": 0,
+      "outputTokens": 60,
+      "searchQueries": 0
+    }
+  ]
+}

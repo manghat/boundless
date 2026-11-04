@@ -78,3 +78,68 @@ describe("The Outcome Reflection on Learner Home", () => {
     expect(html).not.toMatch(/higher|step up|level up/i);
   });
 });
+
+describe("The Outcome Reflection: Not quite and kind tension", () => {
+  const whole = [typed, forWork, drafted, { type: "shown-by-picked", index: 1 }] as ArticulationEvent[];
+  const reopenShownBy: ArticulationEvent[] = [...whole, { type: "not-quite" }, { type: "reopen", part: "shownBy" }, { type: "alternatives", request: 1, reply: { alternatives: ["sketching the render cycle on a whiteboard", "answering a teammate's question"] } }];
+  const kindFirst = (events: ArticulationEvent[]) => {
+    let s = startArticulation({ at: 0, startingPoint: "new", chosenKind: "create" });
+    for (const e of events) s = reduce(s, e).state;
+    return s;
+  };
+  const tension = () =>
+    kindFirst([typed, forWork, { type: "drafted", request: 1, reply: { drafts: DRAFTS, oneKind: "create" } }, { type: "shown-by-own", words: "explain it to a friend" }, { type: "reinferred", request: 1, reply: { bloom: "understand" } }]);
+
+  it("puts Not quite beside That's it, with equal weight, once the sentence is whole", () => {
+    const html = render(after(whole));
+    expect(text(html)).toContain("Not quite");
+    expect(html).not.toMatch(/aria-disabled="true"[^>]*>Not quite/);
+  });
+
+  it("asks which part is off in place of Close?, with no buttons under it", () => {
+    const html = text(render(after([...whole, { type: "not-quite" }])));
+    expect(html).toContain("Which part’s off? Tap it in the sentence.");
+    expect(html).not.toContain("Close?");
+    expect(html).not.toContain("That’s it");
+  });
+
+  it("offers the reopened slot's alternatives plus In my words…", () => {
+    const html = text(render(after(reopenShownBy)));
+    expect(html).toContain("sketching the render cycle on a whiteboard");
+    expect(html).toContain("In my words…");
+    expect(html).not.toContain(DRAFTS[0]!.shownBy);
+  });
+
+  it("offers the capability's rewordings when that part is reopened", () => {
+    const s = after([...whole, { type: "not-quite" }, { type: "reopen", part: "capability" }, { type: "alternatives", request: 1, reply: { alternatives: ["Walk a teammate through why a component re-renders"] } }]);
+    const html = text(render(s));
+    expect(html).toContain("Walk a teammate through why a component re-renders");
+    expect(html).toContain("In my words…");
+  });
+
+  it("doesn't offer Not quite again after the round", () => {
+    const s = after([...reopenShownBy, { type: "alternative-picked", part: "shownBy", text: "sketching the render cycle on a whiteboard" }]);
+    const html = render(s);
+    expect(html).toMatch(/aria-disabled="true"[^>]*>Not quite/);
+    expect(text(html)).toContain("Close?");
+  });
+
+  it("names the kind tension in place of Close?, with keep and switch, and never alongside Which part's off", () => {
+    const html = text(render(tension()));
+    expect(html).toContain("You picked Build with it, but ‘explain it to a friend’ sounds more like Explain it. Which is closer?");
+    expect(html).toContain("Build with it, redraft how I’d show it");
+    expect(html).toMatch(/Explain it/);
+    expect(html).not.toContain("Which part’s off?");
+    expect(html).not.toContain("Close?");
+    expect(html).not.toContain("Not quite");
+  });
+
+  it("shows a quiet kind chip once Shown By is in, which just changes when the level is re-read", () => {
+    const before = after(whole);
+    expect(text(render(before))).toContain("Kind: Explain it");
+    const moved = reduce(reduce(before, { type: "shown-by-own", words: "fixing the re-render bug in our checkout" }).state, { type: "reinferred", request: 1, reply: { bloom: "apply" } }).state;
+    const html = text(render(moved));
+    expect(html).toContain("Kind: Use it");
+    expect(html).not.toContain("Which part’s off?");
+  });
+});

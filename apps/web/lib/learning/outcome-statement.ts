@@ -253,13 +253,36 @@ export function purposeKind(p: OutcomePurpose | null): BloomLevel | null {
   return p && "option" in p && p.option === "to-teach" ? "understand" : null;
 }
 
+/**
+ * Kind tension (#258): the kind the learner chose and the level their own
+ * words read as disagree. Asked once, as a guess, in place of "Close?"; the
+ * learner decides which is closer.
+ */
+export type KindTension = { chosen: BloomLevel; inferred: BloomLevel; shownBy: string; question: string };
+
+export function kindTension(t: { chosen: BloomLevel | null; inferred: BloomLevel | null; shownBy: string }): KindTension | null {
+  if (!t.chosen || !t.inferred || t.chosen === t.inferred) return null;
+  const shownBy = t.shownBy.trim();
+  return {
+    chosen: t.chosen,
+    inferred: t.inferred,
+    shownBy,
+    question: `You picked ${KIND_WORDS[t.chosen]}, but \u2018${shownBy}\u2019 sounds more like ${KIND_WORDS[t.inferred]}. Which is closer?`,
+  };
+}
+
 /** `OutcomeStatementConfirmed`: flags only, never the learner's words (#142 §3). */
 export const confirmFlags = z.object({
   entry: statementEntry,
   purpose: z.enum(["option", "own-words", "skipped", "none"]),
   shownBy: z.enum(["draft", "own-words", "offered"]),
   levelSource: kindSource,
-  reflection: z.enum(["thats-it"]),
+  /** Whether the learner said Not quite before confirming (#258). */
+  reflection: z.enum(["thats-it", "not-quite"]),
+  /** The part they reopened after Not quite. */
+  notQuitePart: z.enum(["capability", "purpose", "shownBy"]).nullable().default(null),
+  /** The kind-tension prompt: never shown, shown and left, or the button chosen. */
+  kindTension: z.enum(["none", "shown", "kept", "switched"]).default("none"),
   headlineEdited: z.boolean(),
   secondsToConfirm: z.number().int().min(0).max(86_400),
 });
@@ -267,10 +290,12 @@ export type ConfirmFlags = z.infer<typeof confirmFlags>;
 
 /**
  * Weak or engaged, from the flags alone, for the owner's fit metrics; never
- * shown to the learner. Engaged when the learner gave a reason or put
- * something in their own words; weak when the only touch was a drafted
+ * shown to the learner. Engaged when the learner gave a reason, put
+ * something in their own words or corrected the draft (Not quite, or an
+ * answer to the tension prompt); weak when the only touch was a drafted
  * Shown By.
  */
 export function confirmClass(f: ConfirmFlags): "weak" | "engaged" {
-  return f.purpose === "option" || f.purpose === "own-words" || f.shownBy === "own-words" || f.headlineEdited ? "engaged" : "weak";
+  const corrected = f.reflection === "not-quite" || f.kindTension === "kept" || f.kindTension === "switched";
+  return f.purpose === "option" || f.purpose === "own-words" || f.shownBy === "own-words" || f.headlineEdited || corrected ? "engaged" : "weak";
 }

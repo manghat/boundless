@@ -1,0 +1,64 @@
+{
+  "case": {
+    "id": "sb-tension-keep-create",
+    "call": "alternatives",
+    "note": "Keep the kind: Shown By redrafted within Build with it after own words read as Explain it",
+    "input": {
+      "slot": "shownBy",
+      "words": "use SQL",
+      "capability": "Build a small reporting query set for my team's sales data",
+      "shownBy": null,
+      "purpose": {
+        "option": "for-work"
+      },
+      "kind": "create",
+      "current": "explain joins to a friend"
+    },
+    "example": [
+      "building a weekly sales report my manager can rerun",
+      "putting together a dashboard query that answers our top questions"
+    ]
+  },
+  "prompt": "You help a learner put what they want to learn into words. They finished the sentence \"I want to be able to ___\", and a draft was put back to them. One part of it didn't fit.\n\nTHE LEARNER'S WORDS: \"use SQL\"\nTHEIR REASON (theirs, never yours to change): For work\nCAPABILITY (kept): Build a small reporting query set for my team's sales data\n\nHOW THEY'D SHOW IT (being replaced, don't offer it again): explain joins to a friend\n\nThey said how they'd show it is off. Offer 2-3 other ways they could show it, each a demonstration they could do, never a score, test result or certificate: an -ing phrase of about 10 words that reads after \"you'd show it by\" and after \"Shown by:\". Each fits the capability, which stays exactly as it is, and is the kind Build with it (create). In the learner's world, fitting their reason when they gave one, without quoting it.\n\nMake the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No \"higher\", \"level up\" or \"step up\".",
+  "reply": {
+    "alternatives": [
+      "writing a dashboard query that pulls monthly revenue and leads",
+      "assembling a saved report that tracks weekly team deal conversions",
+      "producing a clean summary table of regional customer order totals"
+    ]
+  },
+  "checks": [
+    {
+      "check": "2-3 alternatives",
+      "pass": true,
+      "detail": "3 after shaping"
+    },
+    {
+      "check": "none repeats the replaced wording",
+      "pass": true
+    },
+    {
+      "check": "an -ing phrase",
+      "pass": true
+    },
+    {
+      "check": "a demonstration, never a score",
+      "pass": true
+    },
+    {
+      "check": "about 10 words (16 at most)",
+      "pass": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-alternatives",
+      "latencyMs": 2015,
+      "inputTokens": 265,
+      "cachedInputTokens": 0,
+      "outputTokens": 55,
+      "searchQueries": 0
+    }
+  ]
+}
