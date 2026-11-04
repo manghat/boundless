@@ -136,7 +136,7 @@ export type PracticeTutor = {
   teachableMoment(ctx: PracticeContext): Promise<TeachableMoment>;
 };
 
-export function startPractice(input: Pick<PracticeState, "id" | "outcomeId" | "outcomeLabel" | "facts"> & Pick<Partial<PracticeState>, "entry" | "coldStart" | "plan">): PracticeState {
+export function startPractice(input: Pick<PracticeState, "id" | "outcomeId" | "outcomeLabel" | "facts"> & Pick<Partial<PracticeState>, "entry" | "coldStart" | "plan" | "planSources">): PracticeState {
   const facts = input.coldStart ? input.facts.map((f) => ({ ...f, recent: false })) : input.facts;
   return { ...input, facts, status: "open", items: [], moment: null, stoppedFor: null, band: START_BAND };
 }

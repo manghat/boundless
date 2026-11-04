@@ -14,7 +14,7 @@ import { worthRevisiting, type RevisitGroup } from "./learner-map-due";
 import { practiceEligible, practiceModes, type PracticeFactRecord } from "./learner-map-practice";
 import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
 import { loadFactModels } from "./learner-model-store";
-import { LearningError, recordEvent, getOutcome, recordAiCall, regionMetFacts, type RegionalOutcome } from "./service";
+import { LearningError, recordEvent, getOutcome, recordAiCall, regionMetFacts, searchRoomFor, type RegionalOutcome } from "./service";
 import { untangleStart } from "./untangle-service";
 import { outcomeStatement } from "./outcome-statement";
 
@@ -210,16 +210,17 @@ export async function createDeskPractice(learnerId: string): Promise<PracticeRow
  * where an Untangle would begin. Admission is the caller's. The session's id
  * is chosen first so the planning call is metered against it.
  */
-export async function createStraightPractice(learnerId: string, outcomeId: string): Promise<PracticeRow> {
+export async function createStraightPractice(learner: { id: string; isOwner: boolean }, outcomeId: string): Promise<PracticeRow> {
+  const learnerId = learner.id;
   const id = newId("prc");
-  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: id }));
+  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: id }), { maySearch: () => searchRoomFor(learner) });
   const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
-  const stops = await planner.planRoute(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, statement: outcomeStatement(outcome), held, known })));
-  if (!stops.length) throw new LearningError("Broadly couldn't plan this one just now. Try again in a moment.", 502);
+  const { stops, sources } = await planner.planRoute(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, statement: outcomeStatement(outcome), held, known })));
+  if (!stops.length) throw new LearningError("Broadly couldn't find solid ground for this one. Find something to watch instead.", 422);
   await writeToLearnerMap(db, learnerId, { kind: "straight-to-practice", outcomeId, practiceId: id, stops });
   const planned = await getOutcome(learnerId, outcomeId);
   const facts = await pickPracticeFacts(learnerId, planned.region, [], (f) => f.source.kind === "straight-to-practice" && f.source.practiceId === id);
-  const state = startPractice({ id, outcomeId, outcomeLabel: outcome.label, facts, entry: { kind: "straight" }, coldStart: true, plan: stops });
+  const state = startPractice({ id, outcomeId, outcomeLabel: outcome.label, facts, entry: { kind: "straight" }, coldStart: true, plan: stops, planSources: sources });
   return insertPractice(learnerId, state, { stops: stops.map((s) => s.key) });
 }
 

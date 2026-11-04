@@ -122,8 +122,8 @@ describe("POST /api/untangles/:id", () => {
     structuredTutor({ teaching: teachingAnswer });
     lastActivityAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     await send({ type: "hunch", text: "" });
-    // Two Facts (a teaching and a check each, and a re-teach each expected), one detour, up to three goal reads with a reopened Fact between, and the close.
-    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 20 });
+    // Two Facts (a teaching and a check each, and a re-teach each expected), one detour with its search and second fact-check, up to three goal reads with a reopened Fact between, and the close.
+    expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle", { stepsLeft: 22 });
   });
 
   it("schedules the background checkpoint when the Untangle closes, and not before", async () => {

@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/learning/map";
 import { AddResourceForm } from "./add-resource";
 import { youtubeSearchFor } from "./find-to-watch";
-import { coverageWords, friendlyError, STAGE_LABELS, stagesOf } from "./derive";
+import { coverageWords, foundByBroadly, friendlyError, STAGE_LABELS, stagesOf } from "./derive";
 import type { AttachmentEntry } from "./types";
 import { CoverageRing, Pulse, SectionHeader } from "./ui";
 import { SectionHead } from "@/components/ui/section-head";
@@ -145,6 +145,7 @@ function ResourceRow({
       <div className="min-w-0">
         <p className="line-clamp-2 text-ui font-medium leading-snug">{r.title}</p>
         {r.author ? <p className="truncate text-caption text-ink-faint">{r.author}</p> : null}
+        {foundByBroadly(attachment) ? <p className="text-caption text-ink-faint">Found by Broadly</p> : null}
 
         <div className="mt-2 text-small" aria-live="polite">
           {working ? (

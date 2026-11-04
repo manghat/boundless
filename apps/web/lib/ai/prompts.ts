@@ -10,6 +10,8 @@ import type {
   MapNode,
   OutcomePlan,
   ResourceUnderstanding,
+  RouteFact,
+  RouteSources,
   RouteStop,
   Interactive,
   Teaching,
@@ -23,6 +25,8 @@ import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL, type ProblemReason } from "@/lib
 import { heldWrongIdea, type Outcome, type Persona } from "@/lib/harness/cases";
 import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
 import { KIND_WORDS, type OutcomeStatementView } from "@/lib/learning/outcome-statement";
+import { DETOUR_SEARCH_QUERIES, ROUTE_SEARCH_QUERIES } from "@/lib/learning/budget";
+import { domainOf, NO_SOURCES, pageNumber } from "@/lib/learning/grounding";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
@@ -632,7 +636,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.20.0";
+export const UNTANGLE_PROMPT_VERSION = "1.21.0";
 
 /**
  * How a judge reads the Gut Check and a different path (#287): shared by the
@@ -760,6 +764,7 @@ function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
   if (!c) return "";
   const lines = [`Current stop: ${c.stop.label}: ${c.stop.definition}`, `Fact to teach: ${c.fact.statement}`, `Hunch asked: ${c.fact.hunch}`];
+  if (c.fact.exact) lines.push("This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source.");
   if (!c.earlier.length) lines.push(`Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`);
   else {
     lines.push("This is another go at this Fact. Earlier goes, oldest first:");
@@ -819,16 +824,62 @@ function renderOptions(check: Teaching["check"]): string[] {
   return check.options.map((o, i) => `  ${i + 1}. ${o.text}${i === check.right ? " (right)" : ` (wrong idea: ${o.wrongIdea ?? "(untagged)"})`}\n     Reply: ${o.reply}`);
 }
 
-/** One fact-check pass over the Facts of a planned Route, before it is shown. */
-export function untangleFactCheckPrompt(goal: string, stops: RouteStop[]) {
+/** What a search found, as the plan and the fact-check read it: the numbered pages, and its text with the pages each passage was drawn from. */
+function renderSources(sources: RouteSources) {
+  if (!sources.pages.length) return "No pages were found for this goal.";
+  const pages = sources.pages.map((p, i) => `[${i + 1}] ${p.title} (${domainOf(p.url)})`);
+  const passages = sources.passages.map((s) => `- From ${s.pages.map((n) => `[${n}]`).join(", ")}: ${s.text}`);
+  return `Pages found by a search just now, numbered:\n${pages.join("\n")}\n\nWhat the search found on them, each passage with the pages it was drawn from:\n${passages.join("\n") || "(nothing)"}`;
+}
+
+const SEARCH_RULES = (queries: number) => `Use Google Search, at most ${queries} queries. Look for high-trust pages: official documentation, standards bodies, textbooks, well-known references, university pages. Never forums, SEO content farms or AI-written summaries.
+
+Then write down, plainly, what those pages say. Give notation, command and move sequences, numbers, names and dates exactly as the pages give them, and never from memory.`;
+
+/** The search before a Route is planned: pages for the goal, and for the gaps the Route fills. */
+export function untangleSearchPrompt(ctx: UntangleContext) {
+  const gaps = ctx.gaps.map((g) => `- ${g.title}: ${g.closureTarget}`);
+  return `You are gathering sources for a tutor about to plan how to teach this goal: ${ctx.goal}${ctx.aim?.shownBy ? `\nThe learner will show it by ${ctx.aim.shownBy}.` : ""}${gaps.length ? `\nThe plan fills these gaps:\n${gaps.join("\n")}` : ""}
+
+${SEARCH_RULES(ROUTE_SEARCH_QUERIES)}`;
+}
+
+/** The search for a foundation whose Facts the stored pages don't support. */
+export function untangleFoundationSearchPrompt(goal: string, stop: RouteStop) {
+  const facts = stop.facts.filter((f) => f.grounding === null).map((f) => `- ${f.statement}`);
+  return `You are checking sources for a foundation a tutor is about to teach on the way to this goal: ${goal}
+The foundation: ${stop.label}: ${stop.definition}
+Claims to find support for:
+${facts.join("\n")}
+
+${SEARCH_RULES(DETOUR_SEARCH_QUERIES)}`;
+}
+
+/** What the plan is told about Grounding, its go-deeper pages and exact Facts. */
+function groundingTask(sources: RouteSources) {
+  return `${renderSources(sources)}
+
+For each Fact, set \`grounding\` to the number of the page it rests on, or null. A Fact is grounded on page n only when a passage drawn from page n supports it: the page's title alone isn't enough, and neither is what you remember of it. Set \`exact\` true when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date. An exact Fact no passage supports is dropped before it reaches the learner, so take exact detail from the passages, as they give it, and never from memory; where the passages don't have it, teach the idea around it without it. A Fact that isn't exact may rest on what you know, with \`grounding\` null. For each stop, set \`goDeeper\` to the number of the single best page to take that stop further, in any format, or null when none fits. Use only numbers on the list; never write a URL.`;
+}
+
+/** One fact-check pass over the Facts of a planned Route, before it is shown. It reads the same pages the plan did. */
+export function untangleFactCheckPrompt(goal: string, stops: RouteStop[], sources: RouteSources = NO_SOURCES) {
+  const page = (f: RouteFact) => {
+    const n = pageNumber(sources.pages, f.grounding);
+    return `\n  Grounding: ${n ? `page ${n}` : "none"}. Exact: ${f.exact ? "yes" : "no"}.`;
+  };
   const facts = stops.flatMap((s) =>
-    s.facts.map((f) => `- [${f.slug}] (${s.label}) ${f.statement}\n  Hunch: ${f.hunch}${f.hunchOptions?.length ? `\n  Guesses offered: ${f.hunchOptions.join(" | ")}` : ""}`),
+    s.facts.map((f) => `- [${f.slug}] (${s.label}) ${f.statement}\n  Hunch: ${f.hunch}${f.hunchOptions?.length ? `\n  Guesses offered: ${f.hunchOptions.join(" | ")}` : ""}${page(f)}`),
   );
   return `You are fact-checking the Facts a tutor is about to teach toward this goal: ${goal}
 
 Check every Fact statement, and every number, formula and example in it or its hunch, for correctness. A Fact must be true as stated, not just roughly; an oversimplification that a learner would later have to unlearn counts as a problem. List only the Facts with a problem: give a corrected statement in the same plain style, or null when no true version belongs on this Route. Fix a hunch only when it carries the same error. Don't rephrase anything that is already correct.
 
 Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, and it doesn't lead ("with both more X and more Y, what happens to Z?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess, with 2-4 short guesses to offer for it. Leave a fair hunch alone.
+
+Then read each Fact's grounding and exact mark against the sources below. A Fact is grounded on page n only when a passage drawn from page n supports it. List in \`groundings\` each Fact to change, with its grounding and exact as they should be: clear a grounding its page doesn't support (null), give a Fact the number of a page that does support it, and flip \`exact\`, which is true when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date. Leave the rest out.
+
+${renderSources(sources)}
 
 Facts:
 ${facts.join("\n")}`;
@@ -875,13 +926,15 @@ Check: ${t.check.question}
 ${renderOptions(t.check).join("\n") || "(no options)"}`;
 }
 
-export function untanglePlanPrompt(ctx: UntangleContext) {
+export function untanglePlanPrompt(ctx: UntangleContext, sources: RouteSources = NO_SOURCES) {
   return `${UNTANGLE_GUIDANCE}
 
 Plan the Route: the shortest path of concept stops from where this learner is to the goal, as long as it needs to be. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on, a hunch question, and 2-4 short guesses to offer for the hunch (the likeliest real guesses, alike in length and form, none marked right). Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Shortest means no stop this learner doesn't need, never skipping ground they haven't stood on: 2-4 stops for a learner who has the basics, more for one starting from the ground.
 When Edge Finding ran, it sets where the Route starts, part by part. Leave out a part they hold. Where their edge is, the part gets a stop that starts right there. Where they don't know a part, start beneath it: a part they don't know is never where teaching begins. Before it come foundation stops ("prerequisite") for the plainer ideas the part takes for granted and they haven't shown, plainest first (the everyday meaning behind a symbol, the rule a step quietly uses), then the part itself. Edge Finding's questions sit at the level of the goal, so an "I don't know" there says the ground beneath is missing too. When they don't know any part, the Route starts from the ground and is longer than the parts: usually 5-7 stops. Reuse a part's key for its stop.
 A foundation is never one the learner already holds: leave out a concept on their map that they've engaged with or demonstrated, and reuse its key in a Fact's reasoning instead.
 When the learner's video left gaps, the Route fills them: a stop per gap, the first gap's stop as early as its own prerequisites allow, reusing a gap's key for its stop.
+
+${groundingTask(sources)}
 
 ${untangleSession(ctx, true)}`;
 }
@@ -898,6 +951,8 @@ The stop it goes beneath: ${f?.stop ?? "(unknown)"}
 The Fact that isn't landing: ${f?.fact ?? "(unknown)"}
 The learner's goes at it so far:
 ${goes.join("\n") || "(none)"}
+
+${groundingTask(ctx.sources)}
 
 ${untangleSession(ctx, true)}`;
 }

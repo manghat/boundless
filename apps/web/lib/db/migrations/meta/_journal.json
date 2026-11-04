@@ -218,6 +218,13 @@
       "when": 1793700986779,
       "tag": "0030_spec_254_outcome_statement",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1793779397013,
+      "tag": "0031_resource_candidate_origin",
+      "breakpoints": true
     }
   ]
 }

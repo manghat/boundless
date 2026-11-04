@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { samplePlan, sampleUnderstanding } from "@/lib/learning/fixtures";
 import {
+  foundByBroadly,
   coverageWords,
   friendlyError,
   isQueueItemDone,
@@ -185,5 +186,13 @@ describe("map helpers", () => {
       now,
     );
     expect(ids).toEqual(["fresh"]);
+  });
+});
+
+describe("foundByBroadly", () => {
+  it("marks an attachment from a Resource Candidate, and not one the learner brought", () => {
+    expect(foundByBroadly({ focus: { candidateId: "cand_1" } })).toBe(true);
+    expect(foundByBroadly({ focus: { candidateId: null } })).toBe(false);
+    expect(foundByBroadly({ focus: null })).toBe(false);
   });
 });

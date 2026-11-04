@@ -72,4 +72,6 @@ The report's Gate section works out the option, wording and spend checks (`lib/h
 
 The interactives' check is held to about +1 s and +$0.001 per teaching over the fact-check without them (#242). Reports from before harness prompt version 1.1.0 have no latency, so measure that overhead against a run of the same harness on the last prompt version without interactives.
 
+**Grounding (#280).** Every session starts with a grounded search, so spend per session is compared without the searches (the report's *Grounded searches* line and the Gate's detail name them apart), and a Route that comes out empty ends a session `groundless`. `rubiks-first-layer` in `cases.ts` is the notation-heavy case: play it apart (`--outcomes rubiks-first-layer`) so runs of the two original outcomes still compare. Transcripts show each Fact's page and exact mark and the search's text: read them for invented notation (notation in a teaching, check or option that the Fact and passages don't give).
+
 The grader and the personas are models, so a single run is noisy: when a count moves by one, re-run the sessions concerned (`--personas`, `--outcomes`, `--runs`) before calling it. When the cases in `cases.ts` change, record a new baseline: old reports no longer compare.

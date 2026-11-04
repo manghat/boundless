@@ -88,6 +88,8 @@ export function structuredTutor(answers: Record<string, (n: number) => unknown>)
   const mock = mockTutor({
     doGenerate: async (options) => {
       const name = options.responseFormat?.type === "json" ? (options.responseFormat.name ?? "") : "";
+      // A grounded search is the one unstructured call: unless a test answers it, it finds nothing.
+      if (!name && !answers[""]) return { content: [{ type: "text" as const, text: "" }], finishReason: stop, usage, warnings: [] };
       const answer = answers[name];
       if (!answer) throw new Error(`structuredTutor: no answer for "${name}"`);
       const n = calls.filter((c) => c.name === name).length;
@@ -96,6 +98,11 @@ export function structuredTutor(answers: Record<string, (n: number) => unknown>)
     },
   });
   return { ...mock, calls };
+}
+
+/** Route stops as a plan writes them: a page number or null on each Fact and stop, and the exact mark. */
+export function planned<F extends object, S extends { facts: F[] }>(stops: S[]) {
+  return stops.map((s) => ({ goDeeper: null, ...s, facts: s.facts.map((f) => ({ grounding: null, exact: false, ...f })) }));
 }
 
 /** Install a mock tutor that answers every generate call with the given text (e.g. JSON for structured output). */

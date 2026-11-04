@@ -82,3 +82,19 @@ describe("reading a baseline report", () => {
     expect(baselineTotals(md)).toEqual({ sessions: 8, tutorCostUsd: 0.177 });
   });
 });
+
+describe("spend with grounded searches", () => {
+  const run = { sessions: 2, tutorCostUsd: 0.3, searchCostUsd: 0.1, wording: { items: 0, flagged: 0, judged: 0, judgeFailing: 0, untaught: 0 }, optionFaults: 0, wrongIdea: { offered: 0, caught: 0 } };
+  const spend = (t: typeof run, b: Parameters<typeof gateChecks>[1]) => gateChecks(t, b).find((c) => c.name === "Spend per session")!;
+
+  it("compares without the searches, and names them beside it", () => {
+    const check = spend(run, { sessions: 2, tutorCostUsd: 0.2 });
+    expect(check.status).toBe("pass");
+    expect(check.detail).toContain("$0.050 a session on grounded searches");
+  });
+
+  it("still fails on a rise elsewhere", () => {
+    expect(spend({ ...run, tutorCostUsd: 0.5 }, { sessions: 2, tutorCostUsd: 0.2 }).status).toBe("fail");
+  });
+});
+

@@ -1,0 +1,1 @@
+ALTER TABLE "broadly"."resource_candidates" ADD COLUMN "origin" text DEFAULT 'gap' NOT NULL;

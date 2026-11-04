@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  routeCandidate,
   canFind,
   clock,
   finderJson,
@@ -254,5 +255,23 @@ describe("findStream", () => {
     }
     expect(finderResult.parse(JSON.parse(text)).candidates).toEqual([]);
     expect(log).toEqual(["open:1", "finish:find_1:"]);
+  });
+});
+
+describe("a go-deeper video as a candidate", () => {
+  const video = { provider: "youtube" as const, externalId: "abcdefghijk", url: "https://www.youtube.com/watch?v=abcdefghijk", title: "t", author: null, thumbnailUrl: "x", durationSeconds: 600, publishedAt: null };
+  const focus = { title: "Moves", closureTarget: "What a move does", nodeId: "moves" };
+  const check = { verdict: "closes" as const, start: 30, end: 120, headline: "Shows it.", provenance: "p", pace: "settled" as const, freshnessNote: null, confidence: "confident" as const };
+
+  it("keeps the check's window, with the stop as its focus", () => {
+    expect(routeCandidate("cand_1", video, check, focus)).toMatchObject({ id: "cand_1", verdict: "closes", window: { start: 30, end: 120 }, routeFocus: focus });
+  });
+
+  it("is kept when the check turns it down, so it can still be added, on the whole video", () => {
+    expect(routeCandidate("cand_1", video, { ...check, verdict: "no", headline: "It misses this." }, focus)).toMatchObject({ verdict: "no", headline: "It misses this.", window: { start: 0, end: 600 }, routeFocus: focus });
+  });
+
+  it("says so when it couldn't be checked", () => {
+    expect(routeCandidate("cand_1", { ...video, durationSeconds: null }, null, focus)).toMatchObject({ verdict: "no", confidence: "tentative", headline: "I couldn't check this video just now." });
   });
 });

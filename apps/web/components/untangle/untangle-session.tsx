@@ -4,9 +4,10 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpLeft, Check, Loader2 } from "lucide-react";
 import { backLinks } from "@/lib/learning/gap-untangle";
 import { LivingMap } from "@/components/map/living-map";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { LEARNER_CONTROL_LABEL, learnerControl, PROBLEM_REASON_LABEL, problemReason, type Gut, type LearnerControl, type ProblemAbout, type ProblemReason, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
+import { LEARNER_CONTROL_LABEL, learnerControl, PROBLEM_REASON_LABEL, problemReason, type Gut, type LearnerControl, type ProblemAbout, type ProblemReason, type RouteFact, type TeachingAngle, type Verdict } from "@/lib/learning/schemas";
+import { groundingView } from "@/lib/learning/grounding";
 import {
   anotherGo,
   currentRoute,
@@ -21,6 +22,7 @@ import {
   type UntangleStep,
 } from "@/lib/learning/untangle";
 import { EdgeConfidence, EdgeFindingView } from "./edge-finding";
+import { GoDeeper, WhereThisComesFrom } from "./grounding";
 import {
   advanceAfter,
   afterAMiss,
@@ -288,11 +290,12 @@ export function UntangleSession({
         <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />
       )}
       {state.status === "context" && <ContextScreen state={state} map={map} busy={busy} onConfirm={(dropped) => send({ type: "confirm-route", dropped })} />}
-      {(state.status === "lesson" || state.status === "closed") && (
+      {state.groundless && <NoSolidGround outcomeHref={outcomeHref} />}
+      {(state.status === "lesson" || state.status === "closed") && !state.groundless && (
         <div className="mt-6 grid gap-8 lg:grid-cols-[17rem_minmax(0,44rem)_1fr]">
           <Rail state={shown} map={map} current={current} />
           <main className="min-w-0">
-            <LessonStack state={shown} drafts={drafts} held={!!hold} busy={busy} send={send} newest={tail === "stack" ? newest : null} html={html} />
+            <LessonStack state={shown} drafts={drafts} held={!!hold} busy={busy} send={send} newest={tail === "stack" ? newest : null} html={html} outcomeHref={outcomeHref} />
             {hold?.stage === "line" && <AdvanceLine ref={newest} onGo={goNow} />}
             {hold?.stage === "card" && hold.advance.ended && <StopDoneCard ref={newest} ended={hold.advance.ended} onSkip={goNow} />}
             <div className="mt-8 space-y-8 empty:hidden">
@@ -318,6 +321,18 @@ export function UntangleSession({
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** The Route came out empty: said plainly, with something to watch on offer. */
+function NoSolidGround({ outcomeHref }: { outcomeHref: string }) {
+  return (
+    <div className="mt-6 max-w-3xl space-y-3">
+      <p className="text-ui text-ink-soft">Broadly couldn&apos;t find solid ground for this one, so it won&apos;t teach it from memory.</p>
+      <Link href={`${outcomeHref}?find=watch`} className={buttonClass()}>
+        Find something to watch <ArrowRight className="size-3.5" aria-hidden />
+      </Link>
     </div>
   );
 }
@@ -563,7 +578,7 @@ function StepView({ state, step, index, drafts, live, busy, send, html }: StepPr
       {phase === "teach" && live && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
       {/* After a miss, I'm lost stays on offer while the next question is on its way. */}
       {phase === "teach" && live && again && <ControlRow controls={AWAY.filter((c) => c.id === "lost")} disabled={busy} onPress={(c) => send({ type: "control", control: c })} />}
-      {step.teaching && !step.recheck && <TeachingView step={step} />}
+      {step.teaching && !step.recheck && <TeachingView step={step} fact={stop?.facts.find((f) => f.slug === step.factSlug)} />}
       {step.teaching && !step.recheck && html?.frame && <HtmlInteractiveSlot key={`html-${index}`} step={step} frame={html.frame} now={html.now} />}
       {step.teaching && !step.recheck && <ReportProblem step={index} about="teaching" busy={busy} send={send} />}
       {step.teaching && <CheckView state={state} step={step} index={index} drafts={drafts} live={live} busy={busy} send={send} />}
@@ -623,7 +638,7 @@ function ReportProblem({ step, about, busy, send, className = "mt-2" }: { step: 
   );
 }
 
-function TeachingView({ step }: { step: UntangleStep }) {
+function TeachingView({ step, fact }: { step: UntangleStep; fact: RouteFact | undefined }) {
   const t = step.teaching!;
   return (
     <div data-line>
@@ -631,6 +646,7 @@ function TeachingView({ step }: { step: UntangleStep }) {
       <p className="text-small italic text-ink-soft">{t.resolution}</p>
       <p className="display mt-3 text-display">{t.fact}</p>
       <p className="mt-1 text-ui text-ink-soft">{t.because}</p>
+      <WhereThisComesFrom view={groundingView(fact)} />
       {t.steps.length > 0 && (
         <ol className="mt-4 space-y-3">
           {t.steps.map((s, i) => (
@@ -1137,7 +1153,9 @@ function LessonStack({
   send,
   newest,
   html,
+  outcomeHref,
 }: {
+  outcomeHref: string;
   state: UntangleState;
   drafts: UntangleDrafts | null;
   /** The pause after That's it holds: nothing in the stack is live. */
@@ -1173,7 +1191,7 @@ function LessonStack({
             <GoalGoes state={state} at={section.at} busy={busy} send={send} />
           </div>
         ) : (
-          <StopSection key={`${section.stopKey}-${k}`} section={section} step={step} />
+          <StopSection key={`${section.stopKey}-${k}`} section={section} step={step} untangleId={state.id} outcomeHref={outcomeHref} />
         ),
       )}
     </div>
@@ -1181,7 +1199,7 @@ function LessonStack({
 }
 
 /** One stop in the stack: a heading band, its steps and Detours, and once it's over, its divider as the record. */
-function StopSection({ section, step }: { section: StackStop; step: (i: number) => React.ReactNode }) {
+function StopSection({ section, step, untangleId, outcomeHref }: { section: StackStop; step: (i: number) => React.ReactNode; untangleId: string; outcomeHref: string }) {
   const first = section.entries[0];
   const id = `stop-${section.stopKey}-${first?.kind === "step" ? first.index : (first?.steps[0]?.index ?? 0)}`;
   return (
@@ -1192,14 +1210,15 @@ function StopSection({ section, step }: { section: StackStop; step: (i: number) 
           {section.label}
         </h2>
       </header>
-      {section.entries.map((e) => (e.kind === "step" ? step(e.index) : <DetourBlock key={`detour-${e.steps[0]?.index}`} detour={e} step={step} />))}
+      {section.entries.map((e) => (e.kind === "step" ? step(e.index) : <DetourBlock key={`detour-${e.steps[0]?.index}`} detour={e} step={step} untangleId={untangleId} outcomeHref={outcomeHref} />))}
       {section.ended && <StopRecord kept={section.kept} movedOn={section.movedOn} />}
+      {section.goDeeper && <GoDeeper page={section.goDeeper} untangleId={untangleId} stopKey={section.stopKey} outcomeHref={outcomeHref} />}
     </section>
   );
 }
 
 /** A Detour: going deeper, indented and tinted inside the stop it stepped down from, closed by a "Back up to …" line. */
-function DetourBlock({ detour, step }: { detour: StackDetour; step: (i: number) => React.ReactNode }) {
+function DetourBlock({ detour, step, untangleId, outcomeHref }: { detour: StackDetour; step: (i: number) => React.ReactNode; untangleId: string; outcomeHref: string }) {
   return (
     <section aria-label={`Step down: ${detour.label}`} className="ml-3 space-y-6 rounded-r-[var(--radius-card)] border-l-2 border-dusk/60 bg-dusk-wash/50 py-4 pl-4 pr-4 sm:ml-6">
       <header className="flex items-start gap-2">
@@ -1213,6 +1232,7 @@ function DetourBlock({ detour, step }: { detour: StackDetour; step: (i: number) 
         </div>
       </header>
       {detour.steps.map((s) => step(s.index))}
+      {detour.goDeeper && <GoDeeper page={detour.goDeeper} untangleId={untangleId} stopKey={detour.stopKey} outcomeHref={outcomeHref} />}
       {detour.backUpTo && (
         <p className="flex items-start gap-2 border-t border-dusk/30 pt-3 text-ui text-ink-soft">
           <ArrowUpLeft className="mt-1 size-4 shrink-0 text-living" aria-hidden />
