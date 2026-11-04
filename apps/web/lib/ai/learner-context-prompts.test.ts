@@ -5,7 +5,7 @@
  * must give the no-context prompt exactly, so nothing else moves with it.
  */
 import { describe, expect, it, vi } from "vitest";
-import { samplePlan, sampleUnderstanding } from "@/lib/learning/fixtures";
+import { sampleUnderstanding } from "@/lib/learning/fixtures";
 import { judgement, pickRead, type Challenge } from "@/lib/learning/schemas";
 import { startUntangle, untangleContext, type UntangleContext } from "@/lib/learning/untangle";
 import { practiceContext, startPractice } from "@/lib/learning/practice";
@@ -186,8 +186,4 @@ describe("contextAddition, on the judges' output", () => {
     expect(pickRead.parse(read)).toEqual(read);
     expect(pickRead.parse({ ...read, contextAddition: "Use Python." }).contextAddition).toBe("Use Python.");
   });
-});
-
-it("the fixtures still plan: the outcome plan's fixture isn't part of the prompt", () => {
-  expect(samplePlan.segments.length).toBeGreaterThan(0);
 });

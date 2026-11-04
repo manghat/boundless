@@ -96,6 +96,7 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
   };
 
   const toggle = async () => {
+    await save();
     const res = await send("/api/you", { method: "PATCH", body: JSON.stringify({ autoAdd: !view.autoAdd }) });
     if (res.ok) adopt(res.body.context as ContextView);
     else setNote("That didn't go through. Try again in a moment.");
@@ -103,6 +104,7 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
 
   const clear = async () => {
     if (timer.current) clearTimeout(timer.current);
+    if (saving.current) await saving.current;
     const res = await send("/api/you", { method: "DELETE" });
     if (!res.ok) return setNote("That didn't go through. Try again in a moment.");
     const next = res.body.context as ContextView;
