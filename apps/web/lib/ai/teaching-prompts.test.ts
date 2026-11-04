@@ -148,6 +148,11 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Write no sequence of moves, commands or keystrokes");
   });
 
+  it("keeps sequences out of hunches the passages don't back, and out of Edge Finding, which runs before the search", () => {
+    expect(prompts.untanglePlanPrompt(ctx(false))).toContain("A hunch and its guesses hold no move or command sequence");
+    expect(prompts.untangleEdgePrompt(ctx(false))).toContain("write no sequence of moves, commands or keystrokes");
+  });
+
   it("has the teaching check correct them", () => {
     const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
     expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("that the Fact doesn't give is an error too");

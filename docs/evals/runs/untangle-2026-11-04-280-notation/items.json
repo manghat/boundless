@@ -1,0 +1,3513 @@
+[
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|hunch",
+    "field": "hunch",
+    "text": "If you turn any face of a standard cube, what happens to the positions of the center colors relative to each other?",
+    "options": [
+      "They stay fixed in place relative to opposite centers",
+      "They shift around and swap opposite sides",
+      "They wander freely across the whole cube"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "positions of the center colors relative to each other",
+      "rewrite": "positions of the center pieces to each other",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|hunch-1",
+    "field": "hunch option",
+    "text": "They stay fixed in place relative to opposite centers",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "fixed in place relative to opposite centers",
+      "rewrite": "locked opposite each other",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|hunch-2",
+    "field": "hunch option",
+    "text": "They shift around and swap opposite sides",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "shift around and swap opposite sides",
+      "rewrite": "swap places across opposite sides",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|hunch-3",
+    "field": "hunch option",
+    "text": "They wander freely across the whole cube",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "wander freely across the whole cube",
+      "rewrite": "move freely all over the cube",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|check",
+    "field": "check",
+    "text": "A standard cube has a white center opposite a yellow center. If you turn several faces in any random direction, what is opposite the white center?",
+    "options": [
+      "The center that matches whichever edges surround the white face, because edge pieces determine the face colors.",
+      "Any color could end up opposite the white center, because the moves scatter all pieces across the cube.",
+      "The yellow center always stays opposite the white center, because center pieces cannot change their positions relative to each other."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "turn several faces in any random direction",
+      "rewrite": "scramble the cube by turning faces",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|option-1",
+    "field": "option",
+    "text": "The center that matches whichever edges surround the white face, because edge pieces determine the face colors.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "whichever edges surround the white face",
+      "rewrite": "the edges around the white face",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|reply-1",
+    "field": "reply",
+    "text": "Center pieces define the face colors, not edges. The centers are permanently anchored to the core, so the yellow center remains opposite white.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "permanently anchored to the core",
+      "rewrite": "permanently attached to the core",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|option-2",
+    "field": "option",
+    "text": "Any color could end up opposite the white center, because the moves scatter all pieces across the cube.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scatter all pieces across the cube",
+      "rewrite": "mix all pieces across the cube",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|reply-2",
+    "field": "reply",
+    "text": "Centers never change places relative to each other. Their fixed internal core keeps the same colors opposite no matter how many faces you turn.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "fixed internal core keeps the same colors opposite",
+      "rewrite": "rigid center core keeps opposite colors locked",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|option-3",
+    "field": "option",
+    "text": "The yellow center always stays opposite the white center, because center pieces cannot change their positions relative to each other.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "cannot change their positions relative to each other",
+      "rewrite": "never move relative to each other",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|reply-3",
+    "field": "reply",
+    "text": "That's it. Turning faces only spins centers in place, so opposite colors stay opposite across the rigid core.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "opposite colors stay opposite across the rigid core",
+      "rewrite": "opposite centers stay opposite on the core",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|contrast",
+    "field": "contrast",
+    "text": "You hold a scrambled cube with the green center on top. Where is the blue center?",
+    "options": [
+      "Directly on the bottom",
+      "On one of the side faces",
+      "Right next to the green center"
+    ],
+    "flags": [],
+    "judgeFails": true,
+    "read": {
+      "id": "contrast",
+      "readable": false,
+      "untaughtTerm": "green and blue color scheme",
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Where is the blue center?",
+      "rewrite": "Where does the blue center stay?",
+      "ease": 2
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|contrast-1",
+    "field": "contrast option",
+    "text": "Directly on the bottom",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Directly on the bottom",
+      "rewrite": "On the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|contrast-2",
+    "field": "contrast option",
+    "text": "On one of the side faces",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "On one of the side faces",
+      "rewrite": "On a side face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|contrast-3",
+    "field": "contrast option",
+    "text": "Right next to the green center",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Right next to the green center",
+      "rewrite": "Beside the green center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|1|fix",
+    "field": "fix",
+    "text": "Turning the outer layers moves the edge and corner pieces, but the internal core holds opposite centers locked across from each other. Because green and blue are opposite centers, blue is always directly on the bottom when green is on top.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "fix",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "internal core holds opposite centers locked across from each other",
+      "rewrite": "rigid core locks opposite centers in place",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|2|check",
+    "field": "check",
+    "text": "You see a scrambled cube where a face is half-covered in red stickers, but the center piece on that face is green. What color should that entire face be when fully solved?",
+    "options": [
+      "Green, because the fixed center piece dictates the solved color of that face.",
+      "Red, because most of the stickers currently visible on that face are red.",
+      "Whichever color you choose first, because any face can be solved to any color."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "half-covered in red stickers",
+      "rewrite": "mostly covered with red stickers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|2|option-1",
+    "field": "option",
+    "text": "Green, because the fixed center piece dictates the solved color of that face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "dictates the solved color of that face",
+      "rewrite": "determines the solved face color",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|2|reply-1",
+    "field": "reply",
+    "text": "That's it. The center piece never leaves its side, so it sets the solved color for the whole face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "never leaves its side",
+      "rewrite": "never moves away",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|2|option-2",
+    "field": "option",
+    "text": "Red, because most of the stickers currently visible on that face are red.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "currently visible on that face",
+      "rewrite": "showing on that side",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|2|reply-2",
+    "field": "reply",
+    "text": "Corner and edge stickers move freely across the cube. The fixed center piece always defines which color belongs on that face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "defines which color belongs on that face",
+      "rewrite": "sets the color for that face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|2|option-3",
+    "field": "option",
+    "text": "Whichever color you choose first, because any face can be solved to any color.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "solved to any color",
+      "rewrite": "made into any color",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|2|reply-3",
+    "field": "reply",
+    "text": "Centers are anchored to the internal core and cannot swap places. You must match the outer pieces to the existing center, not the other way around.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "not the other way around",
+      "rewrite": "not the centers to pieces",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|hunch",
+    "field": "hunch",
+    "text": "How many colored stickers are on a single edge piece of a Rubik's cube?",
+    "options": [
+      "One sticker",
+      "Two stickers",
+      "Three stickers"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "How many colored stickers are on a single edge piece",
+      "rewrite": "How many stickers are on one edge piece",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|hunch-1",
+    "field": "hunch option",
+    "text": "One sticker",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "One sticker",
+      "rewrite": "One sticker",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|hunch-2",
+    "field": "hunch option",
+    "text": "Two stickers",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Two stickers",
+      "rewrite": "Two stickers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|hunch-3",
+    "field": "hunch option",
+    "text": "Three stickers",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Three stickers",
+      "rewrite": "Three stickers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|check",
+    "field": "check",
+    "text": "You inspect a loose piece taken out of a Rubik's cube and see it has red, white, and blue stickers on it. Where does this piece belong on the cube?",
+    "options": [
+      "At a vertex where the red, white, and blue faces meet, because it is a corner piece.",
+      "Between the red and blue centers, because three colors share a side border.",
+      "Anywhere on the white face, because pieces can fit into any open slot."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "inspect a loose piece taken out of a Rubik's cube",
+      "rewrite": "look at a piece removed from a cube",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|option-1",
+    "field": "option",
+    "text": "At a vertex where the red, white, and blue faces meet, because it is a corner piece.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "At a vertex where the red, white, and blue faces meet",
+      "rewrite": "At the corner where red, white, and blue meet",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|reply-1",
+    "field": "reply",
+    "text": "That's it. Since it has three distinct colors, it must sit at the corner where those three faces touch.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "where those three faces touch",
+      "rewrite": "where those three faces meet",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|option-2",
+    "field": "option",
+    "text": "Between the red and blue centers, because three colors share a side border.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "three colors share a side border",
+      "rewrite": "three colors fit along one side edge",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|reply-2",
+    "field": "reply",
+    "text": "Side borders between two centers only have room for two stickers. A piece with three colors is a corner and belongs at a vertex.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Side borders between two centers only have room for two stickers",
+      "rewrite": "Edges between centers only hold two stickers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|option-3",
+    "field": "option",
+    "text": "Anywhere on the white face, because pieces can fit into any open slot.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "pieces can fit into any open slot",
+      "rewrite": "pieces fit into any open space",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|3|reply-3",
+    "field": "reply",
+    "text": "Slots are fixed by how many faces meet there. A three-sticker piece can only ever fit into a corner slot.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Slots are fixed by how many faces meet there",
+      "rewrite": "Each spot depends on how many faces meet there",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|4|check",
+    "field": "check",
+    "text": "You pick up a piece from a disassembled cube that has only yellow and orange stickers on it. Where can this piece fit into the cube?",
+    "options": [
+      "Between the yellow and orange centers, because a side border touches exactly two faces.",
+      "At an outer vertex point, because it can leave one of the three meeting faces blank."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "disassembled cube",
+      "rewrite": "cube taken apart",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|4|option-1",
+    "field": "option",
+    "text": "Between the yellow and orange centers, because a side border touches exactly two faces.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "touches exactly two faces",
+      "rewrite": "connects two faces",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|4|reply-1",
+    "field": "reply",
+    "text": "That's it. A spot directly between two centers touches only two faces, exactly matching a two-color edge piece.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "directly between two centers",
+      "rewrite": "between two centers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|4|option-2",
+    "field": "option",
+    "text": "At an outer vertex point, because it can leave one of the three meeting faces blank.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "outer vertex point",
+      "rewrite": "corner point",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|4|reply-2",
+    "field": "reply",
+    "text": "A vertex point touches three meeting faces, so every piece there must have three colored stickers to show on all three faces.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "three meeting faces",
+      "rewrite": "three faces that meet",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|hunch",
+    "field": "hunch",
+    "text": "In standard cube notation, which face does the letter U stand for?",
+    "options": [
+      "Upper face",
+      "Under face",
+      "Unit face"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "In standard cube notation",
+      "rewrite": "In Rubik's cube notation",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|hunch-1",
+    "field": "hunch option",
+    "text": "Upper face",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Upper face",
+      "rewrite": "Top face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|hunch-2",
+    "field": "hunch option",
+    "text": "Under face",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Under face",
+      "rewrite": "Bottom face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|hunch-3",
+    "field": "hunch option",
+    "text": "Unit face",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Unit face",
+      "rewrite": "Single face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|check",
+    "field": "check",
+    "text": "You hold the cube with the green center facing you and the white center on top. Which face does the yellow center belong to if yellow sits opposite white?",
+    "options": [
+      "U, because it sits directly across from the top face.",
+      "D, because yellow sits on the face directly underneath.",
+      "B, because yellow is on the bottom face."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Which face does the yellow center belong to if yellow sits opposite white?",
+      "rewrite": "What letter names the yellow face if yellow is opposite white?",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|option-1",
+    "field": "option",
+    "text": "U, because it sits directly across from the top face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "sits directly across from the top face",
+      "rewrite": "is opposite the top face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|reply-1",
+    "field": "reply",
+    "text": "U only names the top face itself. The face opposite U on the bottom is D for down.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "U only names the top face itself.",
+      "rewrite": "U is only the top face.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|option-2",
+    "field": "option",
+    "text": "D, because yellow sits on the face directly underneath.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "directly underneath",
+      "rewrite": "on the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|reply-2",
+    "field": "reply",
+    "text": "That's it. White is on top as U for upper, so the bottom side directly opposite is D for down.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the bottom side directly opposite",
+      "rewrite": "the opposite bottom face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|option-3",
+    "field": "option",
+    "text": "B, because yellow is on the bottom face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "yellow is on the bottom face",
+      "rewrite": "yellow is on the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|reply-3",
+    "field": "reply",
+    "text": "B stands for back, not bottom. The bottom face is called D for down.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "B stands for back, not bottom.",
+      "rewrite": "B means back, not bottom.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|contrast",
+    "field": "contrast",
+    "text": "You hold the cube with blue facing you and white on top. Which letter names the face looking directly away from you?",
+    "options": [
+      "D, because it faces away from your front view.",
+      "B, because it is the back face of the cube.",
+      "F, because it is opposite the front face."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "face looking directly away from you",
+      "rewrite": "face opposite the front",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|contrast-1",
+    "field": "contrast option",
+    "text": "D, because it faces away from your front view.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "faces away from your front view",
+      "rewrite": "faces away from you",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|contrast-2",
+    "field": "contrast option",
+    "text": "B, because it is the back face of the cube.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the back face of the cube",
+      "rewrite": "the cube's back face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|contrast-3",
+    "field": "contrast option",
+    "text": "F, because it is opposite the front face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "opposite the front face",
+      "rewrite": "across from the front",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|5|fix",
+    "field": "fix",
+    "text": "The face facing directly away from you is B for back. The face on the bottom is D for down, never B.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "fix",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The face facing directly away from you",
+      "rewrite": "The face facing away",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|6|check",
+    "field": "check",
+    "text": "You hold the cube with red facing you and yellow on top. What letter names the face resting on the table directly underneath?",
+    "options": [
+      "U, because it sits underneath the cube.",
+      "D, because it is the down face.",
+      "B, because it is the bottom face."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "resting on the table directly underneath",
+      "rewrite": "on the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|6|option-1",
+    "field": "option",
+    "text": "U, because it sits underneath the cube.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "it sits underneath the cube",
+      "rewrite": "it is on the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|6|reply-1",
+    "field": "reply",
+    "text": "U stands for upper, the face on top. The underside is down, written as D.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The underside is down, written as D.",
+      "rewrite": "The bottom is D for down.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|6|option-2",
+    "field": "option",
+    "text": "D, because it is the down face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "it is the down face",
+      "rewrite": "it is down",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|6|reply-2",
+    "field": "reply",
+    "text": "That's it. The bottom side is named down, so it takes the letter D.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "so it takes the letter D",
+      "rewrite": "so its letter is D",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|6|option-3",
+    "field": "option",
+    "text": "B, because it is the bottom face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "it is the bottom face",
+      "rewrite": "it is on the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|6|reply-3",
+    "field": "reply",
+    "text": "B stands for back, the side pointing away from you. The face on the bottom is down, so its letter is D.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "pointing away from you",
+      "rewrite": "facing away",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|hunch",
+    "field": "hunch",
+    "text": "What turn does a letter with a prime mark like R' represent?",
+    "options": [
+      "A clockwise quarter turn",
+      "A counter-clockwise quarter turn",
+      "A full 180-degree turn"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "prime mark like R'",
+      "rewrite": "symbol like R'",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|hunch-1",
+    "field": "hunch option",
+    "text": "A clockwise quarter turn",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "clockwise quarter turn",
+      "rewrite": "quarter turn like a clock",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|hunch-2",
+    "field": "hunch option",
+    "text": "A counter-clockwise quarter turn",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "counter-clockwise quarter turn",
+      "rewrite": "quarter turn against the clock",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|hunch-3",
+    "field": "hunch option",
+    "text": "A full 180-degree turn",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "full 180-degree turn",
+      "rewrite": "half turn around",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|check",
+    "field": "check",
+    "text": "A solving guide tells you to make the move F2. What should you do to the front face?",
+    "options": [
+      "Turn the front face halfway around.",
+      "Turn the front face counter-clockwise by one quarter turn.",
+      "Turn the front face clockwise, then turn the face behind it."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "make the move F2",
+      "rewrite": "do move F2",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|option-1",
+    "field": "option",
+    "text": "Turn the front face halfway around.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Turn the front face halfway around",
+      "rewrite": "Turn the front face halfway around",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|reply-1",
+    "field": "reply",
+    "text": "A 2 indicates a half turn of that face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "indicates a half turn",
+      "rewrite": "means a half turn",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|option-2",
+    "field": "option",
+    "text": "Turn the front face counter-clockwise by one quarter turn.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "counter-clockwise by one quarter turn",
+      "rewrite": "counter-clockwise one quarter turn",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|reply-2",
+    "field": "reply",
+    "text": "An apostrophe mark shows a counter-clockwise turn. A 2 tells you the turn goes halfway around.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "shows a counter-clockwise turn",
+      "rewrite": "means turn counter-clockwise",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|option-3",
+    "field": "option",
+    "text": "Turn the front face clockwise, then turn the face behind it.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "then turn the face behind it",
+      "rewrite": "then turn the back face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|7|reply-3",
+    "field": "reply",
+    "text": "F2 applies only to the front face. The 2 shows how far to twist that single face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "applies only to the front face",
+      "rewrite": "only turns the front face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|8|check",
+    "field": "check",
+    "text": "A guide tells you to make the move L'. What turn do you make?",
+    "options": [
+      "Turn the left face a half turn.",
+      "Turn the left face a clockwise quarter turn.",
+      "Turn the left face a counter-clockwise quarter turn."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "counter-clockwise quarter turn",
+      "rewrite": "quarter turn counter-clockwise",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|8|option-1",
+    "field": "option",
+    "text": "Turn the left face a half turn.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "a half turn",
+      "rewrite": "halfway around",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|8|reply-1",
+    "field": "reply",
+    "text": "A half turn gets the number 2. An apostrophe mark means a counter-clockwise quarter turn.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "An apostrophe mark means a counter-clockwise quarter turn.",
+      "rewrite": "The apostrophe mark means turn counter-clockwise one quarter turn.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|8|option-2",
+    "field": "option",
+    "text": "Turn the left face a clockwise quarter turn.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "clockwise quarter turn",
+      "rewrite": "quarter turn clockwise",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|8|reply-2",
+    "field": "reply",
+    "text": "A plain letter with no mark means clockwise. The apostrophe mark turns it counter-clockwise.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A plain letter with no mark means clockwise.",
+      "rewrite": "A letter by itself means clockwise.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|8|option-3",
+    "field": "option",
+    "text": "Turn the left face a counter-clockwise quarter turn.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "counter-clockwise quarter turn",
+      "rewrite": "quarter turn counter-clockwise",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|8|reply-3",
+    "field": "reply",
+    "text": "That's it. The apostrophe mark means one quarter turn counter-clockwise.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The apostrophe mark means one quarter turn counter-clockwise.",
+      "rewrite": "The apostrophe mark means turn counter-clockwise one quarter.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|hunch",
+    "field": "hunch",
+    "text": "When a white edge is correctly placed in the white cross, what must its other sticker match?",
+    "options": [
+      "The center piece right next to it",
+      "The yellow center on top",
+      "Any corner piece nearby"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "When a white edge is correctly placed in the white cross",
+      "rewrite": "When a white edge is in its correct place",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|hunch-1",
+    "field": "hunch option",
+    "text": "The center piece right next to it",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The center piece right next to it",
+      "rewrite": "The center piece beside it",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|hunch-2",
+    "field": "hunch option",
+    "text": "The yellow center on top",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The yellow center on top",
+      "rewrite": "The yellow center on top",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|hunch-3",
+    "field": "hunch option",
+    "text": "Any corner piece nearby",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Any corner piece nearby",
+      "rewrite": "A nearby corner piece",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|check",
+    "field": "check",
+    "text": "Suppose you put the white-green edge next to the white center, but its green sticker touches the red center. What is true about this piece?",
+    "options": [
+      "The piece needs to move because its green sticker does not match the green center.",
+      "The piece is correctly placed because its white sticker already touches the white center.",
+      "The piece is correctly placed as long as the nearest corner pieces also show red."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "its green sticker touches the red center",
+      "rewrite": "its green side sits next to the red center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|option-1",
+    "field": "option",
+    "text": "The piece needs to move because its green sticker does not match the green center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "does not match the green center",
+      "rewrite": "does not match the green center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|reply-1",
+    "field": "reply",
+    "text": "That's it. An edge is only solved when both of its colors match the two centers it sits between.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "match the two centers it sits between",
+      "rewrite": "match both centers next to it",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|option-2",
+    "field": "option",
+    "text": "The piece is correctly placed because its white sticker already touches the white center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "already touches the white center",
+      "rewrite": "already touches the white center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|reply-2",
+    "field": "reply",
+    "text": "Matching white alone is not enough. The edge's other color must match the center it touches on the side.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "match the center it touches on the side",
+      "rewrite": "match its side center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|option-3",
+    "field": "option",
+    "text": "The piece is correctly placed as long as the nearest corner pieces also show red.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "as long as the nearest corner pieces also show red",
+      "rewrite": "if nearby corners are also red",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|reply-3",
+    "field": "reply",
+    "text": "Centers define where pieces belong, not corners. The green sticker must line up directly with the green center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "line up directly with the green center",
+      "rewrite": "match the green center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|contrast",
+    "field": "contrast",
+    "text": "Suppose all four white edges touch the white center, but their side colors are all mismatched with the side centers. If you turn the cube to look at the side faces, what do you see?",
+    "options": [
+      "The side colors do not match their side centers, so the sides are broken.",
+      "The entire first layer is fully solved because the white face has a cross.",
+      "The side colors form stripes that line up with every side center."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "side colors are all mismatched with the side centers",
+      "rewrite": "side colors do not match the side centers",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|contrast-1",
+    "field": "contrast option",
+    "text": "The side colors do not match their side centers, so the sides are broken.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "so the sides are broken",
+      "rewrite": "so the sides are not solved",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|contrast-2",
+    "field": "contrast option",
+    "text": "The entire first layer is fully solved because the white face has a cross.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The entire first layer is fully solved",
+      "rewrite": "The whole first layer is solved",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|contrast-3",
+    "field": "contrast option",
+    "text": "The side colors form stripes that line up with every side center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "line up with every side center",
+      "rewrite": "match every side center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|9|fix",
+    "field": "fix",
+    "text": "Matching only the white face leaves the sides mixed up and unsolved. An edge is only in place when both of its colors line up with both centers.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "fix",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "leaves the sides mixed up and unsolved",
+      "rewrite": "leaves the sides unsolved",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|10|check",
+    "field": "check",
+    "text": "Suppose you move the white-and-blue edge piece so its white sticker touches the white center. How do you check if this piece is in its correct spot?",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "How do you check if this piece is in its correct spot?",
+      "rewrite": "How do you know it is placed correctly?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|10|reply",
+    "field": "reply",
+    "text": "The blue sticker must line up with the blue center beside it. Seeing that an edge bridges two specific centers completes the cross.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Seeing that an edge bridges two specific centers completes the cross.",
+      "rewrite": "An edge must match both centers to finish the cross.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|hunch",
+    "field": "hunch",
+    "text": "If a white edge is between the correct centers but white faces the side, what kind of move is needed?",
+    "options": [
+      "A sequence that flips the edge in place",
+      "Peeling the sticker off and turning it",
+      "Turning only the bottom layer once"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "white faces the side",
+      "rewrite": "white is not on the white face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|hunch-1",
+    "field": "hunch option",
+    "text": "A sequence that flips the edge in place",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A sequence that flips the edge in place",
+      "rewrite": "A set of moves that flips the edge",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|hunch-2",
+    "field": "hunch option",
+    "text": "Peeling the sticker off and turning it",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Peeling the sticker off and turning it",
+      "rewrite": "Peeling off the sticker to flip it",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|hunch-3",
+    "field": "hunch option",
+    "text": "Turning only the bottom layer once",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Turning only the bottom layer once",
+      "rewrite": "Making one turn on the bottom layer",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|check",
+    "field": "check",
+    "text": "A white-and-green edge piece is between the white and green centers, but white faces the side instead of the white center. How do you flip it in place without scrambling solved pieces?",
+    "options": [
+      "Rotate the entire cube so the green face becomes the white face.",
+      "Hold that edge in front and perform the sequence F U' R U.",
+      "Turn the front face 180 degrees using F2."
+    ],
+    "flags": [
+      "negation"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "without scrambling solved pieces",
+      "rewrite": "without messing up other pieces",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|option-1",
+    "field": "option",
+    "text": "Rotate the entire cube so the green face becomes the white face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Rotate the entire cube",
+      "rewrite": "Turn the whole cube",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|reply-1",
+    "field": "reply",
+    "text": "Rotating the cube in your hands changes your view, but the stickers on the edge stay facing the wrong centers.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "stay facing the wrong centers",
+      "rewrite": "still point the wrong way",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|option-2",
+    "field": "option",
+    "text": "Hold that edge in front and perform the sequence F U' R U.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "perform the sequence F U' R U",
+      "rewrite": "do the moves F U' R U",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|reply-2",
+    "field": "reply",
+    "text": "This lifts the edge out, changes its facing, and slots it back in with white touching white.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "changes its facing, and slots it back in",
+      "rewrite": "flips it, and puts it back in place",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|option-3",
+    "field": "option",
+    "text": "Turn the front face 180 degrees using F2.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Turn the front face 180 degrees using F2.",
+      "rewrite": "Turn the front face halfway using F2.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|reply-3",
+    "field": "reply",
+    "text": "F2 moves the edge to the opposite side of the cube. It does not flip the two stickers in place.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "does not flip the two stickers in place",
+      "rewrite": "does not flip the edge where it is",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|contrast",
+    "field": "contrast",
+    "text": "Say the white-and-red edge sits in the front layer touching the white center. You turn the front face once with F. What happens to that edge?",
+    "options": [
+      "It flips upside down without leaving its spot.",
+      "It stays in its spot with its two colors swapped.",
+      "It moves to a different spot on the front face."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "front layer touching the white center",
+      "rewrite": "front face next to the white center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|contrast-1",
+    "field": "contrast option",
+    "text": "It flips upside down without leaving its spot.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "flips upside down without leaving its spot",
+      "rewrite": "flips over in the same spot",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|contrast-2",
+    "field": "contrast option",
+    "text": "It stays in its spot with its two colors swapped.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "stays in its spot with its two colors swapped",
+      "rewrite": "stays put with its colors flipped",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|contrast-3",
+    "field": "contrast option",
+    "text": "It moves to a different spot on the front face.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "moves to a different spot on the front face",
+      "rewrite": "travels to another spot on that face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|11|fix",
+    "field": "fix",
+    "text": "Turning a face moves an edge to a completely different side of that face. No single face turn can ever flip an edge piece while keeping it in the same spot.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "fix",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "flip an edge piece while keeping it in the same spot",
+      "rewrite": "flip an edge in place",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|12|check",
+    "field": "check",
+    "text": "The white-and-red edge is between the white and red centers on the front, but its white sticker faces front. Which sequence of turns flips it so white faces white?",
+    "options": [
+      "Turn the upper face twice using U2.",
+      "Turn the front face twice using F2.",
+      "Run the sequence F U' R U."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Which sequence of turns flips it so white faces white?",
+      "rewrite": "Which move sequence flips it in place?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|12|option-1",
+    "field": "option",
+    "text": "Turn the upper face twice using U2.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Turn the upper face twice using U2.",
+      "rewrite": "Turn the top face twice with U2.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|12|reply-1",
+    "field": "reply",
+    "text": "The edge is stuck on the front face, so turning U2 does not affect its orientation. The sequence F U' R U lifts it out, rolls it, and drops it back.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The edge is stuck on the front face, so turning U2 does not affect its orientation.",
+      "rewrite": "Turning U2 does not flip an edge sitting on the front face.",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|12|option-2",
+    "field": "option",
+    "text": "Turn the front face twice using F2.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Turn the front face twice using F2.",
+      "rewrite": "Turn the front face twice with F2.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|12|reply-2",
+    "field": "reply",
+    "text": "Turning F2 moves the edge to the opposite side of the face rather than flipping it where it sits. To flip it in place, you need F U' R U.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Turning F2 moves the edge to the opposite side of the face rather than flipping it where it sits.",
+      "rewrite": "F2 moves the edge across the face instead of flipping it in place.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|12|option-3",
+    "field": "option",
+    "text": "Run the sequence F U' R U.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Run the sequence F U' R U.",
+      "rewrite": "Do the moves F U' R U.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|12|reply-3",
+    "field": "reply",
+    "text": "That's it. This four-move sequence pulls the edge into the top layer, turns its orientation, and sets it back in place correctly.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "This four-move sequence pulls the edge into the top layer, turns its orientation, and sets it back in place correctly.",
+      "rewrite": "These four moves lift the edge, flip it, and put it back in place.",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|hunch",
+    "field": "hunch",
+    "text": "When solving the first layer corners, where is it easiest to keep the completed white cross?",
+    "options": [
+      "On the bottom face",
+      "On the top face",
+      "On the left face"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "completed white cross",
+      "rewrite": "finished white cross",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|hunch-1",
+    "field": "hunch option",
+    "text": "On the bottom face",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "On the bottom face",
+      "rewrite": "On the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|hunch-2",
+    "field": "hunch option",
+    "text": "On the top face",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "On the top face",
+      "rewrite": "On the top",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|hunch-3",
+    "field": "hunch option",
+    "text": "On the left face",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "On the left face",
+      "rewrite": "On the left side",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|check",
+    "field": "check",
+    "text": "You want to insert the white-orange-blue corner into the white layer. Where should you place it before starting your insertion moves?",
+    "options": [
+      "Anywhere in the top layer, because the insertion move will pull it toward the white side regardless of the centers below.",
+      "Directly in the bottom layer next to the white center, turning the bottom layer to meet it.",
+      "In the top layer directly above the corner slot between the orange and blue centers, while holding white on the bottom."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "before starting your insertion moves",
+      "rewrite": "before moving it in",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|option-1",
+    "field": "option",
+    "text": "Anywhere in the top layer, because the insertion move will pull it toward the white side regardless of the centers below.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "regardless of the centers below",
+      "rewrite": "no matter what centers sit underneath",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|reply-1",
+    "field": "reply",
+    "text": "If the corner sits over the wrong centers, inserting it will put it in the wrong corner slot. It must sit directly above the matching orange and blue centers.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "inserting it will put it in the wrong corner slot",
+      "rewrite": "inserting it puts it in the wrong spot",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|option-2",
+    "field": "option",
+    "text": "Directly in the bottom layer next to the white center, turning the bottom layer to meet it.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "turning the bottom layer to meet it",
+      "rewrite": "twisting the bottom to reach it",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|reply-2",
+    "field": "reply",
+    "text": "Turning the bottom layer breaks the white cross you already built. The piece should wait in the top layer directly above its slot before going down.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "breaks the white cross you already built",
+      "rewrite": "messes up the finished white cross",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|option-3",
+    "field": "option",
+    "text": "In the top layer directly above the corner slot between the orange and blue centers, while holding white on the bottom.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "above the corner slot between the orange and blue centers",
+      "rewrite": "above the slot between orange and blue",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|13|reply-3",
+    "field": "reply",
+    "text": "That places the piece right over its target slot with the cross safely underneath, ready to be inserted.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "ready to be inserted",
+      "rewrite": "ready to go into place",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|14|check",
+    "field": "check",
+    "text": "You hold the white cross on the bottom and spot the white-orange-green corner in the top layer. Why must you spin the top layer until that corner sits between the orange and green faces before inserting it?",
+    "options": [
+      "Any bottom slot solves the corner as long as the white sticker touches the white center on the bottom face.",
+      "The insertion move steers the corner diagonally across the cube into the correct slot no matter where on top it started.",
+      "The corner drops straight down into the slot beneath it, so that slot must already be flanked by orange and green."
+    ],
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "sits between the orange and green faces before inserting it",
+      "rewrite": "lines up above the orange and green centers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|14|option-1",
+    "field": "option",
+    "text": "Any bottom slot solves the corner as long as the white sticker touches the white center on the bottom face.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "touches the white center on the bottom face",
+      "rewrite": "touches the bottom white center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|14|reply-1",
+    "field": "reply",
+    "text": "A corner has three colors, not just white. If its side colors do not match the side centers, the layer is not solved.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "If its side colors do not match the side centers",
+      "rewrite": "If its sides mismatch the side centers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|14|option-2",
+    "field": "option",
+    "text": "The insertion move steers the corner diagonally across the cube into the correct slot no matter where on top it started.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "steers the corner diagonally across the cube",
+      "rewrite": "moves the corner diagonally across the cube",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|14|reply-2",
+    "field": "reply",
+    "text": "Insertion moves drop the corner straight down into the slot immediately underneath. It cannot cross over to another face on its own.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "into the slot immediately underneath",
+      "rewrite": "into the slot right below it",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|14|option-3",
+    "field": "option",
+    "text": "The corner drops straight down into the slot beneath it, so that slot must already be flanked by orange and green.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "must already be flanked by orange and green",
+      "rewrite": "must already sit between orange and green",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|14|reply-3",
+    "field": "reply",
+    "text": "That's it. Corners move straight down into the bottom layer, so the matching side centers must sit directly below them first.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "must sit directly below them first",
+      "rewrite": "must be directly under them first",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|hunch",
+    "field": "hunch",
+    "text": "What sequence of moves inserts a prepared corner down into its slot on the front-right?",
+    "options": [
+      "R U R'",
+      "L D L'",
+      "F B F'"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "inserts a prepared corner down into its slot on the front-right",
+      "rewrite": "moves a prepared front-right corner into place",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|hunch-1",
+    "field": "hunch option",
+    "text": "R U R'",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "R U R'",
+      "rewrite": "R U R'",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|hunch-2",
+    "field": "hunch option",
+    "text": "L D L'",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "L D L'",
+      "rewrite": "L D L'",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|hunch-3",
+    "field": "hunch option",
+    "text": "F B F'",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "F B F'",
+      "rewrite": "F B F'",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|check",
+    "field": "check",
+    "text": "A corner piece sits directly above its matching front-right slot. Why is R' needed at the end of the insertion sequence?",
+    "options": [
+      "It twists the front and right center pieces back into their starting orientations.",
+      "It restores the bottom white edge that was lifted up during the first turn.",
+      "It rotates the top layer so the next corner piece lines up over its centers."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Why is R' needed at the end of the insertion sequence?",
+      "rewrite": "Why do you end with R'?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|option-1",
+    "field": "option",
+    "text": "It twists the front and right center pieces back into their starting orientations.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "twists the front and right center pieces back into their starting orientations",
+      "rewrite": "turns the front and right centers back to normal",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|reply-1",
+    "field": "reply",
+    "text": "Centers never change their relative positions or need resetting. R' moves the right face pieces back down to the bottom.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Centers never change their relative positions or need resetting.",
+      "rewrite": "Centers never move out of place or need fixing.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|option-2",
+    "field": "option",
+    "text": "It restores the bottom white edge that was lifted up during the first turn.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "restores the bottom white edge that was lifted up during the first turn",
+      "rewrite": "returns the lifted bottom white edge back down",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|reply-2",
+    "field": "reply",
+    "text": "That's it. Turning R brings the white edge up, so R' sends it back down with the new corner in place.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Turning R brings the white edge up, so R' sends it back down",
+      "rewrite": "R lifts the white edge, and R' lowers it back",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|option-3",
+    "field": "option",
+    "text": "It rotates the top layer so the next corner piece lines up over its centers.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "rotates the top layer so the next corner piece lines up over its centers",
+      "rewrite": "turns the top layer to line up the next corner",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|reply-3",
+    "field": "reply",
+    "text": "R' turns the right face, not the top layer. It specifically affects the right column of the cube.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It specifically affects the right column of the cube.",
+      "rewrite": "It only turns the right face.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|contrast",
+    "field": "contrast",
+    "text": "You do only the move R on a solved cube. What happens to the right center piece relative to all the other centers?",
+    "options": [
+      "It swaps places with the front center piece.",
+      "It spins out of alignment and must be reset.",
+      "It stays in the same place facing its original direction."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "What happens to the right center piece relative to all the other centers?",
+      "rewrite": "What happens to the right center compared to the others?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|contrast-1",
+    "field": "contrast option",
+    "text": "It swaps places with the front center piece.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "swaps places with the front center piece",
+      "rewrite": "swaps spots with the front center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|contrast-2",
+    "field": "contrast option",
+    "text": "It spins out of alignment and must be reset.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "spins out of alignment and must be reset",
+      "rewrite": "twists out of line and needs fixing",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|contrast-3",
+    "field": "contrast option",
+    "text": "It stays in the same place facing its original direction.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "stays in the same place facing its original direction",
+      "rewrite": "stays in its original place and direction",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|15|fix",
+    "field": "fix",
+    "text": "Center pieces never move relative to each other when a face turns. The move R' is needed to bring the lifted white edge back down to the bottom, not to fix any centers.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "fix",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Center pieces never move relative to each other when a face turns.",
+      "rewrite": "Centers never change position when a face turns.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|16|check",
+    "field": "check",
+    "text": "You place a corner above its front-right slot and do the moves R and U. What still needs to happen before that corner is solved in the first layer?",
+    "options": [
+      "The lifted slot must be turned back down to the bottom layer with R'.",
+      "Nothing, because connecting the corner to the slot in the top layer finishes placing it.",
+      "The top layer must turn once more with U' to push the piece down."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "do the moves R and U",
+      "rewrite": "make the moves R and U",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|16|option-1",
+    "field": "option",
+    "text": "The lifted slot must be turned back down to the bottom layer with R'.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "lifted slot must be turned back down",
+      "rewrite": "lifted slot must be moved back down",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|16|reply-1",
+    "field": "reply",
+    "text": "That's it. Turning the right face back down seats the paired corner into the bottom layer and repairs the white cross.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "seats the paired corner into the bottom layer",
+      "rewrite": "moves the paired corner down to the bottom",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|16|option-2",
+    "field": "option",
+    "text": "Nothing, because connecting the corner to the slot in the top layer finishes placing it.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "connecting the corner to the slot",
+      "rewrite": "joining the corner to the slot",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|16|reply-2",
+    "field": "reply",
+    "text": "R and U joined the corner to the slot, but both are still floating in the top layer. R' is needed to bring them back down to the bottom.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "both are still floating in the top layer",
+      "rewrite": "both are still in the top layer",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|16|option-3",
+    "field": "option",
+    "text": "The top layer must turn once more with U' to push the piece down.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "turn once more with U' to push the piece down",
+      "rewrite": "turn U' to push the piece down",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Solve the first layer of a Rubik's cube using standard move notation|16|reply-3",
+    "field": "reply",
+    "text": "Turning the top layer again just spins the upper face horizontally. R' is what brings the slot down into the bottom layer.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "spins the upper face horizontally",
+      "rewrite": "rotates the upper face",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|hunch",
+    "field": "hunch",
+    "text": "When you put a white edge in place on the white face, what matters about its second color?",
+    "options": [
+      "It must match the side center next to it",
+      "It can touch any side center",
+      "It only matters once all corners are placed"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "what matters about its second color?",
+      "rewrite": "does its second color have to match?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|hunch-1",
+    "field": "hunch option",
+    "text": "It must match the side center next to it",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "side center next to it",
+      "rewrite": "center next to it",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|hunch-2",
+    "field": "hunch option",
+    "text": "It can touch any side center",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "touch any side center",
+      "rewrite": "touch any center next to it",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|hunch-3",
+    "field": "hunch option",
+    "text": "It only matters once all corners are placed",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "once all corners are placed",
+      "rewrite": "after placing all corners",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|check",
+    "field": "check",
+    "text": "A white-and-red edge piece sits on the white face, but touches the blue center. What does this mean for the cross?",
+    "options": [
+      "The edge is finished because turning the middle layer later will align all the colors.",
+      "The edge is in the wrong place because red does not match the blue center.",
+      "The edge is finished because its white sticker correctly meets the white center."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "What does this mean for the cross?",
+      "rewrite": "Is the piece correctly placed?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|option-1",
+    "field": "option",
+    "text": "The edge is finished because turning the middle layer later will align all the colors.",
+    "flags": [],
+    "judgeFails": true,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": "middle layer",
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "turning the middle layer later will align all the colors",
+      "rewrite": "turning the middle layer later fixes it",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|reply-1",
+    "field": "reply",
+    "text": "Center pieces never move relative to each other, so turning a layer cannot fix an edge touching the wrong center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Center pieces never move relative to each other",
+      "rewrite": "Centers never change places with each other",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|option-2",
+    "field": "option",
+    "text": "The edge is in the wrong place because red does not match the blue center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "red does not match the blue center",
+      "rewrite": "red does not match blue",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|reply-2",
+    "field": "reply",
+    "text": "That is it. Because the side color touches the wrong center, the edge must move to the red side.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the edge must move to the red side",
+      "rewrite": "it must go by the red center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|option-3",
+    "field": "option",
+    "text": "The edge is finished because its white sticker correctly meets the white center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "white sticker correctly meets the white center",
+      "rewrite": "white sticker touches the white center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|1|reply-3",
+    "field": "reply",
+    "text": "Only matching white leaves the side color out of place. The edge must match both centers to belong in the cross.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Only matching white leaves the side color out of place",
+      "rewrite": "Matching only white leaves the other color wrong",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|hunch",
+    "field": "hunch",
+    "text": "If a white edge is lined up with its matching side center on the yellow layer, how far do you turn that side to put it in the white cross?",
+    "options": [
+      "90 degrees",
+      "180 degrees",
+      "270 degrees"
+    ],
+    "flags": [
+      "long-sentence"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "lined up with its matching side center on the yellow layer",
+      "rewrite": "matching the side center below it on the yellow side",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|hunch-1",
+    "field": "hunch option",
+    "text": "90 degrees",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "90 degrees",
+      "rewrite": "a quarter turn",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|hunch-2",
+    "field": "hunch option",
+    "text": "180 degrees",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "180 degrees",
+      "rewrite": "a half turn",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|hunch-3",
+    "field": "hunch option",
+    "text": "270 degrees",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "270 degrees",
+      "rewrite": "a three-quarter turn",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|check",
+    "field": "check",
+    "text": "A white edge sits on the yellow face, and its side color does not match the side center below it yet. What move must happen before turning that side 180 degrees?",
+    "options": [
+      "Turn that side face 90 degrees to force the side colors to line up.",
+      "Turn the yellow layer until the edge's side color matches its side center.",
+      "Turn the white face until its center aligns with the edge above it."
+    ],
+    "flags": [
+      "negation"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "before turning that side 180 degrees",
+      "rewrite": "before making the half-turn",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|option-1",
+    "field": "option",
+    "text": "Turn that side face 90 degrees to force the side colors to line up.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "force the side colors to line up",
+      "rewrite": "make the colors match",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|reply-1",
+    "field": "reply",
+    "text": "Turning the side face moves the edge out of the yellow layer before its side color matches. Rotate the yellow layer instead so the side colors line up first.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "moves the edge out of the yellow layer",
+      "rewrite": "moves the edge away from yellow",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|option-2",
+    "field": "option",
+    "text": "Turn the yellow layer until the edge's side color matches its side center.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "matches its side center",
+      "rewrite": "meets its matching center",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|reply-2",
+    "field": "reply",
+    "text": "That's it. Aligning the side colors first ensures the 180-degree turn locks the edge into the cross correctly.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "locks the edge into the cross correctly",
+      "rewrite": "puts the edge in the right spot",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|option-3",
+    "field": "option",
+    "text": "Turn the white face until its center aligns with the edge above it.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "until its center aligns with the edge above it",
+      "rewrite": "to meet the piece above",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Solve the first layer of a Rubik's cube using standard move notation|2|reply-3",
+    "field": "reply",
+    "text": "White stays opposite yellow and center pieces do not move relative to each other. Rotate the yellow layer to match the side color before making the 180-degree turn.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "do not move relative to each other",
+      "rewrite": "stay fixed in place",
+      "ease": 5
+    }
+  }
+]
