@@ -123,7 +123,7 @@ export type ArticulationState = {
 
 export type ArticulationEvent =
   | { type: "goal-typed"; words: string }
-  /** Kind-first: a kind chip picked, with the words in the blank. A way in, never a tap. */
+  /** Kind-first: a kind chip picked, with the words in the blank; the chosen one again turns it off. A way in, never a tap. */
   | { type: "kind-chosen"; kind: BloomLevel; words: string }
   | { type: "purpose"; purpose: OutcomePurpose }
   | { type: "purpose-skipped" }
@@ -319,7 +319,9 @@ export function reduce(s: ArticulationState, e: ArticulationEvent): Reduced {
     }
     case "kind-chosen": {
       const words = e.words.trim();
-      if (words.length < 3 || (words === s.headline && e.kind === s.chosenKind)) return unchanged(s);
+      if (words.length < 3) return unchanged(s);
+      // Tapping the chosen kind again turns it off: back to the plain goal path, redrafted from the words.
+      if (s.entry === "kind-first" && e.kind === s.chosenKind) return draftIfReady({ ...rewrite(s, words, null), entry: "goal" });
       return draftIfReady({ ...rewrite(s, words, e.kind), entry: "kind-first" });
     }
     case "purpose": {

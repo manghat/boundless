@@ -550,6 +550,20 @@ describe("Kind-first articulation", () => {
     expect(new Set(s.drafts!.map((d) => d.bloom))).toEqual(new Set(["remember"]));
   });
 
+  it("turns the chosen kind off when its chip is tapped again, back to the plain goal path", async () => {
+    const { calls } = drafting(() => ({ drafts: SPREAD, oneKind: null }));
+    let s = await drive(fresh(), [chose(), forWork, picked(1)]);
+    s = await drive(s, [chose()]);
+    expect(calls.map((c) => c.name)).toEqual(["statement-drafts", "statement-drafts"]);
+    expect(JSON.stringify(calls[1]!.prompt)).not.toContain('Set oneKind to "create"');
+    expect(s).toMatchObject({ entry: "goal", chosenKind: null, kind: null, kindSource: null, shownBy: null, picked: null });
+    expect(kindFirstChips("learn React", s).some((c) => c.on)).toBe(false);
+    expect(new Set(s.drafts!.map((d) => d.bloom)).size).toBe(3);
+    s = await drive(s, [picked(1), { type: "thats-it", at: 4_000 }]);
+    expect(confirmPayload(s).statement).toMatchObject({ kind: "understand", kindSource: "inferred", entry: "goal" });
+    expect(confirmPayload(s).confirm).toMatchObject({ entry: "goal", levelSource: "inferred" });
+  });
+
   it("is a way in, not a tap: the tap limit is unchanged", async () => {
     drafting();
     let s = await drive(fresh(), [chose(), forWork]);
