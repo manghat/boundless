@@ -272,6 +272,6 @@ describe("a go-deeper video as a candidate", () => {
   });
 
   it("says so when it couldn't be checked", () => {
-    expect(routeCandidate("cand_1", { ...video, durationSeconds: null }, null, focus)).toMatchObject({ verdict: "no", confidence: "tentative", headline: "I couldn't check this video just now." });
+    expect(routeCandidate("cand_1", { ...video, durationSeconds: null }, null, focus)).toMatchObject({ verdict: "no", confidence: "tentative", headline: "I couldn't check this video." });
   });
 });

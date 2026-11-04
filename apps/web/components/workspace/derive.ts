@@ -288,12 +288,12 @@ export function isQueueItemDone(item: QueueView, ctx: QueueContext): boolean {
 // Words, not numbers
 // ---------------------------------------------------------------------------
 
-/** How much of the worthwhile material the learner has seen, as a phrase. */
 /** An attachment that came from a Resource Candidate: marked apart from what the learner brought. */
 export function foundByBroadly(attachment: { focus: { candidateId: string | null } | null }): boolean {
   return Boolean(attachment.focus?.candidateId);
 }
 
+/** How much of the worthwhile material the learner has seen, as a phrase. */
 export function coverageWords(fraction: number): string {
   if (fraction < 0.03) return "Not watched yet";
   if (fraction < 0.3) return "Just getting started";

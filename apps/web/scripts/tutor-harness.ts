@@ -66,7 +66,7 @@ const pick = <T extends { id: string }>(all: T[], ids: string | undefined) => {
   return chosen;
 };
 const personas = pick(PERSONAS, args.personas);
-const outcomes = pick(OUTCOMES, args.outcomes);
+const outcomes = pick(OUTCOMES.filter((o) => args.outcomes || !o.apart), args.outcomes);
 const runs = Number(args.runs ?? DEFAULT_RUNS);
 const now = new Date();
 const callCost = (c: AiCallRecord) => estimatedCostUsd({ ...c, createdAt: now });

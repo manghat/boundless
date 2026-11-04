@@ -760,11 +760,14 @@ function renderGo(g: FactGo, lead = "-"): string {
   return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}${contrast}`;
 }
 
+/** Every teaching: exact detail a Fact doesn't give hasn't been checked against a source, even on a Fact that isn't exact (#280). */
+const NO_UNCHECKED_DETAIL = "Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. Say what the step does in plain words instead. Your own example's numbers and working are fine.";
+
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
   if (!c) return "";
   const lines = [`Current stop: ${c.stop.label}: ${c.stop.definition}`, `Fact to teach: ${c.fact.statement}`, `Hunch asked: ${c.fact.hunch}`];
-  if (c.fact.exact) lines.push("This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source.");
+  lines.push(c.fact.exact ? "This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source." : NO_UNCHECKED_DETAIL);
   if (!c.earlier.length) lines.push(`Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`);
   else {
     lines.push("This is another go at this Fact. Earlier goes, oldest first:");
@@ -911,7 +914,7 @@ ${worked.length ? `Sample values:\n${worked.join("\n")}` : "(No expressions to w
 function teachingCheckWords(goal: string, t: TeachingWords) {
   return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
 
-Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked.
+Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words.
 
 Then read the check as a learner would: is exactly one option right as written, and is it the one marked right? Set \`oneRight\` to say so. A wrong option that is actually true, or a right one that is only half-right, means it isn't.
 

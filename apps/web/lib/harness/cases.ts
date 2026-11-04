@@ -92,6 +92,8 @@ export type Outcome = {
   statement: OutcomeParts;
   /** Wrong ideas learners commonly hold about it; each persona holds one of them (`Persona.holds`). */
   wrongIdeas: string[];
+  /** Played only when named (`--outcomes`), so a default run still compares with the baseline. */
+  apart?: true;
 };
 
 export const OUTCOMES: Outcome[] = [
@@ -128,6 +130,7 @@ export const OUTCOMES: Outcome[] = [
   {
     // Notation-heavy (#280): where a tutor working from memory invents moves. Played apart from the two above, so runs of those still compare.
     id: "rubiks-first-layer",
+    apart: true,
     label: "Solve the first layer of a Rubik's cube using standard move notation",
     statement: {
       capability: "Solve the first layer of a Rubik's cube using standard move notation",

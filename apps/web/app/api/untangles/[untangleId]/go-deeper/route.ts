@@ -5,7 +5,7 @@ import { tutor } from "@/lib/ai/tutor";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { callRecordFromEnd } from "@/lib/learning/cost";
-import { MAX_CHECK_SECONDS, routeCandidate, type RouteFocus } from "@/lib/learning/finder";
+import { MAX_CHECK_SECONDS, routeCandidate, UNCHECKED_HEADLINE, type RouteFocus } from "@/lib/learning/finder";
 import { outcomeStatement } from "@/lib/learning/outcome-statement";
 import { attachCandidate, getGoDeeperCandidate, getOutcome, goDeeperTarget, LearningError, spendAiBudget, storeGoDeeperCandidate } from "@/lib/learning/service";
 import { currentRoute } from "@/lib/learning/untangle";
@@ -42,7 +42,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ untangle
     const attachment = await attachCandidate(learner.id, candidate.id);
     return NextResponse.json({ added: true, attachment: { id: attachment.id } });
   }
-  return NextResponse.json({ added: false, candidateId: candidate.id, headline: candidate.headline });
+  return NextResponse.json({ added: false, candidateId: candidate.id, headline: candidate.headline, checked: candidate.headline !== UNCHECKED_HEADLINE });
 
   async function checkGoDeeper() {
     const meta = await fetchYouTubeMeta(videoId!).catch(() => null);

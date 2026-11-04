@@ -91,6 +91,16 @@ describe("the Untangle page", () => {
       expect(render(withFact({}))).not.toContain("Where this comes from");
     });
 
+    it("opens on the page's title, domain and external link, or on Broadly's own knowledge", async () => {
+      const { GroundingDetail } = await import("./grounding");
+      const html = renderToString(createElement(GroundingDetail, { view: { kind: "page", title: page.title, domain: "example.org", url: page.url } }));
+      expect(html).toContain(page.title);
+      expect(html).toContain("example.org");
+      expect(html).toContain(`href="${page.url}"`);
+      expect(html).toContain('target="_blank"');
+      expect(renderToString(createElement(GroundingDetail, { view: { kind: "own" } }))).toContain("own knowledge");
+    });
+
     it("renders nothing at all with no Grounding to show", async () => {
       const { WhereThisComesFrom } = await import("./grounding");
       expect(renderToString(createElement(WhereThisComesFrom, { view: null }))).toBe("");

@@ -104,6 +104,9 @@ export function toCandidate(id: string, video: FoundVideo, check: CandidateCheck
   };
 }
 
+/** What a go-deeper candidate says when its video was never checked (the call failed, or it's too long to check). */
+export const UNCHECKED_HEADLINE = "I couldn't check this video.";
+
 /** Where a go-deeper video is aimed: the stop it takes further. */
 export type RouteFocus = NonNullable<ResourceCandidate["routeFocus"]>;
 
@@ -121,7 +124,7 @@ export function routeCandidate(id: string, video: FoundVideo, check: CandidateCh
     resource,
     verdict: check?.verdict ?? "no",
     window: { start: 0, end: video.durationSeconds ?? MAX_CHECK_SECONDS },
-    headline: check?.headline.trim() || "I couldn't check this video just now.",
+    headline: check?.headline.trim() || UNCHECKED_HEADLINE,
     provenance: check?.provenance.trim() || "Picked from the pages found for this stop.",
     freshness: { publishedAt, pace: check?.pace ?? "settled", note: check?.freshnessNote?.trim() || null },
     confidence: check?.confidence ?? "tentative",

@@ -220,6 +220,13 @@ describe("Grounding", () => {
       expect(stops[0]!.facts.map((f) => f.slug)).toEqual(["b"]);
     });
 
+    it("drops an exact Fact whose detail its page's passages don't hold", async () => {
+      queue("route", { stops: [stop([{ ...fact("a", 1, true), statement: "Repeat R' U' twice." }, fact("b", 1, false)])] });
+      queue("factcheck", { corrections: [] });
+      const { stops } = await untangleTutor(() => {}, { search: async () => SOURCES }).planRoute(ctx());
+      expect(stops[0]!.facts.map((f) => f.slug)).toEqual(["b"]);
+    });
+
     it("drops one in the fact-check's place when it fails", async () => {
       queue("route", { stops: [stop([fact("a", null, true), fact("b", null, false)])] });
       const { stops } = await untangleTutor(() => {}, { search: async () => SOURCES }).planRoute(ctx());

@@ -71,21 +71,21 @@ describe("POST /api/untangles/:id/go-deeper", () => {
   it("says so when the check turns it down, and leaves the adding to the learner", async () => {
     svc.checkVideo.mockResolvedValue({ ...check, verdict: "no", headline: "It misses this." });
     const res = await call();
-    expect(await res.json()).toEqual({ added: false, candidateId: expect.any(String), headline: "It misses this." });
+    expect(await res.json()).toEqual({ added: false, candidateId: expect.any(String), headline: "It misses this.", checked: true });
     expect(svc.storeGoDeeperCandidate).toHaveBeenCalledTimes(1);
     expect(svc.attachCandidate).not.toHaveBeenCalled();
   });
 
   it("never checks a video again on a second tap", async () => {
     svc.getGoDeeperCandidate.mockResolvedValue({ status: "offered", candidate: { id: "cand_1", verdict: "no", headline: "No." } as ResourceCandidate });
-    expect(await (await call()).json()).toEqual({ added: false, candidateId: "cand_1", headline: "No." });
+    expect(await (await call()).json()).toEqual({ added: false, candidateId: "cand_1", headline: "No.", checked: true });
     expect(svc.spendAiBudget).not.toHaveBeenCalled();
     expect(svc.checkVideo).not.toHaveBeenCalled();
   });
 
   it("doesn't spend a check on a video too long to check", async () => {
     svc.fetchYouTubeMeta.mockResolvedValue({ ...meta, durationSeconds: 4 * 60 * 60 });
-    expect(await (await call()).json()).toMatchObject({ added: false, headline: "I couldn't check this video just now." });
+    expect(await (await call()).json()).toMatchObject({ added: false, headline: "I couldn't check this video.", checked: false });
     expect(svc.spendAiBudget).not.toHaveBeenCalled();
   });
 

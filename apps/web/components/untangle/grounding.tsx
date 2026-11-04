@@ -20,7 +20,12 @@ function PageLink({ page }: { page: { title: string; domain: string; url: string
   );
 }
 
-/** A quiet text button that opens inline: the page, or Broadly's own knowledge. Nothing at all for a Fact planned before Grounding. */
+/** What the tap opens: the page, with its domain and link, or Broadly's own knowledge. */
+export function GroundingDetail({ view }: { view: GroundingView }) {
+  return <p className="mt-1">{view.kind === "page" ? <PageLink page={view} /> : <span className="text-small text-ink-soft">From Broadly&apos;s own knowledge</span>}</p>;
+}
+
+/** A quiet text button that opens inline. Nothing at all for a Fact planned before Grounding. */
 export function WhereThisComesFrom({ view, className = "mt-1" }: { view: GroundingView | null; className?: string }) {
   const [open, setOpen] = useState(false);
   if (!view) return null;
@@ -29,12 +34,12 @@ export function WhereThisComesFrom({ view, className = "mt-1" }: { view: Groundi
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="text-caption text-ink-faint underline-offset-2 hover:text-ink hover:underline">
         Where this comes from
       </button>
-      {open && <p className="mt-1">{view.kind === "page" ? <PageLink page={view} /> : <span className="text-small text-ink-soft">From Broadly&apos;s own knowledge</span>}</p>}
+      {open && <GroundingDetail view={view} />}
     </div>
   );
 }
 
-type Added = { added: true } | { added: false; candidateId: string; headline: string };
+type Added = { added: true } | { added: false; candidateId: string; headline: string; checked: boolean };
 
 /** Add a go-deeper video: the candidate check runs on the tap. If it says the video doesn't help, that's said plainly, and it can still be added. */
 function AddVideo({ untangleId, stopKey, outcomeHref }: { untangleId: string; stopKey: string; outcomeHref: string }) {
@@ -55,7 +60,7 @@ function AddVideo({ untangleId, stopKey, outcomeHref }: { untangleId: string; st
   };
   const add = async () => {
     const data = await post(`/api/untangles/${untangleId}/go-deeper`, { stopKey });
-    if (data) setResult(data.added ? { added: true } : { added: false, candidateId: data.candidateId as string, headline: data.headline as string });
+    if (data) setResult(data.added ? { added: true } : { added: false, candidateId: data.candidateId as string, headline: data.headline as string, checked: data.checked as boolean });
   };
   const addAnyway = async (candidateId: string) => {
     if (await post(`/api/candidates/${candidateId}/attach`, {})) setResult({ added: true });
@@ -72,7 +77,7 @@ function AddVideo({ untangleId, stopKey, outcomeHref }: { untangleId: string; st
     );
   return (
     <div className="mt-1 space-y-1">
-      {result && <p className="text-small text-ink-soft">This one doesn&apos;t help much here: {result.headline}</p>}
+      {result && <p className="text-small text-ink-soft">{result.checked ? `This one doesn't help much here: ${result.headline}` : result.headline}</p>}
       <button
         type="button"
         disabled={busy}

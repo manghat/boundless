@@ -67,3 +67,36 @@ describe("dropUngroundedExact", () => {
     expect(dropUngroundedExact([stop("a", [old])])[0]!.facts).toEqual([old]);
   });
 });
+
+describe("an exact Fact's detail against its page", () => {
+  const sources = { pages: [page, other], passages: [{ text: "$U'$ turns the top face. The bottom has 12 edges.", pages: [1] }, { text: "git rebase --onto main", pages: [2] }] };
+
+  it("takes a page that holds the detail, in any of its marks", () => {
+    const f = fact("f", { statement: "U’ turns the top, across 12 edges.", grounding: page, exact: true });
+    expect(dropUngroundedExact([stop("a", [f])], sources)[0]!.facts).toEqual([f]);
+  });
+
+  it("drops a Fact whose move no passage from its page holds, whatever page the model named", () => {
+    const f = fact("f", { statement: "Repeat R U R' U' to drop the corner in.", grounding: page, exact: true });
+    expect(dropUngroundedExact([stop("a", [f])], sources)).toEqual([]);
+  });
+
+  it("reads only the passages drawn from the Fact's own page", () => {
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "Use --onto here.", grounding: page, exact: true })])], sources)).toEqual([]);
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "Use --onto here.", grounding: other, exact: true })])], sources)).toHaveLength(1);
+  });
+
+  it("reads a page no passage came from as no page at all", () => {
+    const three = { ...sources, pages: [...sources.pages, { url: "https://example.org/c", title: "C" }] };
+    const named = { grounding: three.pages[2]! };
+    const [left] = dropUngroundedExact([stop("a", [fact("f", { ...named, exact: true }), fact("g", { ...named, exact: false })])], three);
+    expect(left!.facts.map((f) => [f.slug, f.grounding])).toEqual([["g", null]]);
+  });
+
+  it("leaves a Fact that isn't exact alone, and one with no such detail", () => {
+    const plain = fact("f", { statement: "Repeat R' here.", grounding: page, exact: false });
+    const words = fact("g", { statement: "The top face turns.", grounding: page, exact: true });
+    expect(dropUngroundedExact([stop("a", [plain, words])], sources)[0]!.facts).toHaveLength(2);
+  });
+});
+

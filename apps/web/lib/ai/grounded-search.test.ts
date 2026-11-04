@@ -29,6 +29,7 @@ describe("titleIn", () => {
   it("reads a page's title and undoes its markup", () => {
     expect(titleIn("<head><title>\n  Rebase &amp; merge  </title></head>")).toBe("Rebase & merge");
     expect(titleIn("<p>none</p>")).toBeNull();
+    expect(titleIn("<title>A &#8211; B&#x27;s &#039;c&#039; &bogus;</title>")).toBe("A – B's 'c' &bogus;");
   });
 });
 
@@ -59,6 +60,15 @@ describe("resolvePage", () => {
     fetchMock.mockResolvedValueOnce(redirectTo("http://169.254.169.254/latest"));
     expect(await resolvePage({ uri: REDIRECT, title: "x" })).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a page's own redirects, but never into a private address", async () => {
+    fetchMock.mockResolvedValueOnce(redirectTo("https://example.org/a")).mockResolvedValueOnce(redirectTo("/b")).mockResolvedValueOnce(html("<title>B</title>"));
+    expect(await resolvePage({ uri: REDIRECT, title: "x" })).toEqual({ url: "https://example.org/b", title: "B" });
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValueOnce(redirectTo("https://example.org/a")).mockResolvedValueOnce(redirectTo("http://169.254.169.254/latest"));
+    expect(await resolvePage({ uri: REDIRECT, title: "x" })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("takes a YouTube link only when the video is real, under its own title", async () => {

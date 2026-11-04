@@ -13,7 +13,9 @@ const RESOLVE_MS = 4000;
 const HEAD_BYTES = 64 * 1024;
 const REDIRECT_HOST = "vertexaisearch.cloud.google.com";
 const HEADERS = { "user-agent": "Mozilla/5.0 (compatible; Broadly)", "accept-language": "en" };
-const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i;
+const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|0\.|127\.|10\.|192\.168\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i;
+/** Redirects followed on the way to a page, each checked before it's fetched. */
+const MAX_HOPS = 4;
 
 function isPublicWeb(raw: string): boolean {
   try {
@@ -31,16 +33,36 @@ async function realUrl(uri: string): Promise<string | null> {
   return res.headers.get("location");
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", nbsp: " " };
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+/** One HTML entity undone, named or numeric; any other is left as it is. */
+function entity(whole: string, body: string): string {
+  if (!body.startsWith("#")) return ENTITIES[body] ?? whole;
+  const code = /^#x/i.test(body) ? parseInt(body.slice(2), 16) : Number(body.slice(1));
+  return Number.isInteger(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+}
 
 /** A page's `<title>`, with its markup undone. */
 export function titleIn(html: string): string | null {
   const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = m?.[1]
-    ?.replace(/&(amp|lt|gt|quot|apos|#39|nbsp);/g, (_, e: string) => ENTITIES[e]!)
+    ?.replace(/&(#\d+|#x[\da-f]+|\w+);/gi, entity)
     .replace(/\s+/g, " ")
     .trim();
   return title || null;
+}
+
+/** Fetch a page, following its redirects by hand so none leads to a private address. Null when one does, or there are too many. */
+async function fetchPublic(start: string): Promise<{ res: Response; url: string } | null> {
+  let url = start;
+  for (let hop = 0; hop <= MAX_HOPS; hop++) {
+    if (!isPublicWeb(url)) return null;
+    const res = await fetch(url, { redirect: "manual", headers: HEADERS, signal: AbortSignal.timeout(RESOLVE_MS) });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) return { res, url };
+    url = new URL(next, url).href;
+  }
+  return null;
 }
 
 async function headOf(res: Response): Promise<string> {
@@ -73,12 +95,12 @@ export async function resolvePage(source: { uri: string; title: string | null })
       const meta = await fetchYouTubeMeta(videoId).catch(() => null);
       return meta ? { url: canonicalYouTubeUrl(videoId), title: meta.title } : null;
     }
-    const page = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(RESOLVE_MS) }).catch(() => null);
-    if (page?.status === 404 || page?.status === 410) return null;
-    const html = page?.ok && page.headers.get("content-type")?.includes("html") ? await headOf(page).catch(() => "") : "";
-    const finalUrl = page?.ok && page.url && isPublicWeb(page.url) ? page.url : url;
+    const page = await fetchPublic(url).catch(() => undefined);
+    // A redirect into a private address: nothing to link to. A timeout keeps the page, under the search's title.
+    if (page === null || page?.res.status === 404 || page?.res.status === 410) return null;
+    const html = page?.res.ok && page.res.headers.get("content-type")?.includes("html") ? await headOf(page.res).catch(() => "") : "";
     const title = titleIn(html) ?? source.title?.trim() ?? null;
-    return title ? { url: finalUrl, title } : null;
+    return title ? { url: page?.res.ok ? page.url : url, title } : null;
   } catch {
     return null;
   }

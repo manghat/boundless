@@ -217,7 +217,7 @@ export function untangleTutor(
     planRoute: async (ctx) => {
       const sources = await search("routesearch", untangleSearchPrompt(ctx));
       const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources));
-      return { stops: dropUngroundedExact(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources)), sources };
+      return { stops: dropUngroundedExact(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources), sources };
     },
     planFoundation: async (ctx) => {
       const { stop: planned } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx));
@@ -232,7 +232,7 @@ export function untangleTutor(
           checked = await checkedOn(checked, sources);
         }
       }
-      return { stop: dropUngroundedExact([checked])[0] ?? { ...checked, facts: [] }, sources };
+      return { stop: dropUngroundedExact([checked], sources)[0] ?? { ...checked, facts: [] }, sources };
     },
     teachStep: async (ctx) => {
       const taught = await fairTeaching(ctx, (redo) => writeTeaching(ctx, redo));

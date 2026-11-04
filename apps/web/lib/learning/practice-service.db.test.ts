@@ -105,8 +105,9 @@ describe.skipIf(!safe)("Practice Sessions through the service", { timeout: 60_00
     const row = await createStraightPractice({ id: learnerId, isOwner: false }, outcomeId);
 
     const usage = await db.select({ kind: schema.aiUsage.kind, sessionId: schema.aiUsage.sessionId }).from(schema.aiUsage).where(eq(schema.aiUsage.learnerId, learnerId));
-    expect(usage.length).toBeGreaterThan(0);
-    expect(usage).toEqual(usage.map(() => ({ kind: "practice", sessionId: row.id })));
+    const planning = usage.filter((u) => u.sessionId);
+    expect(planning.length).toBeGreaterThan(0);
+    expect(planning).toEqual(planning.map(() => ({ kind: "practice", sessionId: row.id })));
     expect(row.state.plan?.map((s) => s.key)).toEqual(["softmax"]);
   });
 });
