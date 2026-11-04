@@ -10,9 +10,10 @@ import type { PracticeTutor } from "@/lib/learning/practice";
 /**
  * The model behind a Practice Session: three structured calls on the reason
  * role (problem, judgement, moment), each reported to `record` so the route
- * can meter it against the session.
+ * can meter it against the session. `learnerContext` reads the Learner
+ * Context fresh for each call that writes for the learner; the judge takes none.
  */
-export function practiceTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}): PracticeTutor {
+export function practiceTutor(record: (call: AiCallRecord) => Promise<void> | void = () => {}, learnerContext: () => Promise<string | null> = async () => null): PracticeTutor {
   async function call<T>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> {
     const startedAt = Date.now();
     const { output, usage, providerMetadata } = await generateText({
@@ -25,8 +26,8 @@ export function practiceTutor(record: (call: AiCallRecord) => Promise<void> | vo
     return output;
   }
   return {
-    setProblem: (ctx) => call("problem", practiceProblem, practiceProblemPrompt(ctx)),
+    setProblem: async (ctx) => call("problem", practiceProblem, practiceProblemPrompt(ctx, await learnerContext())),
     judge: (ctx) => call("judgement", judgement, practiceJudgePrompt(ctx)),
-    teachableMoment: (ctx) => call("moment", teachableMoment, practiceMomentPrompt(ctx)),
+    teachableMoment: async (ctx) => call("moment", teachableMoment, practiceMomentPrompt(ctx, await learnerContext())),
   };
 }

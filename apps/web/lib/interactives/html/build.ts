@@ -79,6 +79,8 @@ function hasSideStripe(html: string): boolean {
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 300);
 
 export async function buildHtmlInteractive(input: {
+  /** The Learner Context block, when there is one. The vision check never reads it. */
+  learnerBlock?: string;
   fact: string;
   /** What the interactive should let the learner do, e.g. from the teaching it fills in for. */
   brief: string;

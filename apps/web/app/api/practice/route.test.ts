@@ -3,6 +3,7 @@ import { structuredTutor, useTestTutor } from "@/lib/ai/testing";
 import { startPractice } from "@/lib/learning/practice";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/learning/learner-context-service", () => ({ loadLearnerContext: async () => null, placeAdditions: async (_learner: string, _session: unknown, steps: unknown) => steps, withdrawAdditions: async () => {} }));
 
 vi.mock("@/lib/learner", () => {
   class UnauthorizedError extends Error {}

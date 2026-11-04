@@ -204,6 +204,10 @@ _Avoid_: Mastery, score, strength, level
 An outcome's landed Facts, gathered by concept into a short page the learner can scan or print and come back to after the teaching ends. A Fact appears once it has **landed** and leaves if a later check leaves it **shaky**, so the page shows what the learner holds without being a score. Broadly writes it from the learner model; the learner's own definition of a concept, when they have one, heads that concept.
 _Avoid_: Summary, cheat sheet, crib, notes (unqualified), report card
 
+**Learner Context**:
+What the learner has told Broadly about themselves and how they like to learn, in their own words: their work and world, what they already know, how they like things explained. It is one free-text document the learner writes, pastes or edits at any time, on its own page ("What I keep in mind about you"). Broadly adds to it only by appending a line the learner keeps, or, if they allowed it, adds without asking and says so with an undo; it never rewrites what they wrote. It shapes every teaching (its examples, pitch, language and length) but never a verdict, never rules out a **teaching angle**, and what it says they know is never **Learning Evidence**.
+_Avoid_: Profile, notes, preferences, learning style, persona
+
 **Teaching angle**:
 One of a closed set of ways to teach a fact: a worked example with numbers, an **interactive** to operate, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for an angle not yet tried, picked from what the learner's thinking out loud shows when it shows something, so a re-teach never repeats one. The interactive comes second, for a lost learner too. A picture may carry a precise **visual** drawn exactly. When no interactive fits a fact, the teaching takes the next angle instead; an interactive that was built but not shown doesn't count as that angle tried, though later re-teaches of that fact pass the interactive over (*Let me play with it* can still ask for it).
 _Avoid_: Style, mode, approach (unqualified)
@@ -490,6 +494,7 @@ _Avoid_: Advancement gap
 
 ## Relationships
 
+- A **Learner** has at most one **Learner Context**; it shapes teaching across all their **Learning Outcomes** and never the judging of an answer
 - A **Learning Resource** can suggest many **Outcome Candidates**
 - A **Resource Attachment** links exactly one **Learning Resource** to exactly one **Outcome Workspace**
 - A **Learning Resource** should have at most one **Resource Attachment** per **Outcome Workspace**
