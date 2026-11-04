@@ -8,7 +8,7 @@ import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { readFieldNotes } from "./field-notes-store";
+import { hasFieldNotes, readFieldNotes } from "./field-notes-store";
 import { regionOf } from "./learner-map-read";
 import { loadLearnerMapView, type MapDb } from "./learner-map-store";
 import type { LinkRole } from "./learner-map";
@@ -97,7 +97,10 @@ async function alias(tx: MapDb, learnerId: string, kind: "concept" | "fact", ali
 /** Field Notes through the real region read, as the workspace and the page reach them. */
 async function notes(tx: MapDb, learnerId: string, outcomeId: string) {
   const region = regionOf(await loadLearnerMapView(tx, learnerId), { id: outcomeId, label: "Explain attention", plans: [] });
-  return readFieldNotes(tx, learnerId, region);
+  const out = await readFieldNotes(tx, learnerId, region);
+  // The workspace's cheaper question always agrees with the page.
+  expect(await hasFieldNotes(tx, learnerId, region)).toBe(out.concepts.length > 0);
+  return out;
 }
 
 const shown = (out: Awaited<ReturnType<typeof notes>>) => out.concepts.map((c) => [c.key, c.facts.map((f) => f.statement)]);

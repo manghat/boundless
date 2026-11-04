@@ -8,18 +8,31 @@ import { factChains, learnerConcepts, learnerFacts, mapAliases } from "@/lib/db/
 import { fieldNotes, type FieldNotes } from "./field-notes";
 import { canonicalOf, type OutcomeRegion } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
-import { loadFactModels } from "./learner-model-store";
+import { loadFactModels, type MapFactModel } from "./learner-model-store";
 
-/** Field Notes for a region. Only linked concepts count: a goal that is just the outcome's own words has no Facts. */
-export async function readFieldNotes(db: MapDb, learnerId: string, region: Pick<OutcomeRegion, "nodes" | "conceptIds">): Promise<FieldNotes> {
-  // The goal comes first; every stored concept has its own node after it.
-  const linked = region.nodes.slice(1).flatMap((n) => {
+type Region = Pick<OutcomeRegion, "nodes" | "conceptIds">;
+
+/** The region's stored concepts. The goal comes first; every stored concept has its own node after it, so a goal that is just the outcome's own words is left out. */
+function linkedConcepts(region: Region) {
+  return region.nodes.slice(1).flatMap((n) => {
     const conceptId = region.conceptIds[n.id];
     return conceptId ? [{ conceptId, key: n.id, label: n.label, role: n.role }] : [];
   });
+}
+
+const anyLanded = (models: MapFactModel[], conceptIds: string[]) => models.some((m) => m.grasp === "landed" && conceptIds.includes(m.conceptId));
+
+/** Whether the region's Field Notes would have anything on them, without gathering them. */
+export async function hasFieldNotes(db: MapDb, learnerId: string, region: Region): Promise<boolean> {
+  const conceptIds = linkedConcepts(region).map((c) => c.conceptId);
+  return anyLanded(await loadFactModels(db, learnerId, { conceptIds }), conceptIds);
+}
+
+export async function readFieldNotes(db: MapDb, learnerId: string, region: Region): Promise<FieldNotes> {
+  const linked = linkedConcepts(region);
   const conceptIds = linked.map((c) => c.conceptId);
   const models = await loadFactModels(db, learnerId, { conceptIds });
-  if (!models.some((m) => m.grasp === "landed")) return { concepts: [] };
+  if (!anyLanded(models, conceptIds)) return { concepts: [] };
 
   const factIds = models.map((m) => m.factId);
   const [definitions, facts, chains, aliases] = await Promise.all([

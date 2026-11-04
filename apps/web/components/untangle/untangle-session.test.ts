@@ -63,7 +63,8 @@ describe("the Untangle page", () => {
 
   it("offers Field Notes at the close, and only there", () => {
     const offer = /href="\/o\/out_1\/notes"[^>]*>See your Field Notes/;
-    expect(render({ ...lesson([disputed]), status: "closed" })).toMatch(offer);
-    expect(render(lesson([disputed]))).not.toMatch(offer);
+    const unjudged = lesson([{ ...disputed, judgement: null, dispute: undefined }]);
+    expect(render({ ...unjudged, status: "closed" })).toMatch(offer);
+    expect(render(unjudged)).not.toMatch(offer);
   });
 });

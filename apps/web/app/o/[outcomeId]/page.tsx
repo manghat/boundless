@@ -2,10 +2,10 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, NotebookText } from "lucide-react";
 import { getLearner } from "@/lib/learner";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
-import { regionFieldNotes } from "@/lib/learning/map-service";
+import { regionHasFieldNotes } from "@/lib/learning/map-service";
 import { getFollowUp, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
 import { getOpenPractice, listPracticeChoices } from "@/lib/learning/practice-service";
 import { getOutcomeUntangle } from "@/lib/learning/untangle-service";
@@ -32,14 +32,15 @@ const load = cache(async (outcomeId: string) => {
   const learner = await getLearner();
   if (!learner) return { learner: null, data: null, firstMove: null, untangle: null, practice: null, gapUntangles: {}, hasUntangle: false, hasFieldNotes: false };
   try {
-    const [ws, finds, repairFinds, untangle, practice] = await Promise.all([
-      getOutcomeWorkspace(learner.id, outcomeId),
+    const workspace = getOutcomeWorkspace(learner.id, outcomeId);
+    const [ws, finds, repairFinds, untangle, practice, hasFieldNotes] = await Promise.all([
+      workspace,
       listGapFinds(learner.id, outcomeId),
       listRepairFinds(learner.id, outcomeId),
       getOutcomeUntangle(learner.id, outcomeId),
       practiceEntry(learner, outcomeId),
+      workspace.then((w) => regionHasFieldNotes(learner.id, w.outcome.region)),
     ]);
-    const notes = await regionFieldNotes(learner.id, ws.outcome.region);
     const firstMove = firstMoveCard({ outcomeId, calibration: ws.outcome.calibration, goalFirst: ws.attachments.length === 0, shownBy: ws.outcome.statement?.shownBy ?? null }, untangle?.state ?? null);
     return {
       learner,
@@ -49,7 +50,7 @@ const load = cache(async (outcomeId: string) => {
       practice,
       gapUntangles: gapUntangles(untangle?.state ?? null),
       hasUntangle: Boolean(untangle),
-      hasFieldNotes: notes.concepts.length > 0,
+      hasFieldNotes,
     };
   } catch (err) {
     if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null, untangle: null, practice: null, gapUntangles: {}, hasUntangle: false, hasFieldNotes: false };
@@ -96,7 +97,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
       active={{ kind: "outcome", id: data.outcome.id }}
       bar={
         <div className="flex min-w-0 items-center justify-between gap-3">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-ui text-ink-faint">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 overflow-hidden text-ui text-ink-faint">
             <Link href="/" className="inline-flex shrink-0 items-center gap-1 rounded-md transition-colors hover:text-ink">
               <ChevronLeft className="size-3.5 lg:hidden" aria-hidden />
               Desk
@@ -109,8 +110,9 @@ export default async function OutcomePage({ params, searchParams }: Params) {
             </span>
           </nav>
           {hasFieldNotes && (
-            <Link href={`/o/${data.outcome.id}/notes`} className="shrink-0 rounded-md text-ui text-ink-faint transition-colors hover:text-ink">
-              Field Notes
+            <Link href={`/o/${data.outcome.id}/notes`} className="inline-flex shrink-0 items-center gap-1.5 rounded-md text-ui text-ink-faint transition-colors hover:text-ink">
+              <NotebookText className="size-3.5" aria-hidden />
+              <span className="max-sm:sr-only">Field Notes</span>
             </Link>
           )}
         </div>
