@@ -17,6 +17,12 @@ export type Persona = {
    */
   firstTry?: string;
   /**
+   * How this learner gives their first explanation of the goal. Keeps a way of
+   * explaining exercised that a model wouldn't play unasked (a list of Facts
+   * with the links missing). Later goes are played freely.
+   */
+  goalTry?: string;
+  /**
    * The one wrong idea this learner holds, per outcome: an index into the
    * outcome's `wrongIdeas`. The gate counts how often a check offering it as
    * an option catches it (wrong idea caught).
@@ -61,6 +67,15 @@ export const PERSONAS: Persona[] = [
     brief:
       "You already understand this goal thoroughly and could teach it. You answer diagnostic questions correctly, give precise, complete answers with the reasoning, and grow terse when taught what you already know. Your one blind spot is the wrong idea below, which you hold without noticing.",
     holds: { "derivative-ex": 1, seasons: 2 },
+  },
+  {
+    id: "list-only",
+    label: "List-only",
+    brief:
+      "You learn each piece well and hold no wrong idea: you follow the teaching, get checks right and can say why each piece is true. But you keep what you learn as separate facts, like notes on cards, and don't on your own say how one leads to the next. Once Broadly shows you how the pieces join and goes back over one, you can explain it again with them joined.",
+    goalTry:
+      "Write a list of what you learned, one idea per line starting with \"-\", each correct and in your own words, in the order they come to mind rather than as a chain. Each line is a bare claim that stands alone: leave out any reason inside it (no because, so, therefore, which or that means), never refer back to another line, and never use one line to work out another.",
+    holds: {},
   },
 ];
 

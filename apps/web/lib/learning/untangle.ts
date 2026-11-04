@@ -262,9 +262,9 @@ export type UntangleContext = {
     /** The next check may be asked in the learner's own words: none has been on this Fact yet. */
     ownWords: boolean;
   } | null;
-  /** The learner's explanation of the goal, while it waits for its read: the Route's Facts it is read against, and earlier goes. */
+  /** The learner's explanation of the goal, while it waits for its read: the Route's Facts it is read against (each with the earlier Facts it rests on), and earlier goes. */
   goalCheck: {
-    facts: { slug: string; stop: string; statement: string }[];
+    facts: { slug: string; stop: string; statement: string; premises: string[] }[];
     answer: string;
     earlier: { answer: string; missed: string[] }[];
   } | null;
@@ -1309,7 +1309,10 @@ function nextPlanContext(state: UntangleState, models: FactModels, factOf: (s: U
 function goalCheckContext(state: UntangleState): UntangleContext["goalCheck"] {
   const g = goalInHand(state);
   if (!g?.answer) return null;
-  const facts = goalChain(state).map(({ stop, fact }) => ({ slug: fact.slug, stop: stop.label, statement: fact.statement }));
+  const chain = goalChain(state);
+  const slugs = new Set(chain.map(({ fact }) => fact.slug));
+  // Links only to Facts still on the Route: a dropped stop's Facts aren't asked for.
+  const facts = chain.map(({ stop, fact }) => ({ slug: fact.slug, stop: stop.label, statement: fact.statement, premises: fact.premises.filter((p) => slugs.has(p)) }));
   const statement = (slug: string) => facts.find((f) => f.slug === slug)?.statement ?? slug;
   return {
     facts,

@@ -581,7 +581,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.16.0";
+export const UNTANGLE_PROMPT_VERSION = "1.17.0";
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -987,12 +987,15 @@ export function untangleGoalPrompt(ctx: UntangleContext) {
     : "";
   return `${UNTANGLE_GUIDANCE}
 
-Before the session closes, the learner explained the goal in their own words. Read their explanation against the chain of Facts below, the Route the goal rests on. A Fact counts as there when its idea is in their words, however plainly put; it is missed when the explanation leaves it out where the goal needs it, or gets it wrong. Never require the Facts' wording, and never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there and nothing in it is wrong. List each missed Fact by its slug.
+Before the session closes, the learner explained the goal in their own words. Read their explanation against the chain of Facts below, the Route the goal rests on. Explaining the goal checks the pieces came together, so read two things:
+- The Facts. A Fact counts as there when its idea is in their words, however plainly put; it is missed when the explanation leaves it out where the goal needs it, or gets it wrong.
+- The links. Where a Fact rests on others (its "rests on" below), the explanation has to show how those lead to it: a because, a so, a therefore, or a step of reasoning that carries one to the next. A Fact stated true but set beside its premises with nothing joining them, as in a list, is a missing link, and counts as missing that Fact.
+Never require the Facts' wording or the Route's order. Sound reasoning that reaches a Fact, or joins two, by another path than the Route's counts. Never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there, joined to what it rests on, and nothing in it is wrong. List each missed Fact by its slug; for a missing link, list the Fact it leads to (the one that rests on the others), and say in your reply which link you'll go back over.
 
 ${untangleSession(ctx, true)}
 
 The chain of Facts:
-${g?.facts.map((f) => `- [${f.slug}] (${f.stop}) ${f.statement}`).join("\n") ?? "(none)"}${earlier}
+${g?.facts.map((f) => `- [${f.slug}] (${f.stop}) ${f.statement}${f.premises.length ? ` (rests on: ${f.premises.map((p) => `[${p}]`).join(", ")})` : ""}`).join("\n") ?? "(none)"}${earlier}
 
 Their explanation of the goal: ${g?.answer ?? "(none)"}`;
 }
@@ -1092,7 +1095,7 @@ ${practiceSession(ctx)}`;
 // and a grader scoring the session. Never part of the product.
 // ---------------------------------------------------------------------------
 
-export const HARNESS_PROMPT_VERSION = "2.1.0";
+export const HARNESS_PROMPT_VERSION = "2.2.0";
 
 /** A question's options as the page lists them, with "I don't know" always beside them and the Gut Check below. */
 function harnessOptions(options: string[] | undefined): string {
@@ -1128,7 +1131,12 @@ export function harnessPersonaPrompt(persona: Persona, outcome: Outcome, ask: Pa
   ]
     .filter(Boolean)
     .join("\n");
-  const steer = ask.kind === "check" && ask.attempt === 1 && persona.firstTry ? `\n\nHow you answer this one: ${persona.firstTry}` : "";
+  const steer =
+    ask.kind === "check" && ask.attempt === 1 && persona.firstTry
+      ? `\n\nHow you answer this one: ${persona.firstTry}`
+      : ask.kind === "goal" && !ask.reply && persona.goalTry
+        ? `\n\nHow you explain it this time: ${persona.goalTry}`
+        : "";
   return `${character}\n\nThe session so far:\n${ask.soFar}\n\n${harnessAskText(ask)}${steer}`;
 }
 
