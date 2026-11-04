@@ -71,7 +71,7 @@ const AFTER_A_MISS: Record<string, (n: number) => unknown> = {
     right: 0,
     fix: "Equal scores share equally, so no single winner takes it all.",
   }),
-  nextplan: () => ({ angle: null, belief: null }),
+  nextplan: () => ({ missKind: null, wrongIdeaDepth: null, angle: null, belief: null }),
 };
 
 const judged = (verdict: Judgement["verdict"], misconception: string | null = null): Judgement => ({
@@ -1373,8 +1373,32 @@ describe("After a miss: contrast with options, the next move and the thinking th
     expect(calls.at(-1)?.name).toBe("freshcheck");
   });
 
+  it("a deep wrong idea the contrast broke gets another contrast: a re-teach from a contrasting case, not a fresh check (#287)", async () => {
+    const deepPlan = () => ({ missKind: "wrong-idea", wrongIdeaDepth: "deep", angle: null, belief: "The biggest score takes everything." });
+    const { calls } = tutorWith({ pickjudgement: () => readOf({ wrongIdeaHeld: true }), nextplan: deepPlan });
+    const { state } = await drive(fresh(), [...toCheck, pick(1, "the biggest one wins", "sure"), { type: "contrast-answer", text: "", pick: 0, thinking: "ok, but that's only when they're equal" }]);
+    expect(state.steps[0]!.plan).toMatchObject({ missKind: "wrong-idea", wrongIdeaDepth: "deep" });
+    expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "pickjudgement", "contrastquestion", "nextplan", "teaching"]);
+    const next = currentStep(state)!;
+    expect(next).toMatchObject({ factSlug: "softmax-positive", angle: "contrasting-case", deep: true, belief: "The biggest score takes everything.", phase: "check" });
+    expect(next.recheck).toBeUndefined();
+    expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("unlike every earlier contrast");
+  });
+
+  it.each([
+    ["a surface wrong idea", { missKind: "wrong-idea", wrongIdeaDepth: "surface" }],
+    ["a depth given on a miss that isn't a wrong idea", { missKind: "missing-piece", wrongIdeaDepth: "deep" }],
+  ])("%s keeps the one fresh check (#287)", async (_, read) => {
+    const { calls } = tutorWith({ pickjudgement: () => readOf({ wrongIdeaHeld: true }), nextplan: () => ({ ...read, angle: null, belief: null }) });
+    const { state } = await drive(fresh(), [...toCheck, pick(1, "the biggest one wins", "sure"), { type: "contrast-answer", text: "", pick: 0, thinking: "oh, they split it" }]);
+    expect(state.steps[0]!.plan?.wrongIdeaDepth).toBe(read.missKind === "wrong-idea" ? "surface" : undefined);
+    expect(currentStep(state)).toMatchObject({ recheck: true, phase: "check" });
+    expect(currentStep(state)!.deep).toBeUndefined();
+    expect(calls.at(-1)?.name).toBe("freshcheck");
+  });
+
   it("a wrong pick on the contrast means the idea held: Another go from a new angle, its thinking passed to the planning call", async () => {
-    const { calls } = tutorWith({ nextplan: () => ({ angle: "analogy", belief: "They think the biggest score takes everything." }) });
+    const { calls } = tutorWith({ nextplan: () => ({ missKind: null, wrongIdeaDepth: null, angle: "analogy", belief: "They think the biggest score takes everything." }) });
     const { state, stores } = await drive(fresh(), [...toCheck, pick(1, "", "sure"), { type: "contrast-answer", text: "", pick: 1, thinking: "the first one is bigger, so it wins" }]);
     expect(state.steps[0]!.contrast).toMatchObject({ outcome: "held", pick: 1 });
     expect(stores.filter((s) => s.kind === "write-evidence").at(-1)).toMatchObject({ evidence: { misconception: "softmax picks a single winner" } });
@@ -1406,10 +1430,10 @@ describe("After a miss: contrast with options, the next move and the thinking th
   });
 
   it.each<[string, unknown, string]>([
-    ["a valid proposal is taken", { angle: "picture", belief: "Shares follow the sign." }, "picture"],
-    ["a repeated angle falls back to the fixed order", { angle: "worked-example", belief: null }, "interactive"],
-    ["an angle outside the set falls back to the fixed order", { angle: "a song", belief: null }, "worked-example"],
-    ["no angle falls back to the fixed order", { angle: null, belief: null }, "worked-example"],
+    ["a valid proposal is taken", { missKind: null, wrongIdeaDepth: null, angle: "picture", belief: "Shares follow the sign." }, "picture"],
+    ["a repeated angle falls back to the fixed order", { missKind: null, wrongIdeaDepth: null, angle: "worked-example", belief: null }, "interactive"],
+    ["an angle outside the set falls back to the fixed order", { missKind: null, wrongIdeaDepth: null, angle: "a song", belief: null }, "worked-example"],
+    ["no angle falls back to the fixed order", { missKind: null, wrongIdeaDepth: null, angle: null, belief: null }, "worked-example"],
   ])("the planning call after a miss with thinking: %s", async (_, plan, angle) => {
     // The first teaching was a worked example, so that angle is tried when the case says so.
     const repeated = (plan as { angle: string | null }).angle === "worked-example";
@@ -1473,7 +1497,7 @@ describe("An own-words check after a miss about why (#238)", () => {
     repeats: null,
     ...over,
   });
-  const ownWordsPlan = () => ({ angle: null, belief: "They think squaring makes them positive.", ownWords: true });
+  const ownWordsPlan = () => ({ missKind: null, wrongIdeaDepth: null, angle: null, belief: "They think squaring makes them positive.", ownWords: true });
   const rightForWrongReason = () => readOf({ rightForWrongReason: true, missing: "Squaring isn't what makes them positive." });
   const open = (text = "e to any power is above zero, so each weight is positive") => ({ type: "answer" as const, answer: text, thinking: "e^x never goes below zero", gut: "think-so" as const });
 
@@ -1499,7 +1523,7 @@ describe("An own-words check after a miss about why (#238)", () => {
   });
 
   it("never replaces a new teaching: on Another go the own-words check ends a fresh teaching from the new angle", async () => {
-    const { calls } = structuredTutorWith({ pickjudgement: () => readOf(), nextplan: () => ({ angle: "analogy", belief: "Shares follow the sign.", ownWords: true }) });
+    const { calls } = structuredTutorWith({ pickjudgement: () => readOf(), nextplan: () => ({ missKind: null, wrongIdeaDepth: null, angle: "analogy", belief: "Shares follow the sign.", ownWords: true }) });
     const { state } = await drive(fresh(), [...toCheck, pick(2, "a negative stays negative, I think", "guessing")]);
     expect(calls.map((c) => c.name)).toEqual(["route", "teaching", "pickjudgement", "nextplan", "teaching"]);
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive", angle: "analogy", ownWords: true, phase: "check", teaching: { fact: "Fact 2" } });
@@ -1518,7 +1542,7 @@ describe("An own-words check after a miss about why (#238)", () => {
   it("code caps it at one own-words check per Fact per Untangle, and it counts toward the 3 misses that step down", async () => {
     const { calls } = structuredTutorWith({
       pickjudgement: () => readOf(),
-      nextplan: () => ({ angle: null, belief: null, ownWords: true }),
+      nextplan: () => ({ missKind: null, wrongIdeaDepth: null, angle: null, belief: null, ownWords: true }),
       judgement: () => judged("notquite"),
       foundation: () => ({ stop: FOUNDATION }),
     });
@@ -1639,7 +1663,7 @@ describe("Report a problem (#233)", () => {
   });
 
   it("the replacement keeps the reported check's own words", async () => {
-    structuredTutorWith({ pickjudgement: rightForWrongReason, nextplan: () => ({ angle: null, belief: null, ownWords: true }) });
+    structuredTutorWith({ pickjudgement: rightForWrongReason, nextplan: () => ({ missKind: null, wrongIdeaDepth: null, angle: null, belief: null, ownWords: true }) });
     const { state } = await drive(fresh(), [...toCheck, partly(), report(1, "check", "unclear")]);
     expect(state.steps[1]).toMatchObject({ ownWords: true, reported: "unclear" });
     const next = currentStep(state)!;
@@ -1679,5 +1703,34 @@ describe("reportOpensRecheck", () => {
       { type: "report", step: 1, about: "check", reason: "unclear", note: "" },
     ]));
     expect(reportOpensRecheck(state, { step: 2, about: "check" })).toBe(false);
+  });
+});
+
+describe("support fades as the learner shows they hold it, and comes back on a miss (#287)", () => {
+  const support = (state: UntangleState) => untangleContext(state).current?.support;
+
+  it("a first teaching starts with the usual support", async () => {
+    scripted();
+    const { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }]);
+    expect(support(state)).toBeNull();
+  });
+
+  it("once a Fact under the stop lands, the next Fact under it gets less; a miss on it brings the support back", async () => {
+    scripted([judged("it"), judged("notquite")]);
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, answer()]);
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one" });
+    expect(support(state)).toBe("less");
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer("No idea, honestly.")]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", angle: "worked-example" });
+    expect(support(state)).toBeNull();
+  });
+
+  it("a lost learner is taught from one concrete case, back on the Fact after the detour", async () => {
+    structuredTutorWith({ foundation: () => ({ stop: FOUNDATION }), judgement: () => judged("it") });
+    let { state } = await drive(fresh(), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, { type: "control", control: "lost" }]);
+    expect(currentStep(state)).toMatchObject({ factSlug: "ratio-compares" });
+    ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
+    expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive" });
+    expect(support(state)).toBe("concrete");
   });
 });

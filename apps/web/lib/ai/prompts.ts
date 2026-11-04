@@ -581,7 +581,17 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.17.0";
+export const UNTANGLE_PROMPT_VERSION = "1.20.0";
+
+/**
+ * How a judge reads the Gut Check and a different path (#287): shared by the
+ * Untangle's judges and Practice's. `worth` is what a sure wrong answer earns.
+ */
+function gutCheckReading(worth: string) {
+  return `Read their Gut Check with the answer. "sure" on a wrong answer means the wrong idea is firmly held, and ${worth}: a confident error is the easiest to correct once a case breaks it (the hypercorrection effect; never say this to the learner). "guessing" on a right answer is weak evidence: count it only for the reasoning their words give, never for the answer alone. The Gut Check never decides the call by itself: an unsure answer with sound reasoning still counts in full.`;
+}
+
+const FAIR_PATH = `Sound reasoning that reaches the Fact by another path than the one taught (a different case, a different argument, their own words for it) counts in full. Never require the Fact's or the teaching's wording, and never fish for an expected phrase: what must be there is the idea and a reason for it.`;
 
 const UNTANGLE_GUIDANCE = `
 You are teaching one learner directly, with no video, toward a goal they wrote themselves. Broadly teaches one reasoning step at a time: the learner guesses first (a hunch), then you teach one Fact, then a check shows whether it landed.
@@ -711,10 +721,22 @@ function untangleCurrent(ctx: UntangleContext) {
     if (c.cameBack) lines.push(`Since then, Broadly stepped down to teach a foundation beneath this Fact: ${c.cameBack.join(" | ")}. Build on it: name it where the teaching leans on it.`);
     if (c.reopened) lines.push(`Reopened: asked to explain the goal in their own words, the learner said "${c.reopened}", and that missed this Fact or got it wrong. Start from what they said there.`);
   }
+  if (c.support === "less")
+    lines.push(
+      "They have shown they hold the ground beneath this Fact, so give less support: two or three moves, not every step, each still in short plain sentences (fewer moves, never longer sentences), and where you work an example, stop before its last step and let the check ask for that step (full working slows a learner who already has the basics: the expertise-reversal effect; never say this to the learner). Done right, the teaching is shorter than a first teaching from scratch, no sentence in it is long, and the learner takes the final step.",
+    );
+  if (c.support === "concrete")
+    lines.push(
+      "Start from one concrete case (real numbers, a real thing) and only then name the general rule it shows, in your last move (concreteness fading; never say this to the learner). Done right, the first move is a specific case and the rule comes last, in words.",
+    );
   if (c.beneath) lines.push(`This stop is a foundation, taught because the learner was missing it beneath: ${c.beneath}. Teach only this plainer idea, from the ground; the Fact above comes after.`);
   if (c.angle && !c.recheckOf) lines.push(`This time, teach it through ${c.angle}. ${ANGLE_GUIDE[c.angle]}`);
   if (c.played) lines.push("The learner pressed Let me play with it: they want something to operate.");
   if (c.belief) lines.push(`From their thinking, the learner seems to believe: ${c.belief} Address that directly: start from it, and show where it holds and where it gives way.`);
+  if (c.deep)
+    lines.push(
+      "That belief is a whole picture, not a slip: one broken case got waved away. Set it against a new case unlike every earlier contrast and check above (a different situation, not new numbers in the same one), where it plainly predicts the wrong thing. Never call it deep, or a misconception, to the learner.",
+    );
   if (c.teaching)
     lines.push(
       `You taught: ${c.teaching.fact} ${c.teaching.because}`,
@@ -832,7 +854,7 @@ ${untangleSession(ctx, true)}`;
 export function untangleEdgePrompt(ctx: UntangleContext) {
   return `${UNTANGLE_GUIDANCE}
 
-Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each diagnostic multiple choice probing one Fact. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones: one or two, never one invented to fill a slot; two options in all is fine) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.
+Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each a multiple-choice question on one Fact that locates the edge. Only a learner who holds the Fact gets it right: one who doesn't can't reach it by ruling options out, by the wording, or by general good sense (a discriminating question, in assessment terms; never say this to the learner). Test each before you keep it: someone clever who has never met this Fact, reading only the question and options, must still have to guess. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones, never one invented to fill a slot) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Prefer three or four options, two or three wrong ideas, wherever that many real ones exist: with two options a guesser is right half the time, and looks like they hold it. Two options in all only when there is just one real wrong idea. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.
 
 ${untangleSession(ctx, true)}`;
 }
@@ -903,6 +925,8 @@ Call the learner's answer to the check. "it" when the Fact is there in their own
 Set \`lost\` when the answer or thinking shows they are lost on this Fact: they say so, or nothing in it engages with the Fact. Set \`needsFoundation\` only when the answer shows a missing piece underneath the Fact, a plainer idea it rests on that the Route hasn't taught (say, what a ratio means, or that a limit is where values head): name it in a few words. Else null.
 Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
 Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
+${gutCheckReading("a wrong idea it shows is the one most worth a contrast question")}
+${FAIR_PATH}
 
 Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
 
@@ -919,6 +943,8 @@ The learner picked an option on the check and thought out loud as they did. Whet
 - On a right pick, set \`rightForWrongReason\` when the thinking shows they got there by a wrong reason or a wrong idea, and name in \`missing\` what their reasoning missed, in one plain sentence. Uncertainty alone is not a wrong reason.
 - On a wrong pick, set \`wrongIdeaHeld\` when the thinking shows they really believe the wrong idea tagged on the option they picked; not when they were torn between options or reasoned toward something else.
 - On a right pick, when the thinking repeats a wrong idea already listed as shown, set \`repeats\` to that idea in exactly those words. Else null.
+- A right pick reached by sound reasoning along another path than the one taught is not a wrong reason. Never fish for the teaching's wording.
+${gutCheckReading("when the thinking leans on the tagged idea at all, set `wrongIdeaHeld`: the contrast question that follows is most worth it here")}
 Set \`lost\` when they say they're lost or nothing in the thinking engages with the Fact. Set \`needsFoundation\` only when the thinking shows a missing piece underneath the Fact that the Route hasn't taught: name it in a few words. Else null.
 Credit one specific move from their thinking, even on a miss. Quote a few of their own words back, exactly, when that helps.
 
@@ -961,9 +987,11 @@ export function untangleNextPlanPrompt(ctx: UntangleContext) {
   const p = ctx.nextPlan;
   return `${UNTANGLE_GUIDANCE}
 
-A check on this Fact just missed, and ${p?.freshCheck ? "a fresh check on it comes next, with no new teaching" : "the Fact will be taught again from a new angle"}. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and plan what comes next:
+A check on this Fact just missed, and ${p?.freshCheck ? "a fresh check on it comes next, with no new teaching, unless the wrong idea is deep" : "the Fact will be taught again from a new angle"}. Read what the learner said while thinking out loud (on the check, and on any contrast question after it) and decide what kind of miss it is before you plan what comes next:
+- \`missKind\`, decided first, from their own words: "missing-piece" when their reasoning is sound as far as it goes but a piece of the Fact is absent; "wrong-idea" when they reason from something false; "slip" when their thinking shows the right idea and only the pick or the wording went astray; "lost" when nothing in it engages the Fact. Null when their thinking gives nothing to go on: never guess one.
+- \`wrongIdeaDepth\`, only for "wrong-idea" (else null): "surface" when it is one mixed-up term or one bad assumption; "deep" when it is a whole picture that hangs together and predicts wrongly in more than one case (they explain other things with it, or it stood up to a contrast). One counterexample is easily waved away as a special case, so a deep wrong idea is taught again against another case, unlike every earlier one, before the Fact can land.
 - \`belief\`: one plain line on what the learner seems to believe about this Fact, built from their own words. Null when their thinking gives nothing to go on.
-- \`angle\`: ${p?.freshCheck ? "null: the teaching stands." : "of the angles offered, the one most likely to meet that belief. Null when nothing in the thinking points to one."}
+- \`angle\`: ${p?.freshCheck ? "null: the teaching stands. For a deep wrong idea, the angle offered that best sets it against a new case." : "of the angles offered, the one that follows from the miss and meets that belief: a missing piece wants an angle that supplies it (a derivation, a worked example); a wrong idea, one that sets it against a case where it breaks (for a deep one, a case unlike every earlier contrast); lost, the most concrete. Null when nothing in the thinking points to one."}
 - \`ownWords\`: ${
     p?.ownWords
       ? "true to ask the next check in their own words instead of options, only when the miss is about why, not which: a right pick for the wrong reason, a muddled chain of reasoning, or a wrong idea broken but not yet replaced. False when it is about which (a specific wrong idea still worth catching with options), or when they have said little. Most misses are false."
@@ -1014,7 +1042,7 @@ ${untangleSession(ctx)}`;
 // alone (see `practiceContext`).
 // ---------------------------------------------------------------------------
 
-export const PRACTICE_PROMPT_VERSION = "1.2.0";
+export const PRACTICE_PROMPT_VERSION = "1.3.0";
 
 const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
   recall: "recall",
@@ -1075,6 +1103,8 @@ export function practiceJudgePrompt(ctx: PracticeContext) {
   return `${PRACTICE_GUIDANCE}
 
 Call the learner's answer. "it" when the target Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. A hint taken changes nothing about the call. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
+${gutCheckReading("a wrong idea it shows is the one most worth naming")}
+${FAIR_PATH}
 
 ${practiceSession(ctx)}
 
@@ -1095,7 +1125,7 @@ ${practiceSession(ctx)}`;
 // and a grader scoring the session. Never part of the product.
 // ---------------------------------------------------------------------------
 
-export const HARNESS_PROMPT_VERSION = "2.2.0";
+export const HARNESS_PROMPT_VERSION = "2.3.0";
 
 /** A question's options as the page lists them, with "I don't know" always beside them and the Gut Check below. */
 function harnessOptions(options: string[] | undefined): string {
@@ -1107,7 +1137,7 @@ function harnessOptions(options: string[] | undefined): string {
 function harnessAskText(ask: PageAsk): string {
   switch (ask.kind) {
     case "edge":
-      return `A diagnostic question (you may pick "I don't know"):\n${ask.question}\n${ask.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
+      return `Before teaching, Broadly asks a question to find where your understanding ends (you may pick "I don't know"):\n${ask.question}\n${ask.options.map((o, i) => `${i + 1}. ${o}`).join("\n")}`;
     case "hunch":
       return `Before teaching, Broadly asks for your hunch (a guess, never judged):\n${ask.prompt}${harnessOptions(ask.options)}\n\nInstead of guessing you can press: ${LEARNER_CONTROL_LABEL.lost}, ${LEARNER_CONTROL_LABEL["move-on"]}.`;
     case "check":

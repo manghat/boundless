@@ -531,7 +531,7 @@ export const edgeOption = z.object({
   text: z.string().describe("The option, written from its wrong idea (or from the Fact, on the right one)."),
 });
 
-/** One Edge Finding question, as the model writes it: diagnostic multiple choice probing one Fact. "I don't know" is always offered beside the options. */
+/** One Edge Finding question, as the model writes it: multiple choice on one Fact that only a learner who holds it gets right. "I don't know" is always offered beside the options. */
 export const plannedEdgeQuestion = z.object({
   factSlug: z.string().describe("Kebab-case slug of the Fact this question probes, unique across the plan."),
   fact: z.string().describe("The Fact probed, one true claim in plain words."),
@@ -540,7 +540,7 @@ export const plannedEdgeQuestion = z.object({
     .array(edgeOption)
     .min(2)
     .max(4)
-    .describe("2-4 options, alike in length and grammar: the right one, and one per real wrong idea, each tagged with it."),
+    .describe("2-4 options, alike in length and grammar: the right one, and one per real wrong idea, each tagged with it. Three or four wherever that many real wrong ideas exist."),
   answer: z.number().int().describe("Index into options of the right one."),
 });
 export type PlannedEdgeQuestion = z.infer<typeof plannedEdgeQuestion>;
@@ -754,13 +754,29 @@ export const contrastQuestion = z.object({
 });
 export type ContrastQuestion = z.infer<typeof contrastQuestion>;
 
+/** What kind of miss a check showed, named before the angle is chosen (#287). */
+export const missKind = z.enum(["missing-piece", "wrong-idea", "slip", "lost"]);
+export type MissKind = z.infer<typeof missKind>;
+
+/** For a wrong idea: one mixed-up term or assumption (surface), or a whole picture that hangs together and is wrong (deep). */
+export const wrongIdeaDepth = z.enum(["surface", "deep"]);
+export type WrongIdeaDepth = z.infer<typeof wrongIdeaDepth>;
+
 /**
  * The planning call after a miss, run only when there is thinking to read:
- * an angle proposed for the next teaching, one line on what the learner
- * seems to believe, and whether the next check is asked in their own words.
- * The teaching policy decides whether the angle stands; code caps own words.
+ * first what kind of miss it is (and for a wrong idea, how deep), then an
+ * angle proposed for the next teaching, one line on what the learner seems to
+ * believe, and whether the next check is asked in their own words. The
+ * teaching policy decides whether the angle stands; code caps own words. A
+ * deep wrong idea gets another contrast before the Fact can land (#287).
  */
 export const nextPlan = z.object({
+  missKind: missKind
+    .nullable()
+    .describe("Decided first, from their own words: missing-piece (sound as far as it goes, a piece absent), wrong-idea (reasoning from something false), slip (their thinking shows the right idea, the pick or wording went astray), lost (nothing engages the Fact). Null when the thinking gives nothing to go on."),
+  wrongIdeaDepth: wrongIdeaDepth
+    .nullable()
+    .describe("Only for wrong-idea, else null: surface (one mixed-up term or one bad assumption) or deep (a whole picture that hangs together and predicts wrongly across cases)."),
   angle: z.string().nullable().describe("The angle the next teaching should take, one from the list offered, the one that best meets what the thinking shows. Null when the thinking gives nothing to go on."),
   belief: z.string().nullable().describe("One plain line on what the learner seems to believe about this Fact, from their own thinking. Null when it gives nothing to go on."),
   ownWords: z
@@ -1022,9 +1038,13 @@ export const untangleStep = z.object({
   /** A fresh check on the same Fact with no new teaching (after Partly, a contrast that broke, or in place of a reported check): the teaching is the one before. */
   recheck: z.boolean().optional(),
   /** What the planning call after this step's miss read from the thinking: the proposed angle and the belief line. */
-  plan: z.object({ angle: z.string().nullable(), belief: z.string().nullable(), ownWords: z.boolean().optional() }).optional(),
+  plan: z
+    .object({ angle: z.string().nullable(), belief: z.string().nullable(), ownWords: z.boolean().optional(), missKind: missKind.optional(), wrongIdeaDepth: wrongIdeaDepth.optional() })
+    .optional(),
   /** On a re-teach: what the learner seems to believe, from their thinking on the miss before. The teaching addresses it. */
   belief: z.string().optional(),
+  /** On a re-teach: the planning call read the wrong idea as deep, so this teaching is another contrast, with a case unlike the earlier ones (#287). */
+  deep: z.boolean().optional(),
   /** The learner said "I'm lost" on this step. */
   lost: z.boolean().optional(),
   /** The learner chose Move on anyway: the Fact stays shaky. */

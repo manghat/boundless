@@ -331,3 +331,22 @@ describe("after a miss on an options check (#232)", () => {
     expect(nextMove(input([taught("difference-quotient", "worked-example")], { asked: "example", proposed: "analogy" }))).toMatchObject({ angle: "worked-example" });
   });
 });
+
+describe("a deep wrong idea gets more than one contrast (#287)", () => {
+  const missed = [taught("difference-quotient"), checked("difference-quotient", "notquite")];
+
+  it("after a contrast that broke it, the Fact is taught again from a contrasting case, never only a fresh check", () => {
+    const move = nextMove(input(missed, { followUp: "check", deep: true }));
+    expect(move).toEqual({ kind: "teach", stopKey: "derivative", factSlug: "difference-quotient", angle: "contrasting-case", again: true });
+  });
+
+  it("a usable proposal still wins; a tried contrasting case falls back to the fixed order", () => {
+    expect(nextMove(input(missed, { followUp: "check", deep: true, proposed: "analogy" }))).toMatchObject({ angle: "analogy", again: true });
+    const tried = [...missed, taught("difference-quotient", "contrasting-case"), checked("difference-quotient", "notquite")];
+    expect(nextMove(input(tried, { deep: true }))).toMatchObject({ angle: "worked-example", again: true });
+  });
+
+  it("a surface wrong idea keeps its one fresh check", () => {
+    expect(nextMove(input(missed, { followUp: "check", deep: false }))).toMatchObject({ checkOnly: true });
+  });
+});

@@ -297,7 +297,7 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
     if (detour?.kind === "into") lines.push("", `Detour: stepping down from ${detour.from} to ${stop?.label ?? s.stopKey}${detour.need ? ` (missing: ${detour.need})` : ""}`);
     if (detour?.kind === "back") lines.push("", `Back from the detour through ${detour.foundation}`);
     lines.push("", `## Step ${i + 1}: ${stop?.label ?? s.stopKey}${again ? " (another go at the same Fact)" : ""}${all ? ` (Fact: ${fact?.statement ?? s.factSlug})` : ""}`);
-    if (again) lines.push(`Broadly (re-teach${s.angle ? `, angle: ${s.angle}` : ""})`);
+    if (again) lines.push(`Broadly (re-teach${s.angle ? `, angle: ${s.angle}` : ""})${all && s.deep ? " [another contrast: the wrong idea is deep]" : ""}`);
     else {
       lines.push(`Broadly (hunch): ${s.hunch.prompt}${s.hunch.options?.length ? ` Options: ${numbered(s.hunch.options)}` : ""}`);
       if (s.hunch.pick !== undefined) lines.push(`Learner guessed: ${s.hunch.pick === null ? "I don't know" : `(${s.hunch.pick + 1}) ${s.hunch.options?.[s.hunch.pick] ?? ""}`}`);
@@ -342,6 +342,8 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
       else if (c.answer !== null) lines.push(`Learner: ${c.answer}`);
       if (s.contrast.fix) lines.push(`Broadly (fix): ${s.contrast.fix}${all && s.contrast.outcome ? ` [wrong idea ${s.contrast.outcome}]` : ""}`);
     }
+    // The planning call's read of the miss, before the next go (#287).
+    if (all && s.plan?.missKind) lines.push(`  [miss read as: ${s.plan.missKind}${s.plan.wrongIdeaDepth ? `, ${s.plan.wrongIdeaDepth}` : ""}]`);
   });
   goalGoes(state.steps.length);
   if (state.moment) lines.push("", "## Close", `Broadly: ${state.moment.lean} ${state.moment.start}`);
