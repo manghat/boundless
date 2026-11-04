@@ -60,4 +60,11 @@ describe("the Untangle page", () => {
     expect(html).toContain("Read again: it still misses the sign.");
     expect(html).not.toMatch(/I think I(&#x27;|')m right/);
   });
+
+  it("offers Field Notes at the close, and only there", () => {
+    const offer = /href="\/o\/out_1\/notes"[^>]*>See your Field Notes/;
+    const unjudged = lesson([{ ...disputed, judgement: null, dispute: undefined }]);
+    expect(render({ ...unjudged, status: "closed" })).toMatch(offer);
+    expect(render(unjudged)).not.toMatch(offer);
+  });
 });

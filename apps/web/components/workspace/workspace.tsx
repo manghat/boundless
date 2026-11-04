@@ -49,6 +49,7 @@ export function Workspace({
   untangle = null,
   gapUntangles = {},
   hasUntangle = false,
+  initialConcept = null,
 }: {
   data: WorkspaceData;
   followUp?: OpeningFollowUp | null;
@@ -58,6 +59,8 @@ export function Workspace({
   gapUntangles?: Record<string, GapUntangle>;
   /** The outcome already has its one Untangle, open or closed. */
   hasUntangle?: boolean;
+  /** The node to open selected: a deep link from Field Notes. */
+  initialConcept?: string | null;
 }) {
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -379,7 +382,7 @@ export function Workspace({
   // Interaction: selection, highlight, celebration, coach
   // ---------------------------------------------------------------------
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialConcept);
   const selectedNode = selectedId ? (liveMap.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const [hover, setHover] = useState<string[]>([]);
   const highlight = useMemo(() => hover.filter((id) => liveMap.nodes.some((n) => n.id === id)), [hover, liveMap.nodes]);

@@ -2,9 +2,10 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, NotebookText } from "lucide-react";
 import { getLearner } from "@/lib/learner";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
+import { regionHasFieldNotes } from "@/lib/learning/map-service";
 import { getFollowUp, getOutcomeWorkspace, LearningError, listGapFinds, listRepairFinds } from "@/lib/learning/service";
 import { getOpenPractice, listPracticeChoices } from "@/lib/learning/practice-service";
 import { getOutcomeUntangle } from "@/lib/learning/untangle-service";
@@ -17,7 +18,7 @@ import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { Workspace } from "@/components/workspace/workspace";
 import { toWorkspaceData } from "@/components/workspace/view-model";
 
-type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ followUp?: string | string[] }> };
+type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ followUp?: string | string[]; concept?: string | string[] }> };
 
 /** Practice from the workspace: an open session to carry on, or the concepts with met Facts. */
 async function practiceEntry(learner: { id: string }, outcomeId: string): Promise<{ choices: PracticeChoice[]; openHref: string | null }> {
@@ -29,14 +30,16 @@ async function practiceEntry(learner: { id: string }, outcomeId: string): Promis
 /** One load per request, shared by the page and its metadata. */
 const load = cache(async (outcomeId: string) => {
   const learner = await getLearner();
-  if (!learner) return { learner: null, data: null, firstMove: null, untangle: null, practice: null, gapUntangles: {}, hasUntangle: false };
+  if (!learner) return { learner: null, data: null, firstMove: null, untangle: null, practice: null, gapUntangles: {}, hasUntangle: false, hasFieldNotes: false };
   try {
-    const [ws, finds, repairFinds, untangle, practice] = await Promise.all([
-      getOutcomeWorkspace(learner.id, outcomeId),
+    const workspace = getOutcomeWorkspace(learner.id, outcomeId);
+    const [ws, finds, repairFinds, untangle, practice, hasFieldNotes] = await Promise.all([
+      workspace,
       listGapFinds(learner.id, outcomeId),
       listRepairFinds(learner.id, outcomeId),
       getOutcomeUntangle(learner.id, outcomeId),
       practiceEntry(learner, outcomeId),
+      workspace.then((w) => regionHasFieldNotes(learner.id, w.outcome.region)),
     ]);
     const firstMove = firstMoveCard({ outcomeId, calibration: ws.outcome.calibration, goalFirst: ws.attachments.length === 0, shownBy: ws.outcome.statement?.shownBy ?? null }, untangle?.state ?? null);
     return {
@@ -47,9 +50,10 @@ const load = cache(async (outcomeId: string) => {
       practice,
       gapUntangles: gapUntangles(untangle?.state ?? null),
       hasUntangle: Boolean(untangle),
+      hasFieldNotes,
     };
   } catch (err) {
-    if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null, untangle: null, practice: null, gapUntangles: {}, hasUntangle: false };
+    if (err instanceof LearningError && err.status === 404) return { learner, data: null, firstMove: null, untangle: null, practice: null, gapUntangles: {}, hasUntangle: false, hasFieldNotes: false };
     throw err;
   }
 });
@@ -77,35 +81,46 @@ async function openingFollowUp(learnerId: string, outcomeId: string, raw: string
 
 export default async function OutcomePage({ params, searchParams }: Params) {
   const { outcomeId } = await params;
-  const { learner, data, firstMove, untangle, practice, gapUntangles: gapLinks, hasUntangle } = await load(outcomeId);
+  const { learner, data, firstMove, untangle, practice, gapUntangles: gapLinks, hasUntangle, hasFieldNotes } = await load(outcomeId);
   if (!learner) return <SignInScreen />;
   if (!data) notFound();
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
-  const followUp = await openingFollowUp(learner.id, outcomeId, (await searchParams).followUp);
+  const { followUp: followUpId, concept } = await searchParams;
+  const followUp = await openingFollowUp(learner.id, outcomeId, followUpId);
+  // A deep link from Field Notes selects its node; a key the map doesn't know is ignored.
+  const initialConcept = typeof concept === "string" && data.outcome.nodes.some((n) => n.id === concept) ? concept : null;
 
   return (
     <AppShell
       learner={learner}
       active={{ kind: "outcome", id: data.outcome.id }}
       bar={
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-ui text-ink-faint">
-          <Link href="/" className="inline-flex shrink-0 items-center gap-1 rounded-md transition-colors hover:text-ink">
-            <ChevronLeft className="size-3.5 lg:hidden" aria-hidden />
-            Desk
-          </Link>
-          <span aria-hidden className="hidden sm:inline">
-            /
-          </span>
-          <span className="hidden min-w-0 truncate text-ink-soft sm:inline" aria-current="page">
-            {data.outcome.label}
-          </span>
-        </nav>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 overflow-hidden text-ui text-ink-faint">
+            <Link href="/" className="inline-flex shrink-0 items-center gap-1 rounded-md transition-colors hover:text-ink">
+              <ChevronLeft className="size-3.5 lg:hidden" aria-hidden />
+              Desk
+            </Link>
+            <span aria-hidden className="hidden sm:inline">
+              /
+            </span>
+            <span className="hidden min-w-0 truncate text-ink-soft sm:inline" aria-current="page">
+              {data.outcome.label}
+            </span>
+          </nav>
+          {hasFieldNotes && (
+            <Link href={`/o/${data.outcome.id}/notes`} className="inline-flex shrink-0 items-center gap-1.5 rounded-md text-ui text-ink-faint transition-colors hover:text-ink">
+              <NotebookText className="size-3.5" aria-hidden />
+              <span className="max-sm:sr-only">Field Notes</span>
+            </Link>
+          )}
+        </div>
       }
     >
       {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
       {practice && <PracticeCard outcomeId={data.outcome.id} choices={practice.choices} openHref={practice.openHref} />}
-      <Workspace data={data} followUp={followUp} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} />
+      <Workspace data={data} followUp={followUp} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} initialConcept={initialConcept} />
     </AppShell>
   );
 }

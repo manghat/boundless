@@ -200,6 +200,10 @@ _Avoid_: Lesson, tutorial, course, Scribble
 How well one fact has landed for a learner, read from every check on it across all their outcomes and sessions (an Untangle starts from it, so an angle tried before isn't tried again and a fact landed elsewhere counts): **unseen** (never met), **met** (taught, or put in front of them by Edge Finding, not yet checked), **shaky** (the latest check didn't land it, or they chose *Move on anyway*, or every teaching angle ran out without a check), or **landed** (the latest check was "that's it"). It is Broadly's working read for what to teach and practise next, never shown as a score and never a **Progress State**.
 _Avoid_: Mastery, score, strength, level
 
+**Field Notes**:
+An outcome's landed Facts, gathered by concept into a short page the learner can scan or print and come back to after the teaching ends. A Fact appears once it has **landed** and leaves if a later check leaves it **shaky**, so the page shows what the learner holds without being a score. Broadly writes it from the learner model; the learner's own definition of a concept, when they have one, heads that concept.
+_Avoid_: Summary, cheat sheet, crib, notes (unqualified), report card
+
 **Teaching angle**:
 One of a closed set of ways to teach a fact: a worked example with numbers, an **interactive** to operate, a picture in words, an analogy, a step-by-step derivation, or a contrasting case. A fact's first teaching takes none in particular; each another go reaches for an angle not yet tried, picked from what the learner's thinking out loud shows when it shows something, so a re-teach never repeats one. The interactive comes second, for a lost learner too. A picture may carry a precise **visual** drawn exactly. When no interactive fits a fact, the teaching takes the next angle instead; an interactive that was built but not shown doesn't count as that angle tried, though later re-teaches of that fact pass the interactive over (*Let me play with it* can still ask for it).
 _Avoid_: Style, mode, approach (unqualified)

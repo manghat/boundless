@@ -117,13 +117,13 @@ export async function AppShell({
   );
 
   return (
-    <div className={focus ? "lg:pl-12" : "lg:pl-56"}>
+    <div className={cn(focus ? "lg:pl-12" : "lg:pl-56", "print:pl-0")}>
       {focus ? (
         <FocusSidebar>{nav}</FocusSidebar>
       ) : (
         <aside
           aria-label="Your library"
-          className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-rule-soft bg-paper-sunk/50 lg:flex"
+          className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col border-r border-rule-soft bg-paper-sunk/50 lg:flex print:hidden"
         >
           <div className="flex h-12 shrink-0 items-center px-4">
             <Wordmark />
