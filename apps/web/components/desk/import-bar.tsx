@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ClipboardPaste, Link2, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -202,12 +201,6 @@ export function ImportBar({ allowance }: { allowance: { cap: number; remaining: 
           )}
         </AnimatePresence>
       </div>
-      <p className="mt-2 text-small text-ink-faint">
-        No video in mind?{" "}
-        <Link href="/start" className="text-ink-soft underline underline-offset-2 hover:text-ink">
-          Start from a goal
-        </Link>
-      </p>
     </div>
   );
 }

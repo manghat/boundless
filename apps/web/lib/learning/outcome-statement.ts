@@ -148,3 +148,129 @@ export function purposeFromIntent(intent: Calibration["intent"]): OutcomePurpose
       return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// The Outcome Reflection's sentence, its confirm gate and its event (#257)
+// ---------------------------------------------------------------------------
+
+export type Person = "first" | "second";
+
+/** Switches the learner's own words into the sentence's person. Leaves first person alone. */
+export function inPerson(words: string, person: Person): string {
+  if (person === "first") return words;
+  return words
+    .replace(/\bI['’]m\b/g, "you're")
+    .replace(/\bI['’]ve\b/g, "you've")
+    .replace(/\bI['’]d\b/g, "you'd")
+    .replace(/\bI['’]ll\b/g, "you'll")
+    .replace(/\bI\b/g, "you")
+    .replace(/\bmyself\b/gi, "yourself")
+    .replace(/\bmy\b/gi, "your")
+    .replace(/\bmine\b/gi, "yours")
+    .replace(/\bme\b/gi, "you");
+}
+
+/** Lower-cases the first letter so a part reads mid-sentence; "I" stays a capital. */
+export function midSentence(s: string): string {
+  const t = s.trim();
+  return /^I\b/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+}
+
+const PURPOSE_CLAUSES: Record<PurposeOption, Record<Person, string>> = {
+  "for-work": { first: "for work", second: "for work" },
+  "a-project": { first: "for a project of mine", second: "for a project of yours" },
+  curiosity: { first: "out of curiosity", second: "out of curiosity" },
+  "to-teach": { first: "to teach someone", second: "to teach someone" },
+};
+
+/** Words that already join a reason onto the sentence, so "because" isn't added before them. */
+const JOINED = /^(because|so|for|to|as|since)\b/i;
+
+/** Purpose in the sentence: an option as its phrase, the learner's own words as "because …". */
+export function purposeClause(p: OutcomePurpose, person: Person = "second"): string {
+  if ("option" in p) return PURPOSE_CLAUSES[p.option][person];
+  const words = inPerson(midSentence(p.words), person);
+  return JOINED.test(words) ? words : `because ${words}`;
+}
+
+export type SentencePart = "capability" | "purpose" | "shownBy";
+export type SentenceSegment = { type: "text"; text: string } | { type: "slot"; part: SentencePart; value: string | null; placeholder: string };
+
+const PLACEHOLDERS: Record<SentencePart, string> = {
+  capability: "what you'll be able to do",
+  purpose: "why",
+  shownBy: "how you'd show it",
+};
+
+/**
+ * The Outcome Reflection as one sentence of text and slots. Second person is
+ * the reflection's guess ("Sounds like you want to …. Close?"); first person
+ * is the learner's own sentence. An empty slot carries a placeholder for a
+ * dashed blank; `text` writes it as "___".
+ */
+export function slotSentence(
+  parts: { capability: string | null; purpose: OutcomePurpose | null; purposeSkipped: boolean; shownBy: string | null },
+  person: Person,
+): { segments: SentenceSegment[]; text: string } {
+  const you = person === "second";
+  const purpose = parts.purpose ? purposeClause(parts.purpose, person) : parts.purposeSkipped ? "for no particular reason" : null;
+  const slot = (part: SentencePart, value: string | null): SentenceSegment => ({ type: "slot", part, value: value?.trim() ? value.trim() : null, placeholder: PLACEHOLDERS[part] });
+  const segments: SentenceSegment[] = [
+    { type: "text", text: you ? "Sounds like you want to " : "I want to be able to " },
+    slot("capability", parts.capability ? midSentence(parts.capability) : null),
+    { type: "text", text: ", " },
+    slot("purpose", purpose),
+    { type: "text", text: you ? ", and you'd show it by " : ", and I'd show it by " },
+    slot("shownBy", parts.shownBy ? inPerson(midSentence(parts.shownBy), person) : null),
+    { type: "text", text: you ? ". Close?" : "." },
+  ];
+  const text = segments.map((s) => (s.type === "text" ? s.text : (s.value ?? "___"))).join("");
+  return { segments, text };
+}
+
+/**
+ * Where the Shown By came from: offered (in place, not yet touched), picked
+ * from the drafts, the learner's own words, or none yet.
+ */
+export type ShownBySource = "none" | "offered" | "picked" | "own-words";
+
+/**
+ * "That's it" unlocks only when the statement is whole and holds something of
+ * the learner's: a purpose tapped, or a Shown By picked or edited. A
+ * pre-filled starting point never counts.
+ */
+export function canConfirm(s: { capability: string | null; shownBy: string | null; kind: BloomLevel | null; purposeTapped: boolean; shownBySource: ShownBySource }): boolean {
+  if (!s.capability?.trim() || !s.shownBy?.trim() || !s.kind) return false;
+  return s.purposeTapped || s.shownBySource === "picked" || s.shownBySource === "own-words";
+}
+
+/**
+ * The one kind a purpose points to, or null when it's broad and the drafts
+ * should spread across kinds. Only "To teach someone" points to one
+ * (owner, 2026-11-03). Own words are left to the drafting call.
+ */
+export function purposeKind(p: OutcomePurpose | null): BloomLevel | null {
+  return p && "option" in p && p.option === "to-teach" ? "understand" : null;
+}
+
+/** `OutcomeStatementConfirmed`: flags only, never the learner's words (#142 §3). */
+export const confirmFlags = z.object({
+  entry: statementEntry,
+  purpose: z.enum(["option", "own-words", "skipped", "none"]),
+  shownBy: z.enum(["draft", "own-words", "offered"]),
+  levelSource: kindSource,
+  reflection: z.enum(["thats-it"]),
+  headlineEdited: z.boolean(),
+  secondsToConfirm: z.number().int().min(0).max(86_400),
+});
+export type ConfirmFlags = z.infer<typeof confirmFlags>;
+
+/**
+ * Weak or engaged, from the flags alone, for the owner's fit metrics; never
+ * shown to the learner. Engaged when the learner gave a reason or put
+ * something in their own words; weak when the only touch was a drafted
+ * Shown By.
+ */
+export function confirmClass(f: ConfirmFlags): "weak" | "engaged" {
+  return f.purpose === "option" || f.purpose === "own-words" || f.shownBy === "own-words" || f.headlineEdited ? "engaged" : "weak";
+}

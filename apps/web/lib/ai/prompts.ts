@@ -1,6 +1,7 @@
 import "server-only";
 import type {
   AttachmentFocus,
+  BloomLevel,
   Calibration,
   Challenge,
   LearnerAsk,
@@ -119,6 +120,37 @@ ${segments}
 For each segment by index, give its Facts and reasoning chains. ${FACTS_GUIDANCE}
 
 Be faithful: only what the video says or shows.
+`.trim();
+}
+
+export const ARTICULATION_PROMPT_VERSION = "1.0.0";
+
+/**
+ * The draft call (spec #254, #144 §5): the learner's words and purpose in,
+ * 2-3 paired drafts out, each a Shown By with the capability and kind it
+ * implies. Never drafts a purpose.
+ */
+export function statementDraftPrompt(input: { words: string; purpose: string | null; ownWordsPurpose: boolean; oneKind: BloomLevel | null }) {
+  const kinds = (Object.keys(KIND_WORDS) as BloomLevel[]).map((k) => `${k} (${KIND_WORDS[k]})`).join(", ");
+  const spread = input.oneKind
+    ? `Every draft is the kind ${input.oneKind} (${KIND_WORDS[input.oneKind]}) and they share one capability: the drafts differ only in how the learner would show it. Set oneKind to "${input.oneKind}".`
+    : input.ownWordsPurpose
+      ? "Read the learner's reason. If it clearly points to one kind of capability (teaching someone points to understand; a thing to build points to create), every draft is that kind and they share one capability, and you set oneKind to it. Otherwise the drafts are each a different kind, and oneKind is null."
+      : "The reason is broad, so the drafts are each a different kind of capability, so the learner's pick tells Broadly which kind they mean. Set oneKind to null.";
+  return `
+You help a learner put what they want to learn into words. They finished the sentence "I want to be able to ___" with the words below. Draft 2-3 ways they could show themselves they have it, each paired with the capability it implies.
+
+THE LEARNER'S WORDS: "${input.words}"
+${input.purpose ? `THEIR REASON (theirs, never yours to change): ${input.purpose}` : "THEIR REASON: none given. Never invent one, and never mention one."}
+
+For each draft:
+- shownBy: how they'd show they've got it, as a demonstration they could do, never a score, test result or certificate. An -ing phrase of about 10 words that reads after "you'd show it by" and after "Shown by:" (e.g. "explaining to a teammate when a component re-renders", "building a small app that fetches live data"). In the learner's world, and fitting their reason when they gave one, without quoting it.
+- capability: one verb-first phrase under 14 words, with a verb someone could watch them do (explain, build, debug, compare, sketch, choose...), never understand, learn, know, master or get better at. Keep the learner's own content words: their topic stays their topic. When their words already say an observable capability, keep them nearly as they are.
+- bloom: the kind of capability the pair asks for, one of: ${kinds}. A kind, never a rank.
+
+${spread}
+
+Make the drafts differ in meaning, not just wording. Plain, warm, concrete. No "higher", "level up" or "step up".
 `.trim();
 }
 

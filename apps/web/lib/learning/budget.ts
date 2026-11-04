@@ -35,7 +35,8 @@ export type AiUsageKind = "coach" | "find" | "interactive";
 export const METERED_KINDS = ["coach", "find", "untangle", "practice", "interactive"] as const;
 
 /** Every kind of AI call recorded on `ai_usage`. The unmetered ones are recorded for cost only. */
-export type AiCallKind = (typeof METERED_KINDS)[number] | "understand" | "facts" | "plan" | "assess" | "challenge" | "identity";
+/** `articulate`: the Outcome Reflection's drafting calls (spec #254), unmetered so articulating is never blocked. */
+export type AiCallKind = (typeof METERED_KINDS)[number] | "understand" | "facts" | "plan" | "assess" | "challenge" | "identity" | "articulate";
 
 /** Model calls in a whole session (research: Untangle ~24, Practice Session ~20). */
 export const SESSION_STEPS: Record<SessionKind, number> = { untangle: 24, practice: 20 };

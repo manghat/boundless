@@ -7,6 +7,7 @@ import { loadLibrary } from "@/components/shell/nav-data";
 import { DeskConstellation } from "@/components/desk/desk-constellation";
 import { HowItWorks } from "@/components/desk/how-it-works";
 import { ImportBar } from "@/components/desk/import-bar";
+import { GoalSentence } from "@/components/desk/goal-sentence";
 import { OutcomeTile } from "@/components/desk/outcome-tile";
 import { untangleContinue } from "@/components/untangle/view-model";
 import { ResourceRow } from "@/components/desk/resource-row";
@@ -24,9 +25,11 @@ import { SectionHead } from "@/components/ui/section-head";
 
 export const metadata: Metadata = { title: { absolute: "Broadly — your desk" } };
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ goal?: string }> }) {
   const learner = await getLearner();
   if (!learner) return <SignInScreen />;
+  // The old goal-first page sends learners here with the blank focused.
+  const focusGoal = (await searchParams).goal !== undefined;
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
 
@@ -90,6 +93,7 @@ export default async function HomePage() {
               <ImportBar allowance={allowance} />
               <RoomLeft words={roomLeft} ownerAlerts={ownerAlerts} />
             </div>
+            <GoalSentence focus={focusGoal} />
           </div>
         </section>
 
