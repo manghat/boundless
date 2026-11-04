@@ -2,18 +2,31 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db, learnerConcepts } from "@/lib/db";
 import { loadWholeMapSnapshot } from "./learner-map-store";
-import { wholeMapOf, type WholeMap } from "./learner-map-read";
+import { wholeMapOf, type OutcomeRegion, type WholeMap } from "./learner-map-read";
 import { plannerHeldConcepts as nearestHeldForPlanner } from "./same-idea";
 import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
+import { readFieldNotes } from "./field-notes-store";
+import type { FieldNotes } from "./field-notes";
 import { loadMapView, storeMapView } from "./map-view-store";
 import type { MapView } from "./schemas";
-import { LearningError, listHeldConcepts } from "./service";
+import { getOutcome, LearningError, listHeldConcepts, type RegionalOutcome } from "./service";
 
 /** The learner's whole Learning Map, its view preference, and Same Idea, server side. Always scoped by learnerId. */
 
 /** Every region of the learner's one Learning Map at once, for the whole-map view and the Desk glimpse. */
 export async function getWholeMap(learnerId: string): Promise<WholeMap> {
   return wholeMapOf(await loadWholeMapSnapshot(db, learnerId));
+}
+
+/** The Field Notes of an outcome's region. Any concept in them means something has landed. */
+export async function regionFieldNotes(learnerId: string, region: OutcomeRegion): Promise<FieldNotes> {
+  return readFieldNotes(db, learnerId, region);
+}
+
+/** An outcome and its Field Notes, for the page. 404 unless the outcome is the learner's. */
+export async function loadFieldNotes(learnerId: string, outcomeId: string): Promise<{ outcome: RegionalOutcome; notes: FieldNotes }> {
+  const outcome = await getOutcome(learnerId, outcomeId);
+  return { outcome, notes: await regionFieldNotes(learnerId, outcome.region) };
 }
 
 /** How the learner likes to look at their whole map: lens and tuning drawer. Defaults until they change it. */

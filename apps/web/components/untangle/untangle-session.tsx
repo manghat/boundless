@@ -1415,9 +1415,14 @@ function Close({ state, busy, send, outcomeHref }: { state: UntangleState; busy:
           line="You just met these, so they'll be marked recent: we'll come back to them after a gap."
         />
       )}
-      <Link href={outcomeHref} className="mt-5 inline-flex text-small text-ink-soft underline underline-offset-2 hover:text-ink">
-        Back to the outcome
-      </Link>
+      <div className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-soft">
+        <Link href={`${outcomeHref}/notes`} className="underline underline-offset-2 hover:text-ink">
+          See your Field Notes
+        </Link>
+        <Link href={outcomeHref} className="underline underline-offset-2 hover:text-ink">
+          Back to the outcome
+        </Link>
+      </div>
     </section>
   );
 }

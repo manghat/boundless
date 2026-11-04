@@ -98,6 +98,8 @@
   }
 }
 
+/* Screen only: on paper the light tokens stand, so a dark theme still prints as ink on light paper. */
+@media screen {
 .dark {
   --color-paper: oklch(0.19 0.012 60);
   --color-paper-raised: oklch(0.225 0.013 60);
@@ -121,6 +123,7 @@
   --shadow-lift: 0 1px 0 oklch(1 0 0 / 0.04) inset, 0 8px 24px -12px oklch(0 0 0 / 0.5);
   --shadow-float: 0 1px 0 oklch(1 0 0 / 0.05) inset, 0 24px 48px -20px oklch(0 0 0 / 0.7);
 }
+}
 
 @layer base {
   html {
@@ -128,7 +131,9 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  html.dark { color-scheme: dark; }
+  @media screen {
+    html.dark { color-scheme: dark; }
+  }
   body {
     @apply bg-paper text-ink font-sans text-body;
     font-feature-settings: "ss01", "cv11";
@@ -197,6 +202,14 @@
     background: linear-gradient(90deg, transparent 0%, oklch(1 0 0 / 0.08) 50%, transparent 100%);
     background-size: 200% 100%;
   }
+}
+
+/* No @page size: the sheet takes the printer's paper, A4 or Letter. */
+@media print {
+  @page { margin: 18mm 16mm; }
+  html, body { background: #fff; }
+  body::before { display: none; }
+  a { color: inherit; text-decoration: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
