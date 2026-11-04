@@ -9,6 +9,13 @@
  *     [--out ../../docs/evals/untangle-<date>.md] [--transcripts <dir>] [--items <file.json>] [--title "…"] \
  *     [--baseline ../../docs/evals/untangle-2026-11-03-wording-calibrated.md]
  *
+ * Every run keeps the eval itself and its raw material beside the report, in
+ * docs/evals/runs/<report name>/: eval.json (the exact personas and outcomes
+ * played, the options, the models and prompt versions, and the git commit that
+ * holds the harness's prompts and rubric), each session's transcript and grade,
+ * and every judged item with the judge's read. A later model, prompt or judge
+ * can be tried on the same eval. --transcripts and --items move the last two.
+ *
  * Needs only GEMINI_API_KEY. The Untangle runs in memory (reducer and real
  * tutor); no database is touched, and database URLs are cleared before
  * anything loads. See docs/evals/README.md for when a run is required.
@@ -16,11 +23,13 @@
 for (const k of Object.keys(process.env)) if (k.endsWith("DATABASE_URL")) delete process.env[k];
 
 const { existsSync, mkdirSync, readFileSync, writeFileSync } = await import("node:fs");
-const { dirname, join } = await import("node:path");
+const { basename, dirname, join } = await import("node:path");
+const { execFileSync } = await import("node:child_process");
 const { parseArgs } = await import("node:util");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { tutor } = await import("@/lib/ai/tutor");
 const { HARNESS_PROMPT_VERSION, UNTANGLE_PROMPT_VERSION } = await import("@/lib/ai/prompts");
+const { MODEL_IDS } = await import("@/lib/ai/models");
 const { estimatedCostUsd } = await import("@/lib/learning/cost");
 const { DEFAULT_RUNS, OUTCOMES, PERSONAS } = await import("@/lib/harness/cases");
 const { gradeSession, personaLearner, reviewStep } = await import("@/lib/harness/models");
@@ -62,6 +71,35 @@ const now = new Date();
 const callCost = (c: AiCallRecord) => estimatedCostUsd({ ...c, createdAt: now });
 const cost = (calls: AiCallRecord[]) => calls.reduce((n, c) => n + callCost(c), 0);
 
+const out = args.out ?? join(import.meta.dirname, "../../../docs/evals", `untangle-${now.toISOString().slice(0, 10)}.md`);
+const runDir = join(dirname(out), "runs", basename(out, ".md"));
+const transcriptsDir = args.transcripts ?? join(runDir, "transcripts");
+const itemsFile = args.items ?? join(runDir, "items.json");
+
+// The eval as run: enough to play it again on another model, or to read a later run against it.
+const git = (...a: string[]) => execFileSync("git", a, { cwd: import.meta.dirname, encoding: "utf8" }).trim();
+mkdirSync(runDir, { recursive: true });
+writeFileSync(
+  join(runDir, "eval.json"),
+  JSON.stringify(
+    {
+      title: args.title ?? "Untangle evaluation",
+      date: now.toISOString(),
+      // The harness's persona, grader and step-review prompts and the rubric live in code at this commit.
+      commit: git("rev-parse", "HEAD"),
+      uncommittedChanges: git("status", "--porcelain", "--", ".").length > 0,
+      models: MODEL_IDS,
+      untanglePromptVersion: UNTANGLE_PROMPT_VERSION,
+      harnessPromptVersion: HARNESS_PROMPT_VERSION,
+      options: { runs, articulated: !!args.articulated, baseline: args.baseline ?? null },
+      personas,
+      outcomes,
+    },
+    null,
+    2,
+  ),
+);
+
 const jobs = outcomes.flatMap((outcome) => personas.flatMap((persona) => Array.from({ length: runs }, (_, run) => ({ outcome, persona, run }))));
 
 async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<SessionResult> {
@@ -97,10 +135,8 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
       }),
     );
     const checks = sessionChecks(played.state, reviews);
-    if (args.transcripts) {
-      mkdirSync(args.transcripts, { recursive: true });
-      writeFileSync(join(args.transcripts, `${tag.replace(/[^a-z0-9#-]+/gi, "_")}.md`), `${played.transcript}\n\n---\n\n${JSON.stringify(grade, null, 2)}\n`);
-    }
+    mkdirSync(transcriptsDir, { recursive: true });
+    writeFileSync(join(transcriptsDir, `${tag.replace(/[^a-z0-9#-]+/gi, "_")}.md`), `${played.transcript}\n\n---\n\n${JSON.stringify(grade, null, 2)}\n`);
     console.log(`done ${tag}: ${played.endedBy}, ${played.learnerTurns} turns, ${tutorCalls.length} tutor calls`);
     return {
       ...base,
@@ -146,12 +182,11 @@ const report = renderReport(results, {
   promptVersion: UNTANGLE_PROMPT_VERSION,
   harnessVersion: HARNESS_PROMPT_VERSION,
 });
-const out = args.out ?? join(import.meta.dirname, "../../../docs/evals", `untangle-${now.toISOString().slice(0, 10)}.md`);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, report);
 console.log(`\nReport: ${out}`);
-if (args.items) {
-  // Every judged item with the script's flags and the judge's read, for hand-labelling plain or effortful (#239).
+{
+  // Every judged item with the script's flags and the judge's read: for hand-labelling (#239) and for trying another judge later.
   const items = results.flatMap((r) =>
     (r.checks?.judged ?? []).map(({ item, read }) => ({
       id: `${r.persona}|${r.outcome}|${item.step}|${item.id}`,
@@ -160,10 +195,11 @@ if (args.items) {
       ...(item.options ? { options: item.options } : {}),
       flags: item.measure.flags,
       judgeFails: judgeFails(read),
+      read,
     })),
   );
-  mkdirSync(dirname(args.items), { recursive: true });
-  writeFileSync(args.items, JSON.stringify(items, null, 2));
-  console.log(`Items: ${items.length} in ${args.items}`);
+  mkdirSync(dirname(itemsFile), { recursive: true });
+  writeFileSync(itemsFile, JSON.stringify(items, null, 2));
+  console.log(`Items: ${items.length} in ${itemsFile}; transcripts in ${transcriptsDir}`);
 }
 console.log(report.split("\n").filter((l) => l.startsWith("Tutor cost") || l.startsWith("Harness overhead") || /^\| [^|]+ \| (pass|fail|report) \|/.test(l)).join("\n"));
