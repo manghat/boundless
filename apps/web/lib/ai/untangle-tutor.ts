@@ -26,7 +26,7 @@ import { fromWire, type WireInteractive } from "@/lib/interactives/wire";
 import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
 import type { AiCallRecord } from "@/lib/learning/cost";
 import { edgeQuestionFaults, storedEdgePlan } from "@/lib/learning/edge-finding";
-import { applyFactCheck, applyTeachingCheck, dropUngroundedExact } from "@/lib/learning/fact-check";
+import { applyFactCheck, applyTeachingCheck, dropUngroundedExact, needsSource } from "@/lib/learning/fact-check";
 import { appendSources, groundedStops, NO_SOURCES } from "@/lib/learning/grounding";
 import { taughtTexts, untaughtNote, untaughtTerms } from "@/lib/learning/check-terms";
 import { optionFaultNotes, optionSetFaults, openCheck, shuffleOptions, type OptionFault } from "@/lib/learning/options";
@@ -225,11 +225,13 @@ export function untangleTutor(
       const checkedOn = async (from: RouteStop, sources: RouteSources) => (await factCheckedStops(ctx.goal, [from], sources))[0] ?? { ...from, facts: [] };
       let sources = ctx.sources;
       let checked = await checkedOn(stop, sources);
-      if (checked.facts.some((f) => f.grounding === null)) {
-        const found = await search("detoursearch", untangleFoundationSearchPrompt(ctx.goal, checked));
+      if (checked.facts.some((f) => needsSource(f, sources))) {
+        // A page that doesn't hold a Fact is no page: the search and the second check read that Fact as ungrounded.
+        const open = { ...checked, facts: checked.facts.map((f) => (needsSource(f, sources) ? { ...f, grounding: null } : f)) };
+        const found = await search("detoursearch", untangleFoundationSearchPrompt(ctx.goal, open));
         if (found.pages.length) {
           sources = appendSources(sources, found);
-          checked = await checkedOn(checked, sources);
+          checked = await checkedOn(open, sources);
         }
       }
       return { stop: dropUngroundedExact([checked], sources)[0] ?? { ...checked, facts: [] }, sources };

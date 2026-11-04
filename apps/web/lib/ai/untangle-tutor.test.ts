@@ -283,6 +283,15 @@ describe("Grounding", () => {
       expect(planned.facts[0]).toMatchObject({ slug: "a", grounding: more });
     });
 
+    it("searches too when a named page doesn't hold the Fact's detail", async () => {
+      const search = vi.fn(async () => ({ pages: [more], passages: [{ text: "Repeat R' here.", pages: [1] }] }));
+      queue("foundation", { stop: stop([{ ...fact("a", 1, true), statement: "Repeat R' here." }]) });
+      queue("factcheck", { corrections: [] }, { corrections: [], groundings: [{ slug: "a", grounding: 2, exact: true }] });
+      const { stop: planned } = await untangleTutor(() => {}, { search }).planFoundation(ctx());
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(planned.facts[0]).toMatchObject({ slug: "a", grounding: more });
+    });
+
     it("then applies the rule to what's still ungrounded", async () => {
       queue("foundation", { stop: stop([fact("a", null, true), fact("b", null, false)]) });
       queue("factcheck", { corrections: [] }, { corrections: [] });

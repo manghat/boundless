@@ -35,15 +35,24 @@ export function applyFactCheck(stops: RouteStop[], check: FactCheck, pages: read
  * never taught. It goes, with any premise on it, and a stop left with no Facts
  * goes too. Applied after the fact-check, or in its place when it fails or the
  * search found nothing. A Fact named to a page no passage came from is
- * ungrounded, and so is an exact Fact whose detail its page's passages don't
- * hold, whatever page the model named. A Fact planned before Grounding has no
- * say here.
+ * ungrounded, and so is one whose detail its page's passages don't hold,
+ * whatever page the model named. A move in a Fact counts as exact whatever its
+ * mark says. A Fact whose hunch writes a move no passage holds goes too, and
+ * guesses that do are taken off, leaving the hunch open. A Fact planned before
+ * Grounding has no say here.
  */
 export function dropUngroundedExact(stops: RouteStop[], sources: RouteSources = NO_SOURCES): RouteStop[] {
-  const settled = stops.map((s) => ({ ...s, facts: s.facts.map((f) => (passageless(f, sources) ? { ...f, grounding: null } : f)) }));
-  const ungrounded = (f: RouteFact) => f.exact && (f.grounding === null || detailOffPage(f, sources));
-  return without(settled, new Set(settled.flatMap((s) => s.facts.filter(ungrounded).map((f) => f.slug))));
+  const settled = stops.map((s) => ({ ...s, facts: s.facts.map((f) => withoutUncheckedGuesses(passageless(f, sources) ? { ...f, grounding: null } : f, sources)) }));
+  const never = (f: RouteFact) => (turnsOnDetail(f) && needsSource(f, sources)) || (f.grounding !== undefined && offEveryPage(movesIn(f.hunch), sources));
+  return without(settled, new Set(settled.flatMap((s) => s.facts.filter(never).map((f) => f.slug))));
 }
+
+/** Whether a Fact stands on no passage: no page, a page no passage came from, or a page whose passages don't hold its detail. A Fact planned before Grounding doesn't count. */
+export function needsSource(fact: RouteFact, sources: RouteSources): boolean {
+  return fact.grounding === null || passageless(fact, sources) || detailOffPage(fact, sources);
+}
+
+const turnsOnDetail = (f: RouteFact) => !!f.exact || movesIn(f.statement).length > 0;
 
 /** A page no passage was drawn from grounds nothing: the search's text is the only evidence the plan sees. */
 function passageless(fact: RouteFact, sources: RouteSources): boolean {
@@ -51,16 +60,44 @@ function passageless(fact: RouteFact, sources: RouteSources): boolean {
   return page !== null && !sources.passages.some((p) => p.pages.includes(page));
 }
 
-/** Detail a passage has to hold word for word: a primed or doubled move (R', U2), a long flag (--onto), a number of two digits or more, a decimal. */
-const EXACT_DETAIL = /[A-Z][a-z]?['2](?![\w])|--[a-z][a-z-]*|\d+\.\d+|\d{2,}/g;
-const plainMarks = (text: string) => text.replace(/[$\\]/g, "").replace(/[’′]/g, "'");
+/** A run of three or more moves ("R U R' U'"), which a passage must hold whole, and a single primed or doubled move (R', U2). A prime before a bracket is calculus, F'(x). */
+const MOVE_RUN = /(?<![\w'])(?:[A-Z]['2]?\s+){2,}[A-Z]['2]?(?![\w'])/g;
+const MOVE = /(?<![\w'])[A-Z]['2](?![\w'(])/g;
+/** The rest of the detail a passage must hold word for word: a long flag (--onto), a decimal, a number of two digits or more. */
+const OTHER_DETAIL = /--[a-z][a-z-]*|(?<![\d.])\d+\.\d+|(?<![\d.])\d{2,}/g;
+const plainMarks = (text: string) => text.replace(/[$\\{}]/g, "").replace(/[’′]/g, "'").replace(/(\d),(?=\d{3})/g, "$1");
+
+const movesIn = (text: string): string[] => {
+  const plain = plainMarks(text);
+  return [...(plain.match(MOVE_RUN) ?? []), ...(plain.replace(MOVE_RUN, " ").match(MOVE) ?? [])];
+};
+const detailIn = (text: string): string[] => [...movesIn(text), ...(plainMarks(text).replace(MOVE_RUN, " ").match(OTHER_DETAIL) ?? [])];
+
+/** Whether the text holds this detail as itself: 15 isn't in 150, and U isn't in U'. */
+function holds(text: string, detail: string): boolean {
+  const escaped = detail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return new RegExp(`(?<![\\w'.])${escaped}(?![\\w'])`).test(text);
+}
 
 /** Whether a grounded Fact states exact detail that no passage drawn from its page holds. */
 export function detailOffPage(fact: Pick<RouteFact, "statement" | "grounding">, sources: RouteSources): boolean {
   const page = pageNumber(sources.pages, fact.grounding);
   if (page === null) return false;
   const passages = plainMarks(sources.passages.filter((p) => p.pages.includes(page)).map((p) => p.text).join("\n"));
-  return (plainMarks(fact.statement).match(EXACT_DETAIL) ?? []).some((detail) => !passages.includes(detail));
+  return detailIn(fact.statement).some((detail) => !holds(passages, detail));
+}
+
+/** Whether any of these moves is in no passage at all. */
+function offEveryPage(moves: string[], sources: RouteSources): boolean {
+  const passages = plainMarks(sources.passages.map((p) => p.text).join("\n"));
+  return moves.some((move) => !holds(passages, move));
+}
+
+/** A hunch's guesses go when one writes a move no passage holds: they're shown to a learner as real candidates. */
+function withoutUncheckedGuesses(fact: RouteFact, sources: RouteSources): RouteFact {
+  if (fact.grounding === undefined || !fact.hunchOptions?.some((o) => offEveryPage(movesIn(o), sources))) return fact;
+  const { hunchOptions: _guesses, ...rest } = fact;
+  return rest;
 }
 
 /** The Route without these Facts, any premise on them, or a stop they emptied. */

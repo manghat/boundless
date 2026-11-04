@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const youtube = vi.hoisted(() => ({ fetchYouTubeMeta: vi.fn() }));
+const dns = vi.hoisted(() => ({ lookup: vi.fn() }));
+vi.mock("node:dns/promises", () => ({ lookup: dns.lookup }));
 vi.mock("@/lib/learning/youtube", async (original) => ({ ...(await original<typeof import("@/lib/learning/youtube")>()), fetchYouTubeMeta: youtube.fetchYouTubeMeta }));
 
 const { groundedSearch, resolvePage, titleIn } = await import("./grounded-search");
@@ -18,6 +20,7 @@ const html = (body: string, status = 200, url = "") => {
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   vi.clearAllMocks();
+  dns.lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
@@ -30,6 +33,7 @@ describe("titleIn", () => {
     expect(titleIn("<head><title>\n  Rebase &amp; merge  </title></head>")).toBe("Rebase & merge");
     expect(titleIn("<p>none</p>")).toBeNull();
     expect(titleIn("<title>A &#8211; B&#x27;s &#039;c&#039; &bogus;</title>")).toBe("A – B's 'c' &bogus;");
+    expect(titleIn("<title>&constructor; &#xD800; x</title>")).toBe("&constructor; &#xD800; x");
   });
 });
 
@@ -69,6 +73,19 @@ describe("resolvePage", () => {
     fetchMock.mockResolvedValueOnce(redirectTo("https://example.org/a")).mockResolvedValueOnce(redirectTo("http://169.254.169.254/latest"));
     expect(await resolvePage({ uri: REDIRECT, title: "x" })).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("never reaches a public-looking name that resolves to a private address", async () => {
+    fetchMock.mockResolvedValueOnce(redirectTo("https://sneaky.example.org/a"));
+    dns.lookup.mockResolvedValueOnce([{ address: "169.254.169.254", family: 4 }]);
+    expect(await resolvePage({ uri: REDIRECT, title: "x" })).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a page behind too many redirects, under the search's title", async () => {
+    fetchMock.mockResolvedValueOnce(redirectTo("https://example.org/0"));
+    for (let i = 1; i < 6; i++) fetchMock.mockResolvedValueOnce(redirectTo(`https://example.org/${i}`));
+    expect(await resolvePage({ uri: REDIRECT, title: "example.org" })).toEqual({ url: "https://example.org/0", title: "example.org" });
   });
 
   it("takes a YouTube link only when the video is real, under its own title", async () => {

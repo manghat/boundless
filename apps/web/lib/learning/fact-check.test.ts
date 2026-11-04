@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFactCheck, dropUngroundedExact } from "./fact-check";
+import { applyFactCheck, dropUngroundedExact, needsSource } from "./fact-check";
 import type { RouteFact, RouteStop } from "./schemas";
 
 const page = { url: "https://example.org/a", title: "A" };
@@ -93,8 +93,49 @@ describe("an exact Fact's detail against its page", () => {
     expect(left!.facts.map((f) => [f.slug, f.grounding])).toEqual([["g", null]]);
   });
 
+  it("holds a run of moves whole: the same moves reordered aren't on the page", () => {
+    const seq = { pages: [page], passages: [{ text: "Repeat R U R' U' here.", pages: [1] }] };
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "Do U' R' U R.", grounding: page, exact: true })])], seq)).toEqual([]);
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "Do R U R' U' now.", grounding: page, exact: true })])], seq)).toHaveLength(1);
+  });
+
+  it("doesn't read 15 in 150, and reads 1,000 as 1000", () => {
+    const nums = { pages: [page], passages: [{ text: "It takes 150 minutes across 1,000 km.", pages: [1] }] };
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "It takes 15 minutes.", grounding: page, exact: true })])], nums)).toEqual([]);
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "About 1000 km.", grounding: page, exact: true })])], nums)).toHaveLength(1);
+  });
+
+  it("doesn't take a quoted letter, a formula or calculus for a move", () => {
+    const f = (statement: string) => fact("f", { statement, grounding: page, exact: true });
+    const none = { pages: [page], passages: [{ text: "Words only.", pages: [1] }] };
+    expect(dropUngroundedExact([stop("a", [f("The 'U' move turns the top."), { ...f("CO2 warms the air."), slug: "g" }, { ...f("F'(x) is the slope."), slug: "h" }])], none)[0]!.facts).toHaveLength(3);
+  });
+
+  it("treats a Fact with moves as exact, whatever its mark says", () => {
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "Repeat R' U' here.", grounding: null, exact: false })])], sources)).toEqual([]);
+  });
+
+  it("takes off guesses that write a move no passage holds, leaving the hunch open", () => {
+    const f = fact("f", { statement: "The top turns.", grounding: page, exact: false, hunchOptions: ["R U R' U'", "U' twice"] });
+    const left = dropUngroundedExact([stop("a", [f])], sources)[0]!.facts[0]!;
+    expect(left).not.toHaveProperty("hunchOptions");
+    const kept = fact("g", { statement: "The top turns.", grounding: page, exact: false, hunchOptions: ["Use U'", "Words"] });
+    expect(dropUngroundedExact([stop("a", [kept])], sources)[0]!.facts[0]!.hunchOptions).toHaveLength(2);
+  });
+
+  it("drops a Fact whose hunch writes a move no passage holds", () => {
+    expect(dropUngroundedExact([stop("a", [fact("f", { statement: "The top turns.", hunch: "What does L' do?", grounding: page, exact: false })])], sources)).toEqual([]);
+  });
+
+  it("names a Fact that needs a source, for the Detour's search", () => {
+    expect(needsSource(fact("f", { grounding: null }), sources)).toBe(true);
+    expect(needsSource(fact("f", { statement: "Use --onto.", grounding: page }), sources)).toBe(true);
+    expect(needsSource(fact("f", { statement: "Words.", grounding: page }), sources)).toBe(false);
+    expect(needsSource(fact("f"), sources)).toBe(false);
+  });
+
   it("leaves a Fact that isn't exact alone, and one with no such detail", () => {
-    const plain = fact("f", { statement: "Repeat R' here.", grounding: page, exact: false });
+    const plain = fact("f", { statement: "Across 99 steps.", grounding: page, exact: false });
     const words = fact("g", { statement: "The top face turns.", grounding: page, exact: true });
     expect(dropUngroundedExact([stop("a", [plain, words])], sources)[0]!.facts).toHaveLength(2);
   });
