@@ -6,6 +6,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { factChains, learnerConcepts, learnerFacts, mapAliases } from "@/lib/db/schema";
 import { fieldNotes, type FieldNotes } from "./field-notes";
+import { factGrounding } from "./learner-map";
 import { canonicalOf, type OutcomeRegion } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
 import { loadFactModels, type MapFactModel } from "./learner-model-store";
@@ -37,7 +38,7 @@ export async function readFieldNotes(db: MapDb, learnerId: string, region: Regio
   const factIds = models.map((m) => m.factId);
   const [definitions, facts, chains, aliases] = await Promise.all([
     db.select({ id: learnerConcepts.id, definition: learnerConcepts.definition }).from(learnerConcepts).where(and(eq(learnerConcepts.learnerId, learnerId), inArray(learnerConcepts.id, conceptIds))),
-    db.select({ id: learnerFacts.id, statement: learnerFacts.statement, createdAt: learnerFacts.createdAt }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.id, factIds))),
+    db.select({ id: learnerFacts.id, statement: learnerFacts.statement, source: learnerFacts.source, createdAt: learnerFacts.createdAt }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.id, factIds))),
     db.select({ premiseFactIds: factChains.premiseFactIds, conclusionFactId: factChains.conclusionFactId }).from(factChains).where(eq(factChains.learnerId, learnerId)),
     db.select({ aliasId: mapAliases.aliasId, canonicalId: mapAliases.canonicalId }).from(mapAliases).where(and(eq(mapAliases.learnerId, learnerId), eq(mapAliases.kind, "fact"))),
   ]);
@@ -51,7 +52,7 @@ export async function readFieldNotes(db: MapDb, learnerId: string, region: Regio
     concepts: linked.map((c) => ({ ...c, definition: definitionOf.get(c.conceptId) ?? null })),
     facts: models.flatMap((m) => {
       const row = rowOf.get(m.factId);
-      return row ? [{ factId: m.factId, conceptId: m.conceptId, statement: row.statement, createdAt: row.createdAt.toISOString() }] : [];
+      return row ? [{ factId: m.factId, conceptId: m.conceptId, statement: row.statement, createdAt: row.createdAt.toISOString(), grounding: factGrounding(row) }] : [];
     }),
     chains: chains.map((ch) => ({ premiseFactIds: ch.premiseFactIds.map(factOf), conclusionFactId: factOf(ch.conclusionFactId) })),
     models,
