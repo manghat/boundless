@@ -28,7 +28,13 @@ export function checkAlternatives(input: AlternativesInput, raw: string[]): Chec
     const long = shaped.filter((a) => words(a).length > 16);
     out.push({ check: "an -ing phrase", pass: !notIng.length, detail: notIng.join(" | ") || undefined });
     out.push({ check: "a demonstration, never a score", pass: !scores.length, detail: scores.join(" | ") || undefined });
+    const keep = [...contentWords(`${input.capability} ${input.words}`)];
+    const offTopic = shaped.filter((a) => ![...contentWords(a)].some((w) => keep.some((k) => k.includes(w) || w.includes(k))));
+    const you = shaped.filter((a) => /\b(you|your|yours|yourself)\b/i.test(a));
     out.push({ check: "about 10 words (16 at most)", pass: !long.length, detail: long.join(" | ") || undefined });
+    // A set: one alternative may say the topic another way ("p = 0.04"), but not all of them.
+    out.push({ check: "keeps the learner's topic", pass: offTopic.length <= 1, detail: offTopic.join(" | ") || undefined });
+    out.push({ check: "in the learner's voice (no you/your)", pass: !you.length, detail: you.join(" | ") || undefined });
   } else {
     const vague = shaped.filter((a) => VAGUE.has(words(a)[0] ?? ""));
     const long = shaped.filter((a) => words(a).length >= 14);

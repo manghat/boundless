@@ -1,0 +1,64 @@
+{
+  "case": {
+    "id": "cap-debug-python",
+    "call": "alternatives",
+    "note": "Capability reopened, take-it-apart kind",
+    "input": {
+      "slot": "capability",
+      "words": "debug Python",
+      "capability": "Find why a Python script fails from its traceback",
+      "shownBy": "tracking down the bug in a script a friend sends me",
+      "purpose": {
+        "option": "a-project"
+      },
+      "kind": "analyze",
+      "current": "Find why a Python script fails from its traceback"
+    },
+    "example": [
+      "Trace a failing Python script back to its bug",
+      "Work out from a traceback where a Python script breaks"
+    ]
+  },
+  "prompt": "You help a learner put what they want to learn into words. They finished the sentence \"I want to be able to ___\", and a draft was put back to them. One part of it didn't fit.\n\nTHE LEARNER'S WORDS: \"debug Python\"\nTHEIR REASON (theirs, never yours to change): A project of mine\nCAPABILITY (being replaced): Find why a Python script fails from its traceback\nHOW THEY'D SHOW IT (kept): tracking down the bug in a script a friend sends me\n\nThey said the capability is off. Offer 2-3 rewordings of it that fit how they said they'd show it, which stays exactly as it is. Each is one verb-first phrase under 14 words, with a verb someone could watch them do (explain, build, debug, compare, sketch, choose...), never understand, learn, know, master or get better at. Keep the learner's own content words: their topic stays their topic. Keep the kind Take it apart (analyze).\n\nMake the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No \"higher\", \"level up\" or \"step up\".",
+  "reply": {
+    "alternatives": [
+      "Debug broken Python code by stepping through how values change",
+      "Isolate the failing lines in someone else's Python script",
+      "Inspect an unfamiliar Python script to pinpoint where logic breaks"
+    ]
+  },
+  "checks": [
+    {
+      "check": "2-3 alternatives",
+      "pass": true,
+      "detail": "3 after shaping"
+    },
+    {
+      "check": "none repeats the replaced wording",
+      "pass": true
+    },
+    {
+      "check": "an observable verb",
+      "pass": true
+    },
+    {
+      "check": "under 14 words",
+      "pass": true
+    },
+    {
+      "check": "keeps the learner's content",
+      "pass": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-alternatives",
+      "latencyMs": 2355,
+      "inputTokens": 260,
+      "cachedInputTokens": 0,
+      "outputTokens": 57,
+      "searchQueries": 0
+    }
+  ]
+}

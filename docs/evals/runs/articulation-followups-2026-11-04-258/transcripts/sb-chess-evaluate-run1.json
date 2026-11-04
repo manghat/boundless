@@ -1,0 +1,64 @@
+{
+  "case": {
+    "id": "sb-chess-evaluate",
+    "call": "alternatives",
+    "note": "Shown By reopened, weigh-it-up kind",
+    "input": {
+      "slot": "shownBy",
+      "words": "get better at chess openings",
+      "capability": "Choose between two openings for a game against a stronger player",
+      "shownBy": null,
+      "purpose": {
+        "option": "curiosity"
+      },
+      "kind": "evaluate",
+      "current": "picking an opening and saying why before a club game"
+    },
+    "example": [
+      "comparing the London and the Italian for my next club game",
+      "talking through which opening suits a sharp opponent"
+    ]
+  },
+  "prompt": "You help a learner put what they want to learn into words. They finished the sentence \"I want to be able to ___\", and a draft was put back to them. One part of it didn't fit.\n\nTHE LEARNER'S WORDS: \"get better at chess openings\"\nTHEIR REASON (theirs, never yours to change): Curiosity\nCAPABILITY (kept): Choose between two openings for a game against a stronger player\n\nHOW THEY'D SHOW IT (being replaced, don't offer it again): picking an opening and saying why before a club game\n\nThey said how they'd show it is off. Offer 2-3 other ways they could show it, each a demonstration they could do, never a score, test result or certificate: an -ing phrase of about 10 words that reads after \"you'd show it by\" and after \"Shown by:\". Each fits the capability, which stays exactly as it is, and is the kind Weigh it up (evaluate). In the learner's world, fitting their reason when they gave one, without quoting it.\n\nMake the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No \"higher\", \"level up\" or \"step up\".",
+  "reply": {
+    "alternatives": [
+      "comparing how two setups handle an opponent's favorite tactical threats",
+      "reviewing master games to weigh which line gives safer counterplay",
+      "talking through the trade-offs of both options with a practice partner"
+    ]
+  },
+  "checks": [
+    {
+      "check": "2-3 alternatives",
+      "pass": true,
+      "detail": "3 after shaping"
+    },
+    {
+      "check": "none repeats the replaced wording",
+      "pass": true
+    },
+    {
+      "check": "an -ing phrase",
+      "pass": true
+    },
+    {
+      "check": "a demonstration, never a score",
+      "pass": true
+    },
+    {
+      "check": "about 10 words (16 at most)",
+      "pass": true
+    }
+  ],
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "statement-alternatives",
+      "latencyMs": 2366,
+      "inputTokens": 270,
+      "cachedInputTokens": 0,
+      "outputTokens": 62,
+      "searchQueries": 0
+    }
+  ]
+}

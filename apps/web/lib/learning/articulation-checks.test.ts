@@ -7,6 +7,7 @@ const capability = { ...shownBy, slot: "capability" as const, shownBy: "explaini
 describe("The articulation eval's rule checks", () => {
   it("passes 2-3 fresh Shown By demonstrations", () => {
     const r = checkAlternatives(shownBy, ["sketching the render cycle on a whiteboard", "answering a teammate's question about re-renders"]);
+    expect(r.filter((c) => !c.pass)).toEqual([]);
     expect(r.every((c) => c.pass)).toBe(true);
   });
 
@@ -16,6 +17,9 @@ describe("The articulation eval's rule checks", () => {
     expect(fails(["Explaining re-renders to a teammate.", "sketching it out"])).toContain("none repeats the replaced wording");
     expect(fails(["passing the React quiz with a high score", "sketching it out"])).toContain("a demonstration, never a score");
     expect(fails(["a whiteboard sketch of renders", "sketching it out"])).toContain("an -ing phrase");
+    expect(fails(["walking a friend through a research result", "making a video about common misconceptions"])).toContain("keeps the learner's topic");
+    expect(fails(["walking a friend through a research result", "sketching re-renders out"])).not.toContain("keeps the learner's topic");
+    expect(fails(["writing notes on re-renders in your pull request", "sketching re-renders out"])).toContain("in the learner's voice (no you/your)");
   });
 
   it("checks rewordings for an observable verb, length and the learner's content", () => {

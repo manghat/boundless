@@ -1,0 +1,978 @@
+[
+  {
+    "id": "sb-react-work",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Shown By reopened, broad purpose, explain kind",
+    "reply": {
+      "alternatives": [
+        "sketching a quick diagram of props and state triggering a UI update",
+        "walking through a pull request to point out why a view refreshes",
+        "writing a short note that breaks down what causes a component update"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 4732,
+    "costUsd": 0.00043575
+  },
+  {
+    "id": "sb-sourdough-none",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Shown By reopened, no purpose given (none may be invented)",
+    "reply": {
+      "alternatives": [
+        "slicing open a fresh loaf to see airy, even pockets throughout",
+        "pulling a blistered, crackling boule out of a screaming-hot Dutch oven",
+        "baking a consistent, well-risen boule using only wild yeast you fed yourself"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2742,
+    "costUsd": 0.0004755
+  },
+  {
+    "id": "sb-stats-teach",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Shown By reopened, To teach someone",
+    "reply": {
+      "alternatives": [
+        "walking a curious friend through a research article's findings",
+        "making a short beginner-friendly video that clears up common misconceptions",
+        "answering a classmate's questions using a simple coin-toss analogy"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 3012,
+    "costUsd": 0.000438
+  },
+  {
+    "id": "sb-guitar-own-purpose",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Shown By reopened, own-words purpose",
+    "reply": {
+      "alternatives": [
+        "jamming through a cover set cleanly during a group rehearsal",
+        "switching into barre shapes cleanly while locking in with the drummer",
+        "recording a crisp rhythm guitar track to share with the group"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2447,
+    "costUsd": 0.00042075
+  },
+  {
+    "id": "sb-tension-keep-create",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Keep the kind: Shown By redrafted within Build with it after own words read as Explain it",
+    "reply": {
+      "alternatives": [
+        "writing queries that pull weekly revenue numbers for Monday meetings",
+        "assembling a reusable SQL script that tracks monthly customer orders",
+        "creating clean data tables that show top-selling items to colleagues"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 3144,
+    "costUsd": 0.0004125
+  },
+  {
+    "id": "sb-chess-evaluate",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Shown By reopened, weigh-it-up kind",
+    "reply": {
+      "alternatives": [
+        "comparing how two setups handle an opponent's favorite tactical threats",
+        "reviewing master games to weigh which line gives safer counterplay",
+        "talking through the trade-offs of both options with a practice partner"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2366,
+    "costUsd": 0.000435
+  },
+  {
+    "id": "cap-react",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Capability reopened: rewordings that fit the kept Shown By",
+    "reply": {
+      "alternatives": [
+        "Trace state and prop updates that trigger renders in React",
+        "Identify unnecessary re-renders in a teammate's React list component",
+        "Describe how React decides which components to update on the screen"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2527,
+    "costUsd": 0.000414
+  },
+  {
+    "id": "cap-vague-learn",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Capability reopened from vague learner words (\"understand\")",
+    "reply": {
+      "alternatives": [
+        "Explain the step-by-step stages of photosynthesis in clear, simple language",
+        "Describe what plants take in and create during photosynthesis",
+        "Walk someone through the core science of photosynthesis using everyday comparisons"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2395,
+    "costUsd": 0.000417
+  },
+  {
+    "id": "cap-budget",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Capability reopened, apply kind, no purpose",
+    "reply": {
+      "alternatives": [
+        "Build a budget based on recent spending patterns",
+        "Calculate budget amounts using my past monthly expenses",
+        "Draft a spending plan based on recent bank transactions"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2641,
+    "costUsd": 0.00038325
+  },
+  {
+    "id": "cap-debug-python",
+    "run": 1,
+    "call": "alternatives",
+    "note": "Capability reopened, take-it-apart kind",
+    "reply": {
+      "alternatives": [
+        "Debug broken Python code by tracing where values stop matching expectations",
+        "Inspect unfamiliar Python code line by line to isolate the root cause",
+        "Dissect someone else's Python script to pinpoint where it behaves incorrectly"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2453,
+    "costUsd": 0.0004275
+  },
+  {
+    "id": "lv-explain-friend",
+    "run": 1,
+    "call": "level",
+    "note": "The spec's tension example: own words read as Explain it",
+    "reply": {
+      "bloom": "understand"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "understand"
+      }
+    ],
+    "latencyMs": 1942,
+    "costUsd": 0.00017925
+  },
+  {
+    "id": "lv-fix-bug",
+    "run": 1,
+    "call": "level",
+    "note": "Doing a known task: Use it",
+    "reply": {
+      "bloom": "analyze"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "analyze"
+      }
+    ],
+    "latencyMs": 2613,
+    "costUsd": 0.0005595
+  },
+  {
+    "id": "lv-ship-app",
+    "run": 1,
+    "call": "level",
+    "note": "Making something new: Build with it",
+    "reply": {
+      "bloom": "create"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "create"
+      }
+    ],
+    "latencyMs": 1766,
+    "costUsd": 0.00031725
+  },
+  {
+    "id": "lv-compare",
+    "run": 1,
+    "call": "level",
+    "note": "Judging options: Weigh it up",
+    "reply": {
+      "bloom": "evaluate"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "evaluate"
+      }
+    ],
+    "latencyMs": 2808,
+    "costUsd": 0.0004515
+  },
+  {
+    "id": "lv-recall-terms",
+    "run": 1,
+    "call": "level",
+    "note": "Recalling: Recall it",
+    "reply": {
+      "bloom": "remember"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "remember"
+      }
+    ],
+    "latencyMs": 2055,
+    "costUsd": 0.0001755
+  },
+  {
+    "id": "lv-why-fails",
+    "run": 1,
+    "call": "level",
+    "note": "Breaking it down: Take it apart",
+    "reply": {
+      "bloom": "analyze"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "analyze"
+      }
+    ],
+    "latencyMs": 2613,
+    "costUsd": 0.0004815
+  },
+  {
+    "id": "sb-react-work",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Shown By reopened, broad purpose, explain kind",
+    "reply": {
+      "alternatives": [
+        "sketching a quick flowchart of state changes during team design review",
+        "writing clear notes on render triggers inside your pull request description",
+        "profiling a slow component live to show which props forced updates"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2676,
+    "costUsd": 0.0004245
+  },
+  {
+    "id": "sb-sourdough-none",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Shown By reopened, no purpose given (none may be invented)",
+    "reply": {
+      "alternatives": [
+        "slicing into a cooled loaf to reveal an airy, open interior",
+        "pulling a blistered, well-risen boule from the Dutch oven on baking day",
+        "bringing a freshly baked artisan loaf to share at a neighborhood dinner"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 3154,
+    "costUsd": 0.0004605
+  },
+  {
+    "id": "sb-stats-teach",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Shown By reopened, To teach someone",
+    "reply": {
+      "alternatives": [
+        "walking a friend through the real meaning of a research result",
+        "making a clear short video clearing up common misunderstandings about findings",
+        "answering a classmate's questions about what their project numbers actually prove"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2883,
+    "costUsd": 0.00043425
+  },
+  {
+    "id": "sb-guitar-own-purpose",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Shown By reopened, own-words purpose",
+    "reply": {
+      "alternatives": [
+        "jamming through a cover song cleanly alongside the other musicians",
+        "switching into barre chord shapes cleanly during rehearsal transitions",
+        "strumming your part on rhythm without any dead strings ringing"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2051,
+    "costUsd": 0.000417
+  },
+  {
+    "id": "sb-tension-keep-create",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Keep the kind: Shown By redrafted within Build with it after own words read as Explain it",
+    "reply": {
+      "alternatives": [
+        "writing a dashboard query that pulls monthly revenue and leads",
+        "assembling a saved report that tracks weekly team deal conversions",
+        "producing a clean summary table of regional customer order totals"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2015,
+    "costUsd": 0.000405
+  },
+  {
+    "id": "sb-chess-evaluate",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Shown By reopened, weigh-it-up kind",
+    "reply": {
+      "alternatives": [
+        "comparing two opening options on a board to test which handles pressure best",
+        "talking through the trade-offs between two setups to see what leads to fun play",
+        "reviewing master games in two setups to decide which lines spark the most interest"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an -ing phrase",
+        "pass": true
+      },
+      {
+        "check": "a demonstration, never a score",
+        "pass": true
+      },
+      {
+        "check": "about 10 words (16 at most)",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2447,
+    "costUsd": 0.00046125
+  },
+  {
+    "id": "cap-react",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Capability reopened: rewordings that fit the kept Shown By",
+    "reply": {
+      "alternatives": [
+        "Trace the exact state changes that trigger list re-renders in React",
+        "Identify common causes of unnecessary re-renders in React lists",
+        "Describe how React decides to update and re-render components"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 3319,
+    "costUsd": 0.00041775
+  },
+  {
+    "id": "cap-vague-learn",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Capability reopened from vague learner words (\"understand\")",
+    "reply": {
+      "alternatives": [
+        "Explain the step-by-step stages of photosynthesis in clear, simple language",
+        "Describe what plants take in and produce during photosynthesis",
+        "Walk someone through the core cycle of photosynthesis from start to finish"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2474,
+    "costUsd": 0.00042075
+  },
+  {
+    "id": "cap-budget",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Capability reopened, apply kind, no purpose",
+    "reply": {
+      "alternatives": [
+        "Build a budget based on past spending patterns",
+        "Calculate budget categories directly from recent expenses",
+        "Draft a realistic budget using past month's transaction records"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2270,
+    "costUsd": 0.000387
+  },
+  {
+    "id": "cap-debug-python",
+    "run": 2,
+    "call": "alternatives",
+    "note": "Capability reopened, take-it-apart kind",
+    "reply": {
+      "alternatives": [
+        "Debug broken Python code by stepping through how values change",
+        "Isolate the failing lines in someone else's Python script",
+        "Inspect an unfamiliar Python script to pinpoint where logic breaks"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2-3 alternatives",
+        "pass": true,
+        "detail": "3 after shaping"
+      },
+      {
+        "check": "none repeats the replaced wording",
+        "pass": true
+      },
+      {
+        "check": "an observable verb",
+        "pass": true
+      },
+      {
+        "check": "under 14 words",
+        "pass": true
+      },
+      {
+        "check": "keeps the learner's content",
+        "pass": true
+      }
+    ],
+    "latencyMs": 2355,
+    "costUsd": 0.00040875
+  },
+  {
+    "id": "lv-explain-friend",
+    "run": 2,
+    "call": "level",
+    "note": "The spec's tension example: own words read as Explain it",
+    "reply": {
+      "bloom": "understand"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "understand"
+      }
+    ],
+    "latencyMs": 2689,
+    "costUsd": 0.0001755
+  },
+  {
+    "id": "lv-fix-bug",
+    "run": 2,
+    "call": "level",
+    "note": "Doing a known task: Use it",
+    "reply": {
+      "bloom": "analyze"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "analyze"
+      }
+    ],
+    "latencyMs": 2612,
+    "costUsd": 0.000447
+  },
+  {
+    "id": "lv-ship-app",
+    "run": 2,
+    "call": "level",
+    "note": "Making something new: Build with it",
+    "reply": {
+      "bloom": "create"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "create"
+      }
+    ],
+    "latencyMs": 2546,
+    "costUsd": 0.0004635
+  },
+  {
+    "id": "lv-compare",
+    "run": 2,
+    "call": "level",
+    "note": "Judging options: Weigh it up",
+    "reply": {
+      "bloom": "evaluate"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "evaluate"
+      }
+    ],
+    "latencyMs": 2704,
+    "costUsd": 0.00041775
+  },
+  {
+    "id": "lv-recall-terms",
+    "run": 2,
+    "call": "level",
+    "note": "Recalling: Recall it",
+    "reply": {
+      "bloom": "remember"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "remember"
+      }
+    ],
+    "latencyMs": 2504,
+    "costUsd": 0.00044925
+  },
+  {
+    "id": "lv-why-fails",
+    "run": 2,
+    "call": "level",
+    "note": "Breaking it down: Take it apart",
+    "reply": {
+      "bloom": "analyze"
+    },
+    "checks": [
+      {
+        "check": "kind accepted",
+        "pass": true,
+        "detail": "analyze"
+      }
+    ],
+    "latencyMs": 2908,
+    "costUsd": 0.0005265
+  }
+]

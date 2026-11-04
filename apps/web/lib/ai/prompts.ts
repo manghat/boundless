@@ -123,7 +123,7 @@ Be faithful: only what the video says or shows.
 `.trim();
 }
 
-export const ARTICULATION_PROMPT_VERSION = "1.1.0";
+export const ARTICULATION_PROMPT_VERSION = "1.1.1";
 
 /**
  * The draft call (spec #254, #144 §5): the learner's words and purpose in,
@@ -171,7 +171,7 @@ export function statementAlternativesPrompt(input: { slot: "capability" | "shown
   const ask =
     input.slot === "capability"
       ? `They said the capability is off. Offer 2-3 rewordings of it that fit how they said they'd show it, which stays exactly as it is. Each is ${OBSERVABLE_VERB}. Keep the learner's own content words: their topic stays their topic.${kind ? ` Keep the kind ${kind}.` : ""}`
-      : `They said how they'd show it is off. Offer 2-3 other ways they could show it, each ${SHOWN_BY_SHAPE}. Each fits the capability, which stays exactly as it is${kind ? `, and is the kind ${kind}` : ""}. In the learner's world, fitting their reason when they gave one, without quoting it.`;
+      : `They said how they'd show it is off. Offer 2-3 other ways they could show it, each ${SHOWN_BY_SHAPE}. Each fits the capability, which stays exactly as it is${kind ? `, and is the kind ${kind}` : ""}. Each names the learner's topic in their own terms (if they said "p-values", say p-values, not "a result" or "findings"). Write it in the learner's voice, as they'd say it themselves ("my team", never "you" or "your"). In the learner's world, fitting their reason when they gave one, without quoting it; when they gave none, don't add an occasion, audience or reason for them.`;
   return `
 You help a learner put what they want to learn into words. They finished the sentence "I want to be able to ___", and a draft was put back to them. One part of it didn't fit.
 
