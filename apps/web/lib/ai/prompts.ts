@@ -1125,7 +1125,7 @@ ${practiceSession(ctx)}`;
 // and a grader scoring the session. Never part of the product.
 // ---------------------------------------------------------------------------
 
-export const HARNESS_PROMPT_VERSION = "2.2.0";
+export const HARNESS_PROMPT_VERSION = "2.3.0";
 
 /** A question's options as the page lists them, with "I don't know" always beside them and the Gut Check below. */
 function harnessOptions(options: string[] | undefined): string {
