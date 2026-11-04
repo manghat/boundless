@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
 import type { PracticeEvent, PracticeItemView, PracticeMode, PracticeView } from "@/lib/learning/practice";
+import { AdditionLine } from "@/components/you/addition-line";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 
@@ -102,7 +103,7 @@ export function PracticeSession({ initial, outcomeHref, backLabel = "Back to the
             data-past={i !== live || undefined}
             className={cn("scroll-mt-20 transition-opacity duration-500", i !== live && "opacity-55 hover:opacity-100 focus-within:opacity-100")}
           >
-            <ProblemView item={item} live={i === live} busy={busy} send={send} />
+            <ProblemView sessionId={state.id} index={i} item={item} live={i === live} busy={busy} send={send} />
           </section>
         ))}
         {waiting && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
@@ -291,7 +292,7 @@ function Pending({ busy, stopped, onResume }: { busy: boolean; stopped: Practice
   );
 }
 
-function ProblemView({ item, live, busy, send }: { item: PracticeItemView; live: boolean; busy: boolean; send: (e: PracticeEvent) => void }) {
+function ProblemView({ sessionId, index, item, live, busy, send }: { sessionId: string; index: number; item: PracticeItemView; live: boolean; busy: boolean; send: (e: PracticeEvent) => void }) {
   const [answer, setAnswer] = useState("");
   const [thinking, setThinking] = useState("");
   const [gut, setGut] = useState<Gut | null>(null);
@@ -397,6 +398,9 @@ function ProblemView({ item, live, busy, send }: { item: PracticeItemView; live:
               <span className="text-caption text-ink-faint">{`This was ${item.target.conceptLabel} · `}</span>
               {item.target.statement}
             </p>
+          )}
+          {j.contextAddition && j.additionStatus && (
+            <AdditionLine from={{ kind: "practice", id: sessionId, index }} text={j.contextAddition} status={j.additionStatus} additionId={j.additionId ?? null} />
           )}
           {item.wrote && <WhatThisWrote wrote={item.wrote} />}
         </div>

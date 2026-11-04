@@ -1,5 +1,5 @@
 {
-  "id": "915c183b-d588-4025-b9f8-9829b25b69d9",
+  "id": "0f657f8d-20b4-42e9-b385-64d4260cc4c1",
   "prevId": "9803b7cc-4593-4f65-b850-06fbed5a17b6",
   "version": "7",
   "dialect": "postgresql",
@@ -1674,6 +1674,67 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "broadly.learner_context": {
+      "name": "learner_context",
+      "schema": "broadly",
+      "columns": {
+        "learner_id": {
+          "name": "learner_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auto_add": {
+          "name": "auto_add",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "additions": {
+          "name": "additions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "learner_context_learner_id_user_id_fk": {
+          "name": "learner_context_learner_id_user_id_fk",
+          "tableFrom": "learner_context",
+          "tableTo": "user",
+          "schemaTo": "broadly",
+          "columnsFrom": [
+            "learner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "broadly.learner_facts": {
       "name": "learner_facts",
       "schema": "broadly",
@@ -3209,13 +3270,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'gap'"
         },
         "status": {
           "name": "status",

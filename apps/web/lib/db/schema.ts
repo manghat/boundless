@@ -38,6 +38,7 @@ import type {
 import type { AiCallKind } from "@/lib/learning/budget";
 import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
 import type { PracticeState } from "@/lib/learning/practice";
+import type { ContextAddition } from "@/lib/learning/learner-context";
 import type { EvidenceAnswered, Gut, ProblemAbout, ProblemReason, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 
 export const broadly = pgSchema("broadly");
@@ -386,6 +387,22 @@ export const learningEvents = broadly.table(
   },
   (t) => [index("learning_events_learner").on(t.learnerId, t.createdAt)],
 );
+
+/**
+ * Learner Context: what the learner has told Broadly about themselves, in their
+ * own words, raw. At most one per learner; clearing it deletes the row.
+ * `additions` remembers each line Broadly appended that is still in the text,
+ * so it can be listed and undone exactly (the text stays one plain document).
+ */
+export const learnerContext = broadly.table("learner_context", {
+  learnerId: text("learner_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  autoAdd: boolean("auto_add").notNull().default(false),
+  additions: jsonb("additions").$type<ContextAddition[]>().notNull().default([]),
+  updatedAt: updatedAt(),
+});
 
 /**
  * One Gemini request and what it used. Owners' calls are recorded too. Cost is

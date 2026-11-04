@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { House, Network } from "lucide-react";
+import { House, Network, NotebookPen } from "lucide-react";
 import type { Learner } from "@/lib/learner";
 import { cn } from "@/lib/cn";
 import { Wordmark } from "@/components/ui/brand";
@@ -9,7 +9,7 @@ import { FocusSidebar } from "./focus-sidebar";
 import { MobileNav } from "./mobile-nav";
 import { loadNav } from "./nav-data";
 
-export type ShellActive = { kind: "desk" } | { kind: "map" } | { kind: "outcome"; id: string } | { kind: "resource"; id: string };
+export type ShellActive = { kind: "desk" } | { kind: "map" } | { kind: "you" } | { kind: "outcome"; id: string } | { kind: "resource"; id: string };
 
 /**
  * The app frame: a quiet sidebar holding your maps and recent reads, a slim
@@ -51,6 +51,14 @@ export async function AppShell({
       >
         <Network className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
         Whole map
+      </Link>
+      <Link
+        href="/you"
+        aria-current={active.kind === "you" ? "page" : undefined}
+        className={cn(navItem, "-mt-4", active.kind === "you" && navActive)}
+      >
+        <NotebookPen className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
+        What I keep in mind
       </Link>
 
       <div>

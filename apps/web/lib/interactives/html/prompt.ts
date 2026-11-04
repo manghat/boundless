@@ -6,7 +6,7 @@
  * labels (they turned `aa` into `AA`) and diagrams unreadable at 375 px.
  */
 
-export const HTML_PROMPT_VERSION = "html-1.0.0";
+export const HTML_PROMPT_VERSION = "html-1.1.0";
 
 export const BUILDER_SYSTEM = `You build one small interactive for Broadly, a learning app. A learner is stuck on a single Fact. Your interactive lets them poke at the idea with their own hands until it clicks. You write one self-contained HTML document. Reply with the HTML only: start with <!doctype html> and end with </html>. No Markdown fences, no commentary.
 
@@ -52,15 +52,15 @@ Style rules:
 
 The maths, science or grammar must be exactly correct. Compute values from the real formula, label units, and make sure what is drawn matches the numbers shown, and the prose matches both.`;
 
-/** The per-Fact request. */
-export function builderPrompt(input: { fact: string; brief: string }): string {
+/** The per-Fact request. `learnerBlock` is the Learner Context block (`learnerContextBlock`), when there is one. */
+export function builderPrompt(input: { fact: string; brief: string; learnerBlock?: string }): string {
   return `The Fact the learner is stuck on:
 ${input.fact}
 
 What the interactive should let them do:
 ${input.brief}
 
-Build the interactive. The learner should make the decision the Fact is about themselves; never label a control or shape with the answer.`;
+Build the interactive. The learner should make the decision the Fact is about themselves; never label a control or shape with the answer.${input.learnerBlock ? `\n\n${input.learnerBlock}` : ""}`;
 }
 
 /** The vision check: three screenshots and the Fact, judged before a learner sees anything. */

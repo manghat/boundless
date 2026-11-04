@@ -4,6 +4,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { googleOptions, tutor } from "@/lib/ai/tutor";
 import { coachSystemPrompt, planSummaryForCoach } from "@/lib/ai/prompts";
+import { loadLearnerContext } from "@/lib/learning/learner-context-service";
 import { callRecordFromEnd } from "@/lib/learning/cost";
 import { challengeSource } from "@/lib/learning/schemas";
 import { LearningError, spendAiBudget } from "@/lib/learning/service";
@@ -45,6 +46,8 @@ export const POST = route(async (req: Request) => {
   const segmentContext =
     plan && segmentIndex != null ? planSummaryForCoach(plan, segmentIndex, ctx.resource?.understanding ?? null) : null;
 
+  const learnerContext = await loadLearnerContext(learner.id);
+
   const startedAt = Date.now();
   const result = streamText({
     model: tutor().model("coach"),
@@ -55,6 +58,7 @@ export const POST = route(async (req: Request) => {
       resourceTitle: ctx.resource?.title ?? null,
       segmentContext,
       guidance: ctx.guidance,
+      learnerContext,
     }),
     messages: turns,
     providerOptions: googleOptions({ thinkingConfig: { thinkingLevel: "low" } }),

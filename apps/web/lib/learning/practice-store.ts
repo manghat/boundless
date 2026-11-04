@@ -8,6 +8,7 @@ import { factChains, factEvidence, learnerFacts, practiceSessions, watchedMarks 
 import { notSamePairs } from "./same-idea";
 import { loadIdentityState } from "./same-idea-store";
 import { newId } from "@/lib/id";
+import { carryAdditions } from "./learner-context";
 import type { MapDb } from "./learner-map-store";
 import type { PracticeFactRecord, PracticeWatchedMark } from "./learner-map-practice";
 import type { PracticeState, PracticeStore } from "./practice";
@@ -53,7 +54,18 @@ export function readPracticeRow<R extends { state: unknown }>(row: R): R & { sta
 }
 
 /** Save the engine's next state if nobody moved the session since it was read. Returns whether it saved. */
-export async function savePracticeState(db: MapDb, learnerId: string, row: { id: string; rev: number }, state: PracticeState): Promise<boolean> {
+export async function savePracticeState(db: MapDb, learnerId: string, row: { id: string; rev: number }, next: PracticeState): Promise<boolean> {
+  let state = next;
+  // A Learner Context addition settled since this state was read is carried over, never lost.
+  if (next.items.some((i) => i.judgement?.contextAddition)) {
+    const [locked] = await db
+      .select({ state: practiceSessions.state })
+      .from(practiceSessions)
+      .where(and(eq(practiceSessions.id, row.id), eq(practiceSessions.learnerId, learnerId), eq(practiceSessions.rev, row.rev)))
+      .for("update");
+    if (!locked) return false;
+    state = { ...next, items: carryAdditions(readPracticeState(locked.state).items, next.items) };
+  }
   const saved = await db
     .update(practiceSessions)
     .set({ state, status: state.status, rev: sql`${practiceSessions.rev} + 1`, lastActivityAt: new Date(), updatedAt: new Date() })

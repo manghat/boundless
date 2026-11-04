@@ -891,6 +891,7 @@ function pickedStep(state: UntangleState, read: PickRead | null, prior: FactMode
     repair: null,
     ...(call.lost ? { lost: true } : {}),
     ...(call.needsFoundation ? { needsFoundation: call.needsFoundation } : {}),
+    ...(read?.contextAddition ? { contextAddition: read.contextAddition } : {}),
   };
   if (call.verdict === "edge") return finishStep(withCurrent(state, { judgement }), prior, null);
   return settledStep(state, judgement, prior, call.comingBack);

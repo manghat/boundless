@@ -5,6 +5,7 @@ import { landedConcepts, openRepairBeliefs, priorFactModels, saveUntangle } from
 import { edgeForLearner } from "@/lib/learning/edge-finding";
 import { currentRoute, runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 import { settleStaleHtmlBuilds, stampHtmlPending } from "@/lib/learning/untangle-html";
+import { loadLearnerContext, placeAdditions, withdrawAdditions } from "@/lib/learning/learner-context-service";
 
 /**
  * The glue every Untangle route shares: run the engine on one event, metering
@@ -18,7 +19,11 @@ export async function runAndSave(
   /** `htmlBuilds`: the caller schedules generated-HTML builds (`scheduleHtmlBuilds`), so a teaching may be marked pending for one. */
   opts: { htmlBuilds?: boolean } = {},
 ): Promise<UntangleState> {
-  const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }), { markHtmlPending: !!opts.htmlBuilds, maySearch: () => searchRoomFor(learner) });
+  const tutor = untangleTutor((call) => recordAiCall(learner.id, "untangle", call, { sessionId: row.id }), {
+    markHtmlPending: !!opts.htmlBuilds,
+    maySearch: () => searchRoomFor(learner),
+    learnerContext: () => loadLearnerContext(learner.id),
+  });
   // Read only if a model call follows the event.
   const openRepairs = () => openRepairBeliefs(learner.id, currentRoute(row.state).map((s) => s.key));
   // Once per request, and only once there is a Route to teach: the learner model from before this session.
@@ -31,10 +36,17 @@ export async function runAndSave(
   });
   const { stores } = ran;
   // A build newly marked pending is stamped, so one cut off reads as dropped once HTML_BUILD_TIMEOUT_MS passes.
-  const state = stampHtmlPending(row.state, ran.state, new Date());
+  const stamped = stampHtmlPending(row.state, ran.state, new Date());
+  // What the judge heard the learner say of themselves: offered under the reply, or added if they allowed it.
+  const steps = await placeAdditions(learner.id, { kind: "untangle", id: row.id }, stamped.steps);
+  const state = steps === stamped.steps ? stamped : { ...stamped, steps };
   // An event that changes nothing and stores nothing (a report sent twice, say) saves nothing.
   // Otherwise the state as stored: a background build that landed since the read is carried into it, never reverted to pending.
-  return state !== row.state || stores.length ? saveUntangle(learner.id, row, state, stores) : state;
+  if (state === row.state && !stores.length) return state;
+  return saveUntangle(learner.id, row, state, stores).catch(async (err) => {
+    await withdrawAdditions(learner.id, row.state.steps, state.steps);
+    throw err;
+  });
 }
 
 /**

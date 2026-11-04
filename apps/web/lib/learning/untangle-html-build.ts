@@ -2,6 +2,8 @@ import "server-only";
 import { after } from "next/server";
 import { buildHtmlInteractive } from "@/lib/interactives/html/build";
 import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
+import { learnerContextBlock } from "@/lib/ai/prompts";
+import { loadLearnerContext } from "./learner-context-service";
 import { tryAiBudget } from "./service";
 import type { UntangleState } from "./untangle";
 import { htmlBrief, newHtmlBuild, type HtmlBuildResult } from "./untangle-html";
@@ -36,7 +38,8 @@ async function buildFor(learner: { id: string; isOwner: boolean }, state: Untang
   if (!meter) return { dropped: "budget", detail: "the learner's pool couldn't cover a build" };
   const fact = factStatement(state, step.stopKey, step.factSlug) ?? step.teaching?.fact ?? step.hunch.prompt;
   try {
-    return await buildHtmlInteractive({ fact, brief: htmlBrief(step), record: meter.record });
+    const learnerBlock = learnerContextBlock(await loadLearnerContext(learner.id));
+    return await buildHtmlInteractive({ fact, brief: htmlBrief(step), learnerBlock, record: meter.record });
   } catch (err) {
     // buildHtmlInteractive never throws by contract; a build that does is dropped, not left pending.
     return { dropped: "run", detail: `build threw: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}` };

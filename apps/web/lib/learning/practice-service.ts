@@ -17,6 +17,7 @@ import { loadFactModels } from "./learner-model-store";
 import { LearningError, recordEvent, getOutcome, recordAiCall, regionMetFacts, searchRoomFor, type RegionalOutcome } from "./service";
 import { untangleStart } from "./untangle-service";
 import { outcomeStatement } from "./outcome-statement";
+import { loadLearnerContext } from "./learner-context-service";
 
 /** Practice Sessions and what's due, server side (engine: ./practice.ts; stores: ./practice-store.ts). Always scoped by learnerId. */
 
@@ -214,7 +215,7 @@ export async function createStraightPractice(learner: { id: string; isOwner: boo
   const learnerId = learner.id;
   const id = newId("prc");
   // The search draws from the pool but not the session's ceiling, which is sized for the problems ahead.
-  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: call.name === "routesearch" ? null : id }), { maySearch: () => searchRoomFor(learner) });
+  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: call.name === "routesearch" ? null : id }), { maySearch: () => searchRoomFor(learner), learnerContext: () => loadLearnerContext(learnerId) });
   const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
   const { stops, sources } = await planner.planRoute(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, statement: outcomeStatement(outcome), held, known })));
   if (!stops.length) throw new LearningError("Broadly couldn't find solid ground for this one. Find something to watch instead.", 422);
