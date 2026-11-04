@@ -45,6 +45,7 @@ import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
 import { joinSpoken } from "@/lib/learning/speaking";
 import { PractiseOffer } from "@/components/practice/practise-offer";
+import { AdditionLine } from "@/components/you/addition-line";
 import { InteractiveView } from "@/lib/interactives/components/interactive-view";
 import type { SandboxFrameTarget } from "@/lib/interactives/html/flag";
 import { HtmlInteractiveSlot, useHtmlBuilds } from "./html-interactive";
@@ -712,6 +713,9 @@ function CheckView({ state, step, index, live, busy, send }: StepProps) {
           {j.creditedMove && <p className="text-small text-ink-soft">One move worth keeping: {j.creditedMove}.</p>}
           {/* A re-read from before Report a problem, shown as it was. */}
           {step.dispute?.reply && <p className="text-ui leading-relaxed">{step.dispute.reply}</p>}
+          {j.contextAddition && j.additionStatus && (
+            <AdditionLine from={{ kind: "untangle", id: state.id, index }} text={j.contextAddition} status={j.additionStatus} additionId={j.additionId ?? null} />
+          )}
           {step.contrast && <ContrastView state={state} step={step} live={live} busy={busy} send={send} />}
           {step.check?.gut && <p className="font-mono text-caption text-ink-faint">gut check: {step.check.gut.replace("-", " ")}</p>}
         </div>

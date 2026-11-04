@@ -17,6 +17,7 @@ import { loadFactModels } from "./learner-model-store";
 import { LearningError, recordEvent, getOutcome, recordAiCall, regionMetFacts, type RegionalOutcome } from "./service";
 import { untangleStart } from "./untangle-service";
 import { outcomeStatement } from "./outcome-statement";
+import { loadLearnerContext } from "./learner-context-service";
 
 /** Practice Sessions and what's due, server side (engine: ./practice.ts; stores: ./practice-store.ts). Always scoped by learnerId. */
 
@@ -212,7 +213,7 @@ export async function createDeskPractice(learnerId: string): Promise<PracticeRow
  */
 export async function createStraightPractice(learnerId: string, outcomeId: string): Promise<PracticeRow> {
   const id = newId("prc");
-  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: id }));
+  const planner = untangleTutor((call) => recordAiCall(learnerId, "practice", call, { sessionId: id }), { learnerContext: () => loadLearnerContext(learnerId) });
   const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
   const stops = await planner.planRoute(untangleContext(startUntangle({ id, outcomeId, outcomeLabel: outcome.label, statement: outcomeStatement(outcome), held, known })));
   if (!stops.length) throw new LearningError("Broadly couldn't plan this one just now. Try again in a moment.", 502);

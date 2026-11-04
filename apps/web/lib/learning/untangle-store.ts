@@ -12,6 +12,7 @@ import { writeToLearnerMap, type MapDb } from "./learner-map-store";
 import type { DraftField, UntangleState, UntangleStore } from "./untangle";
 import { untangleState } from "./schemas";
 import { carryHtmlBuilds, withHtmlBuild, type HtmlBuildResult } from "./untangle-html";
+import { carryAdditions } from "./learner-context";
 
 export async function storeUntangleWrites(db: MapDb, learnerId: string, state: UntangleState, stores: UntangleStore[]) {
   for (const s of stores) {
@@ -123,16 +124,18 @@ export function readUntangleRow<R extends { state: unknown }>(row: R): R & { sta
  */
 export async function saveUntangleState(db: MapDb, learnerId: string, row: { id: string; rev: number }, next: UntangleState): Promise<UntangleState | null> {
   let state = next;
-  // A generated-HTML build (#247) may have been stored since this state was read: carry it over, never lose it.
-  // Only when a step waits on one, so with the fallback off this is the single update it always was.
-  if (next.steps.some((s) => s.htmlPending)) {
+  // A generated-HTML build (#247) or a settled Learner Context addition may have been stored since this state was
+  // read: carry it over, never lose it. Only when a step waits on one, so otherwise this is the single update it always was.
+  if (next.steps.some((s) => s.htmlPending || s.judgement?.contextAddition)) {
     const [locked] = await db
       .select({ state: untangles.state })
       .from(untangles)
       .where(and(eq(untangles.id, row.id), eq(untangles.learnerId, learnerId), eq(untangles.rev, row.rev)))
       .for("update");
     if (!locked) return null;
-    state = carryHtmlBuilds(readUntangleState(locked.state), next);
+    const stored = readUntangleState(locked.state);
+    const carried = carryHtmlBuilds(stored, next);
+    state = { ...carried, steps: carryAdditions(stored.steps, carried.steps) };
   }
   const saved = await db
     .update(untangles)

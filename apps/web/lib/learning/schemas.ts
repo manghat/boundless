@@ -672,6 +672,9 @@ export const teachingCheckWithInteractive = teachingCheck.extend({
 });
 export type TeachingCheckWithInteractive = z.infer<typeof teachingCheckWithInteractive>;
 
+/** A line for the Learner Context, from what the learner said of themselves. Optional, so judgements stored before it still parse. */
+const contextAddition = z.string().nullable().optional().describe("One sentence in the learner's own terms, only when they explicitly said something about themselves or how they want to be taught (\"I'm on my phone, keep it short\", \"can you use Python?\", \"I'm a nurse\"). Never inferred from how they did, and never about their ability. Else null.");
+
 export const judgement = z.object({
   verdict: z.enum(["it", "partly", "notquite"]),
   held: z.array(z.string()).describe("What held in the answer, one sentence per part."),
@@ -689,6 +692,7 @@ export const judgement = z.object({
     .nullable()
     .optional()
     .describe("When the wrong idea is one already listed as shown: a positive, concrete activity that would revise it. Else null."),
+  contextAddition,
 });
 export type Judgement = z.infer<typeof judgement>;
 
@@ -734,6 +738,7 @@ export const pickRead = z.object({
     .nullable()
     .optional()
     .describe("Only on a right pick: when the thinking repeats a wrong idea already listed as shown, that idea in exactly those words. Else null."),
+  contextAddition,
 });
 export type PickRead = z.infer<typeof pickRead>;
 
@@ -888,6 +893,10 @@ export const storedJudgement = untangleJudgement.extend({
   landsIfBroken: z.boolean().optional(),
   /** A wrong pick recorded a wrong idea new to this Untangle: its contrast question (with options) is being written. */
   contrastDue: z.boolean().optional(),
+  /** What became of `contextAddition`: offered, appended without asking, kept, turned down or taken back out. */
+  additionStatus: z.enum(["proposed", "added", "kept", "declined", "undone"]).optional(),
+  /** The line in the Learner Context's additions, once it was appended. */
+  additionId: z.string().optional(),
 });
 
 /** A learner's answer to a check or a practice problem. */

@@ -4,6 +4,7 @@ import { route } from "@/lib/http";
 import { isInflight, sharedTextStream } from "@/lib/ai/inflight";
 import { tutor } from "@/lib/ai/tutor";
 import { planPrompt } from "@/lib/ai/prompts";
+import { loadLearnerContext } from "@/lib/learning/learner-context-service";
 import { generatedOutcomePlan } from "@/lib/learning/schemas";
 import { callRecordFromEnd } from "@/lib/learning/cost";
 import { getAttachment, LearningError, recordAiCall, savePlan } from "@/lib/learning/service";
@@ -39,6 +40,8 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
     tutor().embeddingId,
   );
 
+  const learnerContext = await loadLearnerContext(learner.id);
+
   const stream = sharedTextStream(key, () => {
     const startedAt = Date.now();
     const result = streamText({
@@ -53,6 +56,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ attachme
         existingMap: { nodes: outcome.mapNodes, edges: outcome.mapEdges },
         ledgerConcepts,
         focus: attachment.focus,
+        learnerContext,
       }),
       onEnd: (e) => recordAiCall(learner.id, "plan", callRecordFromEnd(e, startedAt)),
     });

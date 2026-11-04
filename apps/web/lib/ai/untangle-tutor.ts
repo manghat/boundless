@@ -85,9 +85,16 @@ export function untangleTutor(
      * caller (the harness, Practice planning) never marks one, so no step waits on a build that never comes.
      */
     markHtmlPending?: boolean;
+    /**
+     * Reads the Learner Context, fresh for each call, so a line kept mid-session
+     * shapes the very next teaching. Goes only to the calls that write for the
+     * learner: the judges' prompts take no context. The harness passes none.
+     */
+    learnerContext?: () => Promise<string | null>;
   } = {},
 ): UntangleTutor {
   const call = <T,>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> => structuredCall({ name, schema, prompt, record });
+  const context = async () => (await opts.learnerContext?.()) ?? null;
   /**
    * The teaching fact-checked (its options too, when it has them), and whether exactly one option was found right.
    * An interactive it carries is checked in the same call: any problem with it, or a check that throws, drops it.
@@ -159,7 +166,7 @@ export function untangleTutor(
   };
   /** The tutor's teaching, its interactive through the deterministic checks: kept to be fact-checked with the words, stripped, or dropped with its reason. */
   const writeTeaching = async (ctx: UntangleContext, redo: string | null): Promise<TaughtTeaching> => {
-    const { interactive: wire, ...words } = await call("teaching", teaching, untangleTeachPrompt(ctx, redo));
+    const { interactive: wire, ...words } = await call("teaching", teaching, untangleTeachPrompt(ctx, redo, await context()));
     const built = deterministic(wire ?? null, ctx.current?.angle ?? null);
     if (built.kind === "checked") return { ...words, interactive: built.interactive };
     if (built.kind === "dropped") return { ...words, interactive: null, interactiveDropped: built.reason };
@@ -168,16 +175,16 @@ export function untangleTutor(
   return {
     findEdge: async (ctx) => {
       // Every question's option set passes the code check, or the plan is asked for again once; then a faulty question is dropped.
-      let { parts } = await call("edge", edgePlan, untangleEdgePrompt(ctx));
+      let { parts } = await call("edge", edgePlan, untangleEdgePrompt(ctx, await context()));
       const faults = parts.flatMap((p) => p.questions.flatMap(edgeQuestionFaults));
       if (faults.length) {
         console.warn("Edge Finding's options failed the option-set check", faults);
-        ({ parts } = await call("edge", edgePlan, untangleEdgePrompt(ctx)));
+        ({ parts } = await call("edge", edgePlan, untangleEdgePrompt(ctx, await context())));
       }
       return storedEdgePlan(parts);
     },
     planRoute: async (ctx) => {
-      const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx));
+      const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, await context()));
       try {
         return applyFactCheck(stops, await call("factcheck", factCheck, untangleFactCheckPrompt(ctx.goal, stops)));
       } catch (err) {
@@ -186,7 +193,7 @@ export function untangleTutor(
       }
     },
     planFoundation: async (ctx) => {
-      const { stop } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx));
+      const { stop } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx, await context()));
       try {
         return applyFactCheck([stop], await call("factcheck", factCheck, untangleFactCheckPrompt(ctx.goal, [stop])))[0] ?? { ...stop, facts: [] };
       } catch (err) {
@@ -205,7 +212,7 @@ export function untangleTutor(
     // No new teaching: the one before, shown and fact-checked already, kept word for word. Only its check is new, and its options pass the code check.
     writeCheck: async (ctx) => {
       const before = ctx.current!.recheckOf!;
-      const write = async (redo: string | null): Promise<Teaching> => ({ ...before, check: await call("freshcheck", teaching.shape.check, untangleFreshCheckPrompt(ctx, redo)) });
+      const write = async (redo: string | null): Promise<Teaching> => ({ ...before, check: await call("freshcheck", teaching.shape.check, untangleFreshCheckPrompt(ctx, redo, await context())) });
       if (ctx.current?.ownWords) return plainOpen(ctx, write);
       return fairOptions(
         async (redo) => {
@@ -217,11 +224,11 @@ export function untangleTutor(
     },
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),
     judgePick: (ctx) => call("pickjudgement", pickRead, untanglePickJudgePrompt(ctx)),
-    readContrast: (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
-    writeContrast: (ctx) => call("contrastquestion", contrastQuestion, untangleContrastQuestionPrompt(ctx)),
-    planNext: (ctx) => call("nextplan", nextPlan, untangleNextPlanPrompt(ctx)),
-    readGoal: (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx)),
-    teachableMoment: (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx)),
+    readContrast: async (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx, await context())),
+    writeContrast: async (ctx) => call("contrastquestion", contrastQuestion, untangleContrastQuestionPrompt(ctx, await context())),
+    planNext: async (ctx) => call("nextplan", nextPlan, untangleNextPlanPrompt(ctx, await context())),
+    readGoal: async (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx, await context())),
+    teachableMoment: async (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx, await context())),
   };
 }
 

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { streamingTutor, useTestTutor } from "@/lib/ai/testing";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/learning/learner-context-service", () => ({ loadLearnerContext: async () => null, placeAdditions: async (_learner: string, _session: unknown, steps: unknown) => steps }));
 
 vi.mock("@/lib/learner", () => {
   class UnauthorizedError extends Error {}
