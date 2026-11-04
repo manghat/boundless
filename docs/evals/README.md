@@ -36,6 +36,17 @@ Evals are kept so a new model, prompt or judge can be tried on the same material
 - **Every eval set is committed** next to the code it tests: the personas and outcomes (`lib/harness/cases.ts`), the hand labels (`lib/harness/fixtures/plain-labels.json`), the Same Idea pairs (`lib/learning/fixtures/same-idea-pairs.ts`), and any new set of cases (such as the articulation eval, #270). Hand labels and hand-written cases are never edited to make a run pass; a new set gets a new file.
 - **A report names what produced it**: the date, the tutor model and the prompt and harness versions are in its header, so a later run on a new model can be read against it.
 
+## Articulation follow-ups
+
+A second, smaller eval for the Outcome Reflection's follow-up calls (#258): one-slot alternatives after *Not quite* (and after *keep the kind* on a kind tension) and level re-inference on an own-words Shown By. The cases are hand-written in `apps/web/lib/learning/fixtures/articulation-followups.ts`; each reply is checked by rule (`lib/learning/articulation-checks.ts`): 2-3 alternatives, none repeating the wording replaced, an -ing demonstration and never a score for Shown By, an observable verb under 14 words that keeps the learner's content for a capability, and a re-read level in the case's accepted kinds. No model judge.
+
+```sh
+bun --conditions=react-server --env-file=.env.local scripts/articulation-followups-eval.ts \
+  --title "Articulation follow-ups after <change>" --out ../../docs/evals/articulation-followups-<date>.md [--cases sb-react-work,lv-fix-bug] [--runs 2]
+```
+
+It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json) like the Untangle harness; commit both. Run it, from a committed tree, for any change to the alternatives or level prompts (`ARTICULATION_PROMPT_VERSION`). The full articulation eval (#270) can fold these cases in.
+
 ## The gate
 
 **A prompt-version bump to the Untangle (`UNTANGLE_PROMPT_VERSION` in `apps/web/lib/ai/prompts.ts`), or a change to its teaching policy, needs a harness run that doesn't regress before it merges.** Commit the run's report next to the baseline and link it from the PR.

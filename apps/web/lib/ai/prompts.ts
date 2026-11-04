@@ -123,7 +123,7 @@ Be faithful: only what the video says or shows.
 `.trim();
 }
 
-export const ARTICULATION_PROMPT_VERSION = "1.0.0";
+export const ARTICULATION_PROMPT_VERSION = "1.1.0";
 
 /**
  * The draft call (spec #254, #144 §5): the learner's words and purpose in,
@@ -152,6 +152,57 @@ ${spread}
 
 Make the drafts differ in meaning, not just wording. Plain, warm, concrete. No "higher", "level up" or "step up".
 `.trim();
+}
+
+const OBSERVABLE_VERB = "one verb-first phrase under 14 words, with a verb someone could watch them do (explain, build, debug, compare, sketch, choose...), never understand, learn, know, master or get better at";
+const SHOWN_BY_SHAPE = 'a demonstration they could do, never a score, test result or certificate: an -ing phrase of about 10 words that reads after "you\'d show it by" and after "Shown by:"';
+
+function reasonLine(purpose: string | null) {
+  return purpose ? `THEIR REASON (theirs, never yours to change): ${purpose}` : "THEIR REASON: none given. Never invent one, and never mention one.";
+}
+
+/**
+ * One-slot mode (#144 §8): after "Not quite", the learner reopened one part
+ * of the sentence. The kept parts go in fixed; 2-3 alternatives come back for
+ * the reopened one.
+ */
+export function statementAlternativesPrompt(input: { slot: "capability" | "shownBy"; words: string; capability: string; shownBy: string | null; purpose: string | null; kind: BloomLevel | null; current: string | null }) {
+  const kind = input.kind ? `${KIND_WORDS[input.kind]} (${input.kind})` : null;
+  const ask =
+    input.slot === "capability"
+      ? `They said the capability is off. Offer 2-3 rewordings of it that fit how they said they'd show it, which stays exactly as it is. Each is ${OBSERVABLE_VERB}. Keep the learner's own content words: their topic stays their topic.${kind ? ` Keep the kind ${kind}.` : ""}`
+      : `They said how they'd show it is off. Offer 2-3 other ways they could show it, each ${SHOWN_BY_SHAPE}. Each fits the capability, which stays exactly as it is${kind ? `, and is the kind ${kind}` : ""}. In the learner's world, fitting their reason when they gave one, without quoting it.`;
+  return `
+You help a learner put what they want to learn into words. They finished the sentence "I want to be able to ___", and a draft was put back to them. One part of it didn't fit.
+
+THE LEARNER'S WORDS: "${input.words}"
+${reasonLine(input.purpose)}
+CAPABILITY${input.slot === "capability" ? " (being replaced)" : " (kept)"}: ${input.capability}
+${input.shownBy ? `HOW THEY'D SHOW IT (kept): ${input.shownBy}` : ""}
+${input.slot === "shownBy" && input.current ? `HOW THEY'D SHOW IT (being replaced, don't offer it again): ${input.current}` : ""}
+
+${ask}
+
+Make the alternatives differ in meaning, not just wording, and none of them repeats the one being replaced. Plain, warm, concrete. No "higher", "level up" or "step up".
+`.trim().replace(/\n{3,}/g, "\n\n");
+}
+
+/**
+ * Level re-inference (#144 §6): the learner wrote how they'd show it in their
+ * own words. Read the kind of capability the whole statement now asks for.
+ */
+export function statementLevelPrompt(input: { words: string; capability: string; shownBy: string; purpose: string | null }) {
+  const kinds = (Object.keys(KIND_WORDS) as BloomLevel[]).map((k) => `${k} (${KIND_WORDS[k]})`).join(", ");
+  return `
+A learner is putting what they want to learn into words. They wrote, in their own words, how they'd show they've got it. Read which kind of capability the statement asks for, giving most weight to how they'd show it: that is what they'd actually do.
+
+THE LEARNER'S WORDS: "${input.words}"
+${input.purpose ? `THEIR REASON: ${input.purpose}` : ""}
+CAPABILITY: ${input.capability}
+HOW THEY'D SHOW IT (their own words): ${input.shownBy}
+
+bloom: one of ${kinds}. A kind, never a rank. Explaining or teaching it is understand; doing a known task with it is apply; making something new is create; comparing or judging options is evaluate; breaking it into parts or finding why something fails is analyze; recalling it is remember.
+`.trim().replace(/\n{3,}/g, "\n\n");
 }
 
 export const PLAN_PROMPT_VERSION = "2.5.0";

@@ -2,14 +2,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { reduce, startArticulation, confirmPayload, type ArticulationEvent, type ArticulationState, type ArticulationWork, type DraftReply } from "@/lib/learning/articulation";
+import { reduce, startArticulation, confirmPayload, type ArticulationEvent, type ArticulationState, type ArticulationWork } from "@/lib/learning/articulation";
+import { workEvent } from "./articulation-routes";
 import { OutcomeReflection } from "./outcome-reflection";
+
+const ROUTES: Record<ArticulationWork["type"], string> = { draft: "/api/articulation/draft", alternatives: "/api/articulation/alternatives", reinfer: "/api/articulation/level" };
 
 /** Carries out the engine's work through its route and answers with the event. */
 async function perform(work: ArticulationWork): Promise<ArticulationEvent> {
-  const res = await fetch("/api/articulation/draft", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(work.input) }).catch(() => null);
-  const reply = (await res?.json().catch(() => null)) as DraftReply | null;
-  return res?.ok && reply?.drafts ? { type: "drafted", request: work.request, reply } : { type: "draft-failed", request: work.request };
+  const res = await fetch(ROUTES[work.type], { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(work.input) }).catch(() => null);
+  return workEvent(work, res?.ok ? await res.json().catch(() => null) : null);
 }
 
 /**

@@ -3,8 +3,19 @@ import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { confirmable, openTray, showsStartingPoint, type ArticulationEvent, type ArticulationState, type Familiarity } from "@/lib/learning/articulation";
-import { PURPOSE_OPTIONS, slotSentence, type PurposeOption, type SentencePart } from "@/lib/learning/outcome-statement";
+import {
+  canSayNotQuite,
+  confirmable,
+  followUpPrompt,
+  openTray,
+  showsStartingPoint,
+  slotOptions,
+  type ArticulationEvent,
+  type ArticulationState,
+  type Familiarity,
+  type SlotTray,
+} from "@/lib/learning/articulation";
+import { KIND_WORDS, PURPOSE_OPTIONS, slotSentence, type PurposeOption, type SentencePart } from "@/lib/learning/outcome-statement";
 
 const STARTS: { id: Familiarity; label: string }[] = [
   { id: "new", label: "New to me" },
@@ -23,8 +34,10 @@ const pill = (on: boolean) =>
 /**
  * The Outcome Reflection (spec #254) as Learner Home shows it: one tentative
  * sentence whose parts are slots, the tray for the next open part under it,
- * the starting point once Shown By is in, and That's it. Presentational: the
- * articulation engine holds the state, and `send` feeds it events.
+ * the starting point and kind once Shown By is in, and That's it / Not quite.
+ * Not quite asks which part is off, or the kind-tension guess takes the place
+ * of "Close?" (#258); never both. Presentational: the articulation engine
+ * holds the state, and `send` feeds it events.
  */
 export function OutcomeReflection({
   state,
@@ -43,16 +56,20 @@ export function OutcomeReflection({
   error: string | null;
 }) {
   const auto = openTray(state);
-  const [tray, setTray] = useState<"purpose" | "shownBy" | null | "auto">("auto");
+  const [tray, setTray] = useState<SentencePart | null | "auto">("auto");
   const open = tray === "auto" ? auto : tray;
   const confirmed = state.status === "confirmed";
+  const asking = followUpPrompt(state);
   const sentence = slotSentence({ capability: state.capability, purpose: state.purpose, purposeSkipped: state.purposeAnswer === "skipped", shownBy: state.shownBy }, "second");
-  const segments = confirmed ? sentence.segments.map((s, i, all) => (i === all.length - 1 && s.type === "text" ? { ...s, text: "." } : s)) : sentence.segments;
+  // The follow-up question takes the place of "Close?".
+  const segments = confirmed || asking ? sentence.segments.map((s, i, all) => (i === all.length - 1 && s.type === "text" ? { ...s, text: "." } : s)) : sentence.segments;
   const ready = confirmable(state);
 
   const tap = (part: SentencePart) => {
-    if (confirmed) return;
-    if (part === "capability") return onEditWords?.();
+    if (confirmed || asking?.type === "tension") return;
+    if (asking?.type === "which-part") return sendAndFollow({ type: "reopen", part });
+    // Before the follow-up, the capability is the learner's own words above; after it, they edit it freely here.
+    if (part === "capability" && state.followUp === "unused") return onEditWords?.();
     if (part === "shownBy" && !state.drafts) return;
     setTray(open === part ? null : part);
   };
@@ -77,7 +94,7 @@ export function OutcomeReflection({
               )}
             </span>
           ) : (
-            <Slot key={i} value={s.value} placeholder={s.placeholder} active={open === s.part} locked={confirmed} onTap={() => tap(s.part)} />
+            <Slot key={i} value={s.value} placeholder={s.placeholder} active={open === s.part} locked={confirmed || asking?.type === "tension"} beckon={asking?.type === "which-part"} onTap={() => tap(s.part)} />
           ),
         )}
       </p>
@@ -93,9 +110,34 @@ export function OutcomeReflection({
             />
           )}
           {open === "shownBy" && (
-            <ShownByTray state={state} onPick={(index) => sendAndFollow({ type: "shown-by-picked", index })} onWords={(words) => sendAndFollow({ type: "shown-by-own", words })} onRetry={() => send({ type: "retry-draft" })} />
+            <SlotTrayView
+              tray={slotOptions(state, "shownBy")}
+              legend="How would you know you’ve got it?"
+              placeholder="walking a friend through it…"
+              onPick={sendAndFollow}
+              onWords={(words) => sendAndFollow({ type: "shown-by-own", words })}
+              ownWordsOn={state.shownBySource === "own-words"}
+            />
+          )}
+          {open === "capability" && (
+            <SlotTrayView
+              tray={slotOptions(state, "capability")}
+              legend="What would you like to be able to do?"
+              placeholder="Explain to my team why…"
+              onPick={sendAndFollow}
+              onWords={(words) => sendAndFollow({ type: "capability-own", words })}
+            />
           )}
         </div>
+      )}
+
+      {!confirmed && state.shownBy && state.kind && (
+        <p className="mt-3">
+          <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border border-rule-soft px-2 text-caption text-ink-soft">
+            <span className="sr-only">Kind: </span>
+            <span className="text-ink">{KIND_WORDS[state.kind]}</span>
+          </span>
+        </p>
       )}
 
       {!confirmed && showsStartingPoint(state) && (
@@ -131,12 +173,37 @@ export function OutcomeReflection({
             </p>
           )}
         </div>
+      ) : asking?.type === "tension" ? (
+        <div className="mt-4 rounded-md bg-paper-sunk/60 p-3">
+          <p className="text-small text-ink-soft">{asking.question}</p>
+          <div className="mt-2 grid max-w-md grid-cols-2 gap-2">
+            <Button size="sm" variant="secondary" onClick={() => sendAndFollow({ type: "tension-keep" })}>
+              {asking.keep}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => sendAndFollow({ type: "tension-switch" })}>
+              {asking.switchTo}
+            </Button>
+          </div>
+        </div>
+      ) : asking?.type === "which-part" ? (
+        <p className="mt-4 text-small text-ink-soft">{asking.question}</p>
       ) : (
         <div className="mt-4">
-          <Button size="sm" disabled={!ready} onClick={() => send({ type: "thats-it", at: Date.now() })}>
-            That’s it
-          </Button>
-          {!ready && state.purposeAnswer !== "open" && (
+          <div className="grid max-w-sm grid-cols-2 gap-2">
+            <Button size="sm" disabled={!ready} onClick={() => send({ type: "thats-it", at: Date.now() })}>
+              That’s it
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-disabled={!canSayNotQuite(state)}
+              className={cn(!canSayNotQuite(state) && "opacity-45")}
+              onClick={() => canSayNotQuite(state) && sendAndFollow({ type: "not-quite" })}
+            >
+              Not quite
+            </Button>
+          </div>
+          {!ready && state.purposeAnswer !== "open" && !state.reinferring && (
             <p className="mt-2 text-caption text-ink-faint">{state.shownBy ? "Tap a reason, or pick how you’d show it, to make it yours." : "Pick how you’d show it first."}</p>
           )}
         </div>
@@ -145,7 +212,7 @@ export function OutcomeReflection({
   );
 }
 
-function Slot({ value, placeholder, active, locked, onTap }: { value: string | null; placeholder: string; active: boolean; locked: boolean; onTap: () => void }) {
+function Slot({ value, placeholder, active, locked, beckon, onTap }: { value: string | null; placeholder: string; active: boolean; locked: boolean; beckon: boolean; onTap: () => void }) {
   const filled = value !== null;
   return (
     // A span, not a button: buttons won't wrap inline with the sentence.
@@ -161,6 +228,8 @@ function Slot({ value, placeholder, active, locked, onTap }: { value: string | n
         filled ? "font-semibold text-ink" : "italic text-ink-faint underline decoration-dashed decoration-ink-faint/60",
         filled && !locked && "underline decoration-living/40 hover:decoration-living",
         active && "bg-living-wash decoration-living",
+        // "Which part's off?": every part invites a tap.
+        beckon && "bg-living-wash/50 decoration-living",
       )}
     >
       {value ?? placeholder}
@@ -231,21 +300,45 @@ function PurposeTray({ state, onPick, onWords, onSkip }: { state: ArticulationSt
   );
 }
 
-function ShownByTray({ state, onPick, onWords, onRetry }: { state: ArticulationState; onPick: (i: number) => void; onWords: (w: string) => void; onRetry: () => void }) {
-  const legend = <legend className="mb-2 text-small text-ink-soft">How would you know you’ve got it?</legend>;
-  if (state.draftFailed)
+/** A slot's tray: its options (drafts, or the round's alternatives) plus In my words…. */
+function SlotTrayView({
+  tray,
+  legend,
+  placeholder,
+  onPick,
+  onWords,
+  ownWordsOn = false,
+}: {
+  tray: SlotTray;
+  legend: string;
+  placeholder: string;
+  onPick: (e: ArticulationEvent) => void;
+  onWords: (w: string) => void;
+  ownWordsOn?: boolean;
+}) {
+  const head = <legend className="mb-2 text-small text-ink-soft">{legend}</legend>;
+  if (tray.failed)
     return (
-      <p className="text-small text-ink-soft">
-        I couldn’t draft those just now.{" "}
-        <button type="button" onClick={onRetry} className="text-ink underline underline-offset-2">
-          Try again
-        </button>
-      </p>
+      <div className="text-small text-ink-soft">
+        <p>
+          I couldn’t draft those just now.{" "}
+          {tray.retry && (
+            <button type="button" onClick={() => onPick(tray.retry!)} className="text-ink underline underline-offset-2">
+              Try again
+            </button>
+          )}
+        </p>
+        {tray.ownWords && (
+          <div className="mt-2 flex">
+            <OwnWords placeholder={placeholder} onUse={onWords} on={ownWordsOn} />
+          </div>
+        )}
+      </div>
     );
-  if (!state.drafts)
+  if (tray.loading)
     return (
       <fieldset aria-busy="true">
-        {legend}
+        {head}
         <div className="flex flex-wrap gap-1.5" aria-hidden>
           {[11, 14, 9].map((w) => (
             <span key={w} className="h-7 animate-pulse rounded-md bg-paper-sunk" style={{ width: `${w}rem` }} />
@@ -255,18 +348,15 @@ function ShownByTray({ state, onPick, onWords, onRetry }: { state: ArticulationS
     );
   return (
     <fieldset>
-      {legend}
+      {head}
       <div className="flex flex-wrap gap-1.5">
-        {state.drafts.map((d, i) => {
-          const on = state.shownBySource === "picked" && state.picked === i;
-          return (
-            <button key={d.shownBy} type="button" aria-pressed={on} onClick={() => onPick(i)} className={pill(on)}>
-              {on && <Check className="size-3 shrink-0 text-living" strokeWidth={3} aria-hidden />}
-              {d.shownBy}
-            </button>
-          );
-        })}
-        <OwnWords placeholder="walking a friend through it…" onUse={onWords} on={state.shownBySource === "own-words"} />
+        {tray.options.map((o) => (
+          <button key={o.text} type="button" aria-pressed={o.on} onClick={() => onPick(o.event)} className={pill(o.on)}>
+            {o.on && <Check className="size-3 shrink-0 text-living" strokeWidth={3} aria-hidden />}
+            {o.text}
+          </button>
+        ))}
+        {tray.ownWords && <OwnWords placeholder={placeholder} onUse={onWords} on={ownWordsOn} />}
       </div>
     </fieldset>
   );
