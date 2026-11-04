@@ -636,7 +636,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.21.1";
+export const UNTANGLE_PROMPT_VERSION = "1.21.2";
 
 /**
  * How a judge reads the Gut Check and a different path (#287): shared by the
@@ -885,7 +885,7 @@ export function untangleFactCheckPrompt(goal: string, stops: RouteStop[], source
 
 Check every Fact statement, and every number, formula and example in it or its hunch, for correctness. A Fact must be true as stated, not just roughly; an oversimplification that a learner would later have to unlearn counts as a problem. List only the Facts with a problem: give a corrected statement in the same plain style, or null when no true version belongs on this Route. Fix a hunch only when it carries the same error. Don't rephrase anything that is already correct.
 
-Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, and it doesn't lead ("with both more X and more Y, what happens to Z?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess, with 2-4 short guesses to offer for it. Leave a fair hunch alone.
+Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, it doesn't lead ("with both more X and more Y, what happens to Z?"), and it doesn't hand over the premise that leaves one step of arithmetic ("if that factor equals 1, what is the derivative?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess, with 2-4 short guesses to offer for it. Leave a fair hunch alone.
 
 Then read each Fact's grounding and exact mark against the sources below. A Fact is grounded on page n only when a passage drawn from page n supports it. List in \`groundings\` each Fact to change, with its grounding and exact as they should be: clear a grounding its page doesn't support (null), give a Fact the number of a page that does support it, and flip \`exact\`, which is true when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date. Leave the rest out.
 
@@ -924,6 +924,8 @@ function teachingCheckWords(goal: string, t: TeachingWords) {
 Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
 
 Then read the check as a learner would: is exactly one option right as written, and is it the one marked right? Set \`oneRight\` to say so. A wrong option that is actually true, or a right one that is only half-right, means it isn't.
+
+Then read each wrong option against the wrong idea named beside it. A learner holding that idea must be the one who picks this option, for that reason. An option that says something else, or gives a different reason, is an error: rewrite the option from its idea and leave the idea as it is.
 
 List each error in \`problems\`, one sentence each. Then give back only what needs fixing: the resolution or because corrected (else null), when any step has an error, every step in order with the error corrected (else null), and when any option or reply has an error, every option in order (text and reply) with the error corrected (else null). Correct the smallest thing that makes it true, and keep the tutor's words, numbers and example wherever they are right. Don't rephrase anything that is already correct. When everything is correct, \`problems\` is empty and the rest is null.
 

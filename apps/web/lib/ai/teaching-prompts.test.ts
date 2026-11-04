@@ -165,6 +165,15 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("keep it standing for the wrong idea it names");
   });
 
+  it("has the teaching check read each wrong option against its wrong idea", () => {
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("read each wrong option against the wrong idea named beside it");
+  });
+
+  it("has the fact-check turn back a hunch that hands over the premise", () => {
+    expect(prompts.untangleFactCheckPrompt("g", [])).toContain("leaves one step of arithmetic");
+  });
+
   it("has the teaching check correct them", () => {
     const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
     expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("that the Fact doesn't give is an error too");
