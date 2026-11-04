@@ -3,7 +3,7 @@ import { practiceTutor } from "@/lib/ai/practice-tutor";
 import { recordAiCall, sessionMayContinue } from "@/lib/learning/service";
 import { savePractice } from "@/lib/learning/practice-service";
 import { runPractice, type PracticeEvent, type PracticeState } from "@/lib/learning/practice";
-import { loadLearnerContext, placeAdditions } from "@/lib/learning/learner-context-service";
+import { loadLearnerContext, placeAdditions, withdrawAdditions } from "@/lib/learning/learner-context-service";
 
 /**
  * The glue every practice route shares: run the engine on one event, metering
@@ -22,5 +22,9 @@ export async function runAndSavePractice(
   });
   const items = await placeAdditions(learner.id, { kind: "practice", id: row.id }, ran.state.items);
   const state = items === ran.state.items ? ran.state : { ...ran.state, items };
-  return state !== row.state ? savePractice(learner.id, row, state, ran.stores) : state;
+  if (state === row.state) return state;
+  return savePractice(learner.id, row, state, ran.stores).catch(async (err) => {
+    await withdrawAdditions(learner.id, row.state.items, state.items);
+    throw err;
+  });
 }

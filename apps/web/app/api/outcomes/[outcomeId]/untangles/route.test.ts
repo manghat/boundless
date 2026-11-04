@@ -3,7 +3,7 @@ import { structuredTutor, useTestTutor } from "@/lib/ai/testing";
 import { startUntangle, type UntangleGap } from "@/lib/learning/untangle";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/learning/learner-context-service", () => ({ loadLearnerContext: async () => null, placeAdditions: async (_learner: string, _session: unknown, steps: unknown) => steps }));
+vi.mock("@/lib/learning/learner-context-service", () => ({ loadLearnerContext: async () => null, placeAdditions: async (_learner: string, _session: unknown, steps: unknown) => steps, withdrawAdditions: async () => {} }));
 
 vi.mock("@/lib/learner", () => {
   class UnauthorizedError extends Error {}

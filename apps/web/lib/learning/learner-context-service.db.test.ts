@@ -30,7 +30,7 @@ vi.mock("@/lib/db", async () => {
 
 const { db } = await import("@/lib/db");
 const ctxService = await import("./learner-context-service");
-const { clearLearnerContext, declineAddition, keepAddition, loadLearnerContext, placeAdditions, readLearnerContext, saveLearnerContext, setAutoAdd, undoAddition } = ctxService;
+const { clearLearnerContext, declineAddition, keepAddition, loadLearnerContext, placeAdditions, readLearnerContext, saveLearnerContext, setAutoAdd, undoAddition, withdrawAdditions } = ctxService;
 const { readUntangleRow, saveUntangleState } = await import("./untangle-store");
 const { savePracticeState, readPracticeRow } = await import("./practice-store");
 
@@ -188,6 +188,34 @@ describe.skipIf(!safe)("Learner Context through the service", { timeout: 60_000 
     const { id: additionId } = await keepAddition(learnerId, from, { text: "Use Python.", always: false });
     await undoAddition(learnerId, additionId!);
     expect(await db.select().from(schema.learnerContext).where(eq(schema.learnerContext.learnerId, learnerId))).toHaveLength(0);
+  });
+
+  it("undoing the only line keeps a switch the learner turned on", async () => {
+    const learnerId = await learner();
+    const { from } = await session(learnerId, "Use Python.");
+    const { id: additionId } = await keepAddition(learnerId, from, { text: "Use Python.", always: true });
+    const { view } = await undoAddition(learnerId, additionId!);
+    expect(view).toMatchObject({ text: "", autoAdd: true });
+    expect(await loadLearnerContext(learnerId)).toBe("");
+  });
+
+  it("a proposal turned down isn't made again in that session", async () => {
+    const learnerId = await learner();
+    const said: StepJudgement = { contextAddition: "I'm on my phone.", ...verdict };
+    const steps = await placeAdditions(learnerId, { kind: "untangle", id: "unt_x" }, [{ judgement: { ...said, additionStatus: "declined" } }, { judgement: said }]);
+    expect(steps[1]!.judgement).toMatchObject({ contextAddition: null });
+    expect(steps[1]!.judgement?.additionStatus).toBeUndefined();
+  });
+
+  it("a line added to a step that then didn't save is taken back out", async () => {
+    const learnerId = await learner();
+    await save(learnerId, "I'm a nurse.");
+    await setAutoAdd(learnerId, true);
+    const before = [{ judgement: { ...verdict, contextAddition: "Use Python." } as StepJudgement }];
+    const placed = await placeAdditions(learnerId, { kind: "untangle", id: "unt_x" }, before);
+    expect(await loadLearnerContext(learnerId)).toBe("I'm a nurse.\nUse Python.");
+    await withdrawAdditions(learnerId, before, placed);
+    expect(await loadLearnerContext(learnerId)).toBe("I'm a nurse.");
   });
 
   it("each change is recorded without the text", async () => {

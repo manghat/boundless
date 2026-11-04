@@ -68,6 +68,8 @@ describe("an addition", () => {
   it("isn't offered when the text already says it", () => {
     expect(alreadySaid("I work as a nurse.\nI'm a Nurse in Leeds.", "I'm a nurse.")).toBe(true);
     expect(alreadySaid("I'm a nurse.", "Use Python.")).toBe(false);
+    expect(alreadySaid("I'm a nursery teacher.", "I'm a nurse.")).toBe(false);
+    expect(alreadySaid("Is C++ fine?", "C++ (please)")).toBe(false);
   });
 
   it("must fit under the ceiling", () => {

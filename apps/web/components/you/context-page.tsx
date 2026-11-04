@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ContextView } from "@/lib/learning/learner-context-service";
-import { CEILING, lengthNote, recentAdditions, saveFault, TYPED_LIMIT } from "@/lib/learning/learner-context";
+import { CEILING, lengthNote, recentAdditions, removeLine, saveFault, TYPED_LIMIT } from "@/lib/learning/learner-context";
 import { cn } from "@/lib/cn";
 
 /** How long after the last keystroke the text saves. */
@@ -44,15 +44,26 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
 
   const fault = saveFault(text, view.additions, view.text.length);
 
+  /** One write at a time: each starts from the version the last one left, so the page never trips over itself. */
+  const inTurn = async (work: () => Promise<void>) => {
+    while (saving.current) await saving.current;
+    const run = work().finally(() => {
+      saving.current = null;
+    });
+    saving.current = run;
+    await run;
+  };
+
   const save = async (keepalive = false): Promise<void> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    if (saving.current) await saving.current;
-    const { text: body, view: base, stale } = latest.current;
-    if (stale || body === base.text) return;
-    if (saveFault(body, base.additions, base.text.length)) return setState("over");
-    setState("saving");
-    const run = (async () => {
+    let sent: string | null = null;
+    await inTurn(async () => {
+      const { text: body, view: base, stale } = latest.current;
+      if (stale || body === base.text) return;
+      if (saveFault(body, base.additions, base.text.length)) return setState("over");
+      sent = body;
+      setState("saving");
       const res = await send("/api/you", { method: "PUT", body: JSON.stringify({ text: body, version: base.version }), keepalive });
       if (res.ok) {
         adopt(res.body.context as ContextView);
@@ -61,11 +72,8 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
         latest.current.stale = true;
         setState("stale");
       } else setState(res.status === 422 ? "over" : "failed");
-    })();
-    saving.current = run;
-    await run;
-    saving.current = null;
-    if (latest.current.text !== body && !latest.current.stale) schedule();
+    });
+    if (sent !== null && latest.current.text !== sent && !latest.current.stale) schedule();
   };
 
   const schedule = () => {
@@ -84,37 +92,47 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const undo = async (id: string) => {
+  const undo = async (addition: { id: string; text: string }) => {
     await save();
-    const res = await send(`/api/you/additions/${id}/undo`, { method: "POST" });
-    if (!res.ok) return setNote("That didn't go through. Try again in a moment.");
-    const next = res.body.view as ContextView;
-    adopt(next);
-    setText(next.text);
-    latest.current.text = next.text;
-    setNote(res.body.undone ? null : "You've reworded that line, so it's yours now and it stays.");
+    await inTurn(async () => {
+      const base = latest.current.view.text;
+      const res = await send(`/api/you/additions/${addition.id}/undo`, { method: "POST" });
+      if (!res.ok) return setNote("That didn't go through. Try again in a moment.");
+      const next = res.body.view as ContextView;
+      // Text not saved yet, or typed since, stays: only the line comes out of it.
+      const local = latest.current.text;
+      const kept = local === base ? next.text : (removeLine(local, addition.text) ?? local);
+      adopt(next);
+      setText(kept);
+      latest.current.text = kept;
+      setNote(res.body.undone ? null : "You've reworded that line, so it's yours now and it stays.");
+    });
+    if (latest.current.text !== latest.current.view.text) schedule();
   };
 
   const toggle = async () => {
     await save();
-    const res = await send("/api/you", { method: "PATCH", body: JSON.stringify({ autoAdd: !view.autoAdd }) });
-    if (res.ok) adopt(res.body.context as ContextView);
-    else setNote("That didn't go through. Try again in a moment.");
+    await inTurn(async () => {
+      const res = await send("/api/you", { method: "PATCH", body: JSON.stringify({ autoAdd: !latest.current.view.autoAdd }) });
+      if (res.ok) adopt(res.body.context as ContextView);
+      else setNote("That didn't go through. Try again in a moment.");
+    });
   };
 
   const clear = async () => {
     if (timer.current) clearTimeout(timer.current);
-    if (saving.current) await saving.current;
-    const res = await send("/api/you", { method: "DELETE" });
-    if (!res.ok) return setNote("That didn't go through. Try again in a moment.");
-    const next = res.body.context as ContextView;
-    latest.current.stale = false;
-    adopt(next);
-    setText("");
-    latest.current.text = "";
-    setClearing(false);
-    setState("idle");
-    setNote(null);
+    await inTurn(async () => {
+      const res = await send("/api/you", { method: "DELETE" });
+      if (!res.ok) return setNote("That didn't go through. Try again in a moment.");
+      const next = res.body.context as ContextView;
+      latest.current.stale = false;
+      adopt(next);
+      setText("");
+      latest.current.text = "";
+      setClearing(false);
+      setState("idle");
+      setNote(null);
+    });
   };
 
   const long = lengthNote(text);
@@ -147,7 +165,9 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
           onChange={(e) => {
             setText(e.target.value);
             setNote(null);
-            schedule();
+            // Emptied mid-rewrite isn't a clear: blank text waits for the learner to leave the box.
+            if (e.target.value.trim()) schedule();
+            else if (timer.current) clearTimeout(timer.current);
           }}
           onBlur={() => void save()}
           rows={16}
@@ -168,7 +188,7 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
         {fault && <p className="mt-2 text-ui text-ink-soft">That&apos;s more than I can keep, so this hasn&apos;t saved yet. Trim it a little and it will.</p>}
       </div>
 
-      {!empty && (
+      {(!empty || view.autoAdd) && (
         <section aria-labelledby="recently-added" className="mt-10 border-t border-rule-soft pt-6">
           <h2 id="recently-added" className="eyebrow">
             Recently added
@@ -178,7 +198,7 @@ export function ContextPage({ initial, onboarding }: { initial: ContextView; onb
               {recent.map((a) => (
                 <li key={a.id} className="flex items-baseline justify-between gap-4 text-ui">
                   <span className="min-w-0">{a.text}</span>
-                  <button type="button" onClick={() => void undo(a.id)} className="shrink-0 text-small text-ink-soft underline underline-offset-2 hover:text-ink">
+                  <button type="button" onClick={() => void undo(a)} className="shrink-0 text-small text-ink-soft underline underline-offset-2 hover:text-ink">
                     Undo
                   </button>
                 </li>

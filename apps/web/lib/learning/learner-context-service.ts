@@ -152,14 +152,24 @@ export async function placeAdditions<S extends { judgement: StepJudgement | null
   for (const [index, step] of steps.entries()) {
     const j = step.judgement;
     if (!j?.contextAddition || j.additionStatus) continue;
-    const fate = await offerAddition(learnerId, j.contextAddition, { ...session, index }).catch((err): StepFate => {
-      console.error("Couldn't place a Learner Context addition", err);
-      return { contextAddition: null };
-    });
+    // Heard already this session, answered or not: asked once is enough.
+    const heard = out.some((s) => s.judgement?.additionStatus && s.judgement.contextAddition && alreadySaid(s.judgement.contextAddition, j.contextAddition!));
+    const fate = heard
+      ? { contextAddition: null }
+      : await offerAddition(learnerId, j.contextAddition, { ...session, index }).catch((err): StepFate => {
+          console.error("Couldn't place a Learner Context addition", err);
+          return { contextAddition: null };
+        });
     if (out === steps) out = [...steps];
     out[index] = { ...step, judgement: { ...j, ...fate } };
   }
   return out;
+}
+
+/** Lines `placeAdditions` added to steps that then didn't save (another tab moved the session): taken back out, so none stays unsaid. */
+export async function withdrawAdditions<S extends { judgement: StepJudgement | null }>(learnerId: string, before: S[], placed: S[]): Promise<void> {
+  const added = placed.flatMap((s, i) => (s.judgement?.additionId && before[i]?.judgement?.additionId !== s.judgement.additionId ? [s.judgement.additionId] : []));
+  for (const id of added) await undoAddition(learnerId, id, { followStep: false }).catch((err) => console.error("Couldn't withdraw a Learner Context addition", err));
 }
 
 /** The session step, read under its row's lock, with how to write its judgement back. Never moves `rev`: a save in flight carries this over. */
@@ -235,7 +245,7 @@ export async function declineAddition(learnerId: string, from: AdditionFrom): Pr
  * Undo: takes out exactly the line added, wherever edits have left it. One the
  * learner has since reworded is theirs, and stays. Their step's reply follows.
  */
-export async function undoAddition(learnerId: string, additionId: string): Promise<{ undone: boolean; view: ContextView }> {
+export async function undoAddition(learnerId: string, additionId: string, opts: { followStep: boolean } = { followStep: true }): Promise<{ undone: boolean; view: ContextView }> {
   return db.transaction(async (tx) => {
     const row = await lockedRow(tx, learnerId);
     const addition = row?.additions.find((a) => a.id === additionId);
@@ -244,10 +254,11 @@ export async function undoAddition(learnerId: string, additionId: string): Promi
     const next = removeLine(row.text, addition.text);
     let saved: Row | null = null;
     if (next === null) saved = await store(tx, learnerId, { text: row.text, additions });
-    else if (next.trim()) saved = await store(tx, learnerId, { text: next, additions });
+    // Emptied by an undo, the row stays only to hold a switch the learner turned on.
+    else if (next.trim() || row.autoAdd) saved = await store(tx, learnerId, { text: next, additions });
     else await drop(tx, learnerId);
     if (next !== null) await event(tx, learnerId, { kind: "undo", chars: next.length, source: addition.source });
-    const step = addition.from && (await lockedStep(tx, learnerId, addition.from));
+    const step = opts.followStep && addition.from && (await lockedStep(tx, learnerId, addition.from));
     if (step) await step.write({ ...step.judgement, additionStatus: "undone" });
     return { undone: next !== null, view: viewOf(saved) };
   });

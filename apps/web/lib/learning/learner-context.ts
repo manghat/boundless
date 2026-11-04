@@ -55,11 +55,10 @@ export function removeLine(text: string, line: string): string | null {
   return lines.join("\n");
 }
 
-const said = (s: string) => s.toLowerCase().replace(/[.!\s]+$/, "");
-
-/** The text already says this, near enough: "I'm a nurse." is in "I'm a nurse in Leeds". */
+/** The text already says this, near enough: "I'm a nurse." is in "I'm a nurse in Leeds", not in "I'm a nursery teacher". */
 export function alreadySaid(text: string, line: string): boolean {
-  return text.toLowerCase().includes(said(line));
+  const words = line.replace(/[.!\s]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|\\W)${words}(\\W|$)`, "i").test(text);
 }
 
 /** Whether one more line stays within the ceiling. */

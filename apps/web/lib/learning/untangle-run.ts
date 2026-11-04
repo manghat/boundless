@@ -5,7 +5,7 @@ import { landedConcepts, openRepairBeliefs, priorFactModels, saveUntangle } from
 import { edgeForLearner } from "@/lib/learning/edge-finding";
 import { currentRoute, runUntangle, type UntangleEvent, type UntangleState } from "@/lib/learning/untangle";
 import { settleStaleHtmlBuilds, stampHtmlPending } from "@/lib/learning/untangle-html";
-import { loadLearnerContext, placeAdditions } from "@/lib/learning/learner-context-service";
+import { loadLearnerContext, placeAdditions, withdrawAdditions } from "@/lib/learning/learner-context-service";
 
 /**
  * The glue every Untangle route shares: run the engine on one event, metering
@@ -41,7 +41,11 @@ export async function runAndSave(
   const state = steps === stamped.steps ? stamped : { ...stamped, steps };
   // An event that changes nothing and stores nothing (a report sent twice, say) saves nothing.
   // Otherwise the state as stored: a background build that landed since the read is carried into it, never reverted to pending.
-  return state !== row.state || stores.length ? saveUntangle(learner.id, row, state, stores) : state;
+  if (state === row.state && !stores.length) return state;
+  return saveUntangle(learner.id, row, state, stores).catch(async (err) => {
+    await withdrawAdditions(learner.id, row.state.steps, state.steps);
+    throw err;
+  });
 }
 
 /**

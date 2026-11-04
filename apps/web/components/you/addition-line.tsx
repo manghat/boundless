@@ -51,6 +51,7 @@ export function AdditionLine({ from, text, status, additionId }: { from: Additio
       if (!now.id) return;
       const res = await post(`/api/you/additions/${now.id}/undo`);
       if (!res.ok) return setError(FAILED);
+      if (!res.json.undone) return setError("You've reworded that line, so it's yours now and it stays.");
       setNow((n) => ({ ...n, status: "undone" }));
     });
 
