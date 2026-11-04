@@ -3,7 +3,7 @@
  * (`DEV_DATABASE_URL`); skipped without it. Each test makes its own learner and
  * deletes it (and so everything of theirs) afterwards.
  */
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
@@ -36,9 +36,9 @@ const { savePracticeState, readPracticeRow } = await import("./practice-store");
 
 const learners: string[] = [];
 afterAll(async () => {
-  if (safe && learners.length) for (const id of learners) await db.delete(schema.user).where(eq(schema.user.id, id));
+  if (safe && learners.length) await db.delete(schema.user).where(inArray(schema.user.id, learners));
   await conn.client?.end();
-}, 120_000);
+}, 300_000);
 
 async function learner() {
   const learnerId = newId("usr");
