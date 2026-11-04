@@ -27,7 +27,12 @@ bun --conditions=react-server --env-file=.env.local scripts/tutor-harness.ts \
 
 Evals are kept so a new model, prompt or judge can be tried on the same material later. Nothing used to judge Broadly lives only in a scratch folder.
 
-- **Every run keeps its raw material** in `docs/evals/runs/<report name>/`, beside its report: each session's transcript and grade (`transcripts/`) and every judged item with the script's flags and the judge's full read (`items.json`). The harness writes them by default; `--transcripts` and `--items` only move them. Commit them with the report.
+- **Every run keeps the eval itself, not just its results**, in `docs/evals/runs/<report name>/` beside its report:
+  - `eval.json`: the exact personas and outcomes played (with each persona's held wrong idea and each outcome's statement), the run options, the model ids, the Untangle and harness prompt versions, and the git commit. The persona, grader and step-review prompts and the rubric are code (`lib/ai/prompts.ts`, `lib/harness/`), so that commit pins them; to play the same eval on a new model, check those files out at it. Run evals from a committed tree, so `uncommittedChanges` stays false.
+  - `transcripts/`: each session's transcript and grade.
+  - `items.json`: every judged item, with the script's flags and the judge's full read.
+
+  The harness writes all three by default; `--transcripts` and `--items` only move the last two. Commit them with the report.
 - **Every eval set is committed** next to the code it tests: the personas and outcomes (`lib/harness/cases.ts`), the hand labels (`lib/harness/fixtures/plain-labels.json`), the Same Idea pairs (`lib/learning/fixtures/same-idea-pairs.ts`), and any new set of cases (such as the articulation eval, #270). Hand labels and hand-written cases are never edited to make a run pass; a new set gets a new file.
 - **A report names what produced it**: the date, the tutor model and the prompt and harness versions are in its header, so a later run on a new model can be read against it.
 

@@ -9,10 +9,12 @@
  *     [--out ../../docs/evals/untangle-<date>.md] [--transcripts <dir>] [--items <file.json>] [--title "…"] \
  *     [--baseline ../../docs/evals/untangle-2026-11-03-wording-calibrated.md]
  *
- * Every run keeps its raw material beside the report, in docs/evals/runs/<report
- * name>/: each session's transcript and grade, and every judged item with the
- * judge's read, so a later model or judge can be tried on the same sessions.
- * --transcripts and --items move them.
+ * Every run keeps the eval itself and its raw material beside the report, in
+ * docs/evals/runs/<report name>/: eval.json (the exact personas and outcomes
+ * played, the options, the models and prompt versions, and the git commit that
+ * holds the harness's prompts and rubric), each session's transcript and grade,
+ * and every judged item with the judge's read. A later model, prompt or judge
+ * can be tried on the same eval. --transcripts and --items move the last two.
  *
  * Needs only GEMINI_API_KEY. The Untangle runs in memory (reducer and real
  * tutor); no database is touched, and database URLs are cleared before
@@ -22,10 +24,12 @@ for (const k of Object.keys(process.env)) if (k.endsWith("DATABASE_URL")) delete
 
 const { existsSync, mkdirSync, readFileSync, writeFileSync } = await import("node:fs");
 const { basename, dirname, join } = await import("node:path");
+const { execFileSync } = await import("node:child_process");
 const { parseArgs } = await import("node:util");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { tutor } = await import("@/lib/ai/tutor");
 const { HARNESS_PROMPT_VERSION, UNTANGLE_PROMPT_VERSION } = await import("@/lib/ai/prompts");
+const { MODEL_IDS } = await import("@/lib/ai/models");
 const { estimatedCostUsd } = await import("@/lib/learning/cost");
 const { DEFAULT_RUNS, OUTCOMES, PERSONAS } = await import("@/lib/harness/cases");
 const { gradeSession, personaLearner, reviewStep } = await import("@/lib/harness/models");
@@ -71,6 +75,30 @@ const out = args.out ?? join(import.meta.dirname, "../../../docs/evals", `untang
 const runDir = join(dirname(out), "runs", basename(out, ".md"));
 const transcriptsDir = args.transcripts ?? join(runDir, "transcripts");
 const itemsFile = args.items ?? join(runDir, "items.json");
+
+// The eval as run: enough to play it again on another model, or to read a later run against it.
+const git = (...a: string[]) => execFileSync("git", a, { cwd: import.meta.dirname, encoding: "utf8" }).trim();
+mkdirSync(runDir, { recursive: true });
+writeFileSync(
+  join(runDir, "eval.json"),
+  JSON.stringify(
+    {
+      title: args.title ?? "Untangle evaluation",
+      date: now.toISOString(),
+      // The harness's persona, grader and step-review prompts and the rubric live in code at this commit.
+      commit: git("rev-parse", "HEAD"),
+      uncommittedChanges: git("status", "--porcelain", "--", ".").length > 0,
+      models: MODEL_IDS,
+      untanglePromptVersion: UNTANGLE_PROMPT_VERSION,
+      harnessPromptVersion: HARNESS_PROMPT_VERSION,
+      options: { runs, articulated: !!args.articulated, baseline: args.baseline ?? null },
+      personas,
+      outcomes,
+    },
+    null,
+    2,
+  ),
+);
 
 const jobs = outcomes.flatMap((outcome) => personas.flatMap((persona) => Array.from({ length: runs }, (_, run) => ({ outcome, persona, run }))));
 
