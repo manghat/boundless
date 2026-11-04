@@ -56,6 +56,12 @@ describe("the model's page numbers", () => {
     expect(pageAt([page(1)], 1)).toEqual(page(1));
   });
 
+  it("keep at most three Facts on a stop", () => {
+    const fact = planned.facts[0]!;
+    const many = { ...planned, facts: ["a", "b", "c", "d"].map((slug) => ({ ...fact, slug })) };
+    expect(groundedStops([many], [])[0]!.facts.map((f) => f.slug)).toEqual(["a", "b", "c"]);
+  });
+
   it("are found again from a page", () => {
     expect(pageNumber([page(1), page(2)], page(2))).toBe(2);
     expect(pageNumber([page(1)], page(2))).toBeNull();

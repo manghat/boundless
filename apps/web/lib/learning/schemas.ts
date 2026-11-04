@@ -512,13 +512,17 @@ export type RouteStop = z.infer<typeof routeStop>;
 
 /** A Fact as the model plans it: a page number from the numbered list, never a URL. Code maps it to the page. */
 const plannedFact = factWords.extend({
-  grounding: z.number().int().nullable().describe("The number of the page whose search text supports this Fact, or null when none does."),
+  grounding: z.number().nullable().describe("The number of the page whose search text supports this Fact, or null when none does."),
   exact: z.boolean().describe("True when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date."),
 });
 
+/**
+ * No min or max on `facts`: with the page fields, the whole Route schema is more
+ * than Gemini accepts with them (a bare 400). `groundedStops` holds the limit.
+ */
 const plannedStop = stopWords.extend({
-  facts: z.array(plannedFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."),
-  goDeeper: z.number().int().nullable().describe("The number of the best page to take this stop further, in any format, or null when none fits."),
+  facts: z.array(plannedFact).describe("1-3 Facts taught at this stop, in order."),
+  goDeeper: z.number().nullable().describe("The number of the best page to take this stop further, in any format, or null when none fits."),
 });
 export type PlannedStop = z.infer<typeof plannedStop>;
 
@@ -568,7 +572,7 @@ export const factCheck = z.object({
     .array(
       z.object({
         slug: z.string().describe("The slug of the Fact to change, exactly as given."),
-        grounding: z.number().int().nullable().describe("The number of the page whose search text supports the Fact, or null when none does."),
+        grounding: z.number().nullable().describe("The number of the page whose search text supports the Fact, or null when none does."),
         exact: z.boolean().describe("Whether the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date."),
       }),
     )

@@ -56,9 +56,12 @@ export function pageAt(pages: readonly Grounding[], n: number | null): Grounding
   return n === null ? null : (pages[n - 1] ?? null);
 }
 
-/** A plan's page numbers turned into pages. */
+/** The most Facts a stop keeps from a plan. */
+const MAX_STOP_FACTS = 3;
+
+/** A plan's page numbers turned into pages. A stop keeps its first three Facts; one with none is dropped later, with any other emptied stop. */
 export function groundedStops(planned: PlannedStop[], pages: readonly Grounding[]): RouteStop[] {
-  return planned.map((s) => ({ ...s, goDeeper: pageAt(pages, s.goDeeper), facts: s.facts.map((f) => ({ ...f, grounding: pageAt(pages, f.grounding) })) }));
+  return planned.map((s) => ({ ...s, goDeeper: pageAt(pages, s.goDeeper), facts: s.facts.slice(0, MAX_STOP_FACTS).map((f) => ({ ...f, grounding: pageAt(pages, f.grounding) })) }));
 }
 
 /** The number a Fact's page has on the list, or null. */
