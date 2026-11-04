@@ -144,6 +144,13 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleTeachPrompt(ctx(true))).toContain("add none it doesn't give");
   });
 
+  it("keeps an exact Fact's check from reading its detail back, without loosening the detail", () => {
+    const prompt = prompts.untangleTeachPrompt(ctx(true));
+    expect(prompt).toContain("never ask which month, number, name or command the Fact states");
+    expect(prompt).toContain("exactly as it gives them, and add none it doesn't give");
+    expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("never ask which month");
+  });
+
   it("keeps moves and commands off a Fact that isn't exact too", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Write no sequence of moves, commands or keystrokes");
   });
@@ -151,6 +158,11 @@ describe("detail no source checked (#280)", () => {
   it("keeps sequences out of hunches the passages don't back, and out of Edge Finding, which runs before the search", () => {
     expect(prompts.untanglePlanPrompt(ctx(false))).toContain("A hunch and its guesses hold no move or command sequence");
     expect(prompts.untangleEdgePrompt(ctx(false))).toContain("write no sequence of moves, commands or keystrokes");
+  });
+
+  it("has the teaching check keep a corrected option on its wrong idea", () => {
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("keep it standing for the wrong idea it names");
   });
 
   it("has the teaching check correct them", () => {
