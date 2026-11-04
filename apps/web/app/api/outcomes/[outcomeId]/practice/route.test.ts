@@ -99,7 +99,7 @@ describe("POST /api/outcomes/:id/practice", () => {
     const res = await call({ from: "straight" });
     expect(res.status).toBe(200);
     expect(svc.admitAiSession.mock.invocationCallOrder[0]).toBeLessThan(svc.createStraightPractice.mock.invocationCallOrder[0]!);
-    expect(svc.createStraightPractice).toHaveBeenCalledWith("learner-1", "out_1");
+    expect(svc.createStraightPractice).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "out_1");
     expect(calls.map((c) => c.name)).toEqual(["problem"]);
     expect(svc.createPractice).not.toHaveBeenCalled();
   });

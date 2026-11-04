@@ -356,8 +356,14 @@ export const resourceCandidate = z.object({
     note: z.string().nullable(),
   }),
   confidence: confidenceSignal,
+  /** On a candidate from a Route stop's go deeper: the stop, as its Attachment Focus. */
+  routeFocus: z.object({ title: z.string(), closureTarget: z.string(), nodeId: z.string() }).optional(),
 });
 export type ResourceCandidate = z.infer<typeof resourceCandidate>;
+
+/** Where a Resource Candidate came from: the Gap-Closing Finder, or a Route stop's go deeper. Never shown to learners. */
+export const candidateOrigin = z.enum(["gap", "route"]);
+export type CandidateOrigin = z.infer<typeof candidateOrigin>;
 
 export const candidateStatus = z.enum(["offered", "attached", "dismissed"]);
 export type CandidateStatus = z.infer<typeof candidateStatus>;
@@ -468,7 +474,11 @@ export const PROBLEM_REASON_LABEL: Record<ProblemReason, string> = {
 export const problemAbout = z.enum(["check", "teaching"]);
 export type ProblemAbout = z.infer<typeof problemAbout>;
 
-export const routeFact = z.object({
+/** A Fact's Grounding: the page it rests on. The same shape names a stop's go-deeper page and each page a search found. */
+export const grounding = z.object({ url: z.string(), title: z.string() });
+export type Grounding = z.infer<typeof grounding>;
+
+const factWords = z.object({
   slug: z.string().describe("Kebab-case, unique within the Route."),
   statement: z.string().describe("One true claim, in plain words, that this step teaches."),
   premises: z.array(z.string()).describe("Slugs of earlier Facts on this Route this one rests on. Empty if none."),
@@ -479,27 +489,63 @@ export const routeFact = z.object({
     .optional()
     .describe("2-4 short guesses to offer for the hunch, alike in length and form, none marked right: the likeliest real guesses, never all/none of the above."),
 });
+
+/**
+ * A Fact on a stored Route. A missing `grounding` means it was planned before
+ * Grounding and shows no tap; null means ungrounded. `exact`: its truth turns
+ * on precise detail, so an ungrounded one is never taught.
+ */
+export const routeFact = factWords.extend({ grounding: grounding.nullable().optional(), exact: z.boolean().optional() });
 export type RouteFact = z.infer<typeof routeFact>;
 
-export const routeStop = z.object({
+const stopWords = z.object({
   key: z.string().describe("Kebab-case concept slug. Reuse a known concept's key when it is the same idea."),
   label: z.string().describe("Short concept name, 1-4 words."),
   definition: z.string().describe("A neutral one-sentence definition that holds outside this goal."),
   why: z.string().describe("Why this stop is on the Route, in one warm sentence."),
   role: z.enum(["prerequisite", "core"]),
-  facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."),
 });
+
+/** A stop on a stored Route. `goDeeper`: the best page to take the stop further, shown once at its end; a stop may have none. */
+export const routeStop = stopWords.extend({ facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."), goDeeper: grounding.nullable().optional() });
 export type RouteStop = z.infer<typeof routeStop>;
 
+/** A Fact as the model plans it: a page number from the numbered list, never a URL. Code maps it to the page. */
+const plannedFact = factWords.extend({
+  grounding: z.number().nullable().describe("The number of the page whose search text supports this Fact, or null when none does."),
+  exact: z.boolean().describe("True when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date."),
+});
+
+/**
+ * No min or max on `facts`: with the page fields, the whole Route schema is more
+ * than Gemini accepts with them (a bare 400). `groundedStops` holds the limit.
+ */
+const plannedStop = stopWords.extend({
+  facts: z.array(plannedFact).describe("1-3 Facts taught at this stop, in order."),
+  goDeeper: z.number().nullable().describe("The number of the best page to take this stop further, in any format, or null when none fits."),
+});
+export type PlannedStop = z.infer<typeof plannedStop>;
+
 export const plannedRoute = z.object({
-  stops: z.array(routeStop).min(1).max(7).describe("The shortest path of concept stops from where this learner is to the goal, in teaching order."),
+  stops: z.array(plannedStop).min(1).max(7).describe("The shortest path of concept stops from where this learner is to the goal, in teaching order."),
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;
 
 /** A foundation stop planned beneath a Fact that isn't landing. */
 export const plannedFoundation = z.object({
-  stop: routeStop.describe("One prerequisite stop: the missing piece beneath the Fact, as plain as the learner needs, with 1-2 Facts."),
+  stop: plannedStop.describe("One prerequisite stop: the missing piece beneath the Fact, as plain as the learner needs, with 1-2 Facts."),
 });
+
+/**
+ * What a grounded search found: its pages, in the order they're numbered (from
+ * 1), and the search's text, each passage with the pages it was drawn from. A
+ * Fact is grounded on a page only when a passage drawn from it supports the Fact.
+ */
+export const routeSources = z.object({
+  pages: z.array(grounding),
+  passages: z.array(z.object({ text: z.string(), pages: z.array(z.number().int()) })),
+});
+export type RouteSources = z.infer<typeof routeSources>;
 
 /** One fact-check pass over a planned Route: only the Facts with a problem are listed. */
 export const factCheck = z.object({
@@ -522,6 +568,16 @@ export const factCheck = z.object({
       }),
     )
     .describe("Hunches that contain or plainly imply their own answer, rewritten. Empty when every hunch is fair."),
+  groundings: z
+    .array(
+      z.object({
+        slug: z.string().describe("The slug of the Fact to change, exactly as given."),
+        grounding: z.number().nullable().describe("The number of the page whose search text supports the Fact, or null when none does."),
+        exact: z.boolean().describe("Whether the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date."),
+      }),
+    )
+    .optional()
+    .describe("Only the Facts whose grounding or exact mark should change. Empty when every one is right."),
 });
 export type FactCheck = z.infer<typeof factCheck>;
 
@@ -980,6 +1036,8 @@ export const practiceState = z.object({
   coldStart: z.boolean().optional(),
   /** Straight to practice: the Route planned before the first problem, kept for the Untangle that follows. */
   plan: z.array(storedRouteStop).optional(),
+  /** What the search behind that Route found, for the Untangle's Detours to reuse. */
+  planSources: routeSources.optional(),
   /** Set when the session closed itself after about two hours idle. */
   closedIdle: z.boolean().optional(),
   /** The close's offer, set as the session closes; null when there was nothing to offer. */
@@ -1163,6 +1221,10 @@ export const untangleState = z.object({
   detours: z.array(untangleDetour).optional(),
   /** Explaining the goal before the close, oldest first. Absent on sessions from before it. */
   goal: z.array(goalExplain).optional(),
+  /** What the Route's search found, and any Detour's after it. Detours plan from these first. Absent when nothing was found, and on Untangles from before Grounding. */
+  sources: routeSources.optional(),
+  /** The Route came out empty: no solid ground for this goal. The Untangle closed untaught, and the outcome may start another. */
+  groundless: z.literal(true).optional(),
 });
 
 /** How a check was answered: by picking from options, or in the learner's own words. */

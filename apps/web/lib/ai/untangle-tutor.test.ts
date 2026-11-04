@@ -25,12 +25,14 @@ vi.mock("@/lib/ai/prompts", () => ({
   untangleFreshCheckPrompt: (_ctx: unknown, redo?: string | null) => redo ?? "",
   untangleFactCheckPrompt: () => "",
   untangleFoundationPrompt: () => "",
+  untangleFoundationSearchPrompt: () => "foundation search",
   untangleGoalPrompt: () => "",
   untangleJudgePrompt: () => "",
   untangleMomentPrompt: () => "",
   untangleNextPlanPrompt: () => "",
   untanglePickJudgePrompt: () => "",
   untanglePlanPrompt: () => "",
+  untangleSearchPrompt: () => "route search",
   untangleTeachingCheckPrompt: () => "",
   untangleTeachPrompt: (_ctx: unknown, redo?: string | null) => redo ?? "",
 }));
@@ -180,5 +182,131 @@ describe("a check is written again, once, told what was wrong (#250)", () => {
     const t = await untangleTutor().writeCheck(ctx({ recheckOf: before }));
     expect(t.check.question).toBe("A plain one?");
     expect(promptsFor("freshcheck")[1]).toContain('"f(x)"');
+  });
+});
+
+describe("Grounding", () => {
+  const page = { url: "https://example.org/a", title: "A" };
+  const more = { url: "https://example.org/b", title: "B" };
+  const SOURCES = { pages: [page], passages: [{ text: "R means clockwise.", pages: [1] }] };
+  const fact = (slug: string, grounding: number | null, exact: boolean) => ({ slug, statement: slug, premises: [], hunch: "?", grounding, exact });
+  const stop = (facts: ReturnType<typeof fact>[], goDeeper: number | null = null) => ({ key: "moves", label: "Moves", definition: "d", why: "w", role: "core" as const, facts, goDeeper });
+  const ctx = (sources = SOURCES) => ({ goal: "Solve it", sources }) as unknown as UntangleContext;
+  const NOTHING = { pages: [], passages: [] };
+
+  beforeEach(() => {
+    replies.clear();
+    calls.length = 0;
+    prompts.length = 0;
+  });
+
+  describe("planRoute", () => {
+    it("searches first, maps page numbers to pages, and returns what it found", async () => {
+      const search = vi.fn(async () => SOURCES);
+      queue("route", { stops: [stop([fact("a", 1, true), fact("b", 7, false)], 1)] });
+      queue("factcheck", { corrections: [] });
+      const { stops, sources } = await untangleTutor(() => {}, { search }).planRoute(ctx());
+      expect(search).toHaveBeenCalledWith(expect.objectContaining({ name: "routesearch", prompt: "route search" }));
+      expect(stops[0]!.facts.map((f) => f.grounding)).toEqual([page, null]);
+      expect(stops[0]!.goDeeper).toEqual(page);
+      expect(sources).toEqual(SOURCES);
+      expect(calls).toEqual(["route", "factcheck"]);
+    });
+
+    it("drops an ungrounded exact Fact after the fact-check", async () => {
+      queue("route", { stops: [stop([fact("a", 1, true), fact("b", 1, false)])] });
+      queue("factcheck", { corrections: [], groundings: [{ slug: "a", grounding: null, exact: true }] });
+      const { stops } = await untangleTutor(() => {}, { search: async () => SOURCES }).planRoute(ctx());
+      expect(stops[0]!.facts.map((f) => f.slug)).toEqual(["b"]);
+    });
+
+    it("drops an exact Fact whose detail its page's passages don't hold", async () => {
+      queue("route", { stops: [stop([{ ...fact("a", 1, true), statement: "Repeat R' U' twice." }, fact("b", 1, false)])] });
+      queue("factcheck", { corrections: [] });
+      const { stops } = await untangleTutor(() => {}, { search: async () => SOURCES }).planRoute(ctx());
+      expect(stops[0]!.facts.map((f) => f.slug)).toEqual(["b"]);
+    });
+
+    it("drops one in the fact-check's place when it fails", async () => {
+      queue("route", { stops: [stop([fact("a", null, true), fact("b", null, false)])] });
+      const { stops } = await untangleTutor(() => {}, { search: async () => SOURCES }).planRoute(ctx());
+      expect(stops[0]!.facts.map((f) => f.slug)).toEqual(["b"]);
+    });
+
+    it.each([
+      ["the search errors", { search: async () => Promise.reject(new Error("down")) }],
+      ["the search finds nothing", { search: async () => NOTHING }],
+      ["the search cap is reached", { search: vi.fn(), maySearch: async () => false }],
+    ])("plans from memory when %s: nothing grounded, exact Facts gone, never blocked", async (_, opts) => {
+      queue("route", { stops: [stop([fact("a", 1, true), fact("b", 1, false), fact("c", null, false)])] });
+      queue("factcheck", { corrections: [] });
+      const { stops, sources } = await untangleTutor(() => {}, opts as never).planRoute(ctx());
+      expect(sources.pages).toEqual([]);
+      expect(stops[0]!.facts.map((f) => [f.slug, f.grounding])).toEqual([["b", null], ["c", null]]);
+    });
+
+    it("never spends a query past the cap", async () => {
+      const search = vi.fn();
+      queue("route", { stops: [stop([fact("a", null, false)])] });
+      queue("factcheck", { corrections: [] });
+      await untangleTutor(() => {}, { search, maySearch: async () => false }).planRoute(ctx());
+      expect(search).not.toHaveBeenCalled();
+    });
+
+    it("comes back empty when nothing stands on solid ground", async () => {
+      queue("route", { stops: [stop([fact("a", null, true)])] });
+      queue("factcheck", { corrections: [] });
+      expect((await untangleTutor(() => {}, { search: async () => NOTHING }).planRoute(ctx())).stops).toEqual([]);
+    });
+  });
+
+  describe("planFoundation", () => {
+    it("plans from the stored pages and doesn't search when every Fact is grounded", async () => {
+      const search = vi.fn();
+      queue("foundation", { stop: stop([fact("a", 1, true)]) });
+      queue("factcheck", { corrections: [] });
+      const { stop: planned, sources } = await untangleTutor(() => {}, { search }).planFoundation(ctx());
+      expect(search).not.toHaveBeenCalled();
+      expect(planned.facts[0]!.grounding).toEqual(page);
+      expect(sources).toEqual(SOURCES);
+    });
+
+    it("searches once when a Fact comes back ungrounded, appends the pages, and re-runs only the fact-check", async () => {
+      const search = vi.fn(async () => ({ pages: [more], passages: [{ text: "more", pages: [1] }] }));
+      queue("foundation", { stop: stop([fact("a", null, true)]) });
+      queue("factcheck", { corrections: [] }, { corrections: [], groundings: [{ slug: "a", grounding: 2, exact: true }] });
+      const { stop: planned, sources } = await untangleTutor(() => {}, { search }).planFoundation(ctx());
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(search).toHaveBeenCalledWith(expect.objectContaining({ name: "detoursearch", prompt: "foundation search" }));
+      expect(calls).toEqual(["foundation", "factcheck", "factcheck"]);
+      expect(sources.pages).toEqual([page, more]);
+      expect(planned.facts[0]).toMatchObject({ slug: "a", grounding: more });
+    });
+
+    it("searches too when a named page doesn't hold the Fact's detail", async () => {
+      const search = vi.fn(async () => ({ pages: [more], passages: [{ text: "Repeat R' here.", pages: [1] }] }));
+      queue("foundation", { stop: stop([{ ...fact("a", 1, true), statement: "Repeat R' here." }]) });
+      queue("factcheck", { corrections: [] }, { corrections: [], groundings: [{ slug: "a", grounding: 2, exact: true }] });
+      const { stop: planned } = await untangleTutor(() => {}, { search }).planFoundation(ctx());
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(planned.facts[0]).toMatchObject({ slug: "a", grounding: more });
+    });
+
+    it("then applies the rule to what's still ungrounded", async () => {
+      queue("foundation", { stop: stop([fact("a", null, true), fact("b", null, false)]) });
+      queue("factcheck", { corrections: [] }, { corrections: [] });
+      const { stop: planned } = await untangleTutor(() => {}, { search: async () => ({ pages: [more], passages: [] }) }).planFoundation(ctx());
+      expect(planned.facts.map((f) => f.slug)).toEqual(["b"]);
+    });
+
+    it("skips the search at the cap, and the rule applies as is", async () => {
+      const search = vi.fn();
+      queue("foundation", { stop: stop([fact("a", null, true)]) });
+      queue("factcheck", { corrections: [] });
+      const { stop: planned } = await untangleTutor(() => {}, { search, maySearch: async () => false }).planFoundation(ctx());
+      expect(search).not.toHaveBeenCalled();
+      expect(planned.facts).toEqual([]);
+      expect(calls).toEqual(["foundation", "factcheck"]);
+    });
   });
 });

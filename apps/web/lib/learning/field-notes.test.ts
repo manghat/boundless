@@ -66,6 +66,17 @@ describe("fieldNotes", () => {
     expect(notes({ concepts: [concept("c")], facts: [fact("a", "elsewhere")], models: graspOf({ a: "landed" }) })).toEqual({ concepts: [] });
   });
 
+  it("carries a Fact's Grounding, and a Fact with none shows no tap", () => {
+    const page = { url: "https://example.org/a", title: "A" };
+    const facts = [{ ...fact("grounded", "a"), grounding: page }, { ...fact("ungrounded", "a", 2), grounding: null }, fact("older", "a", 3)];
+    const held = notes({ concepts: [concept("a")], facts, models: graspOf({ grounded: "landed", ungrounded: "landed", older: "landed" }) }).concepts[0]!.facts;
+    expect(held).toEqual([
+      { factId: "grounded", statement: "grounded is so", grounding: page },
+      { factId: "ungrounded", statement: "ungrounded is so" },
+      { factId: "older", statement: "older is so" },
+    ]);
+  });
+
   describe("concept order, foundations first", () => {
     it("goes by role: prerequisite, supporting, core, goal, next-level", () => {
       const roles: MapNodeRole[] = ["next-level", "goal", "core", "supporting", "prerequisite"];

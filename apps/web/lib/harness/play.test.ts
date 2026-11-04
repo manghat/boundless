@@ -1,3 +1,4 @@
+import { NO_SOURCES } from "@/lib/learning/grounding";
 import { describe, expect, it } from "vitest";
 import { playSession, sessionTranscript, stepInteractive, type Learner, type LearnerAsk } from "./play";
 import type { UntangleState } from "@/lib/learning/untangle";
@@ -52,8 +53,8 @@ function fakeTutor(verdicts: Judgement[], reads: GoalRead[] = []): UntangleTutor
         questions: [{ factSlug: "tilt", fact: "Earth is tilted.", question: "Is Earth tilted?", options: ["Yes", "No"], answer: 0 }],
       },
     ],
-    planRoute: async () => [STOP],
-    planFoundation: async () => FOUNDATION,
+    planRoute: async () => ({ stops: [STOP], sources: NO_SOURCES }),
+    planFoundation: async () => ({ stop: FOUNDATION, sources: NO_SOURCES }),
     teachStep: async (ctx) => ({
       resolution: "Good guess.",
       fact: ctx.current!.fact.statement,

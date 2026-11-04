@@ -20,7 +20,8 @@ import {
   type UntangleState,
   type UntangleTutor,
 } from "@/lib/learning/untangle";
-import { LEARNER_CONTROL_LABEL, type Gut, type Teaching } from "@/lib/learning/schemas";
+import { pageNumber } from "@/lib/learning/grounding";
+import { LEARNER_CONTROL_LABEL, type Gut, type RouteFact, type Teaching } from "@/lib/learning/schemas";
 import type { OutcomeParts } from "./cases";
 
 /** What the page asks the learner for. `soFar` is the session as the learner has seen it. */
@@ -60,8 +61,8 @@ export type Learner = { respond(ask: LearnerAsk): Promise<LearnerReply> };
 
 export type PlayedSession = {
   state: UntangleState;
-  /** "stuck": the engine waits on nothing the harness can answer (a model step that made no progress). */
-  endedBy: "closed" | "turn-cap" | "stuck";
+  /** "stuck": the engine waits on nothing the harness can answer (a model step that made no progress). "groundless": the Route came out empty, so nothing was taught. */
+  endedBy: "closed" | "groundless" | "turn-cap" | "stuck";
   learnerTurns: number;
   /** Tutor steps, by kind: a step may make more than one model call (planRoute and planFoundation are fact-checked, teachStep too). The report counts model calls from the metered records. */
   tutorCalls: Partial<Record<keyof UntangleTutor, number>>;
@@ -108,7 +109,7 @@ export async function playSession(input: {
 
   while (true) {
     if (state.status === "closed") {
-      endedBy = "closed";
+      endedBy = state.groundless ? "groundless" : "closed";
       break;
     }
     if (state.status === "context") {
@@ -272,10 +273,17 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
     }
   }
   const route = currentRoute(state);
+  if (state.groundless) lines.push("", "Broadly: couldn't find solid ground for this one. Find something to watch.");
   if (route.length && state.confirmed) {
     lines.push("", "## Route");
     const detourStops = new Set((state.detours ?? []).flatMap((d) => (d.status === "inserted" && d.stop ? [d.stop] : [])));
-    route.forEach((s, i) => lines.push(`${i + 1}. ${s.label}${detourStops.has(s.key) ? " (detour)" : ""}: ${s.facts.map((f) => f.statement).join(" | ")}`));
+    const sources = state.sources?.pages ?? [];
+    // What each Fact rests on, and what the search found, for the grader: exact detail is checked against these.
+    const marks = (f: RouteFact) => (all && f.grounding !== undefined ? ` [${f.grounding ? `page ${pageNumber(sources, f.grounding)}` : "ungrounded"}${f.exact ? ", exact" : ""}]` : "");
+    route.forEach((s, i) => lines.push(`${i + 1}. ${s.label}${detourStops.has(s.key) ? " (detour)" : ""}: ${s.facts.map((f) => `${f.statement}${marks(f)}`).join(" | ")}`));
+    if (all && sources.length) {
+      lines.push("", "## Sources", ...sources.map((p, n) => `[${n + 1}] ${p.title} (${p.url})`), ...(state.sources?.passages ?? []).map((s) => `- ${s.pages.map((n) => `[${n}]`).join("")} ${s.text}`));
+    }
   }
   const goalGoes = (at: number) => {
     for (const g of (state.goal ?? []).filter((g) => g.afterStep === at)) {

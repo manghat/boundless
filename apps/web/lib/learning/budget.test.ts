@@ -3,6 +3,7 @@ import {
   AI_WINDOW_MS,
   DAILY_POOL_USD,
   METERED_KINDS,
+  searchRoom,
   SEARCH_QUERY_DAILY_CAP,
   admitCall,
   admitSession,
@@ -24,17 +25,19 @@ describe("the daily pool", () => {
   it("is a rolling 24 hours", () => {
     expect(AI_WINDOW_MS).toBe(24 * 60 * 60 * 1000);
   });
-  it("holds about two Untangles a day even after prices double", () => {
-    expect(2 * sessionEstimateUsd("untangle", after)).toBeLessThanOrEqual(DAILY_POOL_USD);
-    expect(3 * sessionEstimateUsd("untangle", after)).toBeGreaterThan(DAILY_POOL_USD);
+  it("holds two Untangles a day before prices double, and one after", () => {
+    expect(2 * sessionEstimateUsd("untangle", before)).toBeLessThanOrEqual(DAILY_POOL_USD);
+    expect(sessionEstimateUsd("untangle", after)).toBeLessThanOrEqual(DAILY_POOL_USD);
+    expect(2 * sessionEstimateUsd("untangle", after)).toBeGreaterThan(DAILY_POOL_USD);
   });
-  it("estimates an Untangle at about $0.12 and a Practice Session at about $0.08 before the doubling", () => {
-    expect(sessionEstimateUsd("untangle", before)).toBeCloseTo(0.12, 1);
+  it("estimates an Untangle at about $0.12 plus its Route's search ($0.056) and a Practice Session at about $0.08 before the doubling", () => {
+    expect(sessionEstimateUsd("untangle", before)).toBeCloseTo(0.12 + 0.056, 2);
     expect(sessionEstimateUsd("practice", before)).toBeCloseTo(0.08, 1);
   });
-  it("estimates a resume for its remaining steps only", () => {
-    const full = sessionEstimateUsd("untangle", before);
-    expect(sessionEstimateUsd("untangle", before, 6)).toBeCloseTo(full / 4, 10);
+  it("estimates a resume for its remaining steps only, past the Route's search", () => {
+    const steps = sessionEstimateUsd("untangle", before, 24);
+    expect(sessionEstimateUsd("untangle", before) - steps).toBeCloseTo(0.056, 10);
+    expect(sessionEstimateUsd("untangle", before, 6)).toBeCloseTo(steps / 4, 10);
   });
 });
 
@@ -124,9 +127,19 @@ describe("an interactive (generated-HTML build)", () => {
   });
 });
 
+describe("a grounded search", () => {
+  it("may run until the search cap, past which a Route goes on without one", () => {
+    expect(searchRoom({ isOwner: false, searchQueriesUsed: SEARCH_QUERY_DAILY_CAP - 1 })).toBe(true);
+    expect(searchRoom({ isOwner: false, searchQueriesUsed: SEARCH_QUERY_DAILY_CAP })).toBe(false);
+  });
+  it("is never capped for the owner", () => {
+    expect(searchRoom({ isOwner: true, searchQueriesUsed: SEARCH_QUERY_DAILY_CAP * 2 })).toBe(true);
+  });
+});
+
 describe("roomLeftWords", () => {
   it("counts room in teaching sessions, in words", () => {
-    expect(roomLeftWords({ isOwner: false, spentUsd: 0, at: after })).toBe("Room for about two teaching sessions today");
+    expect(roomLeftWords({ isOwner: false, spentUsd: 0, at: before })).toBe("Room for about two teaching sessions today");
   });
   it("says one more when one session fits", () => {
     const spentUsd = DAILY_POOL_USD - sessionEstimateUsd("untangle", after) * 1.5;

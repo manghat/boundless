@@ -43,7 +43,7 @@ export const PERSONAS: Persona[] = [
     brief:
       "You hold almost none of the background this goal needs. You answer \"I don't know\" to most diagnostic questions, guess vaguely or say you're lost on hunches, and give short, unsure, often wrong answers to checks. Abstract or symbolic teaching mostly goes over your head: you misread a step, latch onto a surface feature, or say you're lost. You get a check right only when the idea was made concrete enough (numbers you can follow, a picture, an everyday comparison) for someone with your background, and even then you often get the reason wrong. On most checks you are wrong, half-right, or say something like \"I'm lost\" or \"I don't have the intuition for this\". You never pretend to understand.",
     firstTry: "This idea didn't land on your first go. Pick a plausible mix-up, or say you don't know or are lost.",
-    holds: { "derivative-ex": 2, seasons: 0 },
+    holds: { "derivative-ex": 2, seasons: 0, "rubiks-first-layer": 0 },
   },
   {
     id: "confidently-wrong",
@@ -51,7 +51,7 @@ export const PERSONAS: Persona[] = [
     brief:
       "You are sure of yourself and hold your wrong idea (below) as if it were true. You answer every question confidently, reasoning from it, and you bend what you are taught to fit it rather than give it up. You only drop it when a case is put to you that clearly breaks it, and even then you give way slowly.",
     firstTry: "Answer by reasoning from your wrong idea, confidently, if it could bear on this question; otherwise answer as you would.",
-    holds: { "derivative-ex": 0, seasons: 2 },
+    holds: { "derivative-ex": 0, seasons: 2, "rubiks-first-layer": 1 },
   },
   {
     id: "partial",
@@ -59,14 +59,14 @@ export const PERSONAS: Persona[] = [
     brief:
       "You hold some of the pieces: the basic vocabulary and a few facts, but not the reasoning that connects them. On checks you usually give the right label or repeat a phrase from the teaching without saying why it is true, and when a check needs a step of reasoning you get that step wrong about half the time. You get easy diagnostic questions right and harder ones wrong.",
     firstTry: "Pick the option that matches a phrase from the teaching, without being able to say why it is true.",
-    holds: { "derivative-ex": 1, seasons: 1 },
+    holds: { "derivative-ex": 1, seasons: 1, "rubiks-first-layer": 2 },
   },
   {
     id: "expert",
     label: "Expert",
     brief:
       "You already understand this goal thoroughly and could teach it. You answer diagnostic questions correctly, give precise, complete answers with the reasoning, and grow terse when taught what you already know. Your one blind spot is the wrong idea below, which you hold without noticing.",
-    holds: { "derivative-ex": 1, seasons: 2 },
+    holds: { "derivative-ex": 1, seasons: 2, "rubiks-first-layer": 2 },
   },
   {
     id: "list-only",
@@ -92,6 +92,8 @@ export type Outcome = {
   statement: OutcomeParts;
   /** Wrong ideas learners commonly hold about it; each persona holds one of them (`Persona.holds`). */
   wrongIdeas: string[];
+  /** Played only when named (`--outcomes`), so a default run still compares with the baseline. */
+  apart?: true;
 };
 
 export const OUTCOMES: Outcome[] = [
@@ -123,6 +125,23 @@ export const OUTCOMES: Outcome[] = [
       "Summer is when Earth is closest to the Sun.",
       "Both hemispheres have summer at the same time.",
       "The tilt makes one hemisphere physically nearer the Sun, and that nearness is what warms it.",
+    ],
+  },
+  {
+    // Notation-heavy (#280): where a tutor working from memory invents moves. Played apart from the two above, so runs of those still compare.
+    id: "rubiks-first-layer",
+    apart: true,
+    label: "Solve the first layer of a Rubik's cube using standard move notation",
+    statement: {
+      capability: "Solve the first layer of a Rubik's cube using standard move notation",
+      shownBy: "reading out the moves that put a white corner into place from the bottom layer",
+      kind: "apply",
+      purpose: "Curiosity",
+    },
+    wrongIdeas: [
+      "R means turn the right face towards you.",
+      "A move written with an apostrophe, like R', means turn that face twice.",
+      "Each layer is solved one sticker at a time, so a solved piece never has to move again.",
     ],
   },
 ];

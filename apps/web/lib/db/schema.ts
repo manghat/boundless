@@ -13,6 +13,7 @@ import type { ConceptEdgeType, ConceptSource, LinkCoverage, LinkRole, MapRecordS
 import type {
   AttachmentFocus,
   BloomLevel,
+  CandidateOrigin,
   CandidateStatus,
   Calibration,
   Challenge,
@@ -291,7 +292,7 @@ export const gapFinds = broadly.table(
   (t) => [index("gap_finds_outcome_gap").on(t.outcomeId, t.gapId, t.createdAt), index("gap_finds_attachment_gap").on(t.attachmentId, t.gapId)],
 );
 
-/** Resource Candidates offered to an Exploration Pocket or a Repair Activity. Only ones that passed the check are stored. */
+/** Resource Candidates offered to an Exploration Pocket or a Repair Activity, and Route stops' go-deeper videos a learner added. Of the finder's, only ones that passed the check are stored. */
 export const resourceCandidates = broadly.table(
   "resource_candidates",
   {
@@ -307,6 +308,8 @@ export const resourceCandidates = broadly.table(
     repairId: text("repair_id").references(() => repairs.id, { onDelete: "cascade" }),
     gapTargetHash: text("gap_target_hash").notNull(),
     externalId: text("external_id").notNull(),
+    /** Where it came from: the Gap-Closing Finder, or a Route stop's go deeper. Never shown to learners. */
+    origin: text("origin").$type<CandidateOrigin>().notNull().default("gap"),
     status: text("status").$type<CandidateStatus>().notNull().default("offered"),
     candidate: jsonb("candidate").$type<ResourceCandidate>().notNull(),
     createdAt: createdAt(),

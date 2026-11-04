@@ -15,6 +15,7 @@ function ctx(current: Partial<NonNullable<UntangleContext["current"]>>): Untangl
     goal: "Explain why the derivative of eˣ is eˣ",
     aim: null,
     gaps: [],
+  sources: { pages: [], passages: [] },
     known: [],
     route: [],
     edge: [],

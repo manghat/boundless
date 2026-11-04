@@ -12,6 +12,15 @@ export type CallTotals = { calls: number; ms: number; usd: number };
 /** The tutor's calls that wrote a teaching ("teaching") and fact-checked it ("teachingcheck", which checks its interactive too). */
 export type TeachingCalls = { teach: CallTotals; check: CallTotals };
 
+/** A session's grounded searches: how many, their queries in all and the most in one, and their cost. */
+export type SearchCalls = { searches: number; queries: number; mostQueries: number; usd: number };
+
+/** Sums a session's tutor calls into its grounded searches, the Route's and any Detour's. `costOf` prices one call. */
+export function searchCallTotals(calls: AiCallRecord[], costOf: (call: AiCallRecord) => number): SearchCalls {
+  const searches = calls.filter((c) => c.name === "routesearch" || c.name === "detoursearch");
+  return { searches: searches.length, queries: searches.reduce((n, c) => n + c.searchQueries, 0), mostQueries: Math.max(0, ...searches.map((c) => c.searchQueries)), usd: searches.reduce((n, c) => n + costOf(c), 0) };
+}
+
 /** Sums a session's tutor calls into the teaching calls, by name. `costOf` prices one call. */
 export function teachingCallTotals(calls: AiCallRecord[], costOf: (call: AiCallRecord) => number): TeachingCalls {
   const totals = (name: string): CallTotals =>
@@ -38,6 +47,10 @@ export type SessionResult = {
   interactives?: InteractiveTally;
   /** The tutor's teaching and teaching-check calls, for latency and cost per teaching. Absent on results from before they were split out. */
   teachingCalls?: TeachingCalls;
+  /** The session's grounded searches. Absent on results from before Grounding. */
+  search?: SearchCalls;
+  /** The Facts on its Route, and how many stand on a page. Absent on results from before Grounding. */
+  routeFacts?: { all: number; grounded: number };
   /** Null when the session failed before it could be graded. */
   grade: SessionGrade | null;
   /** The gate's reads of the session: wording items, option faults, wrong idea caught. Absent when it failed before them. */
@@ -52,6 +65,7 @@ export function runTotals(results: SessionResult[]): GateTotals {
   return {
     sessions: results.length,
     tutorCostUsd: Number(results.reduce((n, r) => n + r.tutorCostUsd, 0).toFixed(4)),
+    searchCostUsd: Number(results.reduce((n, r) => n + (r.search?.usd ?? 0), 0).toFixed(4)),
     wording: {
       items: all.reduce((n, c) => n + c.items.length, 0),
       flagged: all.reduce((n, c) => n + c.items.filter((i) => i.measure.flags.length).length, 0),
@@ -168,6 +182,8 @@ export function renderReport(
     `Tutor cost per struggling Fact: ${usd(sum((r) => r.tutorCostUsd) / Math.max(1, sum((r) => r.factsStruggled)))} (${sum((r) => r.factsStruggled)} of ${sum((r) => r.factsTaught)} Facts taught didn't land at the first check).`,
     "",
     `Harness overhead (persona and grader): ${usd(sum((r) => r.harnessCostUsd))}. Whole run: ${usd(sum((r) => r.tutorCostUsd + r.harnessCostUsd))}.`,
+    "",
+    `Grounded searches: ${sum((r) => r.search?.searches ?? 0)}, ${sum((r) => r.search?.queries ?? 0)} queries (at most ${Math.max(0, ...results.map((r) => r.search?.mostQueries ?? 0))} in one), ${usd(sum((r) => r.search?.usd ?? 0))} of the tutor's cost. Facts on a page: ${sum((r) => r.routeFacts?.grounded ?? 0)} of ${sum((r) => r.routeFacts?.all ?? 0)} on the Routes as they ended.`,
     "",
     "## Interactives and teaching cost",
     "",

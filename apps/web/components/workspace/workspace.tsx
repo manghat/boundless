@@ -26,7 +26,7 @@ import { capabilityOf, planIsStale } from "@/lib/learning/outcome-statement";
 import { PipelineStrip, type StripRun } from "./pipeline-strip";
 import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
-import { FIND_TO_WATCH_EVENT } from "./find-to-watch";
+import { FIND_TO_WATCH_EVENT, requestFindToWatch } from "./find-to-watch";
 import { FitPanel } from "./fit-panel";
 import { FollowUpOpener, type OpeningFollowUp } from "./follow-up-opener";
 import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView, type QueueView } from "./derive";
@@ -46,6 +46,7 @@ function omit<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
 export function Workspace({
   data,
   followUp = null,
+  findToWatch = false,
   untangle = null,
   gapUntangles = {},
   hasUntangle = false,
@@ -53,6 +54,8 @@ export function Workspace({
 }: {
   data: WorkspaceData;
   followUp?: OpeningFollowUp | null;
+  /** Open on Find something to watch, as the First Move card's button does. */
+  findToWatch?: boolean;
   /** The outcome's Untangle, while it's still open: one Continue in the queue, and its stop marked in progress. */
   untangle?: UntangleContinue | null;
   /** How each gap the outcome's Untangle was opened for links to it (open or closed). */
@@ -461,6 +464,12 @@ export function Workspace({
     window.addEventListener(FIND_TO_WATCH_EVENT, open);
     return () => window.removeEventListener(FIND_TO_WATCH_EVENT, open);
   }, [reduce]);
+  // Arrived from an Untangle that found no solid ground: the same move. Dropped from the URL so a refresh doesn't repeat it.
+  useEffect(() => {
+    if (!findToWatch) return;
+    window.history.replaceState(null, "", `/o/${outcome.id}`);
+    requestFindToWatch();
+  }, [findToWatch, outcome.id]);
   const focusGap = useCallback(
     (gapId: string) => {
       setTab("gaps");

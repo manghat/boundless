@@ -6,7 +6,8 @@ import { admitAiSession, LearningError } from "@/lib/learning/service";
 import { createUntangle, getOutcomeUntangle } from "@/lib/learning/untangle-service";
 import { runAndSave } from "@/lib/learning/untangle-run";
 
-export const maxDuration = 60;
+/** 120 s: on the default First Move, the Route's search, its plan and its fact-check all run in this request. */
+export const maxDuration = 120;
 
 const gap = z.object({
   key: z.string().min(1),

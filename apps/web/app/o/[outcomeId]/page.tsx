@@ -18,7 +18,7 @@ import { SignInScreen } from "@/components/shell/sign-in-screen";
 import { Workspace } from "@/components/workspace/workspace";
 import { toWorkspaceData } from "@/components/workspace/view-model";
 
-type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ followUp?: string | string[]; concept?: string | string[] }> };
+type Params = { params: Promise<{ outcomeId: string }>; searchParams: Promise<{ followUp?: string | string[]; concept?: string | string[]; find?: string | string[] }> };
 
 /** Practice from the workspace: an open session to carry on, or the concepts with met Facts. */
 async function practiceEntry(learner: { id: string }, outcomeId: string): Promise<{ choices: PracticeChoice[]; openHref: string | null }> {
@@ -86,7 +86,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
   if (!data) notFound();
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
-  const { followUp: followUpId, concept } = await searchParams;
+  const { followUp: followUpId, concept, find } = await searchParams;
   const followUp = await openingFollowUp(learner.id, outcomeId, followUpId);
   // A deep link from Field Notes selects its node; a key the map doesn't know is ignored.
   const initialConcept = typeof concept === "string" && data.outcome.nodes.some((n) => n.id === concept) ? concept : null;
@@ -120,7 +120,7 @@ export default async function OutcomePage({ params, searchParams }: Params) {
     >
       {firstMove && <FirstMoveCard outcomeId={data.outcome.id} card={firstMove} />}
       {practice && <PracticeCard outcomeId={data.outcome.id} choices={practice.choices} openHref={practice.openHref} />}
-      <Workspace data={data} followUp={followUp} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} initialConcept={initialConcept} />
+      <Workspace data={data} followUp={followUp} findToWatch={find === "watch"} untangle={untangle} gapUntangles={gapLinks} hasUntangle={hasUntangle} initialConcept={initialConcept} />
     </AppShell>
   );
 }

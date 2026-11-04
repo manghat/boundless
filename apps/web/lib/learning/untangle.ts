@@ -30,6 +30,7 @@ import type { z } from "zod";
 import { anglesTaught, untangleFactModels, type FactModels } from "./learner-model";
 import { ANGLE_ORDER, anglesForOrder, fallbackAngle, GOAL_EXPLAINS, LOST_ANGLE_ORDER, nextMove, PLAY_ANGLE, type Move, type PolicyInput } from "./teaching-policy";
 import { distinctWrongIdeas, looseText, sameWrongIdea } from "./wrong-idea";
+import { NO_SOURCES } from "./grounding";
 import type { OutcomeStatementView } from "./outcome-statement";
 import { callFromPick, choiceSet, contrastSet, MAX_OPTIONS, MIN_OPTIONS, openCheck } from "./options";
 import type {
@@ -51,6 +52,7 @@ import type {
   UntangleJudgement,
   ProgressState,
   RouteFact,
+  RouteSources,
   routeVersion,
   RouteStop,
   storedJudgement,
@@ -98,9 +100,11 @@ export type UntangleEvent =
   | { type: "edge-answer"; choice: number | null; thinking: string }
   /** Skip the rest of Edge Finding and plan the Route from what's located so far. */
   | { type: "edge-skip" }
-  | { type: "route-planned"; stops: RouteStop[] }
+  /** `sources`: what the Route's search found, kept for its Detours. No stops: nothing stood on solid ground. */
+  | { type: "route-planned"; stops: RouteStop[]; sources?: RouteSources }
   /** The foundation stop for the detour being planned; `landed`: concept keys the learner has already landed, in any outcome. */
-  | { type: "detour-planned"; stop: RouteStop; landed?: string[] }
+  /** `sources`: the stored pages, with any a Detour's own search added. */
+  | { type: "detour-planned"; stop: RouteStop; landed?: string[]; sources?: RouteSources }
   | { type: "confirm-route"; dropped?: string[] }
   /** A hunch: typed, or on a hunch with options the 0-based guess picked (null for "I don't know"). */
   | { type: "hunch"; text: string; pick?: number | null }
@@ -198,6 +202,8 @@ export type UntangleContext = {
   /** The video outcome's gaps the Route is pre-filled from, the tapped one first. */
   gaps: { title: string; kind: UntangleGap["kind"]; description: string; closureTarget: string; conceptKey: string | null }[];
   known: { key: string; label: string; held: ProgressState }[];
+  /** What the Route's search found: a Detour plans from these first. */
+  sources: RouteSources;
   route: { key: string; label: string; why: string; status: StopStatus; facts: string[] }[];
   /**
    * What Edge Finding located, per part, with the learner's answers. Empty on the other First Moves.
@@ -317,12 +323,17 @@ function factGo(s: UntangleStep): FactGo {
   };
 }
 
+/** A Route as planned, with what its search found. */
+export type GroundedRoute = { stops: RouteStop[]; sources: RouteSources };
+/** A foundation stop as planned, with the stored pages and any its own search added. */
+export type GroundedFoundation = { stop: RouteStop; sources: RouteSources };
+
 /** The model, as an Untangle needs it. */
 export type UntangleTutor = {
   findEdge(ctx: UntangleContext): Promise<EdgePart[]>;
-  planRoute(ctx: UntangleContext): Promise<RouteStop[]>;
+  planRoute(ctx: UntangleContext): Promise<GroundedRoute>;
   /** One foundation stop beneath the Fact in `ctx.foundation`. */
-  planFoundation(ctx: UntangleContext): Promise<RouteStop>;
+  planFoundation(ctx: UntangleContext): Promise<GroundedFoundation>;
   teachStep(ctx: UntangleContext): Promise<TaughtTeaching>;
   /** A fresh check on the Fact with no new teaching: `ctx.current.recheckOf` with only its check written anew. */
   writeCheck(ctx: UntangleContext): Promise<Teaching>;
@@ -346,7 +357,7 @@ type StartingStatement = Pick<OutcomeStatementView, "capability" | "shownBy" | "
 
 export function startUntangle(
   start: Pick<UntangleState, "id" | "outcomeId" | "outcomeLabel" | "held" | "known"> & { statement?: StartingStatement | null },
-  opts: { findEdge?: boolean; gaps?: UntangleGap[]; planned?: { stops: RouteStop[]; heldCold: string[] } } = {},
+  opts: { findEdge?: boolean; gaps?: UntangleGap[]; planned?: { stops: RouteStop[]; heldCold: string[]; sources?: RouteSources } } = {},
 ): UntangleState {
   const { statement, ...rest } = start;
   const input: UntangleStart = statement?.articulated
@@ -361,7 +372,7 @@ function beginUntangle(input: UntangleStart, opts: Parameters<typeof startUntang
   if (opts.findEdge) return { ...beginUntangle(input, { gaps: opts.gaps }), status: "finding", edge: startEdgeFinding() };
   // After Straight to practice: its planned Route, waiting for a yes, starting past what held cold.
   const planned = opts.planned && cleanRoute(opts.planned.stops);
-  if (planned?.length) return { ...beginUntangle(input), status: "context", routes: [{ version: 1, stops: planned }], heldCold: opts.planned!.heldCold };
+  if (planned?.length) return { ...beginUntangle(input), status: "context", routes: [{ version: 1, stops: planned }], heldCold: opts.planned!.heldCold, ...(opts.planned!.sources ? { sources: opts.planned!.sources } : {}) };
   return { ...input, ...(opts.gaps?.length ? { gaps: opts.gaps } : {}), status: "planning", routes: [], confirmed: false, dropped: [], steps: [], moment: null, stoppedFor: null, offerSettled: null };
 }
 
@@ -1028,15 +1039,18 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       if (state.status === "closed" || state.status === "finding") return unchanged(state);
       // The parts Edge Finding found held lead the first Route, so it starts at the edge with them in view.
       const planned = new Set(event.stops.map((s) => s.key));
+      // Nothing the plan taught stood on solid ground: said plainly on the page, with Find something to watch,
+      // and this outcome may start again. Parts Edge Finding found held don't make a Route on their own.
+      if (state.status === "planning" && !cleanRoute(event.stops).length) return unchanged({ ...state, status: "closed", groundless: true });
       const found = state.status === "planning" && state.edge ? heldParts(state.edge).filter((s) => !planned.has(s.key)) : [];
       const stops = cleanRoute([...found, ...event.stops]);
       if (!stops.length) return unchanged(state);
-      if (state.status === "planning") return unchanged({ ...state, status: "context", routes: [...state.routes, { version: 1, stops }] });
+      if (state.status === "planning") return unchanged({ ...state, status: "context", routes: [...state.routes, { version: 1, stops }], ...sourcesFrom(event) });
       return reroute(state, stops, prior);
     }
     case "detour-planned": {
       const detour = state.status === "lesson" ? planningDetour(state) : undefined;
-      return detour ? insertDetour(state, detour, event.stop, event.landed ?? [], prior) : unchanged(state);
+      return detour ? insertDetour({ ...state, ...sourcesFrom(event) }, detour, event.stop, event.landed ?? [], prior) : unchanged(state);
     }
     case "confirm-route": {
       if (state.status !== "context") return unchanged(state);
@@ -1164,6 +1178,11 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
   }
 }
 
+/** An event's sources, as a state patch: only when any page was found. */
+function sourcesFrom(event: { sources?: RouteSources }): Pick<UntangleState, "sources"> {
+  return event.sources?.pages.length ? { sources: event.sources } : {};
+}
+
 /** The model work the state is waiting on, if any. */
 export function pendingWork(state: UntangleState, prior: FactModels = NO_PRIOR): UntangleWork | null {
   if (state.status === "finding") return state.edge && !state.edge.parts ? "find-edge" : null;
@@ -1212,6 +1231,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
     aim: state.statement ? { shownBy: state.statement.shownBy, kind: state.statement.kind, purpose: state.statement.purpose } : null,
     gaps: (state.gaps ?? []).map(({ title, kind, description, closureTarget, conceptKey }) => ({ title, kind, description, closureTarget, conceptKey })),
     known: state.known.map((k) => ({ ...k, held: state.held[k.key] ?? "not-yet" })),
+    sources: state.sources ?? NO_SOURCES,
     route: route.map((s) => ({
       key: s.key,
       label: s.label,
@@ -1362,10 +1382,10 @@ async function perform(work: UntangleWork, tutor: UntangleTutor, ctx: UntangleCo
     case "find-edge":
       return { type: "edge-planned", parts: await tutor.findEdge(ctx) };
     case "plan-route":
-      return { type: "route-planned", stops: await tutor.planRoute(ctx) };
+      return { type: "route-planned", ...(await tutor.planRoute(ctx)) };
     case "plan-detour": {
-      const stop = await tutor.planFoundation(ctx);
-      return { type: "detour-planned", stop, landed: (await outside.landed?.([stop.key])) ?? [] };
+      const { stop, sources } = await tutor.planFoundation(ctx);
+      return { type: "detour-planned", stop, sources, landed: (await outside.landed?.([stop.key])) ?? [] };
     }
     case "teach-step":
       return { type: "taught", teaching: await (ctx.current?.recheckOf ? tutor.writeCheck(ctx) : tutor.teachStep(ctx)) };
@@ -1417,8 +1437,8 @@ export async function runUntangle(
 
 /** Re-teaches expected per Fact still to settle, for estimating what a resume needs (each a teaching and a check). */
 const EXPECTED_RETEACHES = 1;
-/** One detour's model steps: planning its stop, fact-checking it, then a teaching and a check. */
-const DETOUR_STEPS = 4;
+/** One detour's model steps: planning its stop, fact-checking it, a search and a second fact-check when a Fact comes back ungrounded, then a teaching and a check. */
+const DETOUR_STEPS = 6;
 
 /**
  * The model steps still ahead, for admitting a later-day resume: a teaching

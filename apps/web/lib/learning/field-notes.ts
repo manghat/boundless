@@ -5,10 +5,11 @@
  */
 import { reasoningDepth } from "./learner-map-read";
 import type { Grasp } from "./learner-model";
-import type { MapNodeRole } from "./schemas";
+import type { Grounding, MapNodeRole } from "./schemas";
 
 type NotesConcept = { conceptId: string; key: string; label: string; definition: string | null; role: MapNodeRole };
-type NotesFact = { factId: string; conceptId: string; statement: string; createdAt: string };
+/** `grounding`: the page its Route Fact rested on. A Fact with none, or planned before Grounding, has none here and shows no tap. */
+type NotesFact = { factId: string; conceptId: string; statement: string; createdAt: string; grounding?: Grounding | null };
 type NotesChain = { premiseFactIds: string[]; conclusionFactId: string };
 
 export type FieldNotesInput = {
@@ -20,7 +21,7 @@ export type FieldNotesInput = {
 };
 
 export type FieldNotes = {
-  concepts: { conceptId: string; key: string; label: string; definition: string | null; facts: { factId: string; statement: string }[] }[];
+  concepts: { conceptId: string; key: string; label: string; definition: string | null; facts: { factId: string; statement: string; grounding?: Grounding }[] }[];
 };
 
 /** Foundations first. */
@@ -78,7 +79,7 @@ export function fieldNotes({ concepts, facts, chains, models }: FieldNotesInput)
   return {
     concepts: [...concepts].sort(foundationsFirst).flatMap(({ role: _role, ...concept }) => {
       const under = premisesFirst(unique.filter((f) => f.conceptId === concept.conceptId), chains);
-      const held = under.filter((f) => landed.has(f.factId)).map(({ factId, statement }) => ({ factId, statement }));
+      const held = under.filter((f) => landed.has(f.factId)).map(({ factId, statement, grounding }) => ({ factId, statement, ...(grounding ? { grounding } : {}) }));
       return held.length ? [{ ...concept, facts: held }] : [];
     }),
   };

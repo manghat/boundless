@@ -63,7 +63,7 @@ const coach = (learnerContext?: string | null) => prompts.coachSystemPrompt({ ou
 
 /** Every prompt the context reaches, by what the issue calls it. */
 const IN: Record<string, (context: string | null) => string> = {
-  plan: (c) => prompts.untanglePlanPrompt(ctx, c),
+  plan: (c) => prompts.untanglePlanPrompt(ctx, undefined, c),
   foundation: (c) => prompts.untangleFoundationPrompt(ctx, c),
   edge: (c) => prompts.untangleEdgePrompt(ctx, c),
   teach: (c) => prompts.untangleTeachPrompt(ctx, null, c),
@@ -169,7 +169,7 @@ describe("the block itself", () => {
 
 describe("prompt versions", () => {
   it("are bumped for each prompt the context reaches", () => {
-    expect(prompts.UNTANGLE_PROMPT_VERSION).toBe("1.21.0");
+    expect(prompts.UNTANGLE_PROMPT_VERSION).toBe("1.22.0");
     expect(prompts.PRACTICE_PROMPT_VERSION).toBe("1.4.0");
     expect(prompts.COACH_PROMPT_VERSION).toBe("2.4.0");
     expect(prompts.PLAN_PROMPT_VERSION).toBe("2.6.0");

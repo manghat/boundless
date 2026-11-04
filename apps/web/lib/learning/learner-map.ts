@@ -13,7 +13,7 @@
  * is the same concept, as the old per-outcome maps and the ledger assumed.
  */
 import { canonicalOf, type ConceptAlias } from "./learner-map-read";
-import type { MapNodeRole, MapNode, OutcomePlan, ProgressState, ResourceUnderstanding, RouteFact, RouteStop } from "./schemas";
+import type { Grounding, MapNodeRole, MapNode, OutcomePlan, ProgressState, ResourceUnderstanding, RouteFact, RouteStop } from "./schemas";
 
 export type SameIdeaVerdict = "same" | "different" | "unsure";
 export type SameIdeaJudge = "model" | "learner";
@@ -68,10 +68,10 @@ export type FactSource =
   | { kind: "video-understanding"; resourceId: string; externalId: string; segmentIndex: number; factSlug: string }
   /** The cutover: a concept's statement, written to carry its Follow-up due date. */
   | { kind: "migration"; outcomeId: string; nodeId: string }
-  /** A Fact taught by an Untangle step; `detour`: on a detour's foundation stop. */
-  | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string; detour?: true }
+  /** A Fact taught by an Untangle step; `detour`: on a detour's foundation stop. `grounding`: its Route Fact's, as it was taught. */
+  | { kind: "untangle-step"; untangleId: string; stopKey: string; factSlug: string; detour?: true; grounding?: Grounding | null }
   /** A Fact Straight to practice planned: met by being planned for practice, never taught. */
-  | { kind: "straight-to-practice"; practiceId: string; stopKey: string; factSlug: string };
+  | { kind: "straight-to-practice"; practiceId: string; stopKey: string; factSlug: string; grounding?: Grounding | null };
 
 /**
  * Where a stored map record came from, at the finest grain known. A due date
@@ -184,6 +184,16 @@ export type MapSource =
    * them is how the learner meets them.
    */
   | { kind: "straight-to-practice"; outcomeId: string; practiceId: string; stops: RouteStop[] };
+
+/**
+ * The page a map Fact's Route Fact rested on, for Field Notes (#281). Null when
+ * it has none: a video's Fact, one planned before Grounding, or an ungrounded
+ * one. Those show no tap there.
+ */
+export function factGrounding(fact: { source: MapRecordSource }): Grounding | null {
+  const { source } = fact;
+  return "grounding" in source ? (source.grounding ?? null) : null;
+}
 
 /** The key of a Fact an Untangle taught: scoped to the Untangle, as a video's are to the video. */
 export function taughtFactKey(untangleId: string, slug: string) {
@@ -410,7 +420,8 @@ function keepFact(
   const facts = new Map(snapshot.facts.map((f) => [f.key, f]));
   const key = keyOf(routeFact.slug);
   if (!concept || facts.has(key)) return [];
-  const fact: MapFact = { id: newId("fct"), key, conceptId: concept.id, statement: routeFact.statement, source: at };
+  const carried = routeFact.grounding !== undefined && (at.kind === "untangle-step" || at.kind === "straight-to-practice") ? { ...at, grounding: routeFact.grounding } : at;
+  const fact: MapFact = { id: newId("fct"), key, conceptId: concept.id, statement: routeFact.statement, source: carried };
   write.facts.push(fact);
   write.log.push({ type: "FactAdded", factId: fact.id, key, conceptId: concept.id, source: at });
   const premiseFactIds = [...new Set(routeFact.premises)].flatMap((p) => {

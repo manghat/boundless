@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { structuredTutor, useTestTutor } from "@/lib/ai/testing";
+import { planned, structuredTutor, useTestTutor } from "@/lib/ai/testing";
 import { startUntangle, type UntangleGap } from "@/lib/learning/untangle";
 
 vi.mock("server-only", () => ({}));
@@ -62,7 +62,7 @@ afterEach(() => useTestTutor(null));
 
 describe("POST /api/outcomes/:id/untangles (Start from the ground)", () => {
   it("is admitted against the allowance at the start, then plans the Route and waits for the learner", async () => {
-    structuredTutor({ route: () => ({ stops }) });
+    structuredTutor({ route: () => ({ stops: planned(stops) }) });
     const res = await call();
     expect(res.status).toBe(200);
     expect(svc.admitAiSession).toHaveBeenCalledWith(expect.objectContaining({ id: "learner-1" }), "untangle");
@@ -92,7 +92,7 @@ describe("POST /api/outcomes/:id/untangles (Start from the ground)", () => {
   });
 
   it("starts nothing when the allowance refuses", async () => {
-    const { calls } = structuredTutor({ route: () => ({ stops }) });
+    const { calls } = structuredTutor({ route: () => ({ stops: planned(stops) }) });
     svc.admitAiSession.mockRejectedValueOnce(new LearningError("You've used today's room.", 429));
     const res = await call();
     expect(res.status).toBe(429);
@@ -113,7 +113,7 @@ describe("POST /api/outcomes/:id/untangles (Start from the ground)", () => {
       const state = startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] }, opts);
       return { id: state.id, rev: 0, state, lastActivityAt: new Date() };
     });
-    const { calls } = structuredTutor({ route: () => ({ stops }) });
+    const { calls } = structuredTutor({ route: () => ({ stops: planned(stops) }) });
     const gaps: UntangleGap[] = [
       { key: "att_1:gap-2", kind: "prerequisite", title: "Dot products", description: "Attention scores are dot products.", closureTarget: "Compute a dot product by hand.", conceptKey: "dot-product", back: { attachmentId: "att_1", at: 252 } },
       { key: "att_1:gap-1", kind: "coverage", title: "Masking", description: "The video skips masking.", closureTarget: "Say why decoders mask.", conceptKey: null, back: null },

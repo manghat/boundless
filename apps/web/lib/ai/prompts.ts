@@ -10,6 +10,8 @@ import type {
   MapNode,
   OutcomePlan,
   ResourceUnderstanding,
+  RouteFact,
+  RouteSources,
   RouteStop,
   Interactive,
   Teaching,
@@ -23,6 +25,8 @@ import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL, type ProblemReason } from "@/lib
 import { heldWrongIdea, type Outcome, type Persona } from "@/lib/harness/cases";
 import type { LearnerAsk as PageAsk } from "@/lib/harness/play";
 import { KIND_WORDS, type OutcomeStatementView } from "@/lib/learning/outcome-statement";
+import { DETOUR_SEARCH_QUERIES, ROUTE_SEARCH_QUERIES } from "@/lib/learning/budget";
+import { domainOf, NO_SOURCES, pageNumber } from "@/lib/learning/grounding";
 
 /**
  * Prompts are product. They carry Broadly's voice: warm, candid, specific,
@@ -663,7 +667,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.21.0";
+export const UNTANGLE_PROMPT_VERSION = "1.22.0";
 
 /**
  * How a judge reads the Gut Check and a different path (#287): shared by the
@@ -787,10 +791,20 @@ function renderGo(g: FactGo, lead = "-"): string {
   return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}${contrast}`;
 }
 
+/** Every teaching: exact detail a Fact doesn't give hasn't been checked against a source, even on a Fact that isn't exact (#280). */
+const NO_UNCHECKED_DETAIL = "Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. Say what the step does in plain words instead. Your own example's numbers and working are fine.";
+
+/**
+ * An exact Fact: its detail is used as given, and the check still asks for thinking. Keeping the detail exact
+ * mustn't leave reading it back as the only check to write (#280: "what month is Earth farthest?").
+ */
+const EXACT_FACT = "This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source. The check still can't be answered by repeating the teaching: never ask which month, number, name or command the Fact states. Give the detail in the question and ask what follows from it in a case you haven't shown, or why it matters there. The case may be new; its detail may not.";
+
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
   if (!c) return "";
   const lines = [`Current stop: ${c.stop.label}: ${c.stop.definition}`, `Fact to teach: ${c.fact.statement}`, `Hunch asked: ${c.fact.hunch}`];
+  lines.push(c.fact.exact ? EXACT_FACT : NO_UNCHECKED_DETAIL);
   if (!c.earlier.length) lines.push(`Learner's hunch: ${c.hunchAnswer || "(they skipped it)"}`);
   else {
     lines.push("This is another go at this Fact. Earlier goes, oldest first:");
@@ -850,16 +864,63 @@ function renderOptions(check: Teaching["check"]): string[] {
   return check.options.map((o, i) => `  ${i + 1}. ${o.text}${i === check.right ? " (right)" : ` (wrong idea: ${o.wrongIdea ?? "(untagged)"})`}\n     Reply: ${o.reply}`);
 }
 
-/** One fact-check pass over the Facts of a planned Route, before it is shown. */
-export function untangleFactCheckPrompt(goal: string, stops: RouteStop[]) {
+/** What a search found, as the plan and the fact-check read it: the numbered pages, and its text with the pages each passage was drawn from. */
+function renderSources(sources: RouteSources) {
+  if (!sources.pages.length) return "No pages were found for this goal.";
+  const pages = sources.pages.map((p, i) => `[${i + 1}] ${p.title} (${domainOf(p.url)})`);
+  const passages = sources.passages.map((s) => `- From ${s.pages.map((n) => `[${n}]`).join(", ")}: ${s.text}`);
+  return `Pages found by a search just now, numbered:\n${pages.join("\n")}\n\nWhat the search found on them, each passage with the pages it was drawn from:\n${passages.join("\n") || "(nothing)"}`;
+}
+
+/** The API can't cap a search's queries, and "at most 4" came back as 5 in the harness: so it's asked for fewer, with the limit as the ceiling. */
+const SEARCH_RULES = (queries: number) => `Use Google Search. Run ${queries - 1 === 1 ? "one query" : `${queries - 1} queries`}, and never more than ${queries} in all. Look for high-trust pages: official documentation, standards bodies, textbooks, well-known references, university pages. Never forums, SEO content farms or AI-written summaries.
+
+Then write down, plainly, what those pages say. Give notation, command and move sequences, numbers, names and dates exactly as the pages give them, and never from memory.`;
+
+/** The search before a Route is planned: pages for the goal, and for the gaps the Route fills. */
+export function untangleSearchPrompt(ctx: UntangleContext) {
+  const gaps = ctx.gaps.map((g) => `- ${g.title}: ${g.closureTarget}`);
+  return `You are gathering sources for a tutor about to plan how to teach this goal: ${ctx.goal}${ctx.aim?.shownBy ? `\nThe learner will show it by ${ctx.aim.shownBy}.` : ""}${gaps.length ? `\nThe plan fills these gaps:\n${gaps.join("\n")}` : ""}
+
+${SEARCH_RULES(ROUTE_SEARCH_QUERIES)}`;
+}
+
+/** The search for a foundation whose Facts the stored pages don't support. */
+export function untangleFoundationSearchPrompt(goal: string, stop: RouteStop) {
+  const facts = stop.facts.filter((f) => f.grounding === null).map((f) => `- ${f.statement}`);
+  return `You are checking sources for a foundation a tutor is about to teach on the way to this goal: ${goal}
+The foundation: ${stop.label}: ${stop.definition}
+Claims to find support for:
+${facts.join("\n")}
+
+${SEARCH_RULES(DETOUR_SEARCH_QUERIES)}`;
+}
+
+/** What the plan is told about Grounding, its go-deeper pages and exact Facts. */
+function groundingTask(sources: RouteSources) {
+  return `${renderSources(sources)}
+
+For each Fact, set \`grounding\` to the number of the page it rests on, or null. A Fact is grounded on page n only when a passage drawn from page n supports it: the page's title alone isn't enough, and neither is what you remember of it. Set \`exact\` true when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date. An exact Fact no passage supports is dropped before it reaches the learner, so take exact detail from the passages, as they give it, and never from memory; where the passages don't have it, teach the idea around it without it. A Fact that isn't exact may rest on what you know, with \`grounding\` null. For each stop, set \`goDeeper\` to the number of the single best page to take that stop further, in any format, or null when none fits. A hunch and its guesses hold no move or command sequence the passages don't give: when the sequence is what's being guessed, ask what it does, in words. Use only numbers on the list; never write a URL.`;
+}
+
+/** One fact-check pass over the Facts of a planned Route, before it is shown. It reads the same pages the plan did. */
+export function untangleFactCheckPrompt(goal: string, stops: RouteStop[], sources: RouteSources = NO_SOURCES) {
+  const page = (f: RouteFact) => {
+    const n = pageNumber(sources.pages, f.grounding);
+    return `\n  Grounding: ${n ? `page ${n}` : "none"}. Exact: ${f.exact ? "yes" : "no"}.`;
+  };
   const facts = stops.flatMap((s) =>
-    s.facts.map((f) => `- [${f.slug}] (${s.label}) ${f.statement}\n  Hunch: ${f.hunch}${f.hunchOptions?.length ? `\n  Guesses offered: ${f.hunchOptions.join(" | ")}` : ""}`),
+    s.facts.map((f) => `- [${f.slug}] (${s.label}) ${f.statement}\n  Hunch: ${f.hunch}${f.hunchOptions?.length ? `\n  Guesses offered: ${f.hunchOptions.join(" | ")}` : ""}${page(f)}`),
   );
   return `You are fact-checking the Facts a tutor is about to teach toward this goal: ${goal}
 
 Check every Fact statement, and every number, formula and example in it or its hunch, for correctness. A Fact must be true as stated, not just roughly; an oversimplification that a learner would later have to unlearn counts as a problem. List only the Facts with a problem: give a corrected statement in the same plain style, or null when no true version belongs on this Route. Fix a hunch only when it carries the same error. Don't rephrase anything that is already correct.
 
-Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, and it doesn't lead ("with both more X and more Y, what happens to Z?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess, with 2-4 short guesses to offer for it. Leave a fair hunch alone.
+Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, it doesn't lead ("with both more X and more Y, what happens to Z?"), and it doesn't hand over the premise that leaves one step of arithmetic ("if that factor equals 1, what is the derivative?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess, with 2-4 short guesses to offer for it. Leave a fair hunch alone.
+
+Then read each Fact's grounding and exact mark against the sources below. A Fact is grounded on page n only when a passage drawn from page n supports it. List in \`groundings\` each Fact to change, with its grounding and exact as they should be: clear a grounding its page doesn't support (null), give a Fact the number of a page that does support it, and flip \`exact\`, which is true when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date. Leave the rest out.
+
+${renderSources(sources)}
 
 Facts:
 ${facts.join("\n")}`;
@@ -891,9 +952,11 @@ ${worked.length ? `Sample values:\n${worked.join("\n")}` : "(No expressions to w
 function teachingCheckWords(goal: string, t: TeachingWords) {
   return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
 
-Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked.
+Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
 
 Then read the check as a learner would: is exactly one option right as written, and is it the one marked right? Set \`oneRight\` to say so. A wrong option that is actually true, or a right one that is only half-right, means it isn't.
+
+Then read each wrong option against the wrong idea named beside it. A learner holding that idea must be the one who picks this option, for that reason. An option that says something else, or gives a different reason, is an error: rewrite the option from its idea and leave the idea as it is.
 
 List each error in \`problems\`, one sentence each. Then give back only what needs fixing: the resolution or because corrected (else null), when any step has an error, every step in order with the error corrected (else null), and when any option or reply has an error, every option in order (text and reply) with the error corrected (else null). Correct the smallest thing that makes it true, and keep the tutor's words, numbers and example wherever they are right. Don't rephrase anything that is already correct. When everything is correct, \`problems\` is empty and the rest is null.
 
@@ -906,13 +969,15 @@ Check: ${t.check.question}
 ${renderOptions(t.check).join("\n") || "(no options)"}`;
 }
 
-export function untanglePlanPrompt(ctx: UntangleContext, learnerContext: string | null = null) {
+export function untanglePlanPrompt(ctx: UntangleContext, sources: RouteSources = NO_SOURCES, learnerContext: string | null = null) {
   return `${UNTANGLE_GUIDANCE}
 
 Plan the Route: the shortest path of concept stops from where this learner is to the goal, as long as it needs to be. Each stop is a concept with 1-3 Facts taught in order; each Fact names earlier Facts on the Route it rests on, a hunch question, and 2-4 short guesses to offer for the hunch (the likeliest real guesses, alike in length and form, none marked right). Mark a stop "prerequisite" when the goal leans on it, "core" when it is part of the goal itself. Shortest means no stop this learner doesn't need, never skipping ground they haven't stood on: 2-4 stops for a learner who has the basics, more for one starting from the ground.
 When Edge Finding ran, it sets where the Route starts, part by part. Leave out a part they hold. Where their edge is, the part gets a stop that starts right there. Where they don't know a part, start beneath it: a part they don't know is never where teaching begins. Before it come foundation stops ("prerequisite") for the plainer ideas the part takes for granted and they haven't shown, plainest first (the everyday meaning behind a symbol, the rule a step quietly uses), then the part itself. Edge Finding's questions sit at the level of the goal, so an "I don't know" there says the ground beneath is missing too. When they don't know any part, the Route starts from the ground and is longer than the parts: usually 5-7 stops. Reuse a part's key for its stop.
 A foundation is never one the learner already holds: leave out a concept on their map that they've engaged with or demonstrated, and reuse its key in a Fact's reasoning instead.
 When the learner's video left gaps, the Route fills them: a stop per gap, the first gap's stop as early as its own prerequisites allow, reusing a gap's key for its stop.${contextPara(learnerContext)}
+
+${groundingTask(sources)}
 
 ${untangleSession(ctx, true)}`;
 }
@@ -930,13 +995,15 @@ The Fact that isn't landing: ${f?.fact ?? "(unknown)"}
 The learner's goes at it so far:
 ${goes.join("\n") || "(none)"}${contextPara(learnerContext)}
 
+${groundingTask(ctx.sources)}
+
 ${untangleSession(ctx, true)}`;
 }
 
 export function untangleEdgePrompt(ctx: UntangleContext, learnerContext: string | null = null) {
   return `${UNTANGLE_GUIDANCE}
 
-Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each a multiple-choice question on one Fact that locates the edge. Only a learner who holds the Fact gets it right: one who doesn't can't reach it by ruling options out, by the wording, or by general good sense (a discriminating question, in assessment terms; never say this to the learner). Test each before you keep it: someone clever who has never met this Fact, reading only the question and options, must still have to guess. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones, never one invented to fill a slot) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Prefer three or four options, two or three wrong ideas, wherever that many real ones exist: with two options a guesser is right half the time, and looks like they hold it. Two options in all only when there is just one real wrong idea. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick.${contextPara(learnerContext)}
+Before teaching, find the learner's edge: where their understanding of each part of the goal ends. Split the goal into 2-4 parts, foundations first; each part is a concept. For each part write a foundation question and a harder one, each a multiple-choice question on one Fact that locates the edge. Only a learner who holds the Fact gets it right: one who doesn't can't reach it by ruling options out, by the wording, or by general good sense (a discriminating question, in assessment terms; never say this to the learner). Test each before you keep it: someone clever who has never met this Fact, reading only the question and options, must still have to guess. Write its options the way a check's are written: first name the real wrong ideas a learner could hold about this Fact (one per wrong option, and only real ones, never one invented to fill a slot) in a few plain words as \`wrongIdea\`, then write each wrong option from its idea and the right option from the Fact (its \`wrongIdea\` null), all alike in length and grammar, so the right one can't be told by its shape. Prefer three or four options, two or three wrong ideas, wherever that many real ones exist: with two options a guesser is right half the time, and looks like they hold it. Two options in all only when there is just one real wrong idea. Never "all of the above" or "none of the above". Give the index of the right one. The learner can always answer "I don't know" instead. Edge Finding never answers back: no reply and no verdict, the learner just moves to the next question. This is mapping, not a test: plain, concrete, never a trick. No source has been read yet, so ask about what a move or command does, in words: write no sequence of moves, commands or keystrokes in a question, an option or a Fact.${contextPara(learnerContext)}
 
 ${untangleSession(ctx, true)}`;
 }

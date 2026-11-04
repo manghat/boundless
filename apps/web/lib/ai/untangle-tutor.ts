@@ -1,4 +1,5 @@
 import "server-only";
+import { groundedSearch } from "@/lib/ai/grounded-search";
 import { structuredCall } from "@/lib/ai/structured-call";
 import type { z } from "zod";
 import {
@@ -8,12 +9,14 @@ import {
   untangleFreshCheckPrompt,
   untangleFactCheckPrompt,
   untangleFoundationPrompt,
+  untangleFoundationSearchPrompt,
   untangleGoalPrompt,
   untangleJudgePrompt,
   untangleMomentPrompt,
   untangleNextPlanPrompt,
   untanglePickJudgePrompt,
   untanglePlanPrompt,
+  untangleSearchPrompt,
   untangleTeachingCheckPrompt,
   untangleTeachPrompt,
 } from "@/lib/ai/prompts";
@@ -23,7 +26,8 @@ import { fromWire, type WireInteractive } from "@/lib/interactives/wire";
 import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
 import type { AiCallRecord } from "@/lib/learning/cost";
 import { edgeQuestionFaults, storedEdgePlan } from "@/lib/learning/edge-finding";
-import { applyFactCheck, applyTeachingCheck } from "@/lib/learning/fact-check";
+import { applyFactCheck, applyTeachingCheck, dropUngroundedExact, needsSource } from "@/lib/learning/fact-check";
+import { appendSources, groundedStops, NO_SOURCES } from "@/lib/learning/grounding";
 import { taughtTexts, untaughtNote, untaughtTerms } from "@/lib/learning/check-terms";
 import { optionFaultNotes, optionSetFaults, openCheck, shuffleOptions, type OptionFault } from "@/lib/learning/options";
 import {
@@ -42,6 +46,8 @@ import {
   teachingCheckWithInteractive,
   untangleJudgement,
   type Interactive,
+  type RouteSources,
+  type RouteStop,
   type TaughtTeaching,
   type Teaching,
   type TeachingAngle,
@@ -60,8 +66,12 @@ const fairSet = (w: Written) => !w.faults.length && !!w.taught.check.options && 
 /**
  * The model behind an Untangle: structured calls on the reason role. Each is
  * named (edge, route, foundation, factcheck, teaching, teachingcheck, judgement, pickjudgement, contrast, contrastquestion, freshcheck, nextplan, goal, moment) and reported to `record`
- * so the route can meter it against the session. A planned Route is fact-checked in a
- * second call before it is returned; if that check fails, the Route stands as planned.
+ * so the route can meter it against the session. A Route starts with a grounded search
+ * (./grounded-search.ts); past the search cap, or when the search fails or finds nothing,
+ * it is planned from memory with every Fact ungrounded. It is fact-checked against the same
+ * pages in a second call before it is returned; if that check fails, the Route stands as
+ * planned. Either way an ungrounded exact Fact is then dropped, in code. A foundation stop
+ * plans from the stored pages and searches again only when a Fact comes back ungrounded.
  * Every teaching, first or re-teach, is fact-checked the same way before it is shown,
  * its options included; its option set must also pass the code check (./options.ts).
  * A fresh check keeps the teaching already shown word for word: only its new
@@ -85,6 +95,10 @@ export function untangleTutor(
      * caller (the harness, Practice planning) never marks one, so no step waits on a build that never comes.
      */
     markHtmlPending?: boolean;
+    /** Whether a grounded search may run, asked just before one: false past the learner's search cap. */
+    maySearch?: () => Promise<boolean>;
+    /** Test seam: the grounded search. */
+    search?: typeof groundedSearch;
     /**
      * Reads the Learner Context, fresh for each call, so a line kept mid-session
      * shapes the very next teaching. Goes only to the calls that write for the
@@ -95,6 +109,30 @@ export function untangleTutor(
 ): UntangleTutor {
   const call = <T,>(name: string, schema: z.ZodType<T>, prompt: string): Promise<T> => structuredCall({ name, schema, prompt, record });
   const context = async () => (await opts.learnerContext?.()) ?? null;
+  /** One grounded search, or none: never blocks the session. */
+  const search = async (name: string, prompt: string): Promise<RouteSources> => {
+    try {
+      if (opts.maySearch && !(await opts.maySearch())) {
+        console.warn(`Skipping ${name}: the search cap is reached`);
+        return NO_SOURCES;
+      }
+      const found = await (opts.search ?? groundedSearch)({ name, prompt, record });
+      if (!found.pages.length) console.warn(`${name} found no pages`);
+      return found;
+    } catch (err) {
+      console.warn(`${name} failed; planning from memory`, err);
+      return NO_SOURCES;
+    }
+  };
+  /** The stops fact-checked against these pages; if the check fails, they stand as they are. */
+  const factCheckedStops = async (goal: string, stops: RouteStop[], sources: RouteSources): Promise<RouteStop[]> => {
+    try {
+      return applyFactCheck(stops, await call("factcheck", factCheck, untangleFactCheckPrompt(goal, stops, sources)), sources.pages);
+    } catch (err) {
+      console.warn("Fact-check failed; keeping the stops as planned", err);
+      return stops;
+    }
+  };
   /**
    * The teaching fact-checked (its options too, when it has them), and whether exactly one option was found right.
    * An interactive it carries is checked in the same call: any problem with it, or a check that throws, drops it.
@@ -184,22 +222,26 @@ export function untangleTutor(
       return storedEdgePlan(parts);
     },
     planRoute: async (ctx) => {
-      const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, await context()));
-      try {
-        return applyFactCheck(stops, await call("factcheck", factCheck, untangleFactCheckPrompt(ctx.goal, stops)));
-      } catch (err) {
-        console.warn("Route fact-check failed; keeping the Route as planned", err);
-        return stops;
-      }
+      const sources = await search("routesearch", untangleSearchPrompt(ctx));
+      const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources, await context()));
+      return { stops: dropUngroundedExact(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources), sources };
     },
     planFoundation: async (ctx) => {
-      const { stop } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx, await context()));
-      try {
-        return applyFactCheck([stop], await call("factcheck", factCheck, untangleFactCheckPrompt(ctx.goal, [stop])))[0] ?? { ...stop, facts: [] };
-      } catch (err) {
-        console.warn("Foundation fact-check failed; keeping the stop as planned", err);
-        return stop;
+      const { stop: planned } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx, await context()));
+      const stop = groundedStops([planned], ctx.sources.pages)[0]!;
+      const checkedOn = async (from: RouteStop, sources: RouteSources) => (await factCheckedStops(ctx.goal, [from], sources))[0] ?? { ...from, facts: [] };
+      let sources = ctx.sources;
+      let checked = await checkedOn(stop, sources);
+      if (checked.facts.some((f) => needsSource(f, sources))) {
+        // A page that doesn't hold a Fact is no page: the search and the second check read that Fact as ungrounded.
+        const open = { ...checked, facts: checked.facts.map((f) => (needsSource(f, sources) ? { ...f, grounding: null } : f)) };
+        const found = await search("detoursearch", untangleFoundationSearchPrompt(ctx.goal, open));
+        if (found.pages.length) {
+          sources = appendSources(sources, found);
+          checked = await checkedOn(open, sources);
+        }
       }
+      return { stop: dropUngroundedExact([checked], sources)[0] ?? { ...checked, facts: [] }, sources };
     },
     teachStep: async (ctx) => {
       const taught = await fairTeaching(ctx, (redo) => writeTeaching(ctx, redo));

@@ -135,3 +135,48 @@ describe("judge fairly (#287, change 4)", () => {
     expect(judges.pick).toMatch(/set `wrongIdeaHeld`/);
   });
 });
+
+describe("detail no source checked (#280)", () => {
+  const ctx = (exact: boolean) =>
+    ({ ...base, current: { stop: { key: "k", label: "l", definition: "d" }, fact: { slug: "s", statement: "t", premises: [], hunch: "h", exact }, hunchAnswer: "", teaching: null, check: null, contrast: null, angle: null, recheckOf: null, belief: null, deep: false, support: null, ownWords: false, fallback: null, played: false, earlier: [], wrongIdeas: [], lost: false, beneath: null, cameBack: null, reopened: null } }) as never;
+
+  it("keeps a teaching to what an exact Fact gives", () => {
+    expect(prompts.untangleTeachPrompt(ctx(true))).toContain("add none it doesn't give");
+  });
+
+  it("keeps an exact Fact's check from reading its detail back, without loosening the detail", () => {
+    const prompt = prompts.untangleTeachPrompt(ctx(true));
+    expect(prompt).toContain("never ask which month, number, name or command the Fact states");
+    expect(prompt).toContain("exactly as it gives them, and add none it doesn't give");
+    expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("never ask which month");
+  });
+
+  it("keeps moves and commands off a Fact that isn't exact too", () => {
+    expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Write no sequence of moves, commands or keystrokes");
+  });
+
+  it("keeps sequences out of hunches the passages don't back, and out of Edge Finding, which runs before the search", () => {
+    expect(prompts.untanglePlanPrompt(ctx(false))).toContain("A hunch and its guesses hold no move or command sequence");
+    expect(prompts.untangleEdgePrompt(ctx(false))).toContain("write no sequence of moves, commands or keystrokes");
+  });
+
+  it("has the teaching check keep a corrected option on its wrong idea", () => {
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("keep it standing for the wrong idea it names");
+  });
+
+  it("has the teaching check read each wrong option against its wrong idea", () => {
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("read each wrong option against the wrong idea named beside it");
+  });
+
+  it("has the fact-check turn back a hunch that hands over the premise", () => {
+    expect(prompts.untangleFactCheckPrompt("g", [])).toContain("leaves one step of arithmetic");
+  });
+
+  it("has the teaching check correct them", () => {
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("that the Fact doesn't give is an error too");
+  });
+});
+
