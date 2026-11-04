@@ -9,6 +9,7 @@ import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { samplePlan, sampleUnderstanding, sampleVideoId } from "./fixtures";
 import { capabilityOf, planIsStale, type StatementParts } from "./outcome-statement";
+import { confirmPayload, reduce, startArticulation, type ArticulationEvent } from "./articulation";
 
 vi.mock("server-only", () => ({}));
 
@@ -105,6 +106,26 @@ describe.skipIf(!safe)("Outcome Statement versions", { timeout: 240_000 }, () =>
     expect(confirmed).toHaveLength(1);
     expect(confirmed[0]!.payload).toEqual({ ...confirm, class: "engaged" });
     expect(JSON.stringify(confirmed[0]!.payload)).not.toMatch(/React|switching/);
+  });
+
+  it("a kind-first confirm stores the kind as chosen, and the confirm event's entry is kind-first", async () => {
+    const { learnerId } = await learnerWithVideo();
+    let state = startArticulation({ at: 0, startingPoint: "new" });
+    const events: ArticulationEvent[] = [
+      { type: "kind-chosen", kind: "create", words: "learn React" },
+      { type: "purpose", purpose: { option: "for-work" } },
+      { type: "drafted", request: 1, reply: { drafts: [{ shownBy: "building a small app that fetches live data", capability: "Build a small React app that fetches live data", bloom: "create" }, { shownBy: "explaining re-renders to a teammate", capability: "Explain when a component re-renders", bloom: "understand" }], oneKind: null } },
+      { type: "shown-by-picked", index: 1 },
+      { type: "thats-it", at: 9_000 },
+    ];
+    for (const e of events) state = reduce(state, e).state;
+    const { outcomeId } = await openOutcome(learnerId, confirmPayload(state));
+    const outcome = await getOutcome(learnerId, outcomeId);
+    expect(outcome.statement).toMatchObject({ version: 1, entry: "kind-first", kind: "create", kindSource: "chosen", capability: "Build a small React app that fetches live data" });
+    const rows = await db.select().from(schema.learningEvents).where(eq(schema.learningEvents.outcomeId, outcomeId));
+    const confirmed = rows.filter((e) => e.type === "OutcomeStatementConfirmed");
+    expect(confirmed).toHaveLength(1);
+    expect(confirmed[0]!.payload).toMatchObject({ entry: "kind-first", levelSource: "chosen" });
   });
 
   it("opening without parts is a legacy outcome, read by its label", async () => {

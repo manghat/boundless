@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 
 const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { articulationTutor } = await import("@/lib/ai/articulation-tutor");
-const { canSayNotQuite, confirmable, confirmPayload, followUpPrompt, openTray, reduce, runArticulation, showsStartingPoint, slotOptions, startArticulation, tapsTaken } = await import("./articulation");
+const { canSayNotQuite, confirmable, confirmPayload, followUpPrompt, kindFirstChips, openTray, reduce, runArticulation, showsStartingPoint, slotOptions, startArticulation, tapsTaken } = await import("./articulation");
 type ArticulationState = import("./articulation").ArticulationState;
 type ArticulationEvent = import("./articulation").ArticulationEvent;
 type AiCallRecord = import("./cost").AiCallRecord;
@@ -485,5 +485,101 @@ describe("Kind tension", () => {
     explains();
     const s = await drive(kindFirst(), [goal(), forWork, ownExplain, goal("build with React"), picked(0), { type: "thats-it", at: 9_000 }]);
     expect(confirmPayload(s).confirm.kindTension).toBe("shown");
+  });
+});
+
+describe("Kind-first articulation", () => {
+  const chose = (kind: "create" | "understand" | "remember" = "create", words = "learn React") => ({ type: "kind-chosen" as const, kind, words });
+  const broad = [
+    { option: "for-work" as const },
+    { option: "curiosity" as const },
+    { option: "a-project" as const },
+    { option: "to-teach" as const },
+    { words: "my exam is in May" },
+  ];
+
+  it("keeps the kind chips off until the blank has text", () => {
+    expect(kindFirstChips("", null).every((c) => c.disabled)).toBe(true);
+    expect(kindFirstChips("  le ", null).every((c) => c.disabled)).toBe(true);
+    const on = kindFirstChips("learn React", null);
+    expect(on.map((c) => c.label)).toEqual(["Recall it", "Explain it", "Use it", "Take it apart", "Weigh it up", "Build with it"]);
+    expect(on.every((c) => !c.disabled && !c.on)).toBe(true);
+  });
+
+  it("ignores a kind picked with too few words", async () => {
+    drafting();
+    const s = await drive(fresh(), [chose("create", "re")]);
+    expect(s).toMatchObject({ headline: "", chosenKind: null, entry: "goal" });
+  });
+
+  it("opens the sentence with the purpose tray and the kind chosen, before any model call", async () => {
+    const { calls } = drafting();
+    const s = await drive(fresh(), [chose()]);
+    expect(calls).toHaveLength(0);
+    expect(openTray(s)).toBe("purpose");
+    expect(s).toMatchObject({ entry: "kind-first", headline: "learn React", chosenKind: "create", kind: "create", kindSource: "chosen" });
+    expect(kindFirstChips("learn React", s).filter((c) => c.on).map((c) => c.kind)).toEqual(["create"]);
+  });
+
+  it.each(broad)("drafts within the chosen kind, sharing one capability, for purpose %o", async (purpose) => {
+    // The model spreads across kinds anyway; the kind the learner chose holds.
+    const { calls } = drafting(() => ({ drafts: SPREAD, oneKind: null }));
+    const s = await drive(fresh(), [chose(), { type: "purpose", purpose }]);
+    expect(JSON.stringify(calls[0]!.prompt)).toContain("Build with it");
+    expect(new Set(s.drafts!.map((d) => d.bloom))).toEqual(new Set(["create"]));
+    expect(new Set(s.drafts!.map((d) => d.capability))).toEqual(new Set([SPREAD[0]!.capability]));
+    const one = await drive(s, [picked(1)]);
+    expect(one).toMatchObject({ kind: "create", kindSource: "chosen", capability: SPREAD[0]!.capability });
+  });
+
+  it("drafts within the kind when no reason is given", async () => {
+    drafting(() => ({ drafts: SPREAD, oneKind: null }));
+    const s = await drive(fresh(), [chose("understand"), { type: "purpose-skipped" }]);
+    expect(new Set(s.drafts!.map((d) => d.bloom))).toEqual(new Set(["understand"]));
+    expect(new Set(s.drafts!.map((d) => d.capability)).size).toBe(1);
+  });
+
+  it("takes the kind from the words already entered, redrafting within it", async () => {
+    const { calls } = drafting();
+    let s = await drive(fresh(), [goal(), forWork, picked(1)]);
+    expect(s.entry).toBe("goal");
+    s = await drive(s, [chose("remember")]);
+    expect(calls.map((c) => c.name)).toEqual(["statement-drafts", "statement-drafts"]);
+    expect(JSON.stringify(calls[1]!.prompt)).toContain("Recall it");
+    expect(s).toMatchObject({ entry: "kind-first", kind: "remember", kindSource: "chosen", shownBy: null, picked: null, headlineEdited: false });
+    expect(new Set(s.drafts!.map((d) => d.bloom))).toEqual(new Set(["remember"]));
+  });
+
+  it("is a way in, not a tap: the tap limit is unchanged", async () => {
+    drafting();
+    let s = await drive(fresh(), [chose(), forWork]);
+    expect(s.tapsBeforeDraft).toBe(1);
+    s = await drive(s, [picked(0), { type: "starting-point", familiarity: "used-it" }, chose("understand"), forWork, picked(0)]);
+    expect(tapsTaken(s)).toBe(3);
+    expect(s.tapsBeforeDraft).toBeLessThanOrEqual(2);
+  });
+
+  it("confirms with the level chosen and the entry kind-first", async () => {
+    drafting(() => ({ drafts: SPREAD, oneKind: null }));
+    const s = await drive(fresh(), [chose(), forWork, picked(2), { type: "thats-it", at: 13_000 }]);
+    const body = confirmPayload(s);
+    expect(body.statement).toEqual({ capability: SPREAD[0]!.capability, shownBy: SPREAD[2]!.shownBy, kind: "create", kindSource: "chosen", entry: "kind-first" });
+    expect(body.confirm).toMatchObject({ entry: "kind-first", levelSource: "chosen", kindTension: "none", headlineEdited: false, secondsToConfirm: 12 });
+  });
+
+  it("makes the kind-tension flow reachable from a kind chip", async () => {
+    drafting(() => ({ drafts: SPREAD, oneKind: "create" }), { level: () => ({ bloom: "understand" }) });
+    const s = await drive(fresh(), [chose(), forWork, { type: "shown-by-own", words: "explain it to a friend" }]);
+    expect(followUpPrompt(s)).toMatchObject({ type: "tension", switchTo: "Explain it" });
+    // Another kind chip moves past the guess and redrafts within the new kind.
+    const next = await drive(s, [chose("understand")]);
+    expect(followUpPrompt(next)).toBeNull();
+    expect(next).toMatchObject({ chosenKind: "understand", kind: "understand", tensionAnswer: "shown" });
+  });
+
+  it("turns the chips off once confirmed", async () => {
+    drafting();
+    const s = await drive(fresh(), [chose(), forWork, picked(0), { type: "thats-it", at: 2_000 }]);
+    expect(kindFirstChips("learn React", s).every((c) => c.disabled)).toBe(true);
   });
 });

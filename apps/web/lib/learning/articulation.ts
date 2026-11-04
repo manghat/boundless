@@ -10,7 +10,9 @@
  * single follow-up (#258): "Not quite" asks which part is off and reopens
  * that one slot, or, when a chosen kind and the learner's words disagree, the
  * kind-tension guess takes its place. After it the learner edits freely.
- * Kind-first, candidates and workspace edits join it in later tickets.
+ * Kind-first (#259): a kind chip under the blank is a way in, not a tap. It
+ * sets the kind as chosen, so every draft stays within it.
+ * Candidates and workspace edits join it in later tickets.
  */
 import { z } from "zod";
 import { bloomLevel, type BloomLevel, type Calibration } from "./schemas";
@@ -121,6 +123,8 @@ export type ArticulationState = {
 
 export type ArticulationEvent =
   | { type: "goal-typed"; words: string }
+  /** Kind-first: a kind chip picked, with the words in the blank. A way in, never a tap. */
+  | { type: "kind-chosen"; kind: BloomLevel; words: string }
   | { type: "purpose"; purpose: OutcomePurpose }
   | { type: "purpose-skipped" }
   | { type: "drafted"; request: number; reply: DraftReply }
@@ -277,34 +281,46 @@ function reinfer(s: ArticulationState): Reduced {
   };
 }
 
+/**
+ * New words or a new chosen kind: a rewrite always regenerates, since the
+ * drafts described the old ones. It moves past an unanswered tension guess.
+ */
+function rewrite(s: ArticulationState, words: string, chosenKind: BloomLevel | null): ArticulationState {
+  const base = s.followUp === "tension" ? { ...s, followUp: "done" as const, tension: null } : endRound(s);
+  return {
+    ...base,
+    headline: words,
+    headlineEdited: (s.headline !== "" && words !== s.headline) || s.headlineEdited,
+    capability: words,
+    drafts: null,
+    drafting: false,
+    draftFailed: false,
+    picked: null,
+    shownBy: null,
+    shownBySource: "none",
+    chosenKind,
+    kind: chosenKind,
+    kindSource: chosenKind ? "chosen" : null,
+    reinferring: false,
+    roundOptions: null,
+  };
+}
+
 export function reduce(s: ArticulationState, e: ArticulationEvent): Reduced {
   if (e.type === "change") return unchanged(s.status === "confirmed" ? { ...s, status: "open", confirmedAt: null } : s);
   if (s.status === "confirmed") return unchanged(s);
   // The tension guess waits on its two buttons; only a rewrite of the words moves past it.
-  if (s.followUp === "tension" && !["tension-keep", "tension-switch", "goal-typed", "starting-point"].includes(e.type)) return unchanged(s);
+  if (s.followUp === "tension" && !["tension-keep", "tension-switch", "goal-typed", "kind-chosen", "starting-point"].includes(e.type)) return unchanged(s);
   switch (e.type) {
     case "goal-typed": {
       const words = e.words.trim();
       if (words.length < 3 || words === s.headline) return unchanged(s);
-      // A rewrite always regenerates: the drafts described the old words.
-      const base = s.followUp === "tension" ? { ...s, followUp: "done" as const, tension: null } : endRound(s);
-      const next: ArticulationState = {
-        ...base,
-        headline: words,
-        headlineEdited: s.headline !== "" || s.headlineEdited,
-        capability: words,
-        drafts: null,
-        drafting: false,
-        draftFailed: false,
-        picked: null,
-        shownBy: null,
-        shownBySource: "none",
-        kind: s.chosenKind,
-        kindSource: s.chosenKind ? "chosen" : null,
-        reinferring: false,
-        roundOptions: null,
-      };
-      return draftIfReady(next);
+      return draftIfReady(rewrite(s, words, s.chosenKind));
+    }
+    case "kind-chosen": {
+      const words = e.words.trim();
+      if (words.length < 3 || (words === s.headline && e.kind === s.chosenKind)) return unchanged(s);
+      return draftIfReady({ ...rewrite(s, words, e.kind), entry: "kind-first" });
     }
     case "purpose": {
       const next: ArticulationState = { ...endRound(s), purpose: e.purpose, purposeAnswer: "tapped", taps: tapped(s, "purpose") };
@@ -518,6 +534,18 @@ export function slotOptions(s: ArticulationState, part: AlternativeSlot): SlotTr
   const drafts: SlotOption[] = (s.drafts ?? []).map((d, index) => ({ text: d.shownBy, on: s.shownBySource === "picked" && s.picked === index && s.shownBy === d.shownBy, event: { type: "shown-by-picked", index } }));
   const options = [...drafts, ...alternatives.filter((a) => !drafts.some((d) => same(d.text, a.text)))];
   return { options, loading: !s.drafts && !s.draftFailed, failed: s.draftFailed, retry: s.draftFailed ? { type: "retry-draft" } : null, ownWords: Boolean(s.drafts) };
+}
+
+export type KindChip = { kind: BloomLevel; label: string; on: boolean; disabled: boolean };
+
+/**
+ * The kind-first row under the blank (#259): Or start from what you want to
+ * do with it. The chips turn on once something is typed, so they shape a goal
+ * rather than replace it; the chosen one shows as on.
+ */
+export function kindFirstChips(words: string, s: ArticulationState | null): KindChip[] {
+  const off = words.trim().length < 3 || s?.status === "confirmed";
+  return (Object.keys(KIND_WORDS) as BloomLevel[]).map((kind) => ({ kind, label: KIND_WORDS[kind], on: s?.entry === "kind-first" && s.chosenKind === kind, disabled: off }));
 }
 
 /** The starting point sits beside the sentence once Shown By is filled. */

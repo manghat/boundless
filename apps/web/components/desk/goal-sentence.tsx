@@ -2,9 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { reduce, startArticulation, confirmPayload, type ArticulationEvent, type ArticulationState, type ArticulationWork } from "@/lib/learning/articulation";
+import { reduce, startArticulation, confirmPayload, kindFirstChips, type ArticulationEvent, type ArticulationState, type ArticulationWork } from "@/lib/learning/articulation";
 import { workEvent } from "./articulation-routes";
 import { OutcomeReflection } from "./outcome-reflection";
+import type { BloomLevel } from "@/lib/learning/schemas";
+import { cn } from "@/lib/cn";
 
 const ROUTES: Record<ArticulationWork["type"], string> = { draft: "/api/articulation/draft", alternatives: "/api/articulation/alternatives", reinfer: "/api/articulation/level" };
 
@@ -18,7 +20,9 @@ async function perform(work: ArticulationWork): Promise<ArticulationEvent> {
  * Goal-first on Learner Home (#257): under the import bar, the hero carries on
  * as "No video yet? Finish the sentence: I want to be able to ___". Enter puts
  * the Outcome Reflection in a card underneath; Open this outcome creates the
- * outcome with its parts and lands on the workspace's First Move.
+ * outcome with its parts and lands on the workspace's First Move. Under the
+ * blank, a quiet row of kind chips (#259) starts from what the learner wants
+ * to do with it instead: a way in, not a tap.
  */
 export function GoalSentence({ focus = false }: { focus?: boolean }) {
   const router = useRouter();
@@ -45,13 +49,21 @@ export function GoalSentence({ focus = false }: { focus?: boolean }) {
     inputRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [focus]);
 
+  // Seconds to confirm count from the first Enter or kind chip.
+  const begin = () => latest.current ?? startArticulation({ at: Date.now(), startingPoint: "new" });
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const typed = words.trim();
     if (typed.length < 3) return;
-    // Seconds to confirm count from the first Enter.
-    send({ type: "goal-typed", words: typed }, latest.current ?? startArticulation({ at: Date.now(), startingPoint: "new" }));
+    send({ type: "goal-typed", words: typed }, begin());
     inputRef.current?.blur();
+  };
+
+  const startFromKind = (kind: BloomLevel) => {
+    const typed = words.trim();
+    if (typed.length < 3) return;
+    send({ type: "kind-chosen", kind, words: typed }, begin());
   };
 
   const open = async () => {
@@ -93,6 +105,27 @@ export function GoalSentence({ focus = false }: { focus?: boolean }) {
           <p className="mt-1 text-caption text-ink-faint">Press Enter{changed ? " to redraft for your new words" : ""}.</p>
         )}
       </form>
+      <div role="group" aria-labelledby="kind-first-label" className="mt-3 flex flex-wrap items-center gap-1.5">
+        <span id="kind-first-label" className="mr-1 text-caption text-ink-faint">
+          Or start from what you want to do with it
+        </span>
+        {kindFirstChips(words, state).map((c) => (
+          <button
+            key={c.kind}
+            type="button"
+            aria-pressed={c.on}
+            disabled={c.disabled}
+            onClick={() => startFromKind(c.kind)}
+            className={cn(
+              "inline-flex h-6 items-center whitespace-nowrap rounded-full border px-2 text-caption transition-[background,border-color,color,opacity] duration-200",
+              c.on ? "border-living bg-living-wash text-ink" : "border-rule-soft text-ink-soft enabled:hover:border-ink-faint enabled:hover:text-ink",
+              "disabled:cursor-default disabled:opacity-45",
+            )}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
       <AnimatePresence initial={false}>
         {state && (
           <motion.div
