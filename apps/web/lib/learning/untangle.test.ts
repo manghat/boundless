@@ -1761,13 +1761,12 @@ describe("Grounding on the Untangle", () => {
     expect(offerAtClose(state)).toBeNull();
   });
 
-  it("keeps a Route of what Edge Finding found held when the plan comes out empty", () => {
+  it("closes groundless when the plan comes out empty, even with parts Edge Finding found held", () => {
     const question = { factSlug: "f", fact: "A fact.", question: "q?", options: ["a", "b"], answer: 0, level: "foundation" };
     const part = { key: "held", label: "Held", definition: "d", why: "w", role: "core", questions: [question] };
     const edge = { parts: [part], answers: [{ partKey: "held", factSlug: "f", choice: 0, thinking: "" }], skipped: true };
     const { state } = reduce({ ...start(), edge } as never, { type: "route-planned", stops: [] });
-    expect(state).toMatchObject({ status: "context" });
-    expect(state.groundless).toBeUndefined();
+    expect(state).toMatchObject({ status: "closed", groundless: true });
   });
 
   it("a stored Route from before Grounding still loads", () => {

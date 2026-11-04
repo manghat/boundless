@@ -1038,10 +1038,12 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       if (state.status === "closed" || state.status === "finding") return unchanged(state);
       // The parts Edge Finding found held lead the first Route, so it starts at the edge with them in view.
       const planned = new Set(event.stops.map((s) => s.key));
+      // Nothing the plan taught stood on solid ground: said plainly on the page, with Find something to watch,
+      // and this outcome may start again. Parts Edge Finding found held don't make a Route on their own.
+      if (state.status === "planning" && !cleanRoute(event.stops).length) return unchanged({ ...state, status: "closed", groundless: true });
       const found = state.status === "planning" && state.edge ? heldParts(state.edge).filter((s) => !planned.has(s.key)) : [];
       const stops = cleanRoute([...found, ...event.stops]);
-      // Nothing stood on solid ground: said plainly on the page, and this outcome may start again.
-      if (!stops.length) return unchanged(state.status === "planning" ? { ...state, status: "closed", groundless: true } : state);
+      if (!stops.length) return unchanged(state);
       if (state.status === "planning") return unchanged({ ...state, status: "context", routes: [...state.routes, { version: 1, stops }], ...sourcesFrom(event) });
       return reroute(state, stops, prior);
     }
