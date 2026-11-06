@@ -169,7 +169,7 @@ export function renderReport(
     facts: plans.reduce((n, d) => n + d.facts.length, 0),
     planned: plans.reduce((n, d) => n + d.planned, 0),
     stops: plans.reduce((n, d) => n + d.stops, 0),
-    mostOfRoute: results.filter((r) => r.unsourced?.some((d) => d.facts.length * 2 > d.planned)).length,
+    mostOfRoute: results.filter((r) => r.unsourced?.some((d) => d.planned > 2 && d.facts.length * 2 > d.planned)).length,
   };
   const reteach = (r: SessionResult) => `${r.grade?.reteach.filter((t) => t.newAngle).length ?? 0}/${r.grade?.reteach.length ?? 0}`;
   const graded = results.filter((r) => r.grade);

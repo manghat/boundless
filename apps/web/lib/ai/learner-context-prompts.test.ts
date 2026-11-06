@@ -42,7 +42,7 @@ const current: Current = {
   lost: false,
   beneath: null,
   cameBack: null,
-  reopened: null,
+  reopened: null, reopenedIdea: null,
 };
 const ctx: UntangleContext = {
   ...base,

@@ -823,7 +823,7 @@ const MECHANICAL_CLAIM = "what a step or action does to the state of things: whi
 const EXACT_MEANS = `the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) or, in a procedural topic, on ${MECHANICAL_CLAIM}`;
 
 /** Every teaching: exact detail a Fact doesn't give hasn't been checked against a source, even on a Fact that isn't exact (#280, #307). */
-const NO_UNCHECKED_DETAIL = `Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. In a procedural topic the same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. Say what the Fact says the step does, in plain words. Your own example's numbers and working are fine.`;
+const NO_UNCHECKED_DETAIL = `Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. In a procedural topic the same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. Say what the Fact says the step does, in plain words. Your own example's numbers and working are fine, but in a procedural topic an example walks only through what this Fact says: no steps of your own.`;
 
 /**
  * An exact Fact: its detail is used as given, and the check still asks for thinking. Keeping the detail exact
@@ -846,8 +846,9 @@ function untangleCurrent(ctx: UntangleContext) {
     if (c.wrongIdeas.length) lines.push(`Wrong ideas still open on this Fact: ${c.wrongIdeas.join("; ")}`);
     if (c.lost) lines.push("The learner is lost here: start smaller, and assume nothing they haven't shown they hold.");
     if (c.cameBack) lines.push(`Since then, Broadly stepped down to teach a foundation beneath this Fact: ${c.cameBack.join(" | ")}. Build on it: name it where the teaching leans on it.`);
-    if (c.reopened) lines.push(`Reopened: asked to explain the goal in their own words, the learner said "${c.reopened}", and that missed this Fact or got it wrong. Start from what they said there.`);
   }
+  if (c.reopened) lines.push(`Reopened: asked to explain the goal in their own words, the learner said "${c.reopened}", and that missed this Fact or got it wrong. Start from what they said there.`);
+  if (c.reopenedIdea) lines.push(`That explanation stated a wrong idea: ${c.reopenedIdea}. If it bears on this Fact, set it against a case where it breaks.`);
   if (c.support === "less")
     lines.push(
       "They have shown they hold the ground beneath this Fact, so give less support: two or three moves, not every step, each still in short plain sentences (fewer moves, never longer sentences), and where you work an example, stop before its last step and let the check ask for that step (full working slows a learner who already has the basics: the expertise-reversal effect; never say this to the learner). Done right, the teaching is shorter than a first teaching from scratch, no sentence in it is long, and the learner takes the final step.",
@@ -983,7 +984,7 @@ ${worked.length ? `Sample values:\n${worked.join("\n")}` : "(No expressions to w
 function teachingCheckWords(goal: string, t: TeachingWords) {
   return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
 
-Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. So is a claim, in a procedural topic, about ${MECHANICAL_CLAIM}, that goes beyond what the Fact gives: correct it back to what the Fact gives. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
+Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. So is a claim in the resolution, the because, a step or the right option, in a procedural topic, about ${MECHANICAL_CLAIM}, that goes beyond what the Fact gives, a worked example's extra steps included: correct it back to what the Fact gives. A wrong option is meant to say something false: leave that be. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
 
 Then read the check as a learner would: is exactly one option right as written, and is it the one marked right? Set \`oneRight\` to say so. A wrong option that is actually true, or a right one that is only half-right, means it isn't.
 

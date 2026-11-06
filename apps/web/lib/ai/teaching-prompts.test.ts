@@ -33,7 +33,7 @@ const current = (over: Partial<Current> = {}): Current => ({
   lost: false,
   beneath: null,
   cameBack: null,
-  reopened: null,
+  reopened: null, reopenedIdea: null,
   ...over,
 });
 const withCurrent = (over: Partial<Current> = {}): UntangleContext => ({ ...base, current: current(over) });
@@ -138,7 +138,7 @@ describe("judge fairly (#287, change 4)", () => {
 
 describe("detail no source checked (#280)", () => {
   const ctx = (exact: boolean) =>
-    ({ ...base, current: { stop: { key: "k", label: "l", definition: "d" }, fact: { slug: "s", statement: "t", premises: [], hunch: "h", exact }, hunchAnswer: "", teaching: null, check: null, contrast: null, angle: null, recheckOf: null, belief: null, deep: false, support: null, ownWords: false, fallback: null, played: false, earlier: [], wrongIdeas: [], lost: false, beneath: null, cameBack: null, reopened: null } }) as never;
+    ({ ...base, current: { stop: { key: "k", label: "l", definition: "d" }, fact: { slug: "s", statement: "t", premises: [], hunch: "h", exact }, hunchAnswer: "", teaching: null, check: null, contrast: null, angle: null, recheckOf: null, belief: null, deep: false, support: null, ownWords: false, fallback: null, played: false, earlier: [], wrongIdeas: [], lost: false, beneath: null, cameBack: null, reopened: null, reopenedIdea: null } }) as never;
 
   it("keeps a teaching to what an exact Fact gives", () => {
     expect(prompts.untangleTeachPrompt(ctx(true))).toContain("add none it doesn't give");
@@ -168,12 +168,15 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain(claim);
     expect(prompts.untangleTeachPrompt(ctx(true))).toContain(claim);
     const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
-    expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("that goes beyond what the Fact gives: correct it back to what the Fact gives");
+    const checked = prompts.untangleTeachingCheckPrompt("g", words as never);
+    expect(checked).toContain("that goes beyond what the Fact gives, a worked example's extra steps included: correct it back to what the Fact gives");
+    expect(checked).toContain("A wrong option is meant to say something false: leave that be.");
   });
 
   it("no longer tells a teaching to say what a step does beyond its Fact", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("Say what the step does in plain words instead");
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Say what the Fact says the step does, in plain words.");
+    expect(prompts.untangleTeachPrompt(ctx(false))).toContain("in a procedural topic an example walks only through what this Fact says: no steps of your own");
   });
 
   it("keeps moves and commands off a Fact that isn't exact too", () => {
@@ -183,6 +186,12 @@ describe("detail no source checked (#280)", () => {
   it("keeps sequences out of hunches the passages don't back, and out of Edge Finding, which runs before the search", () => {
     expect(prompts.untanglePlanPrompt(ctx(false))).toContain("A hunch and its guesses hold no move or command sequence");
     expect(prompts.untangleEdgePrompt(ctx(false))).toContain("write no sequence of moves, commands or keystrokes");
+  });
+
+  it("gives a reopened Fact the explanation and its wrong idea, on a Fact with no earlier goes too (#307)", () => {
+    const prompt = prompts.untangleTeachPrompt({ ...base, current: current({ reopened: "A solved piece stays.", reopenedIdea: "a solved piece never moves", earlier: [] }) });
+    expect(prompt).toContain('the learner said "A solved piece stays."');
+    expect(prompt).toContain("That explanation stated a wrong idea: a solved piece never moves.");
   });
 
   it("has the goal judge stop a stated wrong idea landing, and only a clear one (#307)", () => {

@@ -141,7 +141,7 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
     mkdirSync(transcriptsDir, { recursive: true });
     writeFileSync(join(transcriptsDir, `${tag.replace(/[^a-z0-9#-]+/gi, "_")}.md`), `${played.transcript}\n\n---\n\n${JSON.stringify(grade, null, 2)}\n`);
     const routeFacts = currentRoute(played.state).flatMap((s) => s.facts);
-    console.log(`done ${tag}: ${played.endedBy}, ${played.learnerTurns} turns, ${tutorCalls.length} tutor calls`);
+    console.log(`done ${tag}: ${played.endedBy}, ${played.learnerTurns} turns, ${tutorCalls.length} tutor calls, plans ${JSON.stringify(unsourced.map((d) => [d.planned, d.facts.length, d.stops]))}, Route ${routeFacts.length} Facts`);
     return {
       ...base,
       endedBy: played.endedBy,

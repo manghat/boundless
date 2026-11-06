@@ -39,7 +39,7 @@ function ctx(current: Partial<NonNullable<UntangleContext["current"]>>): Untangl
       lost: false,
       beneath: null,
       cameBack: null,
-      reopened: null,
+      reopened: null, reopenedIdea: null,
       ...current,
     },
     foundation: null,

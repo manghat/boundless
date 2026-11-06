@@ -292,7 +292,7 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
       else if (g.answer !== null) lines.push(`Learner: ${g.answer}`);
       if (g.read) {
         lines.push(`Broadly: ${g.read.reply}`);
-        if (all) lines.push(`  [${g.read.landed ? "landed" : `missed, reopened: ${g.read.missed.join("; ")}`}]`);
+        if (all) lines.push(`  [${g.read.landed ? "landed" : `missed, reopened: ${g.read.missed.join("; ")}${g.read.misconception ? `; wrong idea stated: ${g.read.misconception}` : ""}`}]`);
       }
     }
   };

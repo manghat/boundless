@@ -42,7 +42,6 @@ import type {
   factEvidence,
   Gut,
   GoalRead,
-  StoredGoalRead,
   Judgement,
   LearnerAsk,
   LearnerControl,
@@ -137,7 +136,7 @@ export type UntangleEvent =
   | { type: "explain-goal"; text: string }
   /** Instead of explaining the goal, the learner chooses to stop: the Untangle closes. */
   | { type: "goal-stop" }
-  | { type: "goal-read"; read: StoredGoalRead }
+  | { type: "goal-read"; read: GoalRead }
   | { type: "moment-written"; moment: TeachableMoment }
   /** The learner accepts or declines the offer made at the close. */
   | { type: "settle-offer"; accepted: boolean }
@@ -257,6 +256,8 @@ export type UntangleContext = {
     cameBack: string[] | null;
     /** Taught again because the learner's explanation of the goal missed it or got it wrong: their words. Else null. */
     reopened: string | null;
+    /** The wrong idea that explanation stated, if any (#307). It may be about another Fact it missed. */
+    reopenedIdea: string | null;
   } | null;
   /** While a detour is planned: the Fact that isn't landing, the missing piece the judge named, and the goes at it so far. */
   foundation: {
@@ -1165,12 +1166,14 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     case "goal-read": {
       if (state.status !== "lesson" || pendingWork(state, prior) !== "read-goal") return unchanged(state);
       // Only Facts on the Route can be reopened; a read that names none of them carries the goal,
-      // unless it states a wrong idea, which never lands, whatever the read's `landed` says (#307).
-      const route = new Set(goalChain(state).map(({ fact }) => fact.slug));
-      const missed = event.read.missed.filter((slug, i, all) => route.has(slug) && all.indexOf(slug) === i);
+      // unless it states a wrong idea, which never lands, whatever the read's `landed` says (#307):
+      // with no Fact named, it goes back over the last one, the nearest to the goal, so it is still taught.
+      const chain = goalChain(state).map(({ fact }) => fact.slug);
+      const named = event.read.missed.filter((slug, i, all) => chain.includes(slug) && all.indexOf(slug) === i);
       const misconception = event.read.misconception?.trim() || null;
-      const landed = !misconception && (event.read.landed || !missed.length);
-      const read: StoredGoalRead = { landed, missed: landed ? [] : missed, ...(misconception ? { misconception } : {}), reply: event.read.reply };
+      const landed = !misconception && (event.read.landed || !named.length);
+      const missed = landed ? [] : named.length ? named : chain.slice(-1);
+      const read = { landed, missed, misconception, reply: event.read.reply };
       return openNext(patchGoal(state, { read }), prior);
     }
     case "moment-written":
@@ -1268,11 +1271,12 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
               ...factGo(s),
               taught: s.teaching ? { angle: s.instead ?? s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
             })),
-            wrongIdeas: distinctWrongIdeas([...(model?.openWrongIdeas ?? []), reopenedBy(state, step)?.read?.misconception ?? ""].filter(Boolean)),
+            wrongIdeas: model?.openWrongIdeas ?? [],
             lost: model?.lost ?? false,
             beneath: beneathOf(state, step, factOf),
             cameBack: stopOf(detourBack(state, state.steps.length - 1)?.stop ?? "")?.facts.map((f) => f.statement) ?? null,
             reopened: reopenedBy(state, step)?.answer ?? null,
+            reopenedIdea: reopenedBy(state, step)?.read?.misconception ?? null,
           }
         : null,
     foundation: foundationContext(state, factOf),

@@ -47,7 +47,7 @@ export function dropUngroundedExact(stops: RouteStop[], sources: RouteSources = 
   return without(settled, new Set(settled.flatMap((s) => s.facts.filter(never).map((f) => f.slug))));
 }
 
-/** What the rule dropped from one plan: how many Facts it came to, the statements of those dropped, and the stops they emptied. */
+/** What the rule dropped from one plan: how many Facts reached it after the fact-check, the statements of those dropped, and the stops they emptied. */
 export type UnsourcedDrop = { planned: number; facts: string[]; stops: number };
 
 /** Whether a Fact stands on no passage: no page, a page no passage came from, or a page whose passages don't hold its detail. A Fact planned before Grounding doesn't count. */

@@ -133,7 +133,7 @@ export function untangleTutor(
     opts.onDropped?.({
       planned: stops.flatMap((s) => s.facts).length,
       facts: stops.flatMap((s) => s.facts.filter((f) => !left.has(f.slug)).map((f) => f.statement)),
-      stops: stops.length - kept.length,
+      stops: stops.filter((s) => s.facts.length).length - kept.length,
     });
     return kept;
   };

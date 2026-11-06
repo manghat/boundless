@@ -472,7 +472,7 @@ describe("Explaining the goal before the close", () => {
       expect(state.goal![0]!.read).toEqual(reads[0]);
       expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "check" });
       const taught = JSON.stringify(calls.filter((c) => c.name === "teaching").at(-1)!.prompt);
-      expect(taught).toContain(`Wrong ideas still open on this Fact: ${idea}`);
+      expect(taught).toContain(`That explanation stated a wrong idea: ${idea}.`);
       expect(taught).toContain(everyFact);
     });
 
@@ -484,13 +484,12 @@ describe("Explaining the goal before the close", () => {
       expect(state.status).toBe("lesson");
     });
 
-    it("doesn't land when the wrong idea names no Fact on the Route: the learner is asked again, not closed on", async () => {
+    it("goes back over the last Fact when the wrong idea names none on the Route: it is taught, never just asked again", async () => {
       const reads = [{ landed: false, missed: ["not-on-the-route"], misconception: idea, reply: "Let's look at the idea that one wins." }, landedGoal];
       const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
       const { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact)]);
-      expect(state.goal![0]!.read).toMatchObject({ landed: false, missed: [] });
-      expect(state.goal).toHaveLength(2);
-      expect(state.goal![1]).toEqual(expect.objectContaining({ answer: null, read: null }));
+      expect(state.goal![0]!.read).toMatchObject({ landed: false, missed: ["query-key-score"] });
+      expect(currentStep(state)).toMatchObject({ factSlug: "query-key-score", phase: "check" });
       expect(calls.map((c) => c.name)).not.toContain("moment");
     });
 
@@ -499,7 +498,7 @@ describe("Explaining the goal before the close", () => {
       const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
       const { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact), answer(), explain()]);
       expect(state.status).toBe("closed");
-      expect(state.goal!.at(-1)!.read).toEqual({ landed: true, missed: [], reply: landedGoal.reply });
+      expect(state.goal!.at(-1)!.read).toEqual({ landed: true, missed: [], misconception: null, reply: landedGoal.reply });
       expect(JSON.stringify(calls.filter((c) => c.name === "goal").at(-1)!.prompt)).toContain(`Wrong idea stated: ${idea}`);
     });
 
@@ -516,7 +515,7 @@ describe("Explaining the goal before the close", () => {
 
     // Reopened: taught again (no hunch) from the first angle, starting from what they said.
     expect(state.status).toBe("lesson");
-    expect(state.goal![0]!.read).toEqual({ landed: false, missed: ["softmax-sums-to-one"], reply: reads[0]!.reply });
+    expect(state.goal![0]!.read).toEqual({ landed: false, missed: ["softmax-sums-to-one"], misconception: null, reply: reads[0]!.reply });
     expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-sums-to-one", angle: "worked-example", phase: "check" });
     expect(untangleContext(state).current?.reopened).toBe("They all turn positive.");
     expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("Reopened");
