@@ -1,5 +1,6 @@
 /** The evaluation harness's Markdown report. Pure. */
 import type { AiCallRecord } from "@/lib/learning/cost";
+import type { UnsourcedDrop } from "@/lib/learning/fact-check";
 import type { SessionGrade } from "@/lib/learning/schemas";
 import { gateChecks, totalsComment, type GateTotals } from "./gate";
 import type { InteractiveTally, PlayedSession } from "./play";
@@ -51,6 +52,8 @@ export type SessionResult = {
   search?: SearchCalls;
   /** The Facts on its Route, and how many stand on a page. Absent on results from before Grounding. */
   routeFacts?: { all: number; grounded: number };
+  /** What the code rule dropped from its plans as unsourced (#307). Absent on results from before it was counted. */
+  unsourced?: UnsourcedDrop[];
   /** Null when the session failed before it could be graded. */
   grade: SessionGrade | null;
   /** The gate's reads of the session: wording items, option faults, wrong idea caught. Absent when it failed before them. */
@@ -161,6 +164,13 @@ export function renderReport(
     checkUsd: sum((r) => tcalls(r).check.usd),
   };
   const proposed = all.tally.shown + all.tally.dropped;
+  const plans = results.flatMap((r) => r.unsourced ?? []);
+  const dropped = {
+    facts: plans.reduce((n, d) => n + d.facts.length, 0),
+    planned: plans.reduce((n, d) => n + d.planned, 0),
+    stops: plans.reduce((n, d) => n + d.stops, 0),
+    mostOfRoute: results.filter((r) => r.unsourced?.some((d) => d.facts.length * 2 > d.planned)).length,
+  };
   const reteach = (r: SessionResult) => `${r.grade?.reteach.filter((t) => t.newAngle).length ?? 0}/${r.grade?.reteach.length ?? 0}`;
   const graded = results.filter((r) => r.grade);
   const lines = [
@@ -184,6 +194,8 @@ export function renderReport(
     `Harness overhead (persona and grader): ${usd(sum((r) => r.harnessCostUsd))}. Whole run: ${usd(sum((r) => r.tutorCostUsd + r.harnessCostUsd))}.`,
     "",
     `Grounded searches: ${sum((r) => r.search?.searches ?? 0)}, ${sum((r) => r.search?.queries ?? 0)} queries (at most ${Math.max(0, ...results.map((r) => r.search?.mostQueries ?? 0))} in one), ${usd(sum((r) => r.search?.usd ?? 0))} of the tutor's cost. Facts on a page: ${sum((r) => r.routeFacts?.grounded ?? 0)} of ${sum((r) => r.routeFacts?.all ?? 0)} on the Routes as they ended.`,
+    "",
+    `Facts dropped as unsourced: ${dropped.facts} of ${dropped.planned} planned (${percent(dropped.facts, dropped.planned)}), ${dropped.stops} stop(s) emptied, ${dropped.mostOfRoute} of ${results.length} sessions losing most of a plan. Groundless endings: ${results.filter((r) => r.endedBy === "groundless").length}.`,
     "",
     "## Interactives and teaching cost",
     "",
@@ -238,6 +250,7 @@ export function renderReport(
     if (!found.length) lines.push("- Nothing flagged.");
     for (const x of found) lines.push(`- ${x.name}, step ${x.step}: ${x.note}`);
     if (drops.length) lines.push(`- Interactives dropped: ${reasonTally(drops)}.`);
+    for (const fact of (r.unsourced ?? []).flatMap((d) => d.facts)) lines.push(`- Fact dropped as unsourced: ${fact}`);
   }
   return lines.join("\n") + "\n";
 }

@@ -26,7 +26,7 @@ import { fromWire, type WireInteractive } from "@/lib/interactives/wire";
 import { htmlInteractivesMode } from "@/lib/interactives/html/flag";
 import type { AiCallRecord } from "@/lib/learning/cost";
 import { edgeQuestionFaults, storedEdgePlan } from "@/lib/learning/edge-finding";
-import { applyFactCheck, applyTeachingCheck, dropUngroundedExact, needsSource } from "@/lib/learning/fact-check";
+import { applyFactCheck, applyTeachingCheck, dropUngroundedExact, needsSource, type UnsourcedDrop } from "@/lib/learning/fact-check";
 import { appendSources, groundedStops, NO_SOURCES } from "@/lib/learning/grounding";
 import { taughtTexts, untaughtNote, untaughtTerms } from "@/lib/learning/check-terms";
 import { optionFaultNotes, optionSetFaults, openCheck, shuffleOptions, type OptionFault } from "@/lib/learning/options";
@@ -99,6 +99,8 @@ export function untangleTutor(
     maySearch?: () => Promise<boolean>;
     /** Test seam: the grounded search. */
     search?: typeof groundedSearch;
+    /** Told what the code rule dropped from each plan, so the harness can count what a procedural Route loses. */
+    onDropped?: (dropped: UnsourcedDrop) => void;
     /**
      * Reads the Learner Context, fresh for each call, so a line kept mid-session
      * shapes the very next teaching. Goes only to the calls that write for the
@@ -123,6 +125,17 @@ export function untangleTutor(
       console.warn(`${name} failed; planning from memory`, err);
       return NO_SOURCES;
     }
+  };
+  /** The stops without what the rule drops, and what it dropped reported. */
+  const sourcedStops = (stops: RouteStop[], sources: RouteSources): RouteStop[] => {
+    const kept = dropUngroundedExact(stops, sources);
+    const left = new Set(kept.flatMap((s) => s.facts.map((f) => f.slug)));
+    opts.onDropped?.({
+      planned: stops.flatMap((s) => s.facts).length,
+      facts: stops.flatMap((s) => s.facts.filter((f) => !left.has(f.slug)).map((f) => f.statement)),
+      stops: stops.length - kept.length,
+    });
+    return kept;
   };
   /** The stops fact-checked against these pages; if the check fails, they stand as they are. */
   const factCheckedStops = async (goal: string, stops: RouteStop[], sources: RouteSources): Promise<RouteStop[]> => {
@@ -224,7 +237,7 @@ export function untangleTutor(
     planRoute: async (ctx) => {
       const sources = await search("routesearch", untangleSearchPrompt(ctx));
       const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources, await context()));
-      return { stops: dropUngroundedExact(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources), sources };
+      return { stops: sourcedStops(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources), sources };
     },
     planFoundation: async (ctx) => {
       const { stop: planned } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx, await context()));
@@ -241,7 +254,7 @@ export function untangleTutor(
           checked = await checkedOn(open, sources);
         }
       }
-      return { stop: dropUngroundedExact([checked], sources)[0] ?? { ...checked, facts: [] }, sources };
+      return { stop: sourcedStops([checked], sources)[0] ?? { ...checked, facts: [] }, sources };
     },
     teachStep: async (ctx) => {
       const taught = await fairTeaching(ctx, (redo) => writeTeaching(ctx, redo));

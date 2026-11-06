@@ -90,6 +90,14 @@ describe("renderReport", () => {
     );
   });
 
+  it("counts the Facts dropped as unsourced and the groundless endings, and names each Fact dropped", () => {
+    const planned: SessionResult = { ...EXPERT, unsourced: [{ planned: 4, facts: ["A corner lifts straight up.", "An edge stays put.", "U moves the top."], stops: 1 }, { planned: 2, facts: [], stops: 0 }] };
+    const none: SessionResult = { ...EXPERT, endedBy: "groundless", unsourced: [{ planned: 6, facts: [], stops: 0 }] };
+    const out = renderReport([planned, none], { title: "Drops", date: "2026-11-07", model: "m", promptVersion: "1.23.0" });
+    expect(out).toContain("Facts dropped as unsourced: 3 of 12 planned (25%), 1 stop(s) emptied, 1 of 2 sessions losing most of a plan. Groundless endings: 1.");
+    expect(out).toContain("- Fact dropped as unsourced: A corner lifts straight up.");
+  });
+
   it("reads results and grades from before interactives without failing", () => {
     const { interactiveWrong: _, ...oldGrade } = grade();
     const old: SessionResult = { ...EXPERT, interactives: undefined, teachingCalls: undefined, grade: oldGrade as SessionGrade };

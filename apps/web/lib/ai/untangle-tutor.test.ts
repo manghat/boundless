@@ -213,6 +213,14 @@ describe("Grounding", () => {
       expect(calls).toEqual(["route", "factcheck"]);
     });
 
+    it("reports what the rule dropped, and the stops it emptied", async () => {
+      queue("route", { stops: [stop([fact("a", null, true)]), stop([fact("b", 1, false)])] });
+      queue("factcheck", { corrections: [] });
+      const onDropped = vi.fn();
+      await untangleTutor(() => {}, { search: async () => SOURCES, onDropped }).planRoute(ctx());
+      expect(onDropped).toHaveBeenCalledWith({ planned: 2, facts: ["a"], stops: 1 });
+    });
+
     it("drops an ungrounded exact Fact after the fact-check", async () => {
       queue("route", { stops: [stop([fact("a", 1, true), fact("b", 1, false)])] });
       queue("factcheck", { corrections: [], groundings: [{ slug: "a", grounding: null, exact: true }] });
