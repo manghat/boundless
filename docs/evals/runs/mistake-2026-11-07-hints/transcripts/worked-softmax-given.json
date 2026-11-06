@@ -1,0 +1,80 @@
+{
+  "set": {
+    "id": "softmax",
+    "concept": "Softmax",
+    "statement": "Softmax turns a list of scores into shares that are all positive and add up to one, with bigger scores getting bigger shares.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "A model scores cat, dog and bird at 2, 1 and 0, and softmax turns these into shares.",
+      "Softmax gives the whole share to the biggest score, so cat gets 1, and dog and bird get 0.",
+      "Those shares add up to one, as they should."
+    ],
+    "plantedWrongIdea": "softmax gives everything to the biggest score",
+    "plantedStep": 2
+  },
+  "planted": "given",
+  "item": {
+    "set": "softmax",
+    "planted": "given",
+    "worked": [
+      "We need to divide a budget between three team proposals scored 2, 5, and 1.",
+      "We turn these three scores into positive weights using powers of e.",
+      "Because the score of 5 is the largest, that proposal receives the entire budget while the others receive zero."
+    ],
+    "question": "What went wrong in this reasoning, and how would you fix it?",
+    "hints": [
+      "Look at how the non-winning options are treated in the final split.",
+      "Think about whether a lower score still earns any portion at all.",
+      "Look closely at step 3: something in it doesn't hold."
+    ],
+    "plantedWrongIdea": "softmax gives everything to the biggest score",
+    "plantedStep": 3,
+    "mistakes": 1,
+    "readerSteps": [
+      3
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.0032805000000000004
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: Softmax turns a list of scores into shares that are all positive and add up to one, with bigger scores getting bigger shares.\n\nThe worked answer:\n1. We need to divide a budget between three team proposals scored 2, 5, and 1.\n2. We turn these three scores into positive weights using powers of e.\n3. Because the score of 5 is the largest, that proposal receives the entire budget while the others receive zero.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This introduces a valid scenario to allocate a budget based on three scores."
+      },
+      {
+        "step": 2,
+        "read": "correct",
+        "why": "Using powers of e is the standard way softmax converts scores into positive values."
+      },
+      {
+        "step": 3,
+        "read": "mistake",
+        "why": "Softmax gives every score a strictly positive share; it does not award the entire share to the highest score and zero to the rest."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 2625,
+      "inputTokens": 1344,
+      "cachedInputTokens": 0,
+      "outputTokens": 171,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 4969,
+      "inputTokens": 220,
+      "cachedInputTokens": 0,
+      "outputTokens": 391,
+      "searchQueries": 0
+    }
+  ]
+}
