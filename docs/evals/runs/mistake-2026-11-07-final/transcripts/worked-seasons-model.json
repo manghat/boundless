@@ -1,0 +1,74 @@
+{
+  "set": {
+    "id": "seasons",
+    "concept": "Seasons",
+    "statement": "Earth's seasons come from the tilt of its axis, which changes how directly sunlight strikes each hemisphere.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "Working out why Sydney is hot in January while Toronto is freezing.",
+      "Summer is when your part of the Earth is closer to the sun.",
+      "So in January Sydney must be closer to the sun than Toronto, and that's why it's hot."
+    ],
+    "plantedWrongIdea": "summer comes from being closer to the sun",
+    "plantedStep": 2
+  },
+  "planted": "model",
+  "item": {
+    "set": "seasons",
+    "planted": "model",
+    "worked": [
+      "A solar farm in Spain wants to know why its panels collect more energy per hour at midday in July than at midday in January.",
+      "In July, the entire planet is physically closer to the Sun in its orbit, making the sunlight stronger everywhere."
+    ],
+    "question": "What is wrong with this reasoning, and how would you fix it?",
+    "hints": [
+      "Look at what changes throughout the year to make the ground warmer.",
+      "Think about the angle the light makes when it hits the ground.",
+      "Look closely at step 2: something in it doesn't hold."
+    ],
+    "plantedWrongIdea": "seasons are caused by Earth moving closer to or farther from the Sun",
+    "plantedStep": 2,
+    "mistakes": 1,
+    "readerSteps": [
+      2
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.003138
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: Earth's seasons come from the tilt of its axis, which changes how directly sunlight strikes each hemisphere.\n\nThe worked answer:\n1. A solar farm in Spain wants to know why its panels collect more energy per hour at midday in July than at midday in January.\n2. In July, the entire planet is physically closer to the Sun in its orbit, making the sunlight stronger everywhere.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This step simply sets up the question being analyzed."
+      },
+      {
+        "step": 2,
+        "read": "mistake",
+        "why": "The claim is factually false; Earth is actually farthest from the Sun in July (aphelion), and seasons are caused by Earth's axial tilt affecting the directness of sunlight, not distance from the Sun."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 8481,
+      "inputTokens": 1355,
+      "cachedInputTokens": 0,
+      "outputTokens": 163,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 4414,
+      "inputTokens": 204,
+      "cachedInputTokens": 0,
+      "outputTokens": 362,
+      "searchQueries": 0
+    }
+  ]
+}

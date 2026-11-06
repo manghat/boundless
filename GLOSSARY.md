@@ -193,8 +193,12 @@ A question after a teaching step, or a practice question, whose answer Broadly c
 _Avoid_: Quiz, test question, grade
 
 **Practice Session**:
-A separate sitting, offered on any outcome, where facts the learner has already met have to come to mind in situations unlike the ones they were learned in: first plain recall, then telling similar ideas apart, then putting several together, and, once every fact under a concept has landed, a **nutshell** of it. Broadly picks what's due across all the learner's outcomes, or only one outcome's, or the concepts the learner chooses. A session only adds evidence to facts; it never adds ideas to the map.
+A separate sitting, offered on any outcome, where facts the learner has already met have to come to mind in situations unlike the ones they were learned in: first plain recall, then spotting the mistake in someone's worked answer, then telling similar ideas apart, then putting several together, and, once every fact under a concept has landed, a **nutshell** of it. Broadly picks what's due across all the learner's outcomes, or only one outcome's, or the concepts the learner chooses. A session only adds evidence to facts; it never adds ideas to the map.
 _Avoid_: Quiz, drill, review, spaced repetition
+
+**Spot the mistake**:
+A practice question that shows a short worked answer, from someone unnamed, with one real wrong idea in it; the learner says what's wrong and puts it right, in their own words. It comes once a Fact's recall has come to mind unprompted, at most once a session, and plants a wrong idea the learner has moved past on that Fact, else a common one, never one still open. It is judged like any practice answer and adds evidence to the Fact, but is never one of the pieces that earn the Demonstrated offer. The worked answer is always written fresh, never from the learner's own past words.
+_Avoid_: Error analysis, find the bug, critique, "a student says"
 
 **Nutshell**:
 The learner's own one-sentence definition of a concept. A practice session asks for one ("Put attention in a nutshell") once every fact the learner has met under the concept has landed, and calls it like any practice answer: it lands when it is true to every one of those facts and carries the core idea, without having to list them. One that lands can be kept. A kept nutshell belongs to the learner: it is shown before Broadly's definition wherever the concept appears, they can edit it freely or remove it and bring it back, and regenerating the map never touches it. While a fact under the concept is shaky, it is marked worth another look, never cleared, and the mark lifts when the fact lands again.

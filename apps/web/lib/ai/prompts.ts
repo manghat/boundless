@@ -1196,10 +1196,11 @@ ${untangleSession(ctx)}`;
 // alone (see `practiceContext`).
 // ---------------------------------------------------------------------------
 
-export const PRACTICE_PROMPT_VERSION = "1.5.0";
+export const PRACTICE_PROMPT_VERSION = "1.6.0";
 
 const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
   recall: "recall",
+  mistake: "spot the mistake",
   discrimination: "tell apart",
   composition: "chain",
   nutshell: "nutshell",
@@ -1208,6 +1209,7 @@ const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
 const PRACTICE_GUIDANCE = `
 You are running a short practice session for one learner. Each problem brings back a Fact they have already met, in a setting unlike the one they learned it in, so it has to come to mind on its own. No problem ever names the Fact, its concept, or the answer.
 - recall: the learner uses or explains the Fact in a fresh, concrete situation, answered in a sentence or two.
+- spot the mistake: a short worked answer from someone unnamed, with one real wrong idea in it; the learner says what's wrong and puts it right, in their own words.
 - tell apart: a situation where the target Fact and the concept beside it could both seem to fit; the learner has to say which applies and why the other doesn't.
 - chain: a situation that needs all the target Facts together, one leading to the next; the learner has to put them in a working order.
 - Pitch each problem at the difficulty given, and follow the steer from the last answer. The difficulty is internal: never mention it, a level or a score.
@@ -1235,29 +1237,55 @@ function practiceCurrent(ctx: PracticeContext) {
   if (!c) return "";
   const lines = [`Mode: ${PRACTICE_MODE_WORDS[c.mode]}`, ...c.targets.map((t) => `Target Fact (${t.concept}): ${t.statement}`)];
   if (c.contrast) lines.push(`Tell it apart from: ${c.contrast.concept}${c.contrast.definition ? ` (${c.contrast.definition})` : ""}`);
+  if (c.mode === "mistake" && !c.problem) lines.push(c.plant ? `Wrong idea to plant: ${c.plant}` : "Wrong idea to plant: choose one yourself.");
   if (!c.answer) {
     lines.push(`Difficulty (never mention it): ${c.difficulty}`);
     if (c.steer) lines.push(`Steer: ${c.steer}`);
   }
+  if (c.problem?.worked) lines.push(`Worked answer shown:\n${c.problem.worked.map((s, i) => `${i + 1}. ${s}`).join("\n")}`, `The mistake in it (step ${c.problem.plantedStep}): ${c.problem.plantedWrongIdea}`);
   if (c.problem) lines.push(`Problem set: ${c.problem.question}`, `Hints the learner asked for: ${c.rung} of 3${c.rung ? ` (${c.problem.hints.slice(0, c.rung).join(" | ")})` : ""}`);
   if (c.answer) lines.push(`Their answer: ${c.answer.answer}`, `Their thinking out loud: ${c.answer.thinking || "(none)"}`, `Their gut check: ${c.answer.gut ?? "(not given)"}`);
   return lines.join("\n");
 }
 
+/** Setting a Spot the mistake problem: one worked answer, one wrong idea, nobody's in particular. */
+const MISTAKE_SETTING = `
+This is a spot the mistake problem. Write someone's short worked answer to a fresh, concrete situation, reasoning with the target Fact, with exactly one mistake in it: one real wrong idea about the Fact, believed and applied.
+- worked: 2 to 4 short steps, each under 30 words, whatever the difficulty; the difficulty sets how tempting the mistake is, not how many steps it takes. The first says what is being worked out. Every step before the mistake is correct; a step after it may only carry its result forward, adding no new error. Two wrong ideas, or none, is a failed problem.
+- The mistake is a wrong idea, never a slip of arithmetic or spelling. The step holding it reads as sure as the others: no hedge and no clue.
+- The wrong idea to plant: if one is given, plant that idea, in fresh words. If not, choose one common wrong idea people really hold about this Fact, never one listed as shown in the answers.
+- plantedWrongIdea names it in a few plain words; plantedStep says which step holds it, counting from 1.
+- question is one short sentence shown after the worked answer: it asks only what's wrong and how they'd put it right, in their own words. It doesn't repeat the situation, say where the worked answer is, point at a step or name the wrong idea.
+- The worked answer is always written fresh. Nobody is named or described, it is never "a student", and it never says or suggests this is the learner's own: no "you said", no "you once thought".
+- The first two hints steer attention toward the idea at stake, without naming a step or the wrong idea. Broadly writes the third hint itself, so give it a single word.
+`.trim();
+
 export function practiceProblemPrompt(ctx: PracticeContext, learnerContext: string | null = null) {
   return `${PRACTICE_GUIDANCE}
 
-Set the next problem on the target Fact, with its three hints. Choose a setting unlike the ones already used.${contextPara(learnerContext)}
+Set the next problem on the target Fact, with its three hints. Choose a setting unlike the ones already used.${ctx.current?.mode === "mistake" ? `\n\n${MISTAKE_SETTING}` : ""}${contextPara(learnerContext)}
 
 ${practiceSession(ctx)}
 
 ${practiceCurrent(ctx)}`;
 }
 
+const PRACTICE_CALL = `Call the learner's answer. "it" when the target Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. A hint taken changes nothing about the call. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.`;
+
+/** Judging a Spot the mistake answer: the planted idea is the worked answer's, and the learner's only if they endorse it. */
+const MISTAKE_CALL = `
+Call the learner's answer to this spot the mistake problem. They were shown the worked answer and asked what's wrong and how they'd put it right.
+- "it": they name the wrong idea, in any words, and give a correct fix.
+- "partly": only one of the two: they name the wrong idea with no fix or a wrong fix, or give a correct fix without saying what was wrong. Also "partly" when they spot the right step but give the wrong reason for it.
+- "notquite": they accept the flawed reasoning, or "fix" something that was right.
+A hint taken changes nothing about the call. Credit one specific move from their thinking when there is one.
+The wrong idea in the worked answer isn't theirs for being in front of them, and naming it as the mistake is not showing it. Fill misconception only when their answer itself endorses it, and then with exactly the words given for the mistake; a different wrong idea their answer shows goes in the same way, in a few words. Else leave it null.
+`.trim();
+
 export function practiceJudgePrompt(ctx: PracticeContext) {
   return `${PRACTICE_GUIDANCE}
 
-Call the learner's answer. "it" when the target Fact is there in their words; "partly" when some of it holds (split what held from what didn't); "notquite" when it doesn't. A hint taken changes nothing about the call. Credit one specific move from their thinking when there is one. Name a wrong idea only when the answer shows it.
+${ctx.current?.mode === "mistake" ? MISTAKE_CALL : PRACTICE_CALL}
 ${gutCheckReading("a wrong idea it shows is the one most worth naming")}
 ${FAIR_PATH}
 ${CONTEXT_ADDITION}

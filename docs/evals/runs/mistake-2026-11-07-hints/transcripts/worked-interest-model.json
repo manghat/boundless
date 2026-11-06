@@ -1,0 +1,87 @@
+{
+  "set": {
+    "id": "interest",
+    "concept": "Compound interest",
+    "statement": "With compound interest, each period's interest is earned on the whole balance, including interest already added.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "Saving 1000 at 10% a year, compounded yearly, for two years.",
+      "Year one earns 10% of 1000, which is 100.",
+      "Year two earns 10% of the original 1000 again, another 100.",
+      "So after two years the balance is 1200."
+    ],
+    "plantedWrongIdea": "interest is only ever earned on the original deposit",
+    "plantedStep": 3
+  },
+  "planted": "model",
+  "item": {
+    "set": "interest",
+    "planted": "model",
+    "worked": [
+      "Find the total fish in a breeding pond after two years, starting with 100 fish and adding 10 percent each year.",
+      "At the end of year one, 10 percent of 100 is 10 new fish, making 110 fish in total.",
+      "At the end of year two, another 10 fish are added because 10 percent of the original 100 fish is 10 fish.",
+      "The pond ends with 120 fish."
+    ],
+    "question": "What is wrong with this reasoning, and how would you fix it?",
+    "hints": [
+      "Look at how much money sits in the tank when the second year starts.",
+      "Notice whether the extra fish born in the first year also hatch new fish in the second year.",
+      "Look closely at step 3: something in it doesn't hold."
+    ],
+    "plantedWrongIdea": "Interest only applies to the starting amount instead of the growing total",
+    "plantedStep": 3,
+    "mistakes": 1,
+    "readerSteps": [
+      3
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.00385575
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: With compound interest, each period's interest is earned on the whole balance, including interest already added.\n\nThe worked answer:\n1. Find the total fish in a breeding pond after two years, starting with 100 fish and adding 10 percent each year.\n2. At the end of year one, 10 percent of 100 is 10 new fish, making 110 fish in total.\n3. At the end of year two, another 10 fish are added because 10 percent of the original 100 fish is 10 fish.\n4. The pond ends with 120 fish.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This simply states the premise and goal of the problem."
+      },
+      {
+        "step": 2,
+        "read": "correct",
+        "why": "Calculating 10% of 100 gives 10 fish, resulting in a balance of 110 fish at the end of the first year."
+      },
+      {
+        "step": 3,
+        "read": "mistake",
+        "why": "Under compound growth, the second year's 10% increase must be calculated on the new total balance of 110 fish (yielding 11 fish), not merely on the original 100 fish."
+      },
+      {
+        "step": 4,
+        "read": "carries-forward",
+        "why": "Adding the 10 fish from step 3 to the 110 fish from step 2 correctly yields 120 fish, carrying forward the previous error without introducing a new one."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 4044,
+      "inputTokens": 1336,
+      "cachedInputTokens": 0,
+      "outputTokens": 231,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 5974,
+      "inputTokens": 265,
+      "cachedInputTokens": 0,
+      "outputTokens": 477,
+      "searchQueries": 0
+    }
+  ]
+}

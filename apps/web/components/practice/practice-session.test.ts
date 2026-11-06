@@ -30,6 +30,42 @@ function midway(): PracticeState {
 
 const render = (s: PracticeState) => renderToString(createElement(PracticeSession, { initial: practiceView(s), outcomeHref: "/o/out_1" }));
 
+describe("A Spot the mistake problem", () => {
+  const set = () => {
+    let s = startPractice({ id: "prc_1", outcomeId: "out_1", outcomeLabel: "Explain falling", facts: [{ id: "f1", conceptKey: "falling", conceptLabel: "Falling", statement: "All things fall alike.", recent: false, mode: "mistake", plant: "heavy things fall faster" }] });
+    s = reduce(s, { type: "start" }).state;
+    return reduce(s, { type: "problem-set", problem: { question: "What's wrong here?", hints: ["a", "b", "c"], worked: ["Two balls drop.", "The steel one lands first."], plantedWrongIdea: "heavy things fall faster", plantedStep: 2 } }).state;
+  };
+
+  it("shows the worked answer as a quoted block, above the question, with no persona and no plant", () => {
+    const html = render(set());
+    const block = html.slice(html.indexOf("<blockquote"), html.indexOf("</blockquote>"));
+    expect(html).toContain("Someone worked it out like this:");
+    expect(block).toContain("Two balls drop.");
+    expect(block).toContain("The steel one lands first.");
+    expect(html.indexOf("</blockquote>")).toBeLessThan(html.indexOf("What&#x27;s wrong here?"));
+    expect(html).not.toContain("heavy things fall faster");
+  });
+
+  it("numbers the steps, and its last rung points at a step rather than showing a worked one", () => {
+    const html = render(reduce(reduce(set(), { type: "hint" }).state, { type: "hint" }).state);
+    expect(html).toContain("<ol");
+    expect(html).toContain("Point to the step");
+    const pointed = render(reduce(reduce(reduce(set(), { type: "hint" }).state, { type: "hint" }).state, { type: "hint" }).state);
+    expect(pointed).not.toContain("Worked step");
+  });
+
+  it("sits second on the rail, current while it's live", () => {
+    const html = render(set());
+    const rail = html.slice(html.indexOf('aria-label="Modes"'), html.indexOf("</ol>", html.indexOf('aria-label="Modes"')));
+    expect(rail).toMatch(/aria-current="step"[^>]*>[^]*?Spot the mistake/);
+    expect(rail.indexOf("Spot the mistake")).toBeGreaterThan(rail.indexOf("Recall"));
+    expect(rail.indexOf("Spot the mistake")).toBeLessThan(rail.indexOf("Tell apart"));
+  });
+
+  it("shows no worked block on any other problem", () => expect(render(midway())).not.toContain("Someone worked it out"));
+});
+
 describe("The Practice Session stack", () => {
   it("keeps earlier problems above, dimmed, with the live one below", () => {
     const html = render(midway());
@@ -57,7 +93,7 @@ describe("The Practice Session stack", () => {
     expect(rail).toContain("Chain");
     expect(rail).toMatch(/aria-current="step"[^>]*>[^]*?Recall/);
     // No counts anywhere: the rail says where practice is going, not how much was done.
-    expect(rail.slice(rail.indexOf(">") + 1).replace(/<[^>]*>/g, "")).toBe("RecallTell apartChain");
+    expect(rail.slice(rail.indexOf(">") + 1).replace(/<[^>]*>/g, "")).toBe("RecallSpot the mistakeTell apartChain");
   });
 
   it("keeps a map in view that lights each concept as it is met, unnamed until then", () => {

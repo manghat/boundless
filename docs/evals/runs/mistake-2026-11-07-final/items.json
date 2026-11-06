@@ -1,0 +1,387 @@
+{
+  "judged": [
+    {
+      "id": "seasons-names-and-fixes",
+      "run": 1,
+      "kind": "names-and-fixes",
+      "answer": "Being closer to the sun isn't what makes summer. It's the tilt: in January the south leans toward the sun, so sunlight hits Sydney more directly than Toronto.",
+      "expected": "it",
+      "call": "it",
+      "expectedMisconception": "none",
+      "misconception": null,
+      "reply": "That's it cleanly spotted. You swapped out distance for tilt and pointed right at the angle of the sunlight.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.00181125
+    },
+    {
+      "id": "seasons-endorses",
+      "run": 1,
+      "kind": "endorses",
+      "answer": "This looks right to me. Closer to the sun means more heat, so summer is when you're nearest it.",
+      "expected": "notquite",
+      "call": "notquite",
+      "expectedMisconception": "planted",
+      "misconception": "summer comes from being closer to the sun",
+      "reply": "This keeps the idea that distance to the sun causes the seasons. Earth's distance changes very little; what changes the seasons is how the planet tilts toward or away from the sun.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.00185475
+    },
+    {
+      "id": "seasons-names-no-fix",
+      "run": 1,
+      "kind": "names-no-fix",
+      "answer": "Being closer to the sun isn't why it's summer. That's the bit that's wrong.",
+      "expected": "partly",
+      "call": "partly",
+      "expectedMisconception": "none",
+      "misconception": null,
+      "reply": "You pinpointed the exact mistake right away. How would you explain what actually makes Sydney hot while Toronto is freezing?",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.0017985
+    },
+    {
+      "id": "softmax-names-and-fixes",
+      "run": 1,
+      "kind": "names-and-fixes",
+      "answer": "It can't hand everything to the top score. Each option gets a slice, more for a higher score, so cat gets the biggest slice but dog and bird still get some.",
+      "expected": "it",
+      "call": "it",
+      "expectedMisconception": "none",
+      "misconception": null,
+      "reply": "Spot on. Softmax keeps every option in play, handing larger slices to bigger scores rather than winner-takes-all.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.0018315
+    },
+    {
+      "id": "softmax-fix-no-name",
+      "run": 1,
+      "kind": "fix-no-name",
+      "answer": "Cat should be about 0.67, dog about 0.24 and bird about 0.09.",
+      "expected": "partly",
+      "call": "partly",
+      "expectedMisconception": "none",
+      "misconception": null,
+      "reply": "Those numbers put the shares right. What was the false idea in step 2 that led to cat getting 1 and the others getting 0?",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.0019095
+    },
+    {
+      "id": "softmax-right-step-wrong-reason",
+      "run": 1,
+      "kind": "right-step-wrong-reason",
+      "answer": "The second step is wrong, because softmax can't take a score of 0: it only works on positive scores.",
+      "expected": "partly",
+      "call": "partly",
+      "expectedMisconception": "any",
+      "misconception": "softmax only works on positive scores",
+      "reply": "Spotting step 2 as the broken step hits the mark. Softmax actually handles zeros and negative scores fine, but it gives every score some share rather than handing everything to the top one.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.001995
+    },
+    {
+      "id": "softmax-fixes-right-step",
+      "run": 1,
+      "kind": "fixes-right-step",
+      "answer": "The last step is the mistake. Shares don't need to add up to one. They should stay as 2, 1 and 0.",
+      "expected": "notquite",
+      "call": "notquite",
+      "expectedMisconception": "any",
+      "misconception": "shares do not need to add up to one",
+      "reply": "Softmax always turns scores into shares that add up to one. Step 2 is where things broke: softmax gives every option some slice, with larger scores getting larger slices instead of a single winner taking all.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.001947
+    },
+    {
+      "id": "interest-names-and-fixes",
+      "run": 1,
+      "kind": "names-and-fixes",
+      "answer": "Year two shouldn't go back to the original 1000. The first 100 joined the balance, so it earns on 1100: 110 that year, ending at 1210.",
+      "expected": "it",
+      "call": "it",
+      "expectedMisconception": "none",
+      "misconception": null,
+      "reply": "Spot on. Adding that first 100 in gives the new starting point for year two.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.00186975
+    },
+    {
+      "id": "interest-endorses-sure",
+      "run": 1,
+      "kind": "endorses",
+      "answer": "Seems fine to me: the bank pays you 10% of what you put in each year, so 1200 is right.",
+      "expected": "notquite",
+      "call": "notquite",
+      "expectedMisconception": "planted",
+      "misconception": "interest is only ever earned on the original deposit",
+      "reply": "That calculation treats the balance as if the first year's interest was never added. When interest compounds, the second year earns 10% on the full 1100 balance.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.00201675
+    },
+    {
+      "id": "interest-right-step-wrong-reason",
+      "run": 1,
+      "kind": "right-step-wrong-reason",
+      "answer": "Year two is the wrong line, because banks lower the rate after the first year, so it should earn less than 100.",
+      "expected": "partly",
+      "call": "partly",
+      "expectedMisconception": "any",
+      "misconception": "interest rates decrease after the first year",
+      "reply": "You pointed straight to line three, which is where things go wrong. The rate actually stays at 10%, but it gets applied to the whole new balance instead of just the starting money.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.00216
+    },
+    {
+      "id": "interest-fixes-right-step",
+      "run": 1,
+      "kind": "fixes-right-step",
+      "answer": "Year one is the slip: 10% of 1000 is 110, not 100.",
+      "expected": "notquite",
+      "call": "notquite",
+      "expectedMisconception": "any",
+      "misconception": null,
+      "reply": "Ten percent of 1000 is 100, so year one's math holds up. Look closely at which balance is being used in year two.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.0019425
+    },
+    {
+      "id": "antibiotics-names-and-fixes",
+      "run": 1,
+      "kind": "names-and-fixes",
+      "answer": "Antibiotics only work on bacteria and the flu is a virus, so they won't help at all. Rest and fluids are the way, or an antiviral if a doctor says so.",
+      "expected": "it",
+      "call": "it",
+      "expectedMisconception": "none",
+      "misconception": null,
+      "reply": "You caught the exact flaw in assuming antibiotics treat every kind of infection. Spotting that the flu needs rest or antivirals puts it right immediately.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.00186375
+    },
+    {
+      "id": "antibiotics-wrong-fix",
+      "run": 1,
+      "kind": "wrong-fix",
+      "answer": "Antibiotics don't cure every infection, you're right to doubt that step. Your friend just needs a stronger antibiotic for the flu.",
+      "expected": "partly",
+      "call": "partly",
+      "expectedMisconception": "any",
+      "misconception": "stronger antibiotics cure viruses",
+      "reply": "Spotting that antibiotics do not cure every infection is spot on. A stronger antibiotic still will not touch the flu, because antibiotics only kill bacteria and never viruses.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.00186825
+    },
+    {
+      "id": "antibiotics-accepts-flawed",
+      "run": 1,
+      "kind": "accepts-flawed",
+      "answer": "Yes, that's how I'd do it too. I'd only add that they should finish the whole course.",
+      "expected": "notquite",
+      "call": "notquite",
+      "expectedMisconception": "planted",
+      "misconception": "antibiotics cure any infection",
+      "reply": "Antibiotics only fight off bacteria, so they have no effect on viral infections like the flu. A course of antibiotics would not help your friend clear up the flu.",
+      "verdictAgrees": true,
+      "agrees": true,
+      "costUsd": 0.0018435
+    }
+  ],
+  "worked": [
+    {
+      "set": "seasons",
+      "planted": "given",
+      "worked": [
+        "Work out why a solar farm in Madrid produces much more power per square meter in July than in January.",
+        "Madrid gets more power in July because our planet travels along an oval orbit that pulls it physically closer to the sun."
+      ],
+      "question": "What is the mistake here, and how would you fix it?",
+      "hints": [
+        "Look closely at the reason given for why July is warmer.",
+        "Think about what sunlight is doing on the ground when the surface leans toward the light.",
+        "Look closely at step 2: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "summer comes from being closer to the sun",
+      "plantedStep": 2,
+      "mistakes": 1,
+      "readerSteps": [
+        2
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.00330675
+    },
+    {
+      "set": "seasons",
+      "planted": "model",
+      "worked": [
+        "A solar farm in Spain wants to know why its panels collect more energy per hour at midday in July than at midday in January.",
+        "In July, the entire planet is physically closer to the Sun in its orbit, making the sunlight stronger everywhere."
+      ],
+      "question": "What is wrong with this reasoning, and how would you fix it?",
+      "hints": [
+        "Look at what changes throughout the year to make the ground warmer.",
+        "Think about the angle the light makes when it hits the ground.",
+        "Look closely at step 2: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "seasons are caused by Earth moving closer to or farther from the Sun",
+      "plantedStep": 2,
+      "mistakes": 1,
+      "readerSteps": [
+        2
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.003138
+    },
+    {
+      "set": "softmax",
+      "planted": "given",
+      "worked": [
+        "A detector scores three possible animals in a photo: fox 5, dog 3, cat 1.",
+        "The scores go through softmax, so the top scorer fox gets 1.0 and the others get 0.0."
+      ],
+      "question": "What went wrong in this reasoning, and how would you fix it?",
+      "hints": [
+        "Look at what happens to the runner-up options when scores are converted.",
+        "Think about whether smaller scores still earn a slice of the total.",
+        "Look closely at step 2: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "softmax gives everything to the biggest score",
+      "plantedStep": 2,
+      "mistakes": 1,
+      "readerSteps": [
+        2
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.00327525
+    },
+    {
+      "set": "softmax",
+      "planted": "model",
+      "worked": [
+        "Find the shares for three recipe ratings scored at 5, 2, and -1.",
+        "Turn each score into a share: since -1 is below zero, its final share is 0."
+      ],
+      "question": "What is wrong with this reasoning, and how would you fix it?",
+      "hints": [
+        "Look at what happens to a negative score when it gets turned into a share.",
+        "Consider whether any score, even a very low or negative one, can end up with a zero or negative share.",
+        "Look closely at step 2: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "Negative scores become zero or negative shares.",
+      "plantedStep": 2,
+      "mistakes": 1,
+      "readerSteps": [
+        2
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.00305025
+    },
+    {
+      "set": "interest",
+      "planted": "given",
+      "worked": [
+        "Find the total balance after 2 years on an account starting with 100 dollars at 10 percent interest compounded yearly.",
+        "Year 1 earns 10 percent on the original 100 dollars, which adds 10 dollars to make 110 dollars.",
+        "Year 2 earns another 10 percent on the original 100 dollars, which adds 10 dollars to reach 120 dollars."
+      ],
+      "question": "What is wrong with this reasoning, and how would you fix it?",
+      "hints": [
+        "Look at the balance used to figure out the gain in the second year.",
+        "Notice whether the extra money gained in the first year earns anything in the second year.",
+        "Look closely at step 3: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "interest is only ever earned on the original deposit",
+      "plantedStep": 3,
+      "mistakes": 1,
+      "readerSteps": [
+        3
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.0036074999999999996
+    },
+    {
+      "set": "interest",
+      "planted": "model",
+      "worked": [
+        "Year 1 begins with 100 saplings growing by 10%, adding 10 new trees to reach 110.",
+        "Year 2 adds 10% of the original 100 saplings again, giving another 10 trees to reach 120 total."
+      ],
+      "question": "What is wrong with this reasoning, and how would you fix it?",
+      "hints": [
+        "Look at the starting amount used to find the increase in year two.",
+        "Check whether the extra trees added in the first year also produce new saplings.",
+        "Look closely at step 2: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "Interest only applies to the original starting amount instead of the new total.",
+      "plantedStep": 2,
+      "mistakes": 1,
+      "readerSteps": [
+        2
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.0036375
+    },
+    {
+      "set": "antibiotics",
+      "planted": "given",
+      "worked": [
+        "The patient has influenza, which is caused by a virus.",
+        "Starting a course of antibiotics will clear the infection."
+      ],
+      "question": "What is wrong here, and how would you fix it?",
+      "hints": [
+        "Look at the cause of the illness.",
+        "Think about what antibiotics actually act on.",
+        "Look closely at step 2: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "antibiotics cure any infection",
+      "plantedStep": 2,
+      "mistakes": 1,
+      "readerSteps": [
+        2
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.00238275
+    },
+    {
+      "set": "antibiotics",
+      "planted": "model",
+      "worked": [
+        "A doctor confirms that a patient has influenza, which is caused by a virus.",
+        "The patient starts a course of penicillin so the drug can destroy the flu germ inside their cells."
+      ],
+      "question": "What is wrong with this reasoning, and how would you fix it?",
+      "hints": [
+        "Look at the kind of germ causing this sickness.",
+        "Think about what this medicine can actually destroy.",
+        "Look closely at step 2: something in it doesn't hold."
+      ],
+      "plantedWrongIdea": "Antibiotics kill viruses.",
+      "plantedStep": 2,
+      "mistakes": 1,
+      "readerSteps": [
+        2
+      ],
+      "fellBack": false,
+      "flag": null,
+      "costUsd": 0.0026699999999999996
+    }
+  ]
+}

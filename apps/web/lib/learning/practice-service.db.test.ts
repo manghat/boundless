@@ -150,6 +150,45 @@ describe.skipIf(!safe)("Practice Sessions through the service", { timeout: 60_00
     expect(next.state.facts.some((f) => f.mode === "nutshell")).toBe(false);
   });
 
+  it("plants a wrong idea the learner has moved past on the Fact, once a session, and never one still open", async () => {
+    const { learnerId, outcomeId } = await seed();
+    const second = { ...fact, slug: "sum", statement: "Softmax weights add up to one." };
+    const untangle = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+    await storeUntangleWrites(db as MapDb, learnerId, untangle, [
+      { kind: "join-region", stops: [{ ...stop, facts: [fact, second] }] },
+      { kind: "keep-fact", stopKey: "softmax", fact },
+      { kind: "keep-fact", stopKey: "softmax", fact: second },
+    ]);
+    const facts = await db.select({ id: schema.learnerFacts.id }).from(schema.learnerFacts).where(eq(schema.learnerFacts.learnerId, learnerId));
+    const answer = (factId: string, minutes: number, patch: { verdict: "it" | "notquite"; misconception?: string; cameToMindUnprompted?: boolean }) => ({
+      id: newId("fev"),
+      learnerId,
+      outcomeId,
+      sessionId: "earlier",
+      hintRung: 0,
+      recent: false,
+      factId,
+      mode: "recall" as const,
+      cameToMindUnprompted: false,
+      createdAt: new Date(Date.now() - (100 - minutes) * 60_000),
+      ...patch,
+    });
+    const idea = (id: string) => `old idea ${facts.findIndex((f) => f.id === id)}`;
+    // An Edge Finding pick is recorded apart, and is never planted.
+    const edgePick = (f: { id: string }) => ({ ...answer(f.id, 20, { verdict: "notquite" }), diagnostic: true, wrongIdea: "an edge pick" });
+    await db.insert(schema.factEvidence).values(facts.flatMap((f, i) => [answer(f.id, i, { verdict: "notquite", misconception: idea(f.id) }), answer(f.id, 10 + i, { verdict: "it", cameToMindUnprompted: true }), edgePick(f)]));
+
+    const moved = await createPractice(learnerId, outcomeId, []);
+    const planted = moved.state.facts.filter((f) => f.mode === "mistake");
+    expect(planted).toHaveLength(1);
+    expect(planted[0]!.plant).toBe(idea(planted[0]!.id));
+
+    // Its idea comes back and stays open: that Fact can't take the problem, and the other Fact does.
+    await db.insert(schema.factEvidence).values(answer(planted[0]!.id, 50, { verdict: "it", misconception: idea(planted[0]!.id), cameToMindUnprompted: true }));
+    const reopened = await createPractice(learnerId, outcomeId, []);
+    expect(reopened.state.facts.filter((f) => f.mode === "mistake").map((f) => f.id)).toEqual(facts.map((f) => f.id).filter((id) => id !== planted[0]!.id));
+  });
+
   it("Straight to practice meters its planning against the session it starts", async () => {
     const { learnerId, outcomeId } = await seed();
     structuredTutor({ route: () => ({ stops: planned([stop]) }) });

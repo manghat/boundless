@@ -1,0 +1,86 @@
+{
+  "set": {
+    "id": "softmax",
+    "concept": "Softmax",
+    "statement": "Softmax turns a list of scores into shares that are all positive and add up to one, with bigger scores getting bigger shares.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "A model scores cat, dog and bird at 2, 1 and 0, and softmax turns these into shares.",
+      "Softmax gives the whole share to the biggest score, so cat gets 1, and dog and bird get 0.",
+      "Those shares add up to one, as they should."
+    ],
+    "plantedWrongIdea": "softmax gives everything to the biggest score",
+    "plantedStep": 2
+  },
+  "planted": "model",
+  "item": {
+    "set": "softmax",
+    "planted": "model",
+    "worked": [
+      "Start with the raw scores: 2, 0, and -3.",
+      "Set the score of -3 to 0 because negative numbers cannot become shares.",
+      "Take e raised to each remaining score: e^2, e^0, and e^0.",
+      "Divide each value by their sum so the final shares add up to 1."
+    ],
+    "question": "A classifier produced raw scores of 2, 0, and -3 for three categories, and someone calculated the final shares. What is wrong with their working, and how would you fix it?",
+    "hints": [
+      "Check how negative raw scores are turned into shares.",
+      "The recipe turns raw numbers positive through powers of e before dividing by the total.",
+      "Look closely at Step 2."
+    ],
+    "plantedWrongIdea": "Treating negative scores as zero instead of taking their positive powers of e.",
+    "plantedStep": 2,
+    "mistakes": 1,
+    "readerSteps": [
+      2
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.00468075
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: Softmax turns a list of scores into shares that are all positive and add up to one, with bigger scores getting bigger shares.\n\nThe worked answer:\n1. Start with the raw scores: 2, 0, and -3.\n2. Set the score of -3 to 0 because negative numbers cannot become shares.\n3. Take e raised to each remaining score: e^2, e^0, and e^0.\n4. Divide each value by their sum so the final shares add up to 1.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "Setting up the initial list of raw scores is a valid and sound starting point."
+      },
+      {
+        "step": 2,
+        "read": "mistake",
+        "why": "Softmax handles negative scores directly because exponentiating any real number yields a positive value, so setting -3 to 0 is an error."
+      },
+      {
+        "step": 3,
+        "read": "carries-forward",
+        "why": "Exponentiating the scores (2, 0, and 0) follows the standard softmax procedure soundly, carrying forward the mistake from step 2."
+      },
+      {
+        "step": 4,
+        "read": "carries-forward",
+        "why": "Normalizing by dividing each exponentiated value by their sum is sound reasoning to make the shares sum to 1, carrying forward the earlier error."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 3847,
+      "inputTokens": 1310,
+      "cachedInputTokens": 0,
+      "outputTokens": 221,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 7825,
+      "inputTokens": 236,
+      "cachedInputTokens": 0,
+      "outputTokens": 718,
+      "searchQueries": 0
+    }
+  ]
+}

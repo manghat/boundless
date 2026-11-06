@@ -150,18 +150,18 @@ async function pickPracticeFacts(
   const nutshell = nutshellSlot({ eligible, met, models, scope, view, evidence: candidates.evidence, now });
   const picked = pickFacts(eligible, candidates.evidence, now, nutshell ? PROBLEM_COUNT - 1 : PROBLEM_COUNT, shaky);
   if (!picked.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
-  // The learner map chooses each Fact's mode: recall → tell apart → chain.
+  // The learner map chooses each Fact's mode: recall → spot the mistake → tell apart → chain.
   const canonical = (id: string) => view.aliasOf?.[id] ?? id;
   const pairs = (ps: { aId: string; bId: string }[]) => ps.map((p) => ({ aId: canonical(p.aId), bId: canonical(p.bId) }));
   const plans = practiceModes(
     picked.map((f) => ({ id: f.id, conceptId: scope.conceptIds[f.conceptKey] ?? f.conceptKey })),
-    { concepts: view.concepts, edges: view.edges, stacks: pairs(view.stacks ?? []), notSame: pairs(candidates.notSame), chains: candidates.chains, metFactIds: [...met.keys()], evidence: candidates.evidence },
+    { concepts: view.concepts, edges: view.edges, stacks: pairs(view.stacks ?? []), notSame: pairs(candidates.notSame), chains: candidates.chains, metFactIds: [...met.keys()], evidence: candidates.evidence, wrongIdeas: Object.fromEntries(models.map((m) => [m.factId, { past: m.pastWrongIdeas, open: m.openWrongIdeas }])) },
   );
   const facts = picked.map((f): PracticeFact => {
     const plan = plans[f.id]!;
     const contrast = plan.contrast && { label: plan.contrast.label, definition: plan.contrast.definition };
     const withFacts = pickFacts(plan.withFactIds.flatMap((id) => met.get(id) ?? []), [], now, plan.withFactIds.length);
-    return { ...f, mode: plan.mode, contrast, with: withFacts };
+    return { ...f, mode: plan.mode, contrast, with: withFacts, plant: plan.plant };
   });
   return nutshell ? [...facts, nutshell] : facts;
 }

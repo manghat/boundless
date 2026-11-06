@@ -11,9 +11,16 @@ import { canonicalOf } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
 import { taughtFactKey } from "./learner-map";
 import { factModels, type FactEvent, type FactModel, type FactModels } from "./learner-model";
+import { distinctWrongIdeas } from "./wrong-idea";
 
-/** One Fact on the map, as the learner model reads it: by its (canonical) id, under its (canonical) concept. */
-export type MapFactModel = FactModel & { factId: string; conceptId: string };
+/**
+ * One Fact on the map, as the learner model reads it: by its (canonical) id,
+ * under its (canonical) concept. `pastWrongIdeas` are every wrong idea its
+ * answers recorded, open or not, each once, by when it last showed, oldest
+ * first. An Edge Finding pick is no answer's wrong idea: the learner model never
+ * opens one, so it can't be said to have been moved past.
+ */
+export type MapFactModel = FactModel & { factId: string; conceptId: string; pastWrongIdeas: string[] };
 
 /**
  * The learner model for the asked-for Facts (by id) and every Fact under the
@@ -105,7 +112,8 @@ async function readFactModels(
     }),
   ];
   const models = factModels(events);
-  return { models: order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!) })), factOf, conceptOf };
+  const pastWrongIdeas = (id: string) => distinctWrongIdeas(rows.filter((r) => factOf(r.factId) === id).flatMap((r) => r.misconception ?? []).reverse()).reverse();
+  return { models: order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!), pastWrongIdeas: pastWrongIdeas(id) })), factOf, conceptOf };
 }
 
 /**

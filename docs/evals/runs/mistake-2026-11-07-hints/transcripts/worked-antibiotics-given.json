@@ -1,0 +1,86 @@
+{
+  "set": {
+    "id": "antibiotics",
+    "concept": "Antibiotics",
+    "statement": "Antibiotics kill bacteria and do nothing against viruses.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "A friend has the flu, which is caused by a virus, and wants to get better faster.",
+      "The flu is an infection, and antibiotics cure infections.",
+      "So a course of antibiotics would clear up the flu."
+    ],
+    "plantedWrongIdea": "antibiotics cure any infection",
+    "plantedStep": 2
+  },
+  "planted": "given",
+  "item": {
+    "set": "antibiotics",
+    "planted": "given",
+    "worked": [
+      "A grower wants to stop an infection turning tomato leaves mottled and curled.",
+      "Tests show a plant virus is multiplying through the crop sap.",
+      "Spraying an antibiotic will clear the infection because antibiotics cure plant infections.",
+      "The crop will recover its green leaves once the treatment clears the germ."
+    ],
+    "question": "What is wrong with this reasoning, and how would you fix it?",
+    "hints": [
+      "Look at the kind of germ causing the trouble here.",
+      "Think about what these medicines are made to act on.",
+      "Look closely at step 3: something in it doesn't hold."
+    ],
+    "plantedWrongIdea": "antibiotics cure any infection",
+    "plantedStep": 3,
+    "mistakes": 1,
+    "readerSteps": [
+      3
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.00324
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: Antibiotics kill bacteria and do nothing against viruses.\n\nThe worked answer:\n1. A grower wants to stop an infection turning tomato leaves mottled and curled.\n2. Tests show a plant virus is multiplying through the crop sap.\n3. Spraying an antibiotic will clear the infection because antibiotics cure plant infections.\n4. The crop will recover its green leaves once the treatment clears the germ.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This introduces a valid premise/scenario regarding the grower's goal."
+      },
+      {
+        "step": 2,
+        "read": "correct",
+        "why": "This introduces the premise that the disease is caused by a plant virus."
+      },
+      {
+        "step": 3,
+        "read": "mistake",
+        "why": "The Fact states that antibiotics do nothing against viruses, so spraying an antibiotic will not clear a viral infection."
+      },
+      {
+        "step": 4,
+        "read": "carries-forward",
+        "why": "This logically follows from the incorrect premise in step 3 that the antibiotic treatment would clear the germ."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 3680,
+      "inputTokens": 1325,
+      "cachedInputTokens": 0,
+      "outputTokens": 163,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 4974,
+      "inputTokens": 205,
+      "cachedInputTokens": 0,
+      "outputTokens": 395,
+      "searchQueries": 0
+    }
+  ]
+}
