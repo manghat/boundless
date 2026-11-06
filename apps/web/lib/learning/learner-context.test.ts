@@ -142,7 +142,7 @@ describe("a settled addition survives a save in flight", () => {
 });
 
 describe("the Desk's invitation", () => {
-  const seen = { hadContext: false, skipped: false, dismissed: false, finishedSinceSkip: false };
+  const seen = { hadContext: false, skipped: false, reminded: false, finishedSinceSkip: false };
 
   it("stands until it's answered", () => {
     expect(invitationStage(seen)).toBe("invite");
@@ -158,8 +158,8 @@ describe("the Desk's invitation", () => {
     expect(invitationStage({ ...seen, skipped: true, finishedSinceSkip: true })).toBe("remind");
   });
 
-  it("reminds once: dismissed, it's over", () => {
-    expect(invitationStage({ ...seen, skipped: true, finishedSinceSkip: true, dismissed: true })).toBeNull();
+  it("reminds once: seen, it's over", () => {
+    expect(invitationStage({ ...seen, skipped: true, finishedSinceSkip: true, reminded: true })).toBeNull();
   });
 });
 

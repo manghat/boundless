@@ -188,6 +188,86 @@ describe("pasting a brief into /you", () => {
   });
 });
 
+describe("around a held paste", () => {
+  const stored = { ...empty, text: "I'm a nurse.", version: "2026-11-04T00:00:00.000Z" };
+
+  it("leave it keeps what was typed just before the paste, and saves it", async () => {
+    open(createElement(ContextPage, { initial: stored }));
+    land("I'm a nurse. On nights.");
+    paste(BRIEF);
+    await wait();
+    expect(server).not.toHaveBeenCalled();
+    await press("Leave it");
+    expect(box().value).toBe("I'm a nurse. On nights.");
+    await wait();
+    expect(server).toHaveBeenCalledOnce();
+    expect(sent()).toEqual({ text: "I'm a nurse. On nights.", version: stored.version });
+  });
+
+  it("text changed while Save was on its way stays held, unsaved", async () => {
+    let answer!: (r: Response) => void;
+    server.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+    open(createElement(ContextPage, { initial: empty }));
+    paste(BRIEF);
+    await press("Save this");
+    land(`${BRIEF}A second thought.`);
+    await act(async () => {
+      answer(new Response(JSON.stringify({ context: { ...empty, text: BRIEF, version: "2026-11-07T00:00:00.000Z" } }), { status: 200 }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await wait();
+    expect(server).toHaveBeenCalledOnce();
+    expect(button("Save this")).toBeDefined();
+  });
+
+  it("a short paste over the whole box replaces everything, so it's held too", async () => {
+    open(createElement(ContextPage, { initial: stored }));
+    act(() => box().setSelectionRange(0, stored.text.length));
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { getData: () => "Short." } });
+    act(() => void box().dispatchEvent(event));
+    land("Short.");
+    await wait();
+    expect(server).not.toHaveBeenCalled();
+    expect(button("Save this")).toBeDefined();
+  });
+
+  it("an undo that brings back a lot isn't a paste", async () => {
+    open(createElement(ContextPage, { initial: stored }));
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), BRIEF);
+      box().dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "historyUndo" }));
+    });
+    expect(button("Save this")).toBeUndefined();
+    await wait();
+    expect(sent().text).toBe(BRIEF);
+  });
+
+  it("closing the tab asks first while text is held, and not otherwise", async () => {
+    const closing = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    open(createElement(ContextPage, { initial: empty }));
+    expect(closing()).toBe(false);
+    paste(BRIEF);
+    expect(closing()).toBe(true);
+    await press("Save this");
+    expect(closing()).toBe(false);
+  });
+
+  it("a 409 tells the learner to copy their text before reloading, and leaving it doesn't hide that nothing saves", async () => {
+    server.mockImplementationOnce(async () => new Response("{}", { status: 409 }));
+    open(createElement(ContextPage, { initial: stored }));
+    paste(BRIEF);
+    await press("Save this");
+    expect(words()).toContain("Copy what's here, then reload");
+    await press("Leave it");
+    expect(words()).toContain("Reload to pick it up");
+  });
+});
+
 describe("what still autosaves", () => {
   it("typing does", async () => {
     open(createElement(ContextPage, { initial: empty }));

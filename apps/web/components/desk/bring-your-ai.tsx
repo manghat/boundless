@@ -1,25 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { InvitationAnswer, InvitationStage } from "@/lib/learning/learner-context";
 import { Button, buttonClass } from "@/components/ui/button";
 import { CopyPrompt } from "@/components/you/copy-prompt";
 
+/** Fire and forget: if it doesn't land, the worst is the Desk asks once more next visit. */
+function record(answer: InvitationAnswer) {
+  void fetch("/api/you/invitation", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer }), keepalive: true }).catch(() => {});
+}
+
 /**
  * The Desk's invitation to bring what the learner's own AI knows about them
  * into `/you`, or its one smaller reminder. Everything else on the Desk works
- * around it, and it goes the moment it's answered.
+ * around it. The invitation stands until it's skipped; the reminder is one
+ * reminder because being seen uses it up, here in the browser, so a page
+ * prefetched and never shown doesn't.
  */
 export function BringYourAi({ stage, prompt }: { stage: InvitationStage; prompt: string }) {
-  const [answered, setAnswered] = useState(false);
-  if (answered) return null;
+  const [gone, setGone] = useState(false);
 
-  /** Answered as far as the learner can tell, whatever the network does: at worst it asks again next visit. */
-  const answer = (value: InvitationAnswer) => {
-    setAnswered(true);
-    void fetch("/api/you/invitation", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ answer: value }), keepalive: true }).catch(() => {});
-  };
+  useEffect(() => {
+    if (stage === "remind") record("reminded");
+  }, [stage]);
+
+  if (gone) return null;
 
   if (stage === "remind")
     return (
@@ -29,7 +35,7 @@ export function BringYourAi({ stage, prompt }: { stage: InvitationStage; prompt:
           <Link href="/you" className={buttonClass({ variant: "secondary" })}>
             Bring it over
           </Link>
-          <Button type="button" variant="ghost" onClick={() => answer("dismiss")}>
+          <Button type="button" variant="ghost" onClick={() => setGone(true)}>
             No thanks
           </Button>
         </div>
@@ -49,7 +55,14 @@ export function BringYourAi({ stage, prompt }: { stage: InvitationStage; prompt:
         <Link href="/you?paste" className={buttonClass()}>
           Paste its answer
         </Link>
-        <Button type="button" variant="ghost" onClick={() => answer("skip")}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setGone(true);
+            record("skip");
+          }}
+        >
           Skip for now
         </Button>
       </div>

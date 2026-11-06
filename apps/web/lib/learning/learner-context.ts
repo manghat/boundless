@@ -30,17 +30,18 @@ export type ContextEvent = { kind: "save" | "clear" | "addition" | "undo" | "aut
 
 /** The Desk's invitation to bring what their AI knows, as the learner answered it. All that's ever recorded of it. */
 export const CONTEXT_INVITATION_EVENT = "ContextInvitationAnswered";
-export const INVITATION_ANSWERS = ["skip", "dismiss"] as const;
+export const INVITATION_ANSWERS = ["skip", "reminded"] as const;
 export type InvitationAnswer = (typeof INVITATION_ANSWERS)[number];
 export type InvitationStage = "invite" | "remind";
 
 /**
  * What the Desk offers. The invitation stands until it's answered, for anyone
- * who has never had a Learner Context. Skipped, it comes back once, smaller,
- * after a finished session. Having a context, or having cleared one, ends it.
+ * who has never had a Learner Context. Skipped, it comes back for one visit,
+ * smaller, after a finished session. Having a context, or having cleared one,
+ * ends it.
  */
-export function invitationStage(seen: { hadContext: boolean; skipped: boolean; dismissed: boolean; finishedSinceSkip: boolean }): InvitationStage | null {
-  if (seen.hadContext || seen.dismissed) return null;
+export function invitationStage(seen: { hadContext: boolean; skipped: boolean; reminded: boolean; finishedSinceSkip: boolean }): InvitationStage | null {
+  if (seen.hadContext || seen.reminded) return null;
   if (!seen.skipped) return "invite";
   return seen.finishedSinceSkip ? "remind" : null;
 }

@@ -146,10 +146,10 @@ export async function contextInvitation(learnerId: string): Promise<InvitationSt
     db.select({ payload: learningEvents.payload, createdAt: learningEvents.createdAt }).from(learningEvents).where(ofType(CONTEXT_INVITATION_EVENT)).orderBy(asc(learningEvents.createdAt)),
   ]);
   const skippedAt = answers.find((a) => a.payload.answer === "skip")?.createdAt;
-  const dismissed = answers.some((a) => a.payload.answer === "dismiss");
+  const reminded = answers.some((a) => a.payload.answer === "reminded");
   const hadContext = changed.length > 0;
-  const finishedSinceSkip = !!skippedAt && !dismissed && !hadContext && (await finishedSince(learnerId, skippedAt));
-  return invitationStage({ hadContext, skipped: !!skippedAt, dismissed, finishedSinceSkip });
+  const finishedSinceSkip = !!skippedAt && !reminded && !hadContext && (await finishedSince(learnerId, skippedAt));
+  return invitationStage({ hadContext, skipped: !!skippedAt, reminded, finishedSinceSkip });
 }
 
 export async function answerInvitation(learnerId: string, answer: InvitationAnswer): Promise<void> {

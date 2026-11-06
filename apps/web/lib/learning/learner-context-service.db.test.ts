@@ -321,7 +321,7 @@ describe.skipIf(!safe)("Bringing what your AI knows (#292)", { timeout: 60_000 }
       expect(await contextInvitation(learnerId)).toBeNull();
       await closed(learnerId, kind, { moment: true });
       expect(await contextInvitation(learnerId)).toBe("remind");
-      await answerInvitation(learnerId, "dismiss");
+      await answerInvitation(learnerId, "reminded");
       expect(await contextInvitation(learnerId)).toBeNull();
     }
   });

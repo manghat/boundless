@@ -41,14 +41,17 @@ export function ContextPage({ initial, onboarding, focus = false }: { initial: C
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef<Promise<void> | null>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  /** What the box held before the paste, saved or not: Leave it goes back to this. */
+  const beforeHold = useRef("");
 
   const adopt = (next: ContextView) => {
     latest.current.view = next;
     setView(next);
   };
 
-  /** Holds the box for reading, or lets it go back to autosaving. Nothing waiting to save survives into a hold. */
+  /** Holds the box for reading, or lets it go back to autosaving. A save still waiting waits for the hold's end. */
   const hold = (on: boolean) => {
+    if (on && !latest.current.held) beforeHold.current = text;
     if (on && timer.current) clearTimeout(timer.current);
     if (on) timer.current = null;
     latest.current.held = on;
@@ -84,7 +87,8 @@ export function ContextPage({ initial, onboarding, focus = false }: { initial: C
       if (res.ok) {
         adopt(res.body.context as ContextView);
         setState("saved");
-        if (pasted) hold(false);
+        // Anything changed while that was on its way hasn't been saved, so it stays held.
+        if (pasted && latest.current.text === body) hold(false);
       } else if (res.status === 409) {
         latest.current.stale = true;
         setState("stale");
@@ -113,16 +117,24 @@ export function ContextPage({ initial, onboarding, focus = false }: { initial: C
     if (focus) editor.current?.focus();
   }, [focus]);
 
-  /** Leave it: the pasted text goes, and the box is what's stored. */
-  const leave = () => {
-    hold(false);
-    setText(view.text);
-    latest.current.text = view.text;
-    setState("idle");
-  };
+  // Held text is on this page and nowhere else, so closing the tab asks first.
+  useEffect(() => {
+    if (!held) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [held]);
 
-  const arriving = (pasted: string) => {
-    if (isPasteBack(text, pasted)) hold(true);
+  /** Leave it: the paste goes, and what was typed before it carries on saving as usual. */
+  const leave = () => {
+    const back = beforeHold.current;
+    hold(false);
+    setText(back);
+    latest.current.text = back;
+    if (latest.current.stale) return;
+    setState("idle");
+    // Blank waits for the learner to leave the box, as it does when typed.
+    if (back.trim() && back !== view.text) schedule();
   };
 
   const undo = async (addition: { id: string; text: string }) => {
@@ -197,12 +209,19 @@ export function ContextPage({ initial, onboarding, focus = false }: { initial: C
           id="learner-context"
           ref={editor}
           value={text}
-          onPaste={(e) => arriving(e.clipboardData.getData("text"))}
-          onDrop={(e) => arriving(e.dataTransfer.getData("text"))}
+          onPaste={(e) => {
+            // Measured against what the paste leaves: one over the whole box replaces all of it.
+            const { selectionStart: from, selectionEnd: to } = e.currentTarget;
+            if (isPasteBack(text.slice(0, from) + text.slice(to), e.clipboardData.getData("text"))) hold(true);
+          }}
+          onDrop={(e) => {
+            if (isPasteBack(text, e.dataTransfer.getData("text"))) hold(true);
+          }}
           onChange={(e) => {
             const value = e.target.value;
-            // Not every phone keyboard's clipboard fires a paste; a jump this big is one anyway.
-            if (value.length - text.length >= PASTE_BACK_FROM) hold(true);
+            // Not every phone keyboard's clipboard fires a paste; a jump this big is one anyway, unless it's an undo.
+            const undoing = (e.nativeEvent as InputEvent).inputType?.startsWith("history");
+            if (value.length - text.length >= PASTE_BACK_FROM && !undoing) hold(true);
             setText(value);
             setNote(null);
             if (latest.current.held) {
@@ -314,7 +333,7 @@ export function ContextPage({ initial, onboarding, focus = false }: { initial: C
 function saveLine(state: SaveState, over: boolean, held: boolean) {
   if (over || state === "over") return "Not saved";
   if (state === "saving") return "Saving…";
-  if (state === "stale") return "This changed somewhere else. Reload to pick it up.";
+  if (state === "stale") return held ? "This changed somewhere else. Copy what's here, then reload to pick it up." : "This changed somewhere else. Reload to pick it up.";
   if (state === "failed") return held ? "Couldn't save just now. Try again in a moment." : "Couldn't save just now. It'll try again as you write.";
   if (held) return "Not saved yet";
   if (state === "saved") return "Saved";
