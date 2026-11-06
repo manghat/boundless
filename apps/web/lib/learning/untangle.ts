@@ -42,6 +42,7 @@ import type {
   factEvidence,
   Gut,
   GoalRead,
+  StoredGoalRead,
   Judgement,
   LearnerAsk,
   LearnerControl,
@@ -136,7 +137,7 @@ export type UntangleEvent =
   | { type: "explain-goal"; text: string }
   /** Instead of explaining the goal, the learner chooses to stop: the Untangle closes. */
   | { type: "goal-stop" }
-  | { type: "goal-read"; read: GoalRead }
+  | { type: "goal-read"; read: StoredGoalRead }
   | { type: "moment-written"; moment: TeachableMoment }
   /** The learner accepts or declines the offer made at the close. */
   | { type: "settle-offer"; accepted: boolean }
@@ -282,7 +283,7 @@ export type UntangleContext = {
   goalCheck: {
     facts: { slug: string; stop: string; statement: string; premises: string[] }[];
     answer: string;
-    earlier: { answer: string; missed: string[] }[];
+    earlier: { answer: string; missed: string[]; wrongIdea: string | null }[];
   } | null;
   factsKept: { stopKey: string; statement: string }[];
   evidence: { factSlug: string; verdict: Verdict; gut: Gut | null }[];
@@ -1163,10 +1164,13 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     }
     case "goal-read": {
       if (state.status !== "lesson" || pendingWork(state, prior) !== "read-goal") return unchanged(state);
-      // Only Facts on the Route can be reopened; a read that names none of them carries the goal.
+      // Only Facts on the Route can be reopened; a read that names none of them carries the goal,
+      // unless it states a wrong idea, which never lands, whatever the read's `landed` says (#307).
       const route = new Set(goalChain(state).map(({ fact }) => fact.slug));
       const missed = event.read.missed.filter((slug, i, all) => route.has(slug) && all.indexOf(slug) === i);
-      const read: GoalRead = { landed: event.read.landed || !missed.length, missed: event.read.landed ? [] : missed, reply: event.read.reply };
+      const misconception = event.read.misconception?.trim() || null;
+      const landed = !misconception && (event.read.landed || !missed.length);
+      const read: StoredGoalRead = { landed, missed: landed ? [] : missed, ...(misconception ? { misconception } : {}), reply: event.read.reply };
       return openNext(patchGoal(state, { read }), prior);
     }
     case "moment-written":
@@ -1264,11 +1268,11 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
               ...factGo(s),
               taught: s.teaching ? { angle: s.instead ?? s.angle ?? null, steps: s.teaching.steps.map((m) => `${m.head}: ${m.body}`) } : null,
             })),
-            wrongIdeas: model?.openWrongIdeas ?? [],
+            wrongIdeas: distinctWrongIdeas([...(model?.openWrongIdeas ?? []), reopenedBy(state, step)?.read?.misconception ?? ""].filter(Boolean)),
             lost: model?.lost ?? false,
             beneath: beneathOf(state, step, factOf),
             cameBack: stopOf(detourBack(state, state.steps.length - 1)?.stop ?? "")?.facts.map((f) => f.statement) ?? null,
-            reopened: state.goal?.findLast((g) => g.read?.missed.includes(step.factSlug) && g.afterStep < state.steps.length)?.answer ?? null,
+            reopened: reopenedBy(state, step)?.answer ?? null,
           }
         : null,
     foundation: foundationContext(state, factOf),
@@ -1293,6 +1297,11 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
         verdict: s.judgement?.verdict ?? null,
       })),
   };
+}
+
+/** The latest explanation of the goal that reopened this step's Fact. */
+function reopenedBy(state: UntangleState, step: UntangleStep) {
+  return state.goal?.findLast((g) => g.read?.missed.includes(step.factSlug) && g.afterStep < state.steps.length);
 }
 
 /** How much support a teaching gives, from what the learner has shown (see `UntangleContext["current"]["support"]`). */
@@ -1373,7 +1382,7 @@ function goalCheckContext(state: UntangleState): UntangleContext["goalCheck"] {
   return {
     facts,
     answer: g.answer,
-    earlier: (state.goal ?? []).flatMap((e) => (e.read && e.answer ? [{ answer: e.answer, missed: e.read.missed.map(statement) }] : [])),
+    earlier: (state.goal ?? []).flatMap((e) => (e.read && e.answer ? [{ answer: e.answer, missed: e.read.missed.map(statement), wrongIdea: e.read.misconception ?? null }] : [])),
   };
 }
 

@@ -692,7 +692,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.22.1";
+export const UNTANGLE_PROMPT_VERSION = "1.23.0";
 
 /**
  * How a judge reads the Gut Check and a different path (#287): shared by the
@@ -816,14 +816,20 @@ function renderGo(g: FactGo, lead = "-"): string {
   return `${lead} Check: ${g.question ?? "(none)"}\n  Their answer: ${g.answer ?? "(none)"}\n  Their thinking: ${g.thinking ?? "(none)"}\n  Verdict: ${g.verdict ?? "(none)"}${g.missing.length ? `\n  Missing: ${g.missing.join(" ")}` : ""}${contrast}`;
 }
 
-/** Every teaching: exact detail a Fact doesn't give hasn't been checked against a source, even on a Fact that isn't exact (#280). */
-const NO_UNCHECKED_DETAIL = "Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. Say what the step does in plain words instead. Your own example's numbers and working are fine.";
+/** A claim about how a step works: as much a matter for a source as a move is (#307). */
+const MECHANICAL_CLAIM = "what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in";
+
+/** What makes a Fact exact. The plan and the fact-check read the same words. */
+const EXACT_MEANS = `the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) or, in a procedural topic, on ${MECHANICAL_CLAIM}`;
+
+/** Every teaching: exact detail a Fact doesn't give hasn't been checked against a source, even on a Fact that isn't exact (#280, #307). */
+const NO_UNCHECKED_DETAIL = `Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. In a procedural topic the same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. Say what the Fact says the step does, in plain words. Your own example's numbers and working are fine.`;
 
 /**
  * An exact Fact: its detail is used as given, and the check still asks for thinking. Keeping the detail exact
  * mustn't leave reading it back as the only check to write (#280: "what month is Earth farthest?").
  */
-const EXACT_FACT = "This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source. The check still can't be answered by repeating the teaching: never ask which month, number, name or command the Fact states. Give the detail in the question and ask what follows from it in a case you haven't shown, or why it matters there. The case may be new; its detail may not.";
+const EXACT_FACT = `This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source. The same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. The check still can't be answered by repeating the teaching: never ask which month, number, name or command the Fact states. Give the detail in the question and ask what follows from it in a case you haven't shown, or why it matters there. The case may be new; its detail may not.`;
 
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
@@ -925,7 +931,7 @@ ${SEARCH_RULES(DETOUR_SEARCH_QUERIES)}`;
 function groundingTask(sources: RouteSources) {
   return `${renderSources(sources)}
 
-For each Fact, set \`grounding\` to the number of the page it rests on, or null. A Fact is grounded on page n only when a passage drawn from page n supports it: the page's title alone isn't enough, and neither is what you remember of it. Set \`exact\` true when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date. An exact Fact no passage supports is dropped before it reaches the learner, so take exact detail from the passages, as they give it, and never from memory; where the passages don't have it, teach the idea around it without it. A Fact that isn't exact may rest on what you know, with \`grounding\` null. For each stop, set \`goDeeper\` to the number of the single best page to take that stop further, in any format, or null when none fits. A hunch and its guesses hold no move or command sequence the passages don't give: when the sequence is what's being guessed, ask what it does, in words. Use only numbers on the list; never write a URL.`;
+For each Fact, set \`grounding\` to the number of the page it rests on, or null. A Fact is grounded on page n only when a passage drawn from page n supports it: the page's title alone isn't enough, and neither is what you remember of it. Set \`exact\` true when ${EXACT_MEANS}. An exact Fact no passage supports is dropped before it reaches the learner, so take exact detail from the passages, as they give it, and never from memory; where the passages don't have it, teach the idea around it without it. A Fact that isn't exact may rest on what you know, with \`grounding\` null. For each stop, set \`goDeeper\` to the number of the single best page to take that stop further, in any format, or null when none fits. A hunch and its guesses hold no move or command sequence the passages don't give: when the sequence is what's being guessed, ask what it does, in words. Use only numbers on the list; never write a URL.`;
 }
 
 /** One fact-check pass over the Facts of a planned Route, before it is shown. It reads the same pages the plan did. */
@@ -943,7 +949,7 @@ Check every Fact statement, and every number, formula and example in it or its h
 
 Then read every hunch as a learner who hasn't been taught yet. A hunch invites a real guess, so it must never contain or plainly imply its own answer: its setup doesn't state the result, it doesn't lead ("with both more X and more Y, what happens to Z?"), and it doesn't hand over the premise that leaves one step of arithmetic ("if that factor equals 1, what is the derivative?"). List each hunch that does in \`leakingHunches\`, rewritten as a concrete question whose answer a learner would have to guess, with 2-4 short guesses to offer for it. Leave a fair hunch alone.
 
-Then read each Fact's grounding and exact mark against the sources below. A Fact is grounded on page n only when a passage drawn from page n supports it. List in \`groundings\` each Fact to change, with its grounding and exact as they should be: clear a grounding its page doesn't support (null), give a Fact the number of a page that does support it, and flip \`exact\`, which is true when the Fact's truth turns on precise detail: notation, a move or command sequence, a number, a name or a date. Leave the rest out.
+Then read each Fact's grounding and exact mark against the sources below. A Fact is grounded on page n only when a passage drawn from page n supports it. List in \`groundings\` each Fact to change, with its grounding and exact as they should be: clear a grounding its page doesn't support (null), give a Fact the number of a page that does support it, and flip \`exact\`, which is true when ${EXACT_MEANS}. Leave the rest out.
 
 ${renderSources(sources)}
 
@@ -977,7 +983,7 @@ ${worked.length ? `Sample values:\n${worked.join("\n")}` : "(No expressions to w
 function teachingCheckWords(goal: string, t: TeachingWords) {
   return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
 
-Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
+Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. So is a claim, in a procedural topic, about ${MECHANICAL_CLAIM}, that goes beyond what the Fact gives: correct it back to what the Fact gives. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
 
 Then read the check as a learner would: is exactly one option right as written, and is it the one marked right? Set \`oneRight\` to say so. A wrong option that is actually true, or a right one that is only half-right, means it isn't.
 
@@ -1189,14 +1195,15 @@ Angles offered (not yet tried): ${p?.angles.map((a) => `${a}: ${ANGLE_GUIDE[a]}`
 export function untangleGoalPrompt(ctx: UntangleContext) {
   const g = ctx.goalCheck;
   const earlier = g?.earlier.length
-    ? `\nTheir earlier explanations, oldest first, and what each missed (taught again since):\n${g.earlier.map((e) => `- "${e.answer}" Missed: ${e.missed.join(" ") || "(nothing)"}`).join("\n")}`
+    ? `\nTheir earlier explanations, oldest first, and what each missed (taught again since):\n${g.earlier.map((e) => `- "${e.answer}" Missed: ${e.missed.join(" ") || "(nothing)"}${e.wrongIdea ? ` Wrong idea stated: ${e.wrongIdea}` : ""}`).join("\n")}`
     : "";
   return `${UNTANGLE_GUIDANCE}
 
-Before the session closes, the learner explained the goal in their own words. Read their explanation against the chain of Facts below, the Route the goal rests on. Explaining the goal checks the pieces came together, so read two things:
+Before the session closes, the learner explained the goal in their own words. Read their explanation against the chain of Facts below, the Route the goal rests on. Explaining the goal checks the pieces came together, so read three things:
 - The Facts. A Fact counts as there when its idea is in their words, however plainly put; it is missed when the explanation leaves it out where the goal needs it, or gets it wrong.
 - The links. Where a Fact rests on others (its "rests on" below), the explanation has to show how those lead to it: a because, a so, a therefore, or a step of reasoning that carries one to the next. A Fact stated true but set beside its premises with nothing joining them, as in a list, is a missing link, and counts as missing that Fact.
-Never require the Facts' wording or the Route's order. Sound reasoning that reaches a Fact, or joins two, by another path than the Route's counts. Never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there, joined to what it rests on, and nothing in it is wrong. List each missed Fact by its slug; for a missing link, list the Fact it leads to (the one that rests on the others), and say in your reply which link you'll go back over.
+- What's false. An explanation that clearly states something false about the goal or a Fact doesn't land, even with every Fact there and joined: a learner who says it still holds the wrong idea. Name it in \`misconception\`, in a few plain words, and list the Fact it contradicts as missed (the nearest Fact, when it is about the goal as a whole). Only a clear false claim counts. A vague or partial sentence, a loose wording, a simplification that a fair reader takes as right, or something left out is not a wrong idea: leave \`misconception\` null, and a Fact left out is simply missed.
+Never require the Facts' wording or the Route's order. Sound reasoning that reaches a Fact, or joins two, by another path than the Route's counts. Never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there, joined to what it rests on, and it states nothing false. List each missed Fact by its slug; for a missing link, list the Fact it leads to (the one that rests on the others), and say in your reply which link you'll go back over; for a wrong idea, say in your reply which idea you'll go back over.
 
 ${untangleSession(ctx, true)}
 

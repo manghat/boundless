@@ -858,14 +858,19 @@ export type ContrastRead = z.infer<typeof contrastRead>;
 /**
  * The learner's explanation of the goal in their own words, read against the
  * Route's chain of Facts before the close. Every Fact missed or wrong is reopened,
- * and so is every Fact whose link to the Facts it rests on is missing.
+ * and so is every Fact whose link to the Facts it rests on is missing. A clear
+ * false claim stops it landing even with every Fact there (#307).
  */
 export const goalRead = z.object({
-  landed: z.boolean().describe("True when their explanation carries the goal: every Fact the goal rests on is there in their own words, joined to the Facts it rests on, and nothing in it is wrong. A slip of wording is fine; a list with the links missing is not."),
-  missed: z.array(z.string()).describe("The slugs (in brackets) of the Facts their explanation leaves out, gets wrong, or leaves unjoined to what they rest on (a missing link names the Fact it leads to), in Route order. Empty when it lands."),
-  reply: z.string().describe("Two sentences at most: what their explanation got hold of, in their own words, and, when a piece is missing, that you'll go back over it together. Never judging them."),
+  landed: z.boolean().describe("True when their explanation carries the goal: every Fact the goal rests on is there in their own words, joined to the Facts it rests on, and it states nothing false. A slip of wording is fine; a list with the links missing is not, and neither is a clear false claim, however much else is there."),
+  missed: z.array(z.string()).describe("The slugs (in brackets) of the Facts their explanation leaves out, gets wrong, contradicts, or leaves unjoined to what they rest on (a missing link names the Fact it leads to), in Route order. Empty when it lands."),
+  misconception: z.string().nullable().describe("The wrong idea their explanation clearly states as true, in a few plain words, its Fact listed in `missed`. Null otherwise: a vague or partial sentence, a loose wording or another sound path is not a wrong idea."),
+  reply: z.string().describe("Two sentences at most: what their explanation got hold of, in their own words, and, when a piece is missing or a wrong idea is stated, that you'll go back over it together. Never judging them."),
 });
 export type GoalRead = z.infer<typeof goalRead>;
+/** A read as kept on the session: those from before #307 have no `misconception`. */
+export const storedGoalRead = goalRead.extend({ misconception: z.string().nullable().optional() });
+export type StoredGoalRead = z.infer<typeof storedGoalRead>;
 
 /** The judge's read of a Nutshell against the concept's met Facts. A Fact in neither list was left out, which is no fault and writes no evidence. */
 export const nutshellRead = z.object({
@@ -1215,7 +1220,7 @@ export const untangleGap = z.object({
 export const goalExplain = z.object({
   afterStep: z.number().int(),
   answer: z.string().nullable(),
-  read: goalRead.nullable(),
+  read: storedGoalRead.nullable(),
   /** The learner chose to stop instead of explaining: the Untangle closes. */
   stopped: z.boolean().optional(),
 });

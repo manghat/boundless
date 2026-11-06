@@ -151,6 +151,25 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("never ask which month");
   });
 
+  it("counts a mechanical claim in a procedural topic as exact, in the plan and the fact-check alike (#307)", () => {
+    const means = "or, in a procedural topic, on what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in";
+    expect(prompts.untanglePlanPrompt(ctx(false))).toContain(`Set \`exact\` true when the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) ${means}.`);
+    expect(prompts.untangleFactCheckPrompt("g", [])).toContain(`flip \`exact\`, which is true when the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) ${means}.`);
+  });
+
+  it("forbids a mechanical claim the Fact doesn't give, exact or not, and has the teaching check correct one (#307)", () => {
+    const claim = "what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in: claim no more of that than this Fact gives";
+    expect(prompts.untangleTeachPrompt(ctx(false))).toContain(claim);
+    expect(prompts.untangleTeachPrompt(ctx(true))).toContain(claim);
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never)).toContain("that goes beyond what the Fact gives: correct it back to what the Fact gives");
+  });
+
+  it("no longer tells a teaching to say what a step does beyond its Fact", () => {
+    expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("Say what the step does in plain words instead");
+    expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Say what the Fact says the step does, in plain words.");
+  });
+
   it("keeps moves and commands off a Fact that isn't exact too", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Write no sequence of moves, commands or keystrokes");
   });
@@ -158,6 +177,18 @@ describe("detail no source checked (#280)", () => {
   it("keeps sequences out of hunches the passages don't back, and out of Edge Finding, which runs before the search", () => {
     expect(prompts.untanglePlanPrompt(ctx(false))).toContain("A hunch and its guesses hold no move or command sequence");
     expect(prompts.untangleEdgePrompt(ctx(false))).toContain("write no sequence of moves, commands or keystrokes");
+  });
+
+  it("has the goal judge stop a stated wrong idea landing, and only a clear one (#307)", () => {
+    const prompt = prompts.untangleGoalPrompt({ ...base, goalCheck: { facts: [], answer: "a", earlier: [{ answer: "Earlier go.", missed: ["Fact one."], wrongIdea: "a solved piece never moves" }] } });
+    expect(prompt).toContain("clearly states something false about the goal or a Fact doesn't land, even with every Fact there and joined");
+    expect(prompt).toContain("Name it in `misconception`");
+    expect(prompt).toContain("list the Fact it contradicts as missed");
+    // #286's rules stay.
+    expect(prompt).toContain("Only a clear false claim counts. A vague or partial sentence");
+    expect(prompt).toContain("by another path than the Route's counts");
+    expect(prompt).toContain("Never require the Facts' wording");
+    expect(prompt).toContain("Wrong idea stated: a solved piece never moves");
   });
 
   it("has the teaching check keep a corrected option on its wrong idea", () => {
