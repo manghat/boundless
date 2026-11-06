@@ -906,7 +906,7 @@ function renderSources(sources: RouteSources) {
 /** The API can't cap a search's queries, and "at most 4" came back as 5 in the harness: so it's asked for fewer, with the limit as the ceiling. */
 const SEARCH_RULES = (queries: number) => `Use Google Search. Run ${queries - 1 === 1 ? "one query" : `${queries - 1} queries`}, and never more than ${queries} in all. Look for high-trust pages: official documentation, standards bodies, textbooks, well-known references, university pages. Never forums, SEO content farms or AI-written summaries.
 
-Then write down, plainly, what those pages say. Give notation, command and move sequences, numbers, names and dates exactly as the pages give them, and never from memory.`;
+Then write down, plainly, what those pages say. Give notation, command and move sequences, numbers, names and dates exactly as the pages give them, and never from memory. In a procedural topic, write down the pages' method too, step by step: ${MECHANICAL_CLAIM}.`;
 
 /** The search before a Route is planned: pages for the goal, and for the gaps the Route fills. */
 export function untangleSearchPrompt(ctx: UntangleContext) {

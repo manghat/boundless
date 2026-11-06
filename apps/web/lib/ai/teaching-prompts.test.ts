@@ -157,6 +157,12 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleFactCheckPrompt("g", [])).toContain(`flip \`exact\`, which is true when the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) ${means}.`);
   });
 
+  it("has the searches write down the pages' method, so a mechanical Fact has a passage to stand on (#307)", () => {
+    const method = "In a procedural topic, write down the pages' method too, step by step: what a step or action does to the state of things";
+    expect(prompts.untangleSearchPrompt(ctx(false))).toContain(method);
+    expect(prompts.untangleFoundationSearchPrompt("g", { key: "k", label: "l", definition: "d", why: "w", role: "core", facts: [] } as never)).toContain(method);
+  });
+
   it("forbids a mechanical claim the Fact doesn't give, exact or not, and has the teaching check correct one (#307)", () => {
     const claim = "what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in: claim no more of that than this Fact gives";
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain(claim);
