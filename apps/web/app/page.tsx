@@ -13,7 +13,10 @@ import { untangleContinue } from "@/components/untangle/view-model";
 import { ResourceRow } from "@/components/desk/resource-row";
 import { SampleVideos } from "@/components/desk/sample-videos";
 import { WorthRevisiting } from "@/components/desk/worth-revisiting";
+import { BringYourAi } from "@/components/desk/bring-your-ai";
+import { CONTEXT_EXPORT_PROMPT } from "@/lib/ai/prompts";
 import { remainingAllowance } from "@/lib/learning/allowance";
+import { contextInvitation } from "@/lib/learning/learner-context-service";
 import { countHeldResources } from "@/lib/learning/held";
 import { recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
 import { getMapView, getWholeMap } from "@/lib/learning/map-service";
@@ -33,7 +36,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
 
-  const [{ outcomes, resources }, revisits, heldCount, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice] = await Promise.all([
+  const [{ outcomes, resources }, revisits, heldCount, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice, invitation] = await Promise.all([
     loadLibrary(learner.id),
     listWorthRevisiting(learner.id),
     countHeldResources(learner.id),
@@ -43,6 +46,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     getMapView(learner.id),
     listOpenUntangles(learner.id),
     getOpenPractice(learner.id, null),
+    contextInvitation(learner.id),
   ]);
   const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
   // One Continue per outcome with an Untangle still open.
@@ -96,6 +100,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <GoalSentence focus={focusGoal} />
           </div>
         </section>
+
+        {invitation && <BringYourAi stage={invitation} prompt={CONTEXT_EXPORT_PROMPT} />}
 
         {returning ? (
           <div className="mt-8 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem]">

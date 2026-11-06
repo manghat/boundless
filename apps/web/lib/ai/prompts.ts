@@ -100,6 +100,30 @@ const contextPara = (context: string | null | undefined) => {
   return block ? `\n\n${block}` : "";
 };
 
+export const CONTEXT_EXPORT_PROMPT_VERSION = "1.0.0";
+
+/**
+ * The prompt a learner copies into their own AI, whose answer they paste back
+ * as their Learner Context (#292). Broadly never sends it to a model. It asks
+ * for under 4,000 characters so the answer lands well inside the 6,000 cap.
+ */
+export const CONTEXT_EXPORT_PROMPT = `I'm starting to learn with a tutoring app called Broadly. It teaches one idea at a time and shapes its examples and explanations around the person learning. Please write a short brief about me that I can paste into it, using only what you actually know from our conversations. Don't guess or fill gaps.
+
+Write it in plain sentences, in the second person ("You work as…"), under these headings, and leave out any heading you know nothing about:
+
+1. Your world: what I do for work or study, and the settings and things I deal with day to day, so examples can come from them.
+2. What you enjoy: interests, hobbies and topics I come back to that could make a good example.
+3. What you already know: subjects, tools, languages and skills I clearly use or have studied, and roughly how deeply. Name specific things ("uses Python and pandas at work", "did statistics at university") rather than general ratings.
+4. How you like things explained: what I've actually asked for when learning or getting explanations, for example short answers, worked examples, code, analogies, the big picture first, or no jargon. Only include what I've said or clearly shown, not a guess.
+5. What you're working towards: goals I've mentioned that learning could serve.
+
+Rules:
+- Don't label how I learn ("visual learner", "kinaesthetic" and the like). Describe what I've asked for instead.
+- Don't judge my ability ("struggles with maths", "not technical").
+- Leave out anything private that has nothing to do with learning: health, relationships, finances, location, other people's details.
+- Keep it under 4,000 characters.
+- Reply with the brief only, nothing before or after it.`;
+
 /**
  * What a judge may do with the learner's words about themselves. It sees no
  * Learner Context, only this exchange, and this never touches the call.

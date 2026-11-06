@@ -176,6 +176,30 @@ describe("prompt versions", () => {
   });
 });
 
+describe("the copy-prompt", () => {
+  it("is versioned", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it("forbids labelling how they learn and judging their ability", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain(`Don't label how I learn ("visual learner", "kinaesthetic" and the like)`);
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("Don't judge my ability");
+  });
+
+  it("keeps private details out", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("Leave out anything private that has nothing to do with learning: health, relationships, finances, location, other people's details.");
+  });
+
+  it("asks for what the 6,000 can hold, and the brief alone", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("under 4,000 characters");
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("Reply with the brief only");
+  });
+
+  it("never says profile", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).not.toMatch(/profile/i);
+  });
+});
+
 describe("contextAddition, on the judges' output", () => {
   it("is optional and nullable, so judgements stored before it still parse", () => {
     const stored = { verdict: "it" as const, held: [], missing: [], creditedMove: null, misconception: null, reply: "r" };
