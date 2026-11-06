@@ -9,6 +9,7 @@ import type * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { writeLearnerMap, type LearnerMapSnapshot, type LearnerMapWrite, type MapConcept, type MapConceptEdge, type MapFact, type MapSource } from "./learner-map";
 import { loadSameIdea } from "./same-idea-store";
+import { loadConceptNutshells } from "./nutshell-store";
 import { withAliases, type AcceptanceWrite, type GoalProgress, type LearnerMapView, type WholeMapSnapshot } from "./learner-map-read";
 
 /** The event that keeps a goal's accepted progress as outcome history (the cutover writes it too). */
@@ -136,8 +137,9 @@ export async function writeToLearnerMap(db: MapDb, learnerId: string, source: Ma
  * the possible matches waiting as Stacks.
  */
 export async function loadLearnerMapView(db: MapDb, learnerId: string): Promise<LearnerMapView> {
-  const [{ aliases, stacks }, view] = await Promise.all([loadSameIdea(db, learnerId), loadUnresolvedView(db, learnerId)]);
-  return withAliases({ ...view, stacks }, aliases);
+  const [{ aliases, stacks }, unresolved] = await Promise.all([loadSameIdea(db, learnerId), loadUnresolvedView(db, learnerId)]);
+  const view = withAliases({ ...unresolved, stacks }, aliases);
+  return { ...view, nutshells: await loadConceptNutshells(db, learnerId, view.aliasOf) };
 }
 
 async function loadUnresolvedView(db: MapDb, learnerId: string): Promise<LearnerMapView> {

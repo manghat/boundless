@@ -20,6 +20,7 @@ import type {
 } from "@/lib/learning/schemas";
 import type { SampleSetting } from "@/lib/interactives/checks";
 import type { FactGo, UntangleContext } from "@/lib/learning/untangle";
+import { isOverNutshell } from "@/lib/learning/nutshell";
 import type { PracticeContext, PracticeMode } from "@/lib/learning/practice";
 import { HARNESS_RUBRIC, LEARNER_CONTROL_LABEL, type ProblemReason } from "@/lib/learning/schemas";
 import { heldWrongIdea, type Outcome, type Persona } from "@/lib/harness/cases";
@@ -1195,12 +1196,13 @@ ${untangleSession(ctx)}`;
 // alone (see `practiceContext`).
 // ---------------------------------------------------------------------------
 
-export const PRACTICE_PROMPT_VERSION = "1.4.0";
+export const PRACTICE_PROMPT_VERSION = "1.5.0";
 
 const PRACTICE_MODE_WORDS: Record<PracticeMode, string> = {
   recall: "recall",
   discrimination: "tell apart",
   composition: "chain",
+  nutshell: "nutshell",
 };
 
 const PRACTICE_GUIDANCE = `
@@ -1263,6 +1265,32 @@ ${CONTEXT_ADDITION}
 ${practiceSession(ctx)}
 
 ${practiceCurrent(ctx)}`;
+}
+
+const NUTSHELL_GUIDANCE = `
+You are reading a Nutshell: one learner's own one-sentence definition of a concept they have already learned. Read it against the Facts they have met under that concept, and make the call. Verdicts are about the sentence, never the learner. Never grade, score or count.
+- "it" (that's it): the sentence is true to every Fact, contradicting none, and it carries the concept's core idea: what the concept is or does, not just what it is about. It does not have to restate every Fact, and most good ones won't. Leaving a Fact out is never a fault.
+- "partly": nothing central is wrong, but it stops short: it names the topic or one side of the concept without the core idea, or it is a bare list of terms with nothing joining them. Also "partly" when it carries the core idea and gets a side detail wrong.
+- "notquite": its main claim is wrong, or it is about something else, so the core idea isn't there.
+- A sentence that contradicts any Fact is never "it". Slugs of Facts it contradicts go in wrong; slugs of Facts it states or plainly implies, correctly, go in stated. A Fact it just doesn't mention goes in neither. An off-topic sentence has both lists empty.
+- Length is not the test. A long sentence that is true and carries the core idea is still "it".
+${FAIR_PATH}
+${PLAIN_VOICE}
+`.trim();
+
+/** The Nutshell's judge: the sentence against the concept's met Facts. Reads no Learner Context, like every judge. */
+export function nutshellJudgePrompt(ctx: PracticeContext) {
+  const c = ctx.current;
+  if (!c?.answer) return NUTSHELL_GUIDANCE;
+  const lines = [`The concept: ${c.targets[0]?.concept ?? ""}`, "The Facts they have met under it:", ...c.targets.map((t) => `- [${t.factId}] ${t.statement}`)];
+  if (ctx.openWrongIdeas.length) lines.push(`Wrong ideas the answers showed: ${ctx.openWrongIdeas.join("; ")}`);
+  lines.push(`Their sentence: ${c.answer.answer}`, `Their thinking out loud: ${c.answer.thinking || "(none)"}`, `Their gut check: ${c.answer.gut ?? "(not given)"}`);
+  if (isOverNutshell(c.answer.answer)) lines.push("It runs past about 40 words: call it the same, and say lightly in the reply that it's more than a nutshell.");
+  return `${NUTSHELL_GUIDANCE}
+
+${gutCheckReading("a wrong idea it shows is the one most worth naming")}
+
+${lines.join("\n")}`;
 }
 
 export function practiceMomentPrompt(ctx: PracticeContext, learnerContext: string | null = null) {

@@ -135,7 +135,7 @@ describe.skipIf(!safe)("Field Notes, gathered from the Learning Map", { timeout:
       await evidence(tx, me, lost, "notquite");
 
       const out = await notes(tx, me, o);
-      expect(out.concepts).toEqual([{ conceptId: slope, key: "slope", label: "slope", definition: "How steep a line is.", facts: [{ factId: held, statement: "held is so" }] }]);
+      expect(out.concepts).toEqual([{ conceptId: slope, key: "slope", label: "slope", nutshell: null, definition: "How steep a line is.", facts: [{ factId: held, statement: "held is so" }] }]);
     });
   });
 

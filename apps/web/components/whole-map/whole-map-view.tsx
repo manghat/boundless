@@ -412,7 +412,7 @@ export function WholeMapView({
           <Drawer whole={whole} settings={settings} set={setSettings} lens={lens} shown={vis.size} selected={selected} hues={hues} onClose={() => setDrawer(false)} />
         )}
         {selectedConcept && reasoning ? (
-          <ConceptCard concept={selectedConcept} reasoning={reasoning} whole={whole} hues={hues} onSelect={(id) => setSelected(id)} onClose={() => setSelected(null)} />
+          <ConceptCard key={selectedConcept.id} concept={selectedConcept} reasoning={reasoning} whole={whole} hues={hues} onSelect={(id) => setSelected(id)} onClose={() => setSelected(null)} />
         ) : (
           !drawer && (
             <div>

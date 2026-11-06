@@ -7,7 +7,7 @@ import { reasoningDepth } from "./learner-map-read";
 import type { Grasp } from "./learner-model";
 import type { Grounding, MapNodeRole } from "./schemas";
 
-type NotesConcept = { conceptId: string; key: string; label: string; definition: string | null; role: MapNodeRole };
+type NotesConcept = { conceptId: string; key: string; label: string; nutshell: string | null; definition: string | null; role: MapNodeRole };
 /** `grounding`: the page its Route Fact rested on. A Fact with none, or planned before Grounding, has none here and shows no tap. */
 type NotesFact = { factId: string; conceptId: string; statement: string; createdAt: string; grounding?: Grounding | null };
 type NotesChain = { premiseFactIds: string[]; conclusionFactId: string };
@@ -21,7 +21,8 @@ export type FieldNotesInput = {
 };
 
 export type FieldNotes = {
-  concepts: { conceptId: string; key: string; label: string; definition: string | null; facts: { factId: string; statement: string; grounding?: Grounding }[] }[];
+  /** A kept Nutshell heads its concept; Broadly's definition follows. */
+  concepts: { conceptId: string; key: string; label: string; nutshell: string | null; definition: string | null; facts: { factId: string; statement: string; grounding?: Grounding }[] }[];
 };
 
 /** Foundations first. */

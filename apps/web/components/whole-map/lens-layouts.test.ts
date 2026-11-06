@@ -3,7 +3,7 @@ import type { WholeMap, WholeMapConcept } from "@/lib/learning/learner-map-read"
 import { layoutLens } from "./lens-layouts";
 import { layoutPillars } from "./pillars-layout";
 
-const concept = (id: string, outcomeIds: string[], depth = 0): WholeMapConcept => ({ id, key: id, label: id, outcomeIds, state: "not-yet", depth, factIds: [], confidence: "foggy" });
+const concept = (id: string, outcomeIds: string[], depth = 0): WholeMapConcept => ({ id, key: id, label: id, definition: null, nutshell: null, canBringBack: false, outcomeIds, state: "not-yet", depth, factIds: [], confidence: "foggy" });
 const chain = (id: string, premise: string, conclusion: string) => ({ id, premiseFactIds: [], conclusionFactId: "", premiseConceptIds: [premise], conclusionConceptId: conclusion, crossOutcome: false });
 
 function map(): WholeMap {

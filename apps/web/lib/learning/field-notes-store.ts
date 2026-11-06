@@ -11,7 +11,7 @@ import { canonicalOf, type OutcomeRegion } from "./learner-map-read";
 import type { MapDb } from "./learner-map-store";
 import { loadFactModels, type MapFactModel } from "./learner-model-store";
 
-type Region = Pick<OutcomeRegion, "nodes" | "conceptIds">;
+type Region = Pick<OutcomeRegion, "nodes" | "conceptIds"> & Partial<Pick<OutcomeRegion, "nutshells">>;
 
 /** The region's stored concepts. The goal comes first; every stored concept has its own node after it, so a goal that is just the outcome's own words is left out. */
 function linkedConcepts(region: Region) {
@@ -49,7 +49,7 @@ export async function readFieldNotes(db: MapDb, learnerId: string, region: Regio
   const factOf = (id: string) => canonicalOf(merges, id);
 
   return fieldNotes({
-    concepts: linked.map((c) => ({ ...c, definition: definitionOf.get(c.conceptId) ?? null })),
+    concepts: linked.map((c) => ({ ...c, nutshell: region.nutshells?.[c.key]?.nutshell?.text ?? null, definition: definitionOf.get(c.conceptId) ?? null })),
     facts: models.flatMap((m) => {
       const row = rowOf.get(m.factId);
       return row ? [{ factId: m.factId, conceptId: m.conceptId, statement: row.statement, createdAt: row.createdAt.toISOString(), grounding: factGrounding(row) }] : [];

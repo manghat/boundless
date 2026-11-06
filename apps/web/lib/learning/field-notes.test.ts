@@ -3,7 +3,7 @@ import { fieldNotes, type FieldNotesInput } from "./field-notes";
 import type { Grasp } from "./learner-model";
 import type { MapNodeRole } from "./schemas";
 
-const concept = (id: string, role: MapNodeRole = "core", label = id, definition: string | null = null) => ({ conceptId: id, key: `key-${id}`, label, definition, role });
+const concept = (id: string, role: MapNodeRole = "core", label = id, definition: string | null = null) => ({ conceptId: id, key: `key-${id}`, label, nutshell: null, definition, role });
 const fact = (factId: string, conceptId: string, day = 1) => ({ factId, conceptId, statement: `${factId} is so`, createdAt: `2026-10-${String(day).padStart(2, "0")}T00:00:00.000Z` });
 const graspOf = (rows: Record<string, Grasp>) => Object.entries(rows).map(([factId, grasp]) => ({ factId, grasp }));
 const notes = (input: Partial<FieldNotesInput>) => fieldNotes({ concepts: [], facts: [], chains: [], models: [], ...input });
@@ -23,8 +23,16 @@ describe("fieldNotes", () => {
   it("keeps a concept's key, label and definition, and each landed Fact's statement", () => {
     const concepts = [concept("c", "core", "Attention", "Weighing some values over others.")];
     expect(notes({ concepts, facts: [fact("a", "c")], models: graspOf({ a: "landed" }) })).toEqual({
-      concepts: [{ conceptId: "c", key: "key-c", label: "Attention", definition: "Weighing some values over others.", facts: [{ factId: "a", statement: "a is so" }] }],
+      concepts: [{ conceptId: "c", key: "key-c", label: "Attention", nutshell: null, definition: "Weighing some values over others.", facts: [{ factId: "a", statement: "a is so" }] }],
     });
+  });
+
+  it("carries a kept Nutshell at the head of its concept, and none when it was removed", () => {
+    const facts = [{ factId: "a", conceptId: "c", statement: "a is so", createdAt: "2026-01-01" }];
+    const models = [{ factId: "a", grasp: "landed" as const }];
+    const notes = (nutshell: string | null) => fieldNotes({ concepts: [{ ...concept("c"), nutshell }], facts, chains: [], models }).concepts[0];
+    expect(notes("My own words.")?.nutshell).toBe("My own words.");
+    expect(notes(null)?.nutshell).toBeNull();
   });
 
   it("carries no definition when the concept has none", () => {

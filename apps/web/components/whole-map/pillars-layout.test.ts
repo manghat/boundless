@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WholeMap, WholeMapConcept } from "@/lib/learning/learner-map-read";
 import { layoutPillars } from "./pillars-layout";
 
-const concept = (id: string, outcomeIds: string[], depth: number): WholeMapConcept => ({ id, key: id, label: id, outcomeIds, state: "not-yet", depth, factIds: [], confidence: "foggy" });
+const concept = (id: string, outcomeIds: string[], depth: number): WholeMapConcept => ({ id, key: id, label: id, definition: null, nutshell: null, canBringBack: false, outcomeIds, state: "not-yet", depth, factIds: [], confidence: "foggy" });
 
 function map(): WholeMap {
   const concepts = [

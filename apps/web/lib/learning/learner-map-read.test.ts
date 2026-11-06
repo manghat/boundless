@@ -120,8 +120,16 @@ describe("regionOf: an outcome's region of the one Learning Map", () => {
     });
   });
 
+  it("carries each concept's Nutshell by node, with the stored concept, and leaves others' out", () => {
+    const view = twoOutcomes();
+    const id = view.concepts[0]!.id;
+    const read = { nutshell: { text: "Mine.", worthAnotherLook: true }, canBringBack: false };
+    const region = regionOf({ ...view, nutshells: { [id]: read, elsewhere: read } }, { id: "out_a", label: "A", plans: [] });
+    expect(region.nutshells).toEqual({ [view.concepts[0]!.key]: { ...read, conceptId: id } });
+  });
+
   it("is empty before anything links to the outcome and no plan drew it", () => {
-    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [], sameIdea: {} });
+    expect(regionOf(twoOutcomes(), { id: "out_c", label: "New", plans: [] })).toEqual({ nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [], sameIdea: {}, nutshells: {} });
   });
 
   it("still centres on the outcome when concepts are linked but no plan named a goal", () => {

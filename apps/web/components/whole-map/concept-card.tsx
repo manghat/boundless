@@ -2,6 +2,7 @@
 /** A tapped concept on the whole map: its state, the outcomes it stands in, its height, any Stack or merge, its Facts and the reasoning through them. */
 import { X } from "lucide-react";
 import type { ConceptReasoning, WholeMap, WholeMapConcept } from "@/lib/learning/learner-map-read";
+import { NutshellHead } from "@/components/map/nutshell-head";
 import { STATE_COPY } from "@/components/map/visual-language";
 import { depthCopy } from "./hues";
 import { ChainLine } from "./reasoning";
@@ -48,6 +49,7 @@ export function ConceptCard({
           <X className="size-4" aria-hidden />
         </button>
       </div>
+      {(concept.nutshell || concept.canBringBack) && <NutshellHead conceptId={concept.id} read={concept} definition={concept.definition} />}
       <p className="mt-2 text-ui text-ink-soft">
         <span className="font-medium text-ink">{STATE_COPY[concept.state].label}.</span> {STATE_COPY[concept.state].gloss}
       </p>

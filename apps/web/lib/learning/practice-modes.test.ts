@@ -82,3 +82,15 @@ describe("practiceModes: each Fact moves recall → tell apart → chain", () =>
     expect(practiceModes([soft], m).f_soft?.mode).toBe("discrimination");
   });
 });
+
+describe("practiceModes and a Nutshell", () => {
+  it("never moves a Fact up the ladder on Nutshell evidence", () => {
+    const m = map({ notSame: [{ aId: "c_softmax", bId: "c_sigmoid" }], evidence: [{ factId: "f_soft", mode: "nutshell", verdict: "it", cameToMindUnprompted: true }] });
+    expect(practiceModes([soft], m).f_soft?.mode).toBe("recall");
+  });
+
+  it("doesn't count it as held for telling apart either", () => {
+    const m = map({ notSame: [{ aId: "c_softmax", bId: "c_sigmoid" }], evidence: [heldRecall, { factId: "f_soft", mode: "nutshell", verdict: "it", cameToMindUnprompted: true }] });
+    expect(practiceModes([soft], m).f_soft?.mode).toBe("discrimination");
+  });
+});

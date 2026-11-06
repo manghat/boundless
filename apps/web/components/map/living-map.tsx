@@ -61,6 +61,8 @@ export type LivingMapProps = {
   onSelect?: (nodeId: string | null) => void;
   className?: string;
   /** Extra content for the bottom of a node's detail card, e.g. the segments that teach it. */
+  /** Takes the place of the card's description for a node. */
+  detailHead?: (node: MapNode) => React.ReactNode;
   detailExtra?: (node: MapNode) => React.ReactNode;
   /** Show the key beneath the map. Defaults to true for the full variant. */
   legend?: boolean;
@@ -116,6 +118,7 @@ function FullMap({
   selectedId,
   onSelect,
   className,
+  detailHead,
   detailExtra,
   legend = true,
   ariaLabel,
@@ -375,6 +378,7 @@ function FullMap({
         select(id);
         focusNode(id);
       }}
+      head={detailHead?.(detailNode)}
       extra={detailExtra?.(detailNode)}
       onPointerEnter={clearLeave}
       onPointerLeave={() => {

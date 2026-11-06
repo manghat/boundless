@@ -13,14 +13,18 @@
  * Fact; a session never adds ideas to the map and never moves Progress State.
  * The close is one teachable moment.
  *
+ * At most one Nutshell ends a session (see ./nutshell): it targets a concept's
+ * every met Fact, has fixed wording and no hints, and writes evidence only for
+ * the Facts its sentence states or gets wrong.
+ *
  * Everything the model is shown is assembled from the state alone, so a cold
  * resume carries on exactly as an unbroken session would.
  */
 import type { z } from "zod";
+import { keptWords, nutshellProblem } from "./nutshell";
 import type {
   checkAnswer,
   Gut,
-  Judgement,
   PracticeMode,
   PracticeProblem,
   PracticeWayIn,
@@ -87,7 +91,7 @@ export type PracticeEvent =
   | { type: "problem-set"; problem: PracticeProblem }
   | { type: "hint" }
   | { type: "answer"; answer: string; thinking: string; gut: Gut | null; dontKnow?: boolean }
-  | { type: "judged"; judgement: Judgement }
+  | { type: "judged"; judgement: PracticeJudgement }
   | { type: "moment-written"; moment: TeachableMoment }
   | { type: "resume" };
 
@@ -114,7 +118,7 @@ export type PracticeContext = {
   goal: string;
   current: {
     mode: PracticeMode;
-    targets: { concept: string; statement: string }[];
+    targets: { factId: string; concept: string; statement: string }[];
     /** A tell-apart problem's concept beside the target. */
     contrast: { concept: string; definition: string | null } | null;
     /** The hidden band, in words, and how the last answer steers this problem. */
@@ -132,7 +136,7 @@ export type PracticeContext = {
 /** The model, as a Practice Session needs it. */
 export type PracticeTutor = {
   setProblem(ctx: PracticeContext): Promise<PracticeProblem>;
-  judge(ctx: PracticeContext): Promise<Judgement>;
+  judge(ctx: PracticeContext): Promise<PracticeJudgement>;
   teachableMoment(ctx: PracticeContext): Promise<TeachableMoment>;
 };
 
@@ -220,23 +224,37 @@ export function steerBand(band: number, item: PracticeItem): number {
   return Math.min(BAND.max, Math.max(BAND.min, band + step));
 }
 
+/** A Nutshell asks that every met Fact has landed: an answer this session that didn't land on one takes that away. */
+function nutshellStands(fact: PracticeFact, items: PracticeItem[]): boolean {
+  const ids = new Set([fact.id, ...(fact.with ?? []).map((f) => f.id)]);
+  const landed = (i: PracticeItem) => i.judgement?.verdict === "it" && !i.judgement.misconception;
+  return items.every((i) => landed(i) || !i.factIds.some((id) => ids.has(id)));
+}
+
 /**
  * The mode a Fact is set in now: the one the map chose, dropped back a mode
  * when the answer just before missed (a chain falls to telling apart if it
- * can, else recall).
+ * can, else recall). A Nutshell keeps its place through a miss elsewhere, and
+ * falls to recall of its first Fact when this session shook one of its Facts.
  */
-function modeNow(fact: PracticeFact, previous: PracticeItem | undefined): PracticeMode {
+function modeNow(fact: PracticeFact, items: PracticeItem[]): PracticeMode {
   const planned = fact.mode ?? "recall";
-  if (!missed(previous) || planned === "recall") return planned;
+  if (planned === "nutshell") return nutshellStands(fact, items) ? "nutshell" : "recall";
+  if (!missed(items.at(-1)) || planned === "recall") return planned;
   return planned === "composition" && fact.contrast ? "discrimination" : "recall";
 }
+
+/** The modes that target the Fact's `with` as well as the Fact. */
+const TARGETS_WITH: ReadonlySet<PracticeMode> = new Set<PracticeMode>(["composition", "nutshell"]);
 
 function openNext(state: PracticeState): PracticeState {
   const next = state.facts[state.items.length];
   if (!next) return state;
-  const mode = modeNow(next, state.items.at(-1));
-  const factIds = mode === "composition" ? [next.id, ...(next.with ?? []).map((f) => f.id)] : [next.id];
-  const item: PracticeItem = { factIds, mode, problem: null, rung: 0, answer: null, judgement: null };
+  const mode = modeNow(next, state.items);
+  const factIds = TARGETS_WITH.has(mode) ? [next.id, ...(next.with ?? []).map((f) => f.id)] : [next.id];
+  // A Nutshell's wording is fixed, so it opens already set: no model call.
+  const problem = mode === "nutshell" ? nutshellProblem(next.conceptLabel) : null;
+  const item: PracticeItem = { factIds, mode, problem, rung: 0, answer: null, judgement: null };
   return { ...state, items: [...state.items, item] };
 }
 
@@ -254,9 +272,9 @@ const factsOf = (state: PracticeState, item: PracticeItem): MetFact[] => {
 };
 
 function evidenceOf(state: PracticeState, item: PracticeItem): PracticeEvidence[] {
-  if (!item.judgement) return [];
-  const verdict = item.judgement.verdict;
-  return factsOf(state, item).map((f) => ({
+  const judgement = item.judgement;
+  if (!judgement) return [];
+  const entry = (f: MetFact, verdict: Verdict, misconception: string | null): PracticeEvidence => ({
     factId: f.id,
     outcomeId: f.outcomeId ?? state.outcomeId,
     mode: item.mode,
@@ -267,8 +285,14 @@ function evidenceOf(state: PracticeState, item: PracticeItem): PracticeEvidence[
     // A recent Fact, or one reached with help, never counts as having come to mind unprompted.
     cameToMindUnprompted: verdict === "it" && !f.recent && item.rung === 0,
     coldStart: !!state.coldStart,
-    misconception: item.judgement!.misconception,
-  }));
+    misconception,
+  });
+  if (item.mode !== "nutshell") return factsOf(state, item).map((f) => entry(f, judgement.verdict, judgement.misconception));
+  // A Nutshell needn't list its Facts: wrong is not quite, stated gets the call, left out gets nothing.
+  return factsOf(state, item).flatMap((f) => {
+    if (judgement.wrongFactIds?.includes(f.id)) return [entry(f, "notquite", judgement.misconception)];
+    return judgement.statedFactIds?.includes(f.id) ? [entry(f, judgement.verdict, null)] : [];
+  });
 }
 
 function judgedItem(state: PracticeState, judgement: PracticeJudgement) {
@@ -276,6 +300,21 @@ function judgedItem(state: PracticeState, judgement: PracticeJudgement) {
   const item = judged.items.at(-1)!;
   const stores = evidenceOf(judged, item).map((evidence): PracticeStore => ({ kind: "write-evidence", evidence }));
   return { state: openNext({ ...judged, band: steerBand(judged.band ?? START_BAND, item) }), stores };
+}
+
+/**
+ * What keeping the session's Nutshell would store. Only one called That's it
+ * can be kept; the words come from the stored answer, unless it is too long
+ * to fit and `shortened` is the learner's own cut (see `keptWords`).
+ */
+export function nutshellToKeep(state: PracticeState, shortened?: string): { kind: "keep"; index: number; conceptId: string; text: string } | { kind: "kept" } | { kind: "not-landed" } | { kind: "too-long" } {
+  const index = state.items.findIndex((i) => i.mode === "nutshell");
+  const item = state.items[index];
+  const conceptId = state.facts.find((f) => f.mode === "nutshell")?.conceptId;
+  if (!item?.answer || !conceptId || item.judgement?.verdict !== "it") return { kind: "not-landed" };
+  if (item.nutshellKept) return { kind: "kept" };
+  const text = keptWords(item.answer.answer, shortened);
+  return text ? { kind: "keep", index, conceptId, text } : { kind: "too-long" };
 }
 
 const unchanged = (state: PracticeState) => ({ state, stores: [] as PracticeStore[] });
@@ -292,7 +331,7 @@ export function reduce(state: PracticeState, event: PracticeEvent): { state: Pra
       if (item?.phase !== "setting") return unchanged(state);
       return unchanged(withCurrent(state, { problem: event.problem }));
     case "hint":
-      if (item?.phase !== "answer" || item.rung >= 3) return unchanged(state);
+      if (item?.phase !== "answer" || item.rung >= 3 || item.mode === "nutshell") return unchanged(state);
       return unchanged(withCurrent(state, { rung: (item.rung + 1) as Rung }));
     case "answer": {
       if (item?.phase !== "answer") return unchanged(state);
@@ -353,7 +392,7 @@ export function practiceContext(state: PracticeState): PracticeContext {
       item && phaseOf(item) !== "done"
         ? {
             mode: item.mode,
-            targets: factsOf(state, item).map((f) => ({ concept: f.conceptLabel, statement: f.statement })),
+            targets: factsOf(state, item).map((f) => ({ factId: f.id, concept: f.conceptLabel, statement: f.statement })),
             contrast: contrastOf(state, item),
             difficulty: difficultyWords(state.band ?? START_BAND),
             steer: steerWords(state.items.at(-2)),
@@ -411,12 +450,13 @@ export async function runPractice(
   return { state: next, stores };
 }
 
-/** The model steps still ahead (a problem and a verdict per Fact, then the close), for admitting a later-day resume. */
+/** The model steps still ahead (a problem and a verdict per Fact, a verdict alone on a Nutshell, then the close), for admitting a later-day resume. */
 export function stepsLeft(state: PracticeState): number {
   if (state.status === "closed") return 0;
   const item = currentItem(state);
   const here = !item || item.phase === "done" ? 0 : item.phase === "setting" ? 2 : 1;
-  return (state.facts.length - state.items.length) * 2 + here + 1;
+  const ahead = state.facts.slice(state.items.length).reduce((n, f) => n + (modeNow(f, state.items) === "nutshell" ? 1 : 2), 0);
+  return ahead + here + 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -433,10 +473,12 @@ export type PracticeItemView = {
   /** "We'll come back to this after a gap": a recent Fact never counts as unprompted. */
   recent: boolean;
   answer: PracticeAnswer | null;
-  judgement: Omit<PracticeJudgement, "misconception"> | null;
-  /** Named only after the verdict. */
+  judgement: Omit<PracticeJudgement, "misconception" | "wrongFactIds" | "statedFactIds"> | null;
+  /** Named only after the verdict. A Nutshell has no one Fact to name. */
   target: { conceptLabel: string; statement: string } | null;
   wrote: WroteView[] | null;
+  /** On a Nutshell that landed: whether it has been kept yet. Null anywhere else. */
+  keep: { kept: boolean } | null;
 };
 
 export type PracticeView = {
@@ -529,7 +571,7 @@ export function practiceView(state: PracticeState): PracticeView {
     items: state.items.map((item) => {
       const facts = factsOf(state, item);
       const judged = !!item.judgement;
-      const { misconception: _, ...judgement } = item.judgement ?? ({} as PracticeJudgement);
+      const { misconception: _, wrongFactIds: _wrong, statedFactIds: _stated, ...judgement } = item.judgement ?? ({} as PracticeJudgement);
       return {
         mode: item.mode,
         problem: item.problem && { question: item.problem.question, hints: item.problem.hints.slice(0, item.rung) },
@@ -537,8 +579,9 @@ export function practiceView(state: PracticeState): PracticeView {
         recent: facts.some((f) => f.recent),
         answer: item.answer,
         judgement: judged ? judgement : null,
-        target: judged && facts[0] ? { conceptLabel: facts[0].conceptLabel, statement: facts[0].statement } : null,
+        target: judged && item.mode !== "nutshell" && facts[0] ? { conceptLabel: facts[0].conceptLabel, statement: facts[0].statement } : null,
         wrote: judged ? evidenceOf(state, item).map((e) => ({ fact: facts.find((f) => f.id === e.factId)!.statement, mode: e.mode, verdict: e.verdict, gut: e.gut, hintRung: e.hintRung, recent: e.recent, cameToMindUnprompted: e.cameToMindUnprompted })) : null,
+        keep: item.mode === "nutshell" && item.judgement?.verdict === "it" ? { kept: !!item.nutshellKept } : null,
       };
     }),
   };

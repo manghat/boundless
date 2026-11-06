@@ -90,7 +90,7 @@ export async function loadPracticeCandidates(db: MapDb, learnerId: string) {
       .from(watchedMarks)
       .where(eq(watchedMarks.learnerId, learnerId)),
     db
-      .select({ factId: factEvidence.factId, mode: factEvidence.mode, verdict: factEvidence.verdict, cameToMindUnprompted: factEvidence.cameToMindUnprompted })
+      .select({ factId: factEvidence.factId, mode: factEvidence.mode, verdict: factEvidence.verdict, cameToMindUnprompted: factEvidence.cameToMindUnprompted, at: factEvidence.createdAt })
       .from(factEvidence)
       // Edge Finding answers locate the edge; they don't move a Fact through the practice modes.
       .where(and(eq(factEvidence.learnerId, learnerId), eq(factEvidence.diagnostic, false), isAnswer))
