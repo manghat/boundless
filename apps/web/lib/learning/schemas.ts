@@ -867,6 +867,16 @@ export const goalRead = z.object({
 });
 export type GoalRead = z.infer<typeof goalRead>;
 
+/** The judge's read of a Nutshell against the concept's met Facts. A Fact in neither list was left out, which is no fault and writes no evidence. */
+export const nutshellRead = z.object({
+  verdict: z.enum(["it", "partly", "notquite"]),
+  wrong: z.array(z.string()).describe("The slugs (in brackets) of the Facts the sentence gets wrong: it says or implies the opposite. A Fact it merely leaves out is not wrong. Empty when nothing is contradicted."),
+  stated: z.array(z.string()).describe("The slugs (in brackets) of the Facts the sentence states or plainly implies, correctly, in any words. Never a Fact it leaves out or gets wrong."),
+  misconception: z.string().nullable().describe("A wrong idea the sentence shows, in a few words, or null. When it is one already listed as shown, use exactly those words."),
+  reply: z.string().describe("Two sentences at most, warm and plain, about the sentence, never the learner."),
+});
+export type NutshellRead = z.infer<typeof nutshellRead>;
+
 export const teachableMoment = z.object({
   lean: z.string().describe("The one thing the answers revealed, in one sentence. No recap, list or count."),
   start: z.string().describe("How the next stop starts right there, in one sentence."),
@@ -902,7 +912,8 @@ export type OutcomePracticeWayIn = z.infer<typeof outcomePracticeWayIn>;
 // so older rows still load.
 // ---------------------------------------------------------------------------
 
-export const practiceMode = z.enum(["recall", "discrimination", "composition"]);
+/** The ladder a Fact climbs (recall, discrimination, composition), and `nutshell`, which is set on a concept and sits off the ladder. */
+export const practiceMode = z.enum(["recall", "discrimination", "composition", "nutshell"]);
 export type PracticeMode = z.infer<typeof practiceMode>;
 
 /** Highest hint rung asked for; 3 is the worked step. */
@@ -953,6 +964,10 @@ export const storedJudgement = untangleJudgement.extend({
   additionStatus: z.enum(["proposed", "added", "kept", "declined", "undone"]).optional(),
   /** The line in the Learner Context's additions, once it was appended. */
   additionId: z.string().optional(),
+  /** A Nutshell's call: the met Facts it gets wrong, each written as not quite. */
+  wrongFactIds: z.array(z.string()).optional(),
+  /** A Nutshell's call: the met Facts it states correctly, each written with the call. The rest were left out, and get no evidence. */
+  statedFactIds: z.array(z.string()).optional(),
 });
 
 /** A learner's answer to a check or a practice problem. */
@@ -980,8 +995,10 @@ export const practiceFact = metFact.extend({
   mode: practiceMode.optional(),
   /** The concept a tell-apart problem sets it beside. */
   contrast: z.object({ label: z.string(), definition: z.string().nullable() }).nullable().optional(),
-  /** The met Facts a chain problem joins it with; each gets evidence too. */
+  /** The met Facts a chain problem joins it with, or the rest of a Nutshell's met Facts; each can get evidence too. */
   with: z.array(metFact).optional(),
+  /** A Nutshell's concept, as stored: where a kept one goes. */
+  conceptId: z.string().optional(),
 });
 
 /** Where the learner came in, past the practice card. Each kind is one of `practiceWayIn`. */
@@ -1002,6 +1019,8 @@ export const practiceItem = z.object({
   rung,
   answer: checkAnswer.nullable(),
   judgement: storedJudgement.nullable(),
+  /** A Nutshell the learner kept from this item. */
+  nutshellKept: z.boolean().optional(),
 });
 
 /** Which structural piece earned the Demonstrated offer. */

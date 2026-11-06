@@ -808,6 +808,34 @@ export const practiceSessions = broadly.table(
  * Evidence per Fact, written by every check (and, later, every practice and
  * Edge Finding answer). Never moves Progress State by itself.
  */
+/**
+ * The learner's own one-sentence definition of a concept (a Nutshell). Apart
+ * from `learner_concepts.definition`, which stays Broadly's wording, so
+ * regenerating the map never touches it. Same Idea resolves on read, so both
+ * rows of a merge are kept and its undo brings each back. Removing is soft.
+ */
+export const conceptNutshells = broadly.table(
+  "concept_nutshells",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    /** At most 300 characters, held by the server (`NUTSHELL_MAX_CHARS`). */
+    text: text("text").notNull(),
+    /** Where it was kept; stays through edits. Outlives the session, so a deleted outcome leaves the sentence. */
+    practiceSessionId: text("practice_session_id").references(() => practiceSessions.id, { onDelete: "set null" }),
+    /** Set while removed. It reads as no Nutshell, and can be brought back. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("concept_nutshells_learner_concept").on(t.learnerId, t.conceptId)],
+);
+
 export const factEvidence = broadly.table(
   "fact_evidence",
   {

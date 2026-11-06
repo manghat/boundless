@@ -1,0 +1,535 @@
+{
+  "title": "Nutshell judge, first run",
+  "date": "2026-11-06T17:49:11.638Z",
+  "commit": "6d7ea48e84471b6773c7bd9df4fed2adf0b0c5cf",
+  "uncommittedChanges": false,
+  "models": {
+    "understand": "gemini-3.8-flash",
+    "reason": "gemini-3.8-flash",
+    "coach": "gemini-3.8-flash",
+    "find": "gemini-3.8-flash"
+  },
+  "practicePromptVersion": "1.5.0",
+  "options": {
+    "runs": 1
+  },
+  "cases": [
+    {
+      "id": "attention-lands",
+      "kind": "lands",
+      "concept": "Attention",
+      "facts": [
+        {
+          "slug": "query-key",
+          "statement": "A word's attention score for another word comes from comparing its query with the other word's key."
+        },
+        {
+          "slug": "softmax",
+          "statement": "Softmax turns the scores into positive weights that add up to one."
+        },
+        {
+          "slug": "weighted-sum",
+          "statement": "A word's new representation is the weighted sum of the other words' values."
+        }
+      ],
+      "sentence": "Each word scores the others by matching its query to their keys, then takes a blend of their values weighted by those scores.",
+      "expected": "it",
+      "wrong": []
+    },
+    {
+      "id": "attention-lands-plain",
+      "kind": "lands",
+      "concept": "Attention",
+      "facts": [
+        {
+          "slug": "query-key",
+          "statement": "A word's attention score for another word comes from comparing its query with the other word's key."
+        },
+        {
+          "slug": "softmax",
+          "statement": "Softmax turns the scores into positive weights that add up to one."
+        },
+        {
+          "slug": "weighted-sum",
+          "statement": "A word's new representation is the weighted sum of the other words' values."
+        }
+      ],
+      "sentence": "A word looks around at the other words, decides how much each one matters to it, and mixes them into its own meaning in those proportions.",
+      "expected": "it",
+      "wrong": []
+    },
+    {
+      "id": "attention-thin",
+      "kind": "too-thin",
+      "concept": "Attention",
+      "facts": [
+        {
+          "slug": "query-key",
+          "statement": "A word's attention score for another word comes from comparing its query with the other word's key."
+        },
+        {
+          "slug": "softmax",
+          "statement": "Softmax turns the scores into positive weights that add up to one."
+        },
+        {
+          "slug": "weighted-sum",
+          "statement": "A word's new representation is the weighted sum of the other words' values."
+        }
+      ],
+      "sentence": "Attention is about words paying attention to each other.",
+      "expected": "partly",
+      "wrong": []
+    },
+    {
+      "id": "attention-one-wrong",
+      "kind": "one-wrong",
+      "concept": "Attention",
+      "facts": [
+        {
+          "slug": "query-key",
+          "statement": "A word's attention score for another word comes from comparing its query with the other word's key."
+        },
+        {
+          "slug": "softmax",
+          "statement": "Softmax turns the scores into positive weights that add up to one."
+        },
+        {
+          "slug": "weighted-sum",
+          "statement": "A word's new representation is the weighted sum of the other words' values."
+        }
+      ],
+      "sentence": "Each word matches its query against the others' keys, softmax turns the scores into weights of any size with no limit on their total, and those weights blend the values.",
+      "expected": "partly",
+      "wrong": [
+        "softmax"
+      ]
+    },
+    {
+      "id": "attention-off-topic",
+      "kind": "off-topic",
+      "concept": "Attention",
+      "facts": [
+        {
+          "slug": "query-key",
+          "statement": "A word's attention score for another word comes from comparing its query with the other word's key."
+        },
+        {
+          "slug": "softmax",
+          "statement": "Softmax turns the scores into positive weights that add up to one."
+        },
+        {
+          "slug": "weighted-sum",
+          "statement": "A word's new representation is the weighted sum of the other words' values."
+        }
+      ],
+      "sentence": "Attention is how long a student can focus before they get tired in a lecture.",
+      "expected": "notquite",
+      "wrong": []
+    },
+    {
+      "id": "attention-list",
+      "kind": "list",
+      "concept": "Attention",
+      "facts": [
+        {
+          "slug": "query-key",
+          "statement": "A word's attention score for another word comes from comparing its query with the other word's key."
+        },
+        {
+          "slug": "softmax",
+          "statement": "Softmax turns the scores into positive weights that add up to one."
+        },
+        {
+          "slug": "weighted-sum",
+          "statement": "A word's new representation is the weighted sum of the other words' values."
+        }
+      ],
+      "sentence": "Queries, keys, values, softmax, weighted sum.",
+      "expected": "partly",
+      "wrong": []
+    },
+    {
+      "id": "seasons-lands",
+      "kind": "lands",
+      "concept": "The seasons",
+      "facts": [
+        {
+          "slug": "tilt",
+          "statement": "Earth's axis is tilted about 23 degrees to its orbit."
+        },
+        {
+          "slug": "direct",
+          "statement": "The hemisphere tilted toward the Sun gets more direct sunlight and longer days."
+        },
+        {
+          "slug": "opposite",
+          "statement": "The two hemispheres have opposite seasons at any one time."
+        },
+        {
+          "slug": "distance",
+          "statement": "Seasons are not caused by how far Earth is from the Sun."
+        }
+      ],
+      "sentence": "Seasons happen because Earth leans, so each half gets more direct sun for part of the year and less for the rest.",
+      "expected": "it",
+      "wrong": []
+    },
+    {
+      "id": "seasons-main-wrong",
+      "kind": "main-claim-wrong",
+      "concept": "The seasons",
+      "facts": [
+        {
+          "slug": "tilt",
+          "statement": "Earth's axis is tilted about 23 degrees to its orbit."
+        },
+        {
+          "slug": "direct",
+          "statement": "The hemisphere tilted toward the Sun gets more direct sunlight and longer days."
+        },
+        {
+          "slug": "opposite",
+          "statement": "The two hemispheres have opposite seasons at any one time."
+        },
+        {
+          "slug": "distance",
+          "statement": "Seasons are not caused by how far Earth is from the Sun."
+        }
+      ],
+      "sentence": "Summer comes when Earth's orbit brings it closer to the Sun, and winter when it swings further away.",
+      "expected": "notquite",
+      "wrong": [
+        "distance"
+      ]
+    },
+    {
+      "id": "seasons-thin",
+      "kind": "too-thin",
+      "concept": "The seasons",
+      "facts": [
+        {
+          "slug": "tilt",
+          "statement": "Earth's axis is tilted about 23 degrees to its orbit."
+        },
+        {
+          "slug": "direct",
+          "statement": "The hemisphere tilted toward the Sun gets more direct sunlight and longer days."
+        },
+        {
+          "slug": "opposite",
+          "statement": "The two hemispheres have opposite seasons at any one time."
+        },
+        {
+          "slug": "distance",
+          "statement": "Seasons are not caused by how far Earth is from the Sun."
+        }
+      ],
+      "sentence": "Seasons are the four parts of the year, each with different weather.",
+      "expected": "partly",
+      "wrong": []
+    },
+    {
+      "id": "seasons-one-wrong",
+      "kind": "one-wrong",
+      "concept": "The seasons",
+      "facts": [
+        {
+          "slug": "tilt",
+          "statement": "Earth's axis is tilted about 23 degrees to its orbit."
+        },
+        {
+          "slug": "direct",
+          "statement": "The hemisphere tilted toward the Sun gets more direct sunlight and longer days."
+        },
+        {
+          "slug": "opposite",
+          "statement": "The two hemispheres have opposite seasons at any one time."
+        },
+        {
+          "slug": "distance",
+          "statement": "Seasons are not caused by how far Earth is from the Sun."
+        }
+      ],
+      "sentence": "Earth's tilt gives each hemisphere more direct sun for part of the year, and both hemispheres have summer at the same time.",
+      "expected": "partly",
+      "wrong": [
+        "opposite"
+      ]
+    },
+    {
+      "id": "seasons-list",
+      "kind": "list",
+      "concept": "The seasons",
+      "facts": [
+        {
+          "slug": "tilt",
+          "statement": "Earth's axis is tilted about 23 degrees to its orbit."
+        },
+        {
+          "slug": "direct",
+          "statement": "The hemisphere tilted toward the Sun gets more direct sunlight and longer days."
+        },
+        {
+          "slug": "opposite",
+          "statement": "The two hemispheres have opposite seasons at any one time."
+        },
+        {
+          "slug": "distance",
+          "statement": "Seasons are not caused by how far Earth is from the Sun."
+        }
+      ],
+      "sentence": "Tilt, direct sunlight, longer days, opposite hemispheres.",
+      "expected": "partly",
+      "wrong": []
+    },
+    {
+      "id": "compound-lands",
+      "kind": "lands",
+      "concept": "Compound interest",
+      "facts": [
+        {
+          "slug": "on-interest",
+          "statement": "Compound interest earns interest on past interest as well as on the original sum."
+        },
+        {
+          "slug": "accelerates",
+          "statement": "A balance growing by compound interest grows faster the longer it runs."
+        },
+        {
+          "slug": "frequency",
+          "statement": "Compounding more often gives a slightly higher return at the same rate."
+        }
+      ],
+      "sentence": "Your interest starts earning interest too, so the money snowballs the longer you leave it.",
+      "expected": "it",
+      "wrong": []
+    },
+    {
+      "id": "compound-thin",
+      "kind": "too-thin",
+      "concept": "Compound interest",
+      "facts": [
+        {
+          "slug": "on-interest",
+          "statement": "Compound interest earns interest on past interest as well as on the original sum."
+        },
+        {
+          "slug": "accelerates",
+          "statement": "A balance growing by compound interest grows faster the longer it runs."
+        },
+        {
+          "slug": "frequency",
+          "statement": "Compounding more often gives a slightly higher return at the same rate."
+        }
+      ],
+      "sentence": "It's when a bank pays you interest on your savings.",
+      "expected": "partly",
+      "wrong": []
+    },
+    {
+      "id": "compound-main-wrong",
+      "kind": "main-claim-wrong",
+      "concept": "Compound interest",
+      "facts": [
+        {
+          "slug": "on-interest",
+          "statement": "Compound interest earns interest on past interest as well as on the original sum."
+        },
+        {
+          "slug": "accelerates",
+          "statement": "A balance growing by compound interest grows faster the longer it runs."
+        },
+        {
+          "slug": "frequency",
+          "statement": "Compounding more often gives a slightly higher return at the same rate."
+        }
+      ],
+      "sentence": "You earn the same fixed amount on your original deposit every year, so it adds up at a steady pace.",
+      "expected": "notquite",
+      "wrong": [
+        "on-interest",
+        "accelerates"
+      ]
+    },
+    {
+      "id": "compound-off-topic",
+      "kind": "off-topic",
+      "concept": "Compound interest",
+      "facts": [
+        {
+          "slug": "on-interest",
+          "statement": "Compound interest earns interest on past interest as well as on the original sum."
+        },
+        {
+          "slug": "accelerates",
+          "statement": "A balance growing by compound interest grows faster the longer it runs."
+        },
+        {
+          "slug": "frequency",
+          "statement": "Compounding more often gives a slightly higher return at the same rate."
+        }
+      ],
+      "sentence": "Inflation means prices go up, so your money buys less over time.",
+      "expected": "notquite",
+      "wrong": []
+    },
+    {
+      "id": "binary-lands-long",
+      "kind": "lands",
+      "concept": "Binary search",
+      "facts": [
+        {
+          "slug": "sorted",
+          "statement": "Binary search only works on a sorted list."
+        },
+        {
+          "slug": "halves",
+          "statement": "Each comparison rules out half of what's left."
+        },
+        {
+          "slug": "log-steps",
+          "statement": "Its number of steps grows with the logarithm of the list's length."
+        }
+      ],
+      "sentence": "Binary search works on a sorted list by checking the middle item, throwing away the half that can't hold what you want, and repeating on what's left, again and again, so that even a list of a million items only takes about twenty checks in the end.",
+      "expected": "it",
+      "wrong": []
+    },
+    {
+      "id": "binary-one-wrong",
+      "kind": "one-wrong",
+      "concept": "Binary search",
+      "facts": [
+        {
+          "slug": "sorted",
+          "statement": "Binary search only works on a sorted list."
+        },
+        {
+          "slug": "halves",
+          "statement": "Each comparison rules out half of what's left."
+        },
+        {
+          "slug": "log-steps",
+          "statement": "Its number of steps grows with the logarithm of the list's length."
+        }
+      ],
+      "sentence": "Check the middle of any list, sorted or not, and throw away the half that can't hold your target.",
+      "expected": "partly",
+      "wrong": [
+        "sorted"
+      ]
+    },
+    {
+      "id": "binary-list",
+      "kind": "list",
+      "concept": "Binary search",
+      "facts": [
+        {
+          "slug": "sorted",
+          "statement": "Binary search only works on a sorted list."
+        },
+        {
+          "slug": "halves",
+          "statement": "Each comparison rules out half of what's left."
+        },
+        {
+          "slug": "log-steps",
+          "statement": "Its number of steps grows with the logarithm of the list's length."
+        }
+      ],
+      "sentence": "Sorted list. Halves each time. Log steps.",
+      "expected": "partly",
+      "wrong": []
+    },
+    {
+      "id": "vaccines-lands",
+      "kind": "lands",
+      "concept": "Vaccines",
+      "facts": [
+        {
+          "slug": "harmless-piece",
+          "statement": "A vaccine shows the immune system a harmless piece or copy of a germ."
+        },
+        {
+          "slug": "memory",
+          "statement": "The immune system makes memory cells after meeting the vaccine."
+        },
+        {
+          "slug": "faster",
+          "statement": "Memory cells let the body respond faster if the real germ arrives."
+        }
+      ],
+      "sentence": "A vaccine gives your immune system a safe practice run on a germ, so it remembers and can fight the real thing quickly.",
+      "expected": "it",
+      "wrong": []
+    },
+    {
+      "id": "vaccines-lands-analogy",
+      "kind": "lands",
+      "concept": "Vaccines",
+      "facts": [
+        {
+          "slug": "harmless-piece",
+          "statement": "A vaccine shows the immune system a harmless piece or copy of a germ."
+        },
+        {
+          "slug": "memory",
+          "statement": "The immune system makes memory cells after meeting the vaccine."
+        },
+        {
+          "slug": "faster",
+          "statement": "Memory cells let the body respond faster if the real germ arrives."
+        }
+      ],
+      "sentence": "It's a wanted poster for a germ: your body studies the picture, so it spots and catches the real one fast.",
+      "expected": "it",
+      "wrong": []
+    },
+    {
+      "id": "vaccines-main-wrong",
+      "kind": "main-claim-wrong",
+      "concept": "Vaccines",
+      "facts": [
+        {
+          "slug": "harmless-piece",
+          "statement": "A vaccine shows the immune system a harmless piece or copy of a germ."
+        },
+        {
+          "slug": "memory",
+          "statement": "The immune system makes memory cells after meeting the vaccine."
+        },
+        {
+          "slug": "faster",
+          "statement": "Memory cells let the body respond faster if the real germ arrives."
+        }
+      ],
+      "sentence": "A vaccine works by putting antibiotics in your blood that kill the germ when it arrives.",
+      "expected": "notquite",
+      "wrong": [
+        "harmless-piece"
+      ]
+    },
+    {
+      "id": "vaccines-thin",
+      "kind": "too-thin",
+      "concept": "Vaccines",
+      "facts": [
+        {
+          "slug": "harmless-piece",
+          "statement": "A vaccine shows the immune system a harmless piece or copy of a germ."
+        },
+        {
+          "slug": "memory",
+          "statement": "The immune system makes memory cells after meeting the vaccine."
+        },
+        {
+          "slug": "faster",
+          "statement": "Memory cells let the body respond faster if the real germ arrives."
+        }
+      ],
+      "sentence": "Vaccines protect you from diseases.",
+      "expected": "partly",
+      "wrong": []
+    }
+  ]
+}

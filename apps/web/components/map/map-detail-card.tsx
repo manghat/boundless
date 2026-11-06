@@ -52,6 +52,8 @@ export const MapDetailCard = forwardRef<
     onClose: () => void;
     onPick: (id: string) => void;
     states: Record<string, ProgressState>;
+    /** Takes the place of the description: the learner's Nutshell, with Broadly's definition a tap below. */
+    head?: React.ReactNode;
     extra?: React.ReactNode;
     className?: string;
     style?: React.CSSProperties;
@@ -59,7 +61,7 @@ export const MapDetailCard = forwardRef<
     onPointerLeave?: () => void;
   }
 >(function MapDetailCard(
-  { id, node, state, isGap, heldUp = false, inProgress = false, connections, pinned, onClose, onPick, states, extra, className, style, onPointerEnter, onPointerLeave },
+  { id, node, state, isGap, heldUp = false, inProgress = false, connections, pinned, onClose, onPick, states, head, extra, className, style, onPointerEnter, onPointerLeave },
   ref,
 ) {
   const cov = coverageCopy(node.coverage, isGap);
@@ -92,7 +94,7 @@ export const MapDetailCard = forwardRef<
       </div>
 
       <h3 className="display mt-1 text-lead font-medium leading-snug">{node.label}</h3>
-      {node.description && <p className="mt-1 text-ui leading-relaxed text-ink-soft">{node.description}</p>}
+      {head ?? (node.description && <p className="mt-1 text-ui leading-relaxed text-ink-soft">{node.description}</p>)}
 
       <dl className="mt-3.5 divide-y divide-rule-soft border-t border-rule-soft text-body">
         <div className="flex items-start gap-3 py-2.5">

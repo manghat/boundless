@@ -60,7 +60,8 @@ function structuralPath(evidence: BarEvidence[]): EarnedPath | null {
   const counted = evidence.filter((e) => holdOf(e) === null);
   if (counted.some((e) => e.mode === "composition")) return "composition";
   if (counted.some((e) => e.mode === "discrimination")) return "discrimination";
-  const recalls = counted.filter((e) => e.mode === "recall");
+  // A Nutshell counts as recalled again; it is no structural piece of its own.
+  const recalls = counted.filter((e) => e.mode === "recall" || e.mode === "nutshell");
   for (const a of recalls) {
     for (const b of recalls) {
       if (a.sessionId !== b.sessionId && new Date(b.at).getTime() - new Date(a.at).getTime() >= SPACED_RECALL_MS) return "spaced-recalls";

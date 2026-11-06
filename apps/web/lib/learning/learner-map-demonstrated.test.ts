@@ -39,6 +39,12 @@ describe("The Demonstrated bar: every met Fact after a gap", () => {
     expect(holds({ verdict: "partly" })).toEqual({ ready: false, holding: [{ kind: "fact", factId: "f1", why: "missed" }] });
   });
 
+  it("counts a Nutshell as recalled again in a later sitting, but never as a structural piece alone", () => {
+    const later = answer("f1", 4, { mode: "nutshell" });
+    expect(demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 2), later], openWrongIdeas: [] })).toEqual({ ready: true, path: "spaced-recalls" });
+    expect(demonstratedReadiness({ metFactIds: ["f1"], evidence: [later], openWrongIdeas: [] })).toEqual({ ready: false, holding: [{ kind: "structure" }] });
+  });
+
   it("counts an answer that took a nudge short of the worked step", () => {
     const r = demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 2, { hintRung: 2, mode: "composition" })], openWrongIdeas: [] });
     expect(r).toEqual({ ready: true, path: "composition" });

@@ -7,13 +7,15 @@ import { acceptInRegion, type LearnerMapView, type OutcomeRegion } from "./learn
 import type { OutcomePracticeWayIn } from "./schemas";
 import { untangleTutor } from "@/lib/ai/untangle-tutor";
 import { startUntangle, untangleContext } from "./untangle";
-import { closeIfIdle, pickFacts, startPractice, type PracticeEntry, type PracticeFact, type PracticeState, type PracticeStore } from "./practice";
+import { closeIfIdle, nutshellToKeep, pickFacts, PROBLEM_COUNT, startPractice, type PracticeEntry, type PracticeFact, type PracticeState, type PracticeStore } from "./practice";
 import { loadBarEvidence, loadPracticeCandidates, readPracticeRow, savePracticeState, storePracticeWrites } from "./practice-store";
 import { closeOffer, type CloseConcept, type CloseOffer } from "./demonstrated";
 import { worthRevisiting, type RevisitGroup } from "./learner-map-due";
-import { practiceEligible, practiceModes, type PracticeFactRecord } from "./learner-map-practice";
+import { practiceEligible, practiceModes, type MetPracticeFact, type PracticeFactRecord } from "./learner-map-practice";
 import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
-import { loadFactModels } from "./learner-model-store";
+import { loadFactModels, type MapFactModel } from "./learner-model-store";
+import { NUTSHELL_MAX_CHARS, pickNutshell } from "./nutshell";
+import { storeKeptNutshell } from "./nutshell-store";
 import { LearningError, recordEvent, getOutcome, recordAiCall, regionMetFacts, searchRoomFor, type RegionalOutcome } from "./service";
 import { untangleStart } from "./untangle-service";
 import { outcomeStatement } from "./outcome-statement";
@@ -92,9 +94,43 @@ function wholeMapScope(view: LearnerMapView): PracticeScope {
 }
 
 /**
+ * The session's Nutshell, if a concept it covers is eligible (see
+ * `pickNutshell`): a slot on the concept, targeting every met Fact under it.
+ * A Nutshell never brings in a new concept.
+ */
+function nutshellSlot(input: {
+  /** The Facts the session may set: what says which concepts it covers. */
+  eligible: MetPracticeFact[];
+  met: Map<string, MetPracticeFact>;
+  models: MapFactModel[];
+  scope: PracticeScope;
+  view: LearnerMapView;
+  evidence: { factId: string; at: Date }[];
+  now: Date;
+}): PracticeFact | null {
+  const { eligible, met, models, scope, view, evidence, now } = input;
+  const graspOf = new Map(models.map((m) => [m.factId, m.grasp]));
+  const answeredAt = new Map(evidence.map((e) => [e.factId, e.at.toISOString()]));
+  const chosen = pickNutshell(
+    [...new Set(eligible.map((f) => f.conceptKey))].map((key) => {
+      const conceptId = scope.conceptIds[key] ?? key;
+      // A merged-away key has no node of its own: the question names the concept as it reads now.
+      const label = scope.nodes.find((n) => scope.conceptIds[n.id] === conceptId)?.label;
+      const under = [...met.values()].filter((f) => f.conceptKey === key && graspOf.has(f.id)).map((f) => ({ ...f, conceptLabel: label ?? f.conceptLabel }));
+      const facts = under.map((f) => ({ grasp: graspOf.get(f.id)!, landedAt: answeredAt.get(f.id) ?? null }));
+      return { key, conceptId, under, facts, kept: !!view.nutshells?.[conceptId]?.nutshell };
+    }),
+  );
+  if (!chosen) return null;
+  const [head, ...rest] = pickFacts(chosen.under, [], now, chosen.under.length);
+  return { ...head!, mode: "nutshell", conceptId: chosen.conceptId, with: rest };
+}
+
+/**
  * Broadly picks about six met Facts in scope (on the chosen concepts, when
  * any), keeping to those `only` allows, and the learner map picks each one's
- * mode. 400 when nothing there has been met.
+ * mode. An eligible concept's Nutshell takes the last of the slots. 400 when
+ * nothing there has been met.
  */
 async function pickPracticeFacts(
   learnerId: string,
@@ -107,25 +143,27 @@ async function pickPracticeFacts(
   const datedIds = new Set(dated.map((d) => d.factId));
   const alsoMet = Object.fromEntries(candidates.facts.filter((f) => datedIds.has(f.id)).map((f) => [f.id, new Date(f.createdAt).toISOString()]));
   const eligible = practiceEligible(scope, conceptKeys, candidates.facts.filter(only), candidates.marks, view.aliasOf, alsoMet);
+  const met = new Map(practiceEligible(scope, [], candidates.facts, candidates.marks, view.aliasOf, alsoMet).map((f) => [f.id, f]));
   // The learner model, read across every outcome: Facts left shaky come first.
-  const models = await loadFactModels(db, learnerId, { factIds: eligible.map((f) => f.id) });
+  const models = await loadFactModels(db, learnerId, { factIds: [...met.keys()] });
   const shaky = new Set(models.filter((m) => m.grasp === "shaky").map((m) => m.factId));
-  const picked = pickFacts(eligible, candidates.evidence, now, undefined, shaky);
+  const nutshell = nutshellSlot({ eligible, met, models, scope, view, evidence: candidates.evidence, now });
+  const picked = pickFacts(eligible, candidates.evidence, now, nutshell ? PROBLEM_COUNT - 1 : PROBLEM_COUNT, shaky);
   if (!picked.length) throw new LearningError(NOTHING_TO_PRACTISE, 400);
   // The learner map chooses each Fact's mode: recall → tell apart → chain.
-  const met = new Map(practiceEligible(scope, [], candidates.facts, candidates.marks, view.aliasOf, alsoMet).map((f) => [f.id, f]));
   const canonical = (id: string) => view.aliasOf?.[id] ?? id;
   const pairs = (ps: { aId: string; bId: string }[]) => ps.map((p) => ({ aId: canonical(p.aId), bId: canonical(p.bId) }));
   const plans = practiceModes(
     picked.map((f) => ({ id: f.id, conceptId: scope.conceptIds[f.conceptKey] ?? f.conceptKey })),
     { concepts: view.concepts, edges: view.edges, stacks: pairs(view.stacks ?? []), notSame: pairs(candidates.notSame), chains: candidates.chains, metFactIds: [...met.keys()], evidence: candidates.evidence },
   );
-  return picked.map((f) => {
+  const facts = picked.map((f): PracticeFact => {
     const plan = plans[f.id]!;
     const contrast = plan.contrast && { label: plan.contrast.label, definition: plan.contrast.definition };
     const withFacts = pickFacts(plan.withFactIds.flatMap((id) => met.get(id) ?? []), [], now, plan.withFactIds.length);
     return { ...f, mode: plan.mode, contrast, with: withFacts };
   });
+  return nutshell ? [...facts, nutshell] : facts;
 }
 
 async function insertPractice(learnerId: string, state: PracticeState, payload: Record<string, unknown>): Promise<PracticeRow> {
@@ -198,7 +236,13 @@ export async function createDeskPractice(learnerId: string): Promise<PracticeRow
     id: newId("prc"),
     outcomeId: null,
     outcomeLabel: "What's due across your outcomes",
-    facts: picked.map((f) => ({ ...f, outcomeId: outcomeOf.get(f.id)! })),
+    facts: picked.map((f) => {
+      if (f.mode !== "nutshell") return { ...f, outcomeId: outcomeOf.get(f.id)! };
+      // Only some of a Nutshell's Facts are due: all of them go under the first that is.
+      const rest = f.with ?? [];
+      const outcomeId = [f, ...rest].flatMap((g) => outcomeOf.get(g.id) ?? [])[0];
+      return { ...f, outcomeId, with: rest.map((g) => ({ ...g, outcomeId })) };
+    }),
     entry: { kind: "desk" },
   });
   return insertPractice(learnerId, state, { due: true });
@@ -247,6 +291,25 @@ export async function savePractice(learnerId: string, row: Pick<PracticeRow, "id
   });
   if (saved.offer) await recordEvent(learnerId, "PracticeOfferMade", { practiceId: saved.id, ...saved.offer }, saved.outcomeId ?? undefined);
   return saved;
+}
+
+/**
+ * Keep the session's Nutshell as the learner's own, checked on the server
+ * against the stored call and answer (`nutshellToKeep`).
+ */
+export async function keepPracticeNutshell(learnerId: string, practiceId: string, shortened?: string): Promise<PracticeState> {
+  const row = await getPractice(learnerId, practiceId);
+  const state = row.state;
+  const keep = nutshellToKeep(state, shortened);
+  if (keep.kind === "kept") return state;
+  if (keep.kind === "not-landed") throw new LearningError("Only a nutshell that landed can be kept.", 400);
+  if (keep.kind === "too-long") throw new LearningError(`That's a little long to keep. Bring it under ${NUTSHELL_MAX_CHARS} characters.`, 400);
+  const kept: PracticeState = { ...state, items: state.items.map((it, i) => (i === keep.index ? { ...it, nutshellKept: true } : it)) };
+  await db.transaction(async (tx) => {
+    await storeKeptNutshell(tx, learnerId, { conceptId: keep.conceptId, text: keep.text, practiceId });
+    if (!(await savePracticeState(tx, learnerId, row, kept))) throw new LearningError("This practice moved on in another tab. Reload to pick it up.", 409);
+  });
+  return kept;
 }
 
 /** What the Demonstrated bar reads of each concept a closing session touched, and the offer it makes. */

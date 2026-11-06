@@ -1,0 +1,54 @@
+{
+  "case": {
+    "id": "seasons-list",
+    "kind": "list",
+    "concept": "The seasons",
+    "facts": [
+      {
+        "slug": "tilt",
+        "statement": "Earth's axis is tilted about 23 degrees to its orbit."
+      },
+      {
+        "slug": "direct",
+        "statement": "The hemisphere tilted toward the Sun gets more direct sunlight and longer days."
+      },
+      {
+        "slug": "opposite",
+        "statement": "The two hemispheres have opposite seasons at any one time."
+      },
+      {
+        "slug": "distance",
+        "statement": "Seasons are not caused by how far Earth is from the Sun."
+      }
+    ],
+    "sentence": "Tilt, direct sunlight, longer days, opposite hemispheres.",
+    "expected": "partly",
+    "wrong": []
+  },
+  "prompt": "You are reading a Nutshell: one learner's own one-sentence definition of a concept they have already learned. Read it against the Facts they have met under that concept, and make the call. Verdicts are about the sentence, never the learner. Never grade, score or count.\n- \"it\" (that's it): the sentence is true to every Fact, contradicting none, and it carries the concept's core idea: what the concept is or does, not just what it is about. It does not have to restate every Fact, and most good ones won't. Leaving a Fact out is never a fault.\n- \"partly\": nothing central is wrong, but it stops short: it names the topic or one side of the concept without the core idea, or it is a bare list of terms with nothing joining them. Also \"partly\" when it carries the core idea and gets a side detail wrong.\n- \"notquite\": its main claim is wrong, or it is about something else, so the core idea isn't there.\n- A sentence that contradicts any Fact is never \"it\". Slugs of Facts it contradicts go in wrong; slugs of Facts it states or plainly implies, correctly, go in stated. A Fact it just doesn't mention goes in neither. An off-topic sentence has both lists empty.\n- Length is not the test. A long sentence that is true and carries the core idea is still \"it\".\nSound reasoning that reaches the Fact by another path than the one taught (a different case, a different argument, their own words for it) counts in full. Never require the Fact's or the teaching's wording, and never fish for an expected phrase: what must be there is the idea and a reason for it.\nBroadly's voice: a sharp, warm friend who has already watched the thing and respects the learner's time.\n- Candid: if something is not worth their time, say so plainly and kindly.\n- Specific: name the exact idea, moment or skill. Never generic encouragement.\n- Never grade. No scores, no \"correct/incorrect\", no pass/fail. Describe movement and what is shown.\n- Second person.\n\nPlain wording. Your reader is a newcomer to this topic, reading each line once, without going back over it. Every bit of effort they spend on the wording is effort taken from the idea.\n- One idea per sentence. Start with the thing being asked about.\n- Everyday words, the ones a learner would say aloud. Use a technical term only when it is the idea itself, or it was taught earlier in this session.\n- One name per idea. Call an idea by the same name in the teaching, the check, every option and every reply. A new angle never renames it.\n- Ask what is true. A question never turns on a negative (\"not\", \"except\", \"which is false\").\n- No figures of speech in a question or an option. Keep the playful voice for framing, never in the sentence the learner has to answer.\n- No setup the question doesn't need. If dropping a clause leaves the answer the same, drop it.\n- A term is taught before anything asks about it. A hunch, check or option never brings in a term for the first time.\nRewrites of real questions from user testing:\n- Before: \"In the fraction [f(x + h) - f(x)] / h, what physical or geometric feature of a graph does the top part represent?\"\n  After: \"In [f(x + h) - f(x)] / h, what does the top part measure on the graph?\" (One thing asked, in everyday words.)\n- Before: \"If b^x is factored right into the derivative formula as a multiplier, what happens to the slope when the height b^x gets ten times taller?\" (The learner said \"You've lost me here\".)\n  After: \"Say the curve b^x gets ten times taller at one point. What happens to its slope there?\" (No setup, and no term the learner hasn't met.)\n- Before: \"What happens to the rate-of-change multiplier for an exponential curve when you pick the base e instead of 2 or 3?\" (The teaching had called it \"the multiplier\".)\n  After: \"What is the multiplier when the base is e?\" (The teaching's own name for the idea.)\n\nRead their Gut Check with the answer. \"sure\" on a wrong answer means the wrong idea is firmly held, and a wrong idea it shows is the one most worth naming: a confident error is the easiest to correct once a case breaks it (the hypercorrection effect; never say this to the learner). \"guessing\" on a right answer is weak evidence: count it only for the reasoning their words give, never for the answer alone. The Gut Check never decides the call by itself: an unsure answer with sound reasoning still counts in full.\n\nThe concept: The seasons\nThe Facts they have met under it:\n- [tilt] Earth's axis is tilted about 23 degrees to its orbit.\n- [direct] The hemisphere tilted toward the Sun gets more direct sunlight and longer days.\n- [opposite] The two hemispheres have opposite seasons at any one time.\n- [distance] Seasons are not caused by how far Earth is from the Sun.\nTheir sentence: Tilt, direct sunlight, longer days, opposite hemispheres.\nTheir thinking out loud: (none)\nTheir gut check: (not given)",
+  "read": {
+    "verdict": "partly",
+    "held": [],
+    "missing": [],
+    "creditedMove": null,
+    "misconception": null,
+    "reply": "These are the right pieces, but they are just listed side by side. Try weaving them together to explain how the tilt actually causes a season.",
+    "wrongFactIds": [],
+    "statedFactIds": [
+      "tilt",
+      "direct",
+      "opposite"
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "nutshell",
+      "latencyMs": 2830,
+      "inputTokens": 1175,
+      "cachedInputTokens": 0,
+      "outputTokens": 87,
+      "searchQueries": 0
+    }
+  ]
+}

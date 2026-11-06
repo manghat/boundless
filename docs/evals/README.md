@@ -47,6 +47,17 @@ bun --conditions=react-server --env-file=.env.local scripts/articulation-followu
 
 It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json) like the Untangle harness; commit both. Run it, from a committed tree, for any change to the alternatives or level prompts (`ARTICULATION_PROMPT_VERSION`). The full articulation eval (#270) can fold these cases in.
 
+## Nutshell judge
+
+The harness only plays Untangles, so the Nutshell's judge has its own eval (#282): 22 hand-labelled sentences in `apps/web/lib/learning/fixtures/nutshell-reads.ts`, covering ones that land, too thin, one Fact wrong, main claim wrong, a list not a sentence, and off-topic. A case agrees when the call and the wrong slugs both match its labels. The bar is **80%**. Move the prompt, never the labels.
+
+```sh
+bun --conditions=react-server --env-file=.env.local scripts/nutshell-eval.ts \
+  --title "Nutshell judge after <change>" --out ../../docs/evals/nutshell-<date>.md [--cases attention-lands,seasons-thin] [--runs 2]
+```
+
+It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json); commit both. Run it, from a committed tree, for any change to the Nutshell's judge prompt.
+
 ## The gate
 
 **A prompt-version bump to the Untangle (`UNTANGLE_PROMPT_VERSION` in `apps/web/lib/ai/prompts.ts`), or a change to its teaching policy, needs a harness run that doesn't regress before it merges.** Commit the run's report next to the baseline and link it from the PR.

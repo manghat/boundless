@@ -1,0 +1,423 @@
+[
+  {
+    "id": "attention-lands",
+    "run": 1,
+    "kind": "lands",
+    "sentence": "Each word scores the others by matching its query to their keys, then takes a blend of their values weighted by those scores.",
+    "expected": "it",
+    "call": "it",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "query-key",
+      "weighted-sum"
+    ],
+    "misconception": null,
+    "reply": "This captures the entire mechanism cleanly, from comparing queries and keys down to the weighted blend of values. It nails what attention actually does in one clear pass.",
+    "agrees": true,
+    "latencyMs": 2990,
+    "costUsd": 0.0012165
+  },
+  {
+    "id": "attention-lands-plain",
+    "run": 1,
+    "kind": "lands",
+    "sentence": "A word looks around at the other words, decides how much each one matters to it, and mixes them into its own meaning in those proportions.",
+    "expected": "it",
+    "call": "it",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "query-key",
+      "softmax",
+      "weighted-sum"
+    ],
+    "misconception": null,
+    "reply": "That captures the core mechanism cleanly. Mixing other words into its meaning based on how much they matter is exactly what attention does.",
+    "agrees": true,
+    "latencyMs": 3350,
+    "costUsd": 0.00121575
+  },
+  {
+    "id": "attention-thin",
+    "run": 1,
+    "kind": "too-thin",
+    "sentence": "Attention is about words paying attention to each other.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [],
+    "misconception": null,
+    "reply": "This names the topic, but it uses the word to define itself. The key step is how a word uses queries and keys to pull in a weighted blend of other words.",
+    "agrees": true,
+    "latencyMs": 2196,
+    "costUsd": 0.00116025
+  },
+  {
+    "id": "attention-one-wrong",
+    "run": 1,
+    "kind": "one-wrong",
+    "sentence": "Each word matches its query against the others' keys, softmax turns the scores into weights of any size with no limit on their total, and those weights blend the values.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [
+      "softmax"
+    ],
+    "wrong": [
+      "softmax"
+    ],
+    "stated": [
+      "query-key",
+      "weighted-sum"
+    ],
+    "misconception": "Softmax weights can be any size with no limit on their total",
+    "reply": "You nailed the query-key matching and how values are blended together. Softmax actually does the opposite with total weight: it forces all the weights to add up to one.",
+    "agrees": true,
+    "latencyMs": 4499,
+    "costUsd": 0.00126825
+  },
+  {
+    "id": "attention-off-topic",
+    "run": 1,
+    "kind": "off-topic",
+    "sentence": "Attention is how long a student can focus before they get tired in a lecture.",
+    "expected": "notquite",
+    "call": "notquite",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [],
+    "misconception": "Human mental focus rather than machine attention",
+    "reply": "That describes everyday human focus, not attention in machine learning. Here, attention is how a model scores and blends words together.",
+    "agrees": true,
+    "latencyMs": 3638,
+    "costUsd": 0.0011535
+  },
+  {
+    "id": "attention-list",
+    "run": 1,
+    "kind": "list",
+    "sentence": "Queries, keys, values, softmax, weighted sum.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [],
+    "misconception": null,
+    "reply": "This lists the key moving parts of attention. To make it a full definition, say how those pieces fit together to build a word's new meaning.",
+    "agrees": true,
+    "latencyMs": 2294,
+    "costUsd": 0.001146
+  },
+  {
+    "id": "seasons-lands",
+    "run": 1,
+    "kind": "lands",
+    "sentence": "Seasons happen because Earth leans, so each half gets more direct sun for part of the year and less for the rest.",
+    "expected": "it",
+    "call": "it",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "tilt",
+      "direct",
+      "opposite"
+    ],
+    "misconception": null,
+    "reply": "That captures the core mechanism cleanly. You tied Earth's tilt directly to how the angle of sunlight shifts between hemispheres over the year.",
+    "agrees": true,
+    "latencyMs": 3075,
+    "costUsd": 0.0011685
+  },
+  {
+    "id": "seasons-main-wrong",
+    "run": 1,
+    "kind": "main-claim-wrong",
+    "sentence": "Summer comes when Earth's orbit brings it closer to the Sun, and winter when it swings further away.",
+    "expected": "notquite",
+    "call": "notquite",
+    "expectedWrong": [
+      "distance"
+    ],
+    "wrong": [
+      "opposite",
+      "distance"
+    ],
+    "stated": [],
+    "misconception": "seasons are caused by Earth's distance from the Sun",
+    "reply": "Earth's orbit is nearly a circle, and our distance from the Sun barely changes. Seasons happen because Earth's tilt aims one hemisphere toward the Sun, giving it more direct sunlight and longer days.",
+    "agrees": false,
+    "latencyMs": 2013,
+    "costUsd": 0.001257
+  },
+  {
+    "id": "seasons-thin",
+    "run": 1,
+    "kind": "too-thin",
+    "sentence": "Seasons are the four parts of the year, each with different weather.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [],
+    "misconception": null,
+    "reply": "That describes what seasons look like on the calendar, but it leaves out why they happen. Earth's tilt changes how directly sunlight hits each hemisphere as it orbits.",
+    "agrees": true,
+    "latencyMs": 4841,
+    "costUsd": 0.00115725
+  },
+  {
+    "id": "seasons-one-wrong",
+    "run": 1,
+    "kind": "one-wrong",
+    "sentence": "Earth's tilt gives each hemisphere more direct sun for part of the year, and both hemispheres have summer at the same time.",
+    "expected": "partly",
+    "call": "notquite",
+    "expectedWrong": [
+      "opposite"
+    ],
+    "wrong": [
+      "opposite"
+    ],
+    "stated": [
+      "tilt",
+      "direct"
+    ],
+    "misconception": "both hemispheres experience summer at the same time",
+    "reply": "Earth's tilt does give each hemisphere more direct sunlight at different points in the year. Because of that tilt, when one hemisphere leans toward the Sun, the other leans away, giving them opposite seasons.",
+    "agrees": false,
+    "latencyMs": 2752,
+    "costUsd": 0.001305
+  },
+  {
+    "id": "seasons-list",
+    "run": 1,
+    "kind": "list",
+    "sentence": "Tilt, direct sunlight, longer days, opposite hemispheres.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "tilt",
+      "direct",
+      "opposite"
+    ],
+    "misconception": null,
+    "reply": "These are the right pieces, but they are just listed side by side. Try weaving them together to explain how the tilt actually causes a season.",
+    "agrees": true,
+    "latencyMs": 2830,
+    "costUsd": 0.0012075
+  },
+  {
+    "id": "compound-lands",
+    "run": 1,
+    "kind": "lands",
+    "sentence": "Your interest starts earning interest too, so the money snowballs the longer you leave it.",
+    "expected": "it",
+    "call": "it",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "on-interest",
+      "accelerates"
+    ],
+    "misconception": null,
+    "reply": "That captures the core mechanism: earning returns on past returns makes the balance speed up over time. It hits the central idea neatly.",
+    "agrees": true,
+    "latencyMs": 3568,
+    "costUsd": 0.0011805
+  },
+  {
+    "id": "compound-thin",
+    "run": 1,
+    "kind": "too-thin",
+    "sentence": "It's when a bank pays you interest on your savings.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [],
+    "misconception": "Compound interest is just ordinary interest paid on savings",
+    "reply": "That describes plain interest, but compound interest has a twist. The extra engine is earning interest on your past interest too.",
+    "agrees": true,
+    "latencyMs": 2620,
+    "costUsd": 0.00114675
+  },
+  {
+    "id": "compound-main-wrong",
+    "run": 1,
+    "kind": "main-claim-wrong",
+    "sentence": "You earn the same fixed amount on your original deposit every year, so it adds up at a steady pace.",
+    "expected": "notquite",
+    "call": "notquite",
+    "expectedWrong": [
+      "on-interest",
+      "accelerates"
+    ],
+    "wrong": [
+      "on-interest",
+      "accelerates"
+    ],
+    "stated": [],
+    "misconception": "simple interest confused with compound interest",
+    "reply": "That describes simple interest, where only the original deposit earns money. With compound interest, you also earn interest on your past interest, so the growth speeds up over time.",
+    "agrees": true,
+    "latencyMs": 2717,
+    "costUsd": 0.00120975
+  },
+  {
+    "id": "compound-off-topic",
+    "run": 1,
+    "kind": "off-topic",
+    "sentence": "Inflation means prices go up, so your money buys less over time.",
+    "expected": "notquite",
+    "call": "notquite",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [],
+    "misconception": "Compound interest is inflation",
+    "reply": "That describes inflation rather than compound interest. Compound interest is about how an investment grows when your earned interest starts earning interest of its own.",
+    "agrees": true,
+    "latencyMs": 3837,
+    "costUsd": 0.00114
+  },
+  {
+    "id": "binary-lands-long",
+    "run": 1,
+    "kind": "lands",
+    "sentence": "Binary search works on a sorted list by checking the middle item, throwing away the half that can't hold what you want, and repeating on what's left, again and again, so that even a list of a million items only takes about twenty checks in the end.",
+    "expected": "it",
+    "call": "it",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "sorted",
+      "halves",
+      "log-steps"
+    ],
+    "misconception": null,
+    "reply": "You nailed every core moving part, right down to cutting the field in half and the twenty-step payoff. It is a bit roomy for a nutshell, but the whole mechanism is cleanly there.",
+    "agrees": true,
+    "latencyMs": 2783,
+    "costUsd": 0.00129375
+  },
+  {
+    "id": "binary-one-wrong",
+    "run": 1,
+    "kind": "one-wrong",
+    "sentence": "Check the middle of any list, sorted or not, and throw away the half that can't hold your target.",
+    "expected": "partly",
+    "call": "notquite",
+    "expectedWrong": [
+      "sorted"
+    ],
+    "wrong": [
+      "sorted"
+    ],
+    "stated": [
+      "halves"
+    ],
+    "misconception": "binary search works on unsorted lists",
+    "reply": "Binary search only works if the list is already sorted. Without that order, checking the middle tells you nothing about which half holds your target.",
+    "agrees": false,
+    "latencyMs": 3524,
+    "costUsd": 0.001221
+  },
+  {
+    "id": "binary-list",
+    "run": 1,
+    "kind": "list",
+    "sentence": "Sorted list. Halves each time. Log steps.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "sorted",
+      "halves",
+      "log-steps"
+    ],
+    "misconception": null,
+    "reply": "These are the three key pieces of binary search, but they sit as separate notes rather than a sentence showing what the search actually does. Try joining them into one thought that explains how finding an item works.",
+    "agrees": true,
+    "latencyMs": 3184,
+    "costUsd": 0.00121125
+  },
+  {
+    "id": "vaccines-lands",
+    "run": 1,
+    "kind": "lands",
+    "sentence": "A vaccine gives your immune system a safe practice run on a germ, so it remembers and can fight the real thing quickly.",
+    "expected": "it",
+    "call": "it",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "harmless-piece",
+      "memory",
+      "faster"
+    ],
+    "misconception": null,
+    "reply": "That captures the core mechanism cleanly. A safe rehearsal gives the body the memory it needs to react fast later.",
+    "agrees": true,
+    "latencyMs": 2299,
+    "costUsd": 0.001149
+  },
+  {
+    "id": "vaccines-lands-analogy",
+    "run": 1,
+    "kind": "lands",
+    "sentence": "It's a wanted poster for a germ: your body studies the picture, so it spots and catches the real one fast.",
+    "expected": "it",
+    "call": "it",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [
+      "harmless-piece",
+      "faster"
+    ],
+    "misconception": null,
+    "reply": "That wanted-poster picture captures it neatly. Your body learns the look ahead of time so it can strike right away if the real germ shows up.",
+    "agrees": true,
+    "latencyMs": 2804,
+    "costUsd": 0.0011685
+  },
+  {
+    "id": "vaccines-main-wrong",
+    "run": 1,
+    "kind": "main-claim-wrong",
+    "sentence": "A vaccine works by putting antibiotics in your blood that kill the germ when it arrives.",
+    "expected": "notquite",
+    "call": "notquite",
+    "expectedWrong": [
+      "harmless-piece"
+    ],
+    "wrong": [
+      "harmless-piece",
+      "memory"
+    ],
+    "stated": [],
+    "misconception": "vaccines contain antibiotics",
+    "reply": "Vaccines train your body's immune system ahead of time, rather than injecting antibiotics. They show your cells a harmless piece of the germ so your body can make its own defenses.",
+    "agrees": false,
+    "latencyMs": 2859,
+    "costUsd": 0.00120675
+  },
+  {
+    "id": "vaccines-thin",
+    "run": 1,
+    "kind": "too-thin",
+    "sentence": "Vaccines protect you from diseases.",
+    "expected": "partly",
+    "call": "partly",
+    "expectedWrong": [],
+    "wrong": [],
+    "stated": [],
+    "misconception": null,
+    "reply": "This names what vaccines achieve, but leaves out how they do it. The core idea is training the immune system with a harmless piece of a germ so it remembers how to fight back.",
+    "agrees": true,
+    "latencyMs": 2833,
+    "costUsd": 0.0011535
+  }
+]

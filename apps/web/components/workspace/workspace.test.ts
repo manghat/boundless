@@ -64,6 +64,7 @@ function data(overrides: Partial<WorkspaceData["attachments"][number]> = {}, lab
     ],
     evidence: [],
     alsoIn: {},
+    nutshells: {},
     neighbours: [],
     finds: [],
     repairs: [],

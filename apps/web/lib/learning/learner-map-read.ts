@@ -13,6 +13,7 @@
  * outcome's plans, and its progress is the outcome's own history.
  */
 import type { ConceptEdgeType, MapConcept, MapConceptEdge, OutcomeConceptLink, SameIdeaJudge } from "./learner-map";
+import type { ConceptNutshell } from "./nutshell";
 import type { BloomLevel, LedgerState, MapConfidence, MapEdge, MapNode, MapProgress, OutcomePlan, ProgressState, RelationshipType } from "./schemas";
 
 /** One concept's current accepted state. A reopen lowers it. */
@@ -46,6 +47,8 @@ export type LearnerMapView = {
   merged?: ConceptMerge[];
   /** Possible matches waiting as Stacks (see `stackPairs`), by stored concept id. */
   stacks?: { aId: string; bId: string; others?: OthersFound }[];
+  /** Each concept with a Nutshell row, by concept id as it reads now. */
+  nutshells?: Record<string, ConceptNutshell>;
 };
 
 /** What other learners who watched the same video found about a pair: a shared fix, only ever offered. */
@@ -189,7 +192,12 @@ export type OutcomeRegion = {
   neighbours: RegionNeighbour[];
   /** Stacks and merges on the region's concepts, by node id (see sameIdeaOf). */
   sameIdea: Record<string, SameIdeaOffer[]>;
+  /** The region's concepts with a Nutshell, kept or there to bring back, by node id. */
+  nutshells: Record<string, RegionNutshell>;
 };
+
+/** A concept's Nutshell in a region, with the stored concept the learner's changes go to. */
+export type RegionNutshell = ConceptNutshell & { conceptId: string };
 
 /** The goal when no plan named one: the outcome itself. */
 export const FALLBACK_GOAL_ID = "goal";
@@ -212,7 +220,7 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
   const concepts = new Map(view.concepts.map((c) => [c.id, c]));
   const mine = view.links.filter((l) => l.outcomeId === outcome.id && concepts.has(l.conceptId));
   const planGoal = outcome.plans.flatMap((p) => p.map.nodes.filter((n) => n.role === "goal"))[0];
-  if (!mine.length && !planGoal) return { nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [], sameIdea: {} };
+  if (!mine.length && !planGoal) return { nodes: [], edges: [], progress: {}, alsoIn: {}, conceptIds: {}, neighbours: [], sameIdea: {}, nutshells: {} };
 
   const goal: MapNode = planGoal ?? { id: FALLBACK_GOAL_ID, label: outcome.label, description: outcome.label, role: "goal", bloom: outcome.kind ?? "apply", coverage: "covered" };
   const conceptIds: Record<string, string> = {};
@@ -273,7 +281,10 @@ export function regionOf(view: LearnerMapView, outcome: RegionOutcome): OutcomeR
   const sameIdea: Record<string, SameIdeaOffer[]> = {};
   for (const [id, offers] of Object.entries(sameIdeaOf(view))) if (keyOf.has(id)) sameIdea[keyOf.get(id)!] = offers;
 
-  return { nodes, edges: [...edges.values()], progress, alsoIn, conceptIds, neighbours: neighboursOf(view, outcome.id), sameIdea };
+  const nutshells: Record<string, RegionNutshell> = {};
+  for (const [id, nutshell] of Object.entries(view.nutshells ?? {})) if (keyOf.has(id)) nutshells[keyOf.get(id)!] = { ...nutshell, conceptId: id };
+
+  return { nodes, edges: [...edges.values()], progress, alsoIn, conceptIds, neighbours: neighboursOf(view, outcome.id), sameIdea, nutshells };
 }
 
 /** About this many neighbours at most, so a region's edge stays quiet. */
@@ -508,6 +519,12 @@ export type WholeMapConcept = {
   id: string;
   key: string;
   label: string;
+  /** Broadly's neutral wording. */
+  definition: string | null;
+  /** The learner's own, when kept. */
+  nutshell: ConceptNutshell["nutshell"];
+  /** Removed, and there to bring back. */
+  canBringBack: boolean;
   /** The outcomes whose region holds it, in the learner's outcome order. More than one = shared. */
   outcomeIds: string[];
   state: ProgressState;
@@ -568,6 +585,9 @@ export function wholeMapOf(snapshot: WholeMapSnapshot): WholeMap {
     id: c.id,
     key: c.key,
     label: c.label,
+    definition: c.definition,
+    nutshell: snapshot.nutshells?.[c.id]?.nutshell ?? null,
+    canBringBack: !!snapshot.nutshells?.[c.id]?.canBringBack,
     outcomeIds: outcomesOf.get(c.id)!.sort((a, b) => order.get(a)! - order.get(b)!),
     state: read.get(c.id)?.state ?? ("not-yet" as const),
     depth: depth[c.id]!,

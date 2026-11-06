@@ -19,6 +19,7 @@ import type { Challenge, ChallengeSource, MapEdge, MapNode, ProgressState } from
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
 import { GapsSection, type PocketEntry, type PocketGap } from "./gaps-section";
 import { MapPanel } from "./map-panel";
+import { NutshellHead } from "@/components/map/nutshell-head";
 import { NextUp, type QueueAction, type QueueEntry } from "./next-up";
 import { NodeInspector } from "./node-inspector";
 import { OutcomeHero } from "./outcome-hero";
@@ -568,6 +569,10 @@ export function Workspace({
               heldUpIds,
               inProgressIds: untangle?.stopKey ? [untangle.stopKey] : undefined,
               selectedId,
+              detailHead: (node) => {
+                const nutshell = data.nutshells[node.id];
+                return nutshell ? <NutshellHead conceptId={nutshell.conceptId} read={nutshell} definition={node.description} editable={false} /> : undefined;
+              },
               onSelect: setSelectedId,
               neighbours: data.neighbours,
             }}
@@ -622,6 +627,7 @@ export function Workspace({
                 gap={gaps.find((g) => g.nodeId === selectedNode.id)}
                 challenges={challenges}
                 alsoIn={data.alsoIn[selectedNode.id] ?? []}
+                nutshell={data.nutshells[selectedNode.id]}
                 heldUp={outcome.progress[selectedNode.id]?.state === "demonstrated" ? outcome.progress[selectedNode.id]?.heldUp : undefined}
                 untangleHref={untangle && untangle.stopKey === selectedNode.id ? untangle.href : undefined}
                 onOpenChallenge={openChallenge}

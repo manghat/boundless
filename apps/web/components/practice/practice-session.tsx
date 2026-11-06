@@ -5,6 +5,7 @@ import { ArrowLeft, Lightbulb, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { Gut, Verdict } from "@/lib/learning/schemas";
+import { NUTSHELL_MAX_CHARS } from "@/lib/learning/nutshell";
 import type { PracticeEvent, PracticeItemView, PracticeMode, PracticeView } from "@/lib/learning/practice";
 import { AdditionLine } from "@/components/you/addition-line";
 import { Waiting } from "@/components/ui/waiting";
@@ -12,7 +13,7 @@ import type { WaitContext } from "@/components/ui/waiting-lines";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
-const MODE_LABEL: Record<PracticeMode, string> = { recall: "Recall", discrimination: "Tell apart", composition: "Chain" };
+const MODE_LABEL: Record<PracticeMode, string> = { recall: "Recall", discrimination: "Tell apart", composition: "Chain", nutshell: "Nutshell" };
 const HINT_LABEL: string[] = ["A nudge", "A narrower nudge", "Show a worked step"];
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
@@ -103,7 +104,7 @@ export function PracticeSession({ initial, outcomeHref, backLabel = "Back to the
             data-past={i !== live || undefined}
             className={cn("scroll-mt-20 transition-opacity duration-500", i !== live && "opacity-55 hover:opacity-100 focus-within:opacity-100")}
           >
-            <ProblemView sessionId={state.id} index={i} item={item} live={i === live} busy={busy} send={send} />
+            <ProblemView sessionId={state.id} index={i} item={item} live={i === live} busy={busy} send={send} onKept={setState} />
           </section>
         ))}
         {waiting && <Pending busy={busy} stopped={state.stoppedFor} onResume={() => send({ type: "resume" })} />}
@@ -223,11 +224,12 @@ function CloseOfferView({ view, onAnswered }: { view: PracticeView; onAnswered: 
 
 const MODES: PracticeMode[] = ["recall", "discrimination", "composition"];
 
-/** Recall → Tell apart → Chain: where the practice is going, the live problem's mode current. */
+/** Recall → Tell apart → Chain: where the practice is going, the live problem's mode current. A Nutshell ends the rail when the session has one. */
 function ModeRail({ modes, current }: { modes: PracticeMode[]; current: PracticeMode | null }) {
+  const rail: PracticeMode[] = modes.includes("nutshell") ? [...MODES, "nutshell"] : MODES;
   return (
     <ol aria-label="Modes" className="flex items-center gap-1.5 text-small">
-      {MODES.map((m, i) => {
+      {rail.map((m, i) => {
         const inSession = modes.includes(m);
         return (
           <li key={m} className="flex items-center gap-1.5">
@@ -292,7 +294,23 @@ function Pending({ busy, stopped, onResume }: { busy: boolean; stopped: Practice
   );
 }
 
-function ProblemView({ sessionId, index, item, live, busy, send }: { sessionId: string; index: number; item: PracticeItemView; live: boolean; busy: boolean; send: (e: PracticeEvent) => void }) {
+function ProblemView({
+  sessionId,
+  index,
+  item,
+  live,
+  busy,
+  send,
+  onKept,
+}: {
+  sessionId: string;
+  index: number;
+  item: PracticeItemView;
+  live: boolean;
+  busy: boolean;
+  send: (e: PracticeEvent) => void;
+  onKept: (v: PracticeView) => void;
+}) {
   const [answer, setAnswer] = useState("");
   const [thinking, setThinking] = useState("");
   const [gut, setGut] = useState<Gut | null>(null);
@@ -300,6 +318,7 @@ function ProblemView({ sessionId, index, item, live, busy, send }: { sessionId: 
   const p = phase(item);
   const submit = () => answer.trim().length > 1 && send({ type: "answer", answer, thinking, gut });
   const j = item.judgement;
+  const nutshell = item.mode === "nutshell";
   return (
     <div>
       <p className="eyebrow">{MODE_LABEL[item.mode]}</p>
@@ -322,7 +341,7 @@ function ProblemView({ sessionId, index, item, live, busy, send }: { sessionId: 
 
       {p === "answer" && live ? (
         <div className="mt-4 space-y-4">
-          <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(submit)} rows={3} placeholder="A sentence or two." className={field} />
+          <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(submit)} rows={3} placeholder={nutshell ? "One sentence, your words." : "A sentence or two."} className={field} />
           <div>
             <label className="eyebrow" htmlFor="practice-thinking">
               Thinking out loud <span className="normal-case tracking-normal text-ink-faint">· optional</span>
@@ -361,7 +380,7 @@ function ProblemView({ sessionId, index, item, live, busy, send }: { sessionId: 
               {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
               Submit
             </Button>
-            {item.rung < 3 ? (
+            {nutshell ? null : item.rung < 3 ? (
               <Button variant="secondary" disabled={busy} onClick={() => send({ type: "hint" })}>
                 <Lightbulb className="size-3.5" aria-hidden /> {HINT_LABEL[item.rung]}
               </Button>
@@ -402,8 +421,46 @@ function ProblemView({ sessionId, index, item, live, busy, send }: { sessionId: 
           {j.contextAddition && j.additionStatus && (
             <AdditionLine from={{ kind: "practice", id: sessionId, index }} text={j.contextAddition} status={j.additionStatus} additionId={j.additionId ?? null} />
           )}
+          {item.keep && item.answer && <KeepNutshell sessionId={sessionId} answer={item.answer.answer} kept={item.keep.kept} onKept={onKept} />}
           {item.wrote && <WhatThisWrote wrote={item.wrote} />}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** One tap keeps a Nutshell that landed. An answer too long to keep is cut down first, by the learner. */
+function KeepNutshell({ sessionId, answer, kept, onKept }: { sessionId: string; answer: string; kept: boolean; onKept: (v: PracticeView) => void }) {
+  const tooLong = answer.trim().length > NUTSHELL_MAX_CHARS;
+  const [shortened, setShortened] = useState(answer.trim());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (kept) return <p className="text-small text-ink-soft">Kept. It&apos;s on your map now, yours to change.</p>;
+
+  const keep = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/practice/${sessionId}/nutshell`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(tooLong ? { shortened } : {}) }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { state?: PracticeView; error?: string } | null;
+    setBusy(false);
+    if (!res?.ok || !body?.state) return setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+    onKept(body.state);
+  };
+  return (
+    <div className="space-y-2">
+      {tooLong && (
+        <label className="block text-small text-ink-soft">
+          {`A kept nutshell holds up to ${NUTSHELL_MAX_CHARS} characters, so trim it to keep it.`}
+          <textarea value={shortened} onChange={(e) => setShortened(e.target.value)} rows={3} className={cn(field, "mt-1")} />
+        </label>
+      )}
+      <Button size="sm" variant="secondary" disabled={busy || (tooLong && (!shortened.trim() || shortened.trim().length > NUTSHELL_MAX_CHARS))} onClick={keep}>
+        {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null} Keep as your nutshell
+      </Button>
+      {error && (
+        <p role="alert" className="text-small text-ink-soft">
+          {error}
+        </p>
       )}
     </div>
   );

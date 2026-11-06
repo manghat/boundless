@@ -2,14 +2,15 @@ import "server-only";
 import { generateText, Output } from "ai";
 import type { z } from "zod";
 import { tutor } from "@/lib/ai/tutor";
-import { practiceJudgePrompt, practiceMomentPrompt, practiceProblemPrompt } from "@/lib/ai/prompts";
+import { nutshellJudgePrompt, practiceJudgePrompt, practiceMomentPrompt, practiceProblemPrompt } from "@/lib/ai/prompts";
 import { latencySince, usageFromCall, type AiCallRecord } from "@/lib/learning/cost";
-import { judgement, practiceProblem, teachableMoment } from "@/lib/learning/schemas";
+import { settleNutshellRead } from "@/lib/learning/nutshell";
+import { judgement, nutshellRead, practiceProblem, teachableMoment } from "@/lib/learning/schemas";
 import type { PracticeTutor } from "@/lib/learning/practice";
 
 /**
  * The model behind a Practice Session: three structured calls on the reason
- * role (problem, judgement, moment), each reported to `record` so the route
+ * role (problem, judgement, moment; a Nutshell has its own judge), each reported to `record` so the route
  * can meter it against the session. `learnerContext` reads the Learner
  * Context fresh for each call that writes for the learner; the judge takes none.
  */
@@ -27,7 +28,11 @@ export function practiceTutor(record: (call: AiCallRecord) => Promise<void> | vo
   }
   return {
     setProblem: async (ctx) => call("problem", practiceProblem, practiceProblemPrompt(ctx, await learnerContext())),
-    judge: (ctx) => call("judgement", judgement, practiceJudgePrompt(ctx)),
+    judge: async (ctx) => {
+      if (ctx.current?.mode !== "nutshell") return call("judgement", judgement, practiceJudgePrompt(ctx));
+      const facts = ctx.current.targets.map((t) => t.factId);
+      return settleNutshellRead(await call("nutshell", nutshellRead, nutshellJudgePrompt(ctx)), facts);
+    },
     teachableMoment: async (ctx) => call("moment", teachableMoment, practiceMomentPrompt(ctx, await learnerContext())),
   };
 }

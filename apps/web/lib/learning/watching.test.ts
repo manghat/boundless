@@ -66,6 +66,7 @@ describe("the engaged offer", () => {
     edges: [],
     progress,
     alsoIn: {},
+    nutshells: {},
     conceptIds: { sigmoid: "con_sigmoid", bias: "con_bias", neuron: "con_neuron" },
     neighbours: [],
     sameIdea: {},

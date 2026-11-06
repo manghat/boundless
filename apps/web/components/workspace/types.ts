@@ -13,7 +13,7 @@ import type {
   ResourceCandidate,
   ResourceSegment,
 } from "@/lib/learning/schemas";
-import type { AlsoIn, RegionNeighbour } from "@/lib/learning/learner-map-read";
+import type { AlsoIn, RegionNutshell, RegionNeighbour } from "@/lib/learning/learner-map-read";
 import type { OutcomePurpose, PlanningParts, StatementVersion } from "@/lib/learning/outcome-statement";
 import type { PlanView } from "./derive";
 import type { RunInfo } from "./plan-runner";
@@ -103,6 +103,8 @@ export type WorkspaceData = {
   evidence: WorkspaceEvidence[];
   /** Concepts this outcome shares with the learner's other outcomes, by node id. */
   alsoIn: Record<string, AlsoIn[]>;
+  /** The region's Nutshells, kept or there to bring back, by node id. */
+  nutshells: Record<string, RegionNutshell>;
   /** Held ideas from the learner's other outcomes just past this region's edge. */
   neighbours: RegionNeighbour[];
   finds: WorkspaceFind[];
