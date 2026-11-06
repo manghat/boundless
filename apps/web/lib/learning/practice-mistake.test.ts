@@ -8,7 +8,7 @@ const { PRACTICE_PROMPT_VERSION, practiceJudgePrompt, practiceProblemPrompt } = 
 const { factModels } = await import("./learner-model");
 const { practiceContext, practiceView, reduce, runPractice, startPractice } = await import("./practice");
 const { practiceState } = await import("./schemas");
-const { WORKED_STEP_MAX_WORDS, workedFault } = await import("./spot-the-mistake");
+const { pointingHint, WORKED_STEP_MAX_WORDS, workedFault } = await import("./spot-the-mistake");
 type PracticeFact = import("./practice").PracticeFact;
 type PracticeState = import("./practice").PracticeState;
 type PracticeStore = import("./practice").PracticeStore;
@@ -48,6 +48,12 @@ describe("Setting a Spot the mistake problem", () => {
     const { state, calls } = await setFirst([mistake()]);
     expect(state.items[0]).toMatchObject({ mode: "mistake", problem: { worked: written.worked, plantedWrongIdea: PLANT, plantedStep: 2 } });
     expect(textOf(calls[0])).toContain(`Wrong idea to plant: ${PLANT}`);
+  });
+
+  it("writes the third hint itself: it names the step that holds the mistake and nothing about what's wrong", async () => {
+    const { state } = await setFirst([mistake()]);
+    expect(state.items[0]?.problem?.hints).toEqual([written.hints[0], written.hints[1], pointingHint(2)]);
+    expect(pointingHint(2)).toContain("step 2");
   });
 
   it("lets the model write a common wrong idea when there's none of the learner's to plant", async () => {
@@ -93,7 +99,7 @@ describe("Setting a Spot the mistake problem", () => {
     const prompt = practiceProblemPrompt(practiceContext(reduce(session([mistake()]), { type: "start" }).state));
     expect(prompt).toContain("exactly one mistake");
     expect(prompt).toContain('never "a student"');
-    expect(prompt).toContain("without saying what's wrong with it");
+    expect(prompt).toContain("Broadly writes the third hint itself");
     expect(prompt).toContain("Mode: spot the mistake");
     expect(PRACTICE_PROMPT_VERSION).toBe("1.6.0");
   });
@@ -141,8 +147,7 @@ describe("The planted wrong idea stays server-side", () => {
   };
 
   it("while the problem is open, after its verdict, and from a session reloaded from the store", async () => {
-    const hints = ["a nudge", "a narrower nudge", "see the step about the balls"];
-    tutorFor({ mistake: () => ({ ...written, hints }) });
+    tutorFor();
     let { state } = await runPractice(session([mistake(), fact("f2")]), { type: "start" }, { tutor: practiceTutor() });
     expect(practiceView(state).items[0]?.problem).toEqual({ question: written.question, hints: [], worked: written.worked });
     expect(leaks(state)).toEqual([]);

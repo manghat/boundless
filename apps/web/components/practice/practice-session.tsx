@@ -328,10 +328,12 @@ function ProblemView({
       {item.problem.worked && (
         <figure className="mt-2">
           <figcaption className="text-ui text-ink-soft">Someone worked it out like this:</figcaption>
-          <blockquote className="mt-2 space-y-1.5 border-l-2 border-rule pl-3 text-ui leading-relaxed">
-            {item.problem.worked.map((step, i) => (
-              <p key={i}>{step}</p>
-            ))}
+          <blockquote className="mt-2 border-l-2 border-rule pl-3">
+            <ol className="list-decimal space-y-1.5 pl-5 text-ui leading-relaxed">
+              {item.problem.worked.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
           </blockquote>
         </figure>
       )}
@@ -342,7 +344,7 @@ function ProblemView({
         <ol className="mt-3 space-y-1.5 border-l-2 border-dusk/40 pl-3" aria-label="Hints so far">
           {item.problem.hints.slice(0, item.rung).map((h, i) => (
             <li key={i} className="text-small text-ink-soft">
-              <span className="text-caption text-ink-faint">{i === 2 ? "Worked step · " : "Hint · "}</span>
+              <span className="text-caption text-ink-faint">{i === 2 && !item.problem?.worked ? "Worked step · " : "Hint · "}</span>
               {h}
             </li>
           ))}
@@ -392,7 +394,7 @@ function ProblemView({
             </Button>
             {nutshell ? null : item.rung < 3 ? (
               <Button variant="secondary" disabled={busy} onClick={() => send({ type: "hint" })}>
-                <Lightbulb className="size-3.5" aria-hidden /> {HINT_LABEL[item.rung]}
+                <Lightbulb className="size-3.5" aria-hidden /> {item.problem.worked && item.rung === 2 ? "Point to the step" : HINT_LABEL[item.rung]}
               </Button>
             ) : (
               <span className="text-caption text-ink-faint">That&apos;s the last step of the ladder. Answer when you&apos;re ready.</span>

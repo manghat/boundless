@@ -47,6 +47,14 @@ describe("A Spot the mistake problem", () => {
     expect(html).not.toContain("heavy things fall faster");
   });
 
+  it("numbers the steps, and its last rung points at a step rather than showing a worked one", () => {
+    const html = render(reduce(reduce(set(), { type: "hint" }).state, { type: "hint" }).state);
+    expect(html).toContain("<ol");
+    expect(html).toContain("Point to the step");
+    const pointed = render(reduce(reduce(reduce(set(), { type: "hint" }).state, { type: "hint" }).state, { type: "hint" }).state);
+    expect(pointed).not.toContain("Worked step");
+  });
+
   it("sits second on the rail, current while it's live", () => {
     const html = render(set());
     const rail = html.slice(html.indexOf('aria-label="Modes"'), html.indexOf("</ol>", html.indexOf('aria-label="Modes"')));

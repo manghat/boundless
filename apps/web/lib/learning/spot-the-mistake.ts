@@ -1,6 +1,7 @@
 /**
- * Spot the mistake: the code check on a worked answer. The prompt rules exactly
- * one mistake; this holds what code can see of it. Pure — no IO.
+ * Spot the mistake: the code check on a worked answer, and its pointing hint.
+ * The prompt rules exactly one mistake; this holds what code can see of it.
+ * Pure — no IO.
  */
 import type { MistakeProblem } from "./schemas";
 import { sameWrongIdea } from "./wrong-idea";
@@ -10,6 +11,9 @@ export const WORKED_STEPS = { min: 2, max: 4 } as const;
 export const WORKED_STEP_MAX_WORDS = 30;
 /** A worked answer that fails the check gets this many tries in all. */
 export const WORKED_TRIES = 2;
+
+/** The third hint points at the step and says nothing of what's wrong with it. Written here, so it can't name the wrong step or give the mistake away. */
+export const pointingHint = (step: number) => `Look closely at step ${step}: something in it doesn't hold.`;
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 

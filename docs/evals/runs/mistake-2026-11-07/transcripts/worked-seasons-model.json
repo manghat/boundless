@@ -1,0 +1,80 @@
+{
+  "set": {
+    "id": "seasons",
+    "concept": "Seasons",
+    "statement": "Earth's seasons come from the tilt of its axis, which changes how directly sunlight strikes each hemisphere.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "Working out why Sydney is hot in January while Toronto is freezing.",
+      "Summer is when your part of the Earth is closer to the sun.",
+      "So in January Sydney must be closer to the sun than Toronto, and that's why it's hot."
+    ],
+    "plantedWrongIdea": "summer comes from being closer to the sun",
+    "plantedStep": 2
+  },
+  "planted": "model",
+  "item": {
+    "set": "seasons",
+    "planted": "model",
+    "worked": [
+      "We need to explain why London is much warmer in July than in January.",
+      "London gets warmer in July because our planet travels in an oval orbit that pulls the whole globe physically closer to the Sun in summer.",
+      "This shorter gap makes the incoming heat much stronger everywhere on Earth at that point in the orbit."
+    ],
+    "question": "A gardener in London is planning a greenhouse calendar. Someone wrote out the explanation below to figure out why July days are warmer than January days. What is wrong with their thinking, and how would you fix it?",
+    "hints": [
+      "Think about what changes when our planet orbits throughout the whole year.",
+      "Consider whether the distance to the giant fire in the sky really drives our warmth across the calendar.",
+      "Take a close look at the reasoning in step 2."
+    ],
+    "plantedWrongIdea": "Seasons happen because Earth moves physically closer to or further from the Sun in its orbit.",
+    "plantedStep": 2,
+    "mistakes": 1,
+    "readerSteps": [
+      2
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.0031485000000000003
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: Earth's seasons come from the tilt of its axis, which changes how directly sunlight strikes each hemisphere.\n\nThe worked answer:\n1. We need to explain why London is much warmer in July than in January.\n2. London gets warmer in July because our planet travels in an oval orbit that pulls the whole globe physically closer to the Sun in summer.\n3. This shorter gap makes the incoming heat much stronger everywhere on Earth at that point in the orbit.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This simply states the question being addressed."
+      },
+      {
+        "step": 2,
+        "read": "mistake",
+        "why": "This claims seasonal warmth is caused by the Earth being closer to the Sun in an oval orbit, which contradicts the Fact that seasons are caused by axial tilt."
+      },
+      {
+        "step": 3,
+        "read": "carries-forward",
+        "why": "This follows logically from the mistake in step 2 that a shorter distance to the Sun would increase heat everywhere, introducing no new error."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 6137,
+      "inputTokens": 1304,
+      "cachedInputTokens": 0,
+      "outputTokens": 225,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 4550,
+      "inputTokens": 219,
+      "cachedInputTokens": 0,
+      "outputTokens": 310,
+      "searchQueries": 0
+    }
+  ]
+}

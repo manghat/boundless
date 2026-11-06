@@ -7,7 +7,7 @@ import { latencySince, usageFromCall, type AiCallRecord } from "@/lib/learning/c
 import { settleNutshellRead } from "@/lib/learning/nutshell";
 import { judgement, mistakeProblem, nutshellRead, practiceProblem, teachableMoment, type PracticeProblem } from "@/lib/learning/schemas";
 import type { PracticeContext, PracticeTutor } from "@/lib/learning/practice";
-import { WORKED_TRIES, workedFault } from "@/lib/learning/spot-the-mistake";
+import { pointingHint, WORKED_TRIES, workedFault } from "@/lib/learning/spot-the-mistake";
 
 /**
  * The model behind a Practice Session: three structured calls on the reason
@@ -32,7 +32,7 @@ export function practiceTutor(record: (call: AiCallRecord) => Promise<void> | vo
   async function setMistake(ctx: PracticeContext, current: NonNullable<PracticeContext["current"]>, context: string | null): Promise<PracticeProblem> {
     for (let tries = 0; tries < WORKED_TRIES; tries++) {
       const written = await call("mistake", mistakeProblem, practiceProblemPrompt(ctx, context));
-      const problem = { ...written, plantedWrongIdea: current.plant ?? written.plantedWrongIdea };
+      const problem = { ...written, plantedWrongIdea: current.plant ?? written.plantedWrongIdea, hints: [...written.hints.slice(0, 2), pointingHint(written.plantedStep)] };
       if (!workedFault(problem, ctx.openWrongIdeas)) return problem;
     }
     return call("problem", practiceProblem, practiceProblemPrompt({ ...ctx, current: { ...current, mode: "recall" } }, context));

@@ -1255,9 +1255,9 @@ This is a spot the mistake problem. Write someone's short worked answer to a fre
 - The mistake is a wrong idea, never a slip of arithmetic or spelling. The step holding it reads as sure as the others: no hedge and no clue.
 - The wrong idea to plant: if one is given, plant that idea, in fresh words. If not, choose one common wrong idea people really hold about this Fact, never one listed as shown in the answers.
 - plantedWrongIdea names it in a few plain words; plantedStep says which step holds it, counting from 1.
-- question asks only what's wrong and how they'd put it right, in their own words. It points at no step and never names the wrong idea.
+- question is one short sentence shown after the worked answer: it asks only what's wrong and how they'd put it right, in their own words. It doesn't repeat the situation, say where the worked answer is, point at a step or name the wrong idea.
 - The worked answer is always written fresh. Nobody is named or described, it is never "a student", and it never says or suggests this is the learner's own: no "you said", no "you once thought".
-- The third hint points at the step holding the mistake without saying what's wrong with it. The first two steer attention without pointing at it.
+- The first two hints steer attention toward the idea at stake, without naming a step or the wrong idea. Broadly writes the third hint itself, so give it a single word.
 `.trim();
 
 export function practiceProblemPrompt(ctx: PracticeContext, learnerContext: string | null = null) {
