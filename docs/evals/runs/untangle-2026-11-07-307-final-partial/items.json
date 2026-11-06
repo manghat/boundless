@@ -1,0 +1,3343 @@
+[
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|hunch",
+    "field": "hunch",
+    "text": "Say an exponential curve doubles in height from one point to another. What happens to its slope?",
+    "options": [
+      "It stays the same",
+      "It doubles as well",
+      "It squares"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "exponential curve doubles in height",
+      "rewrite": "exponential graph becomes twice as tall",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|hunch-1",
+    "field": "hunch option",
+    "text": "It stays the same",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It stays the same",
+      "rewrite": "The slope does not change.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|hunch-2",
+    "field": "hunch option",
+    "text": "It doubles as well",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It doubles as well",
+      "rewrite": "The slope also doubles.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|hunch-3",
+    "field": "hunch option",
+    "text": "It squares",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It squares",
+      "rewrite": "The slope multiplies by itself.",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|check",
+    "field": "check",
+    "text": "Suppose an exponential curve has a slope of 1.5 where its height is 4. What is its slope at a point where its height is 12?",
+    "options": [
+      "It becomes 4.5.",
+      "It becomes 9.5.",
+      "It becomes 3.0."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Suppose an exponential curve has a slope of 1.5 where its height is 4.",
+      "rewrite": "On an exponential curve, the slope is 1.5 at height 4.",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|option-1",
+    "field": "option",
+    "text": "It becomes 4.5.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It becomes 4.5.",
+      "rewrite": "The slope is 4.5.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|reply-1",
+    "field": "reply",
+    "text": "The height tripled from 4 to 12. Since slope is proportional to height, the slope also triples from 1.5 to 4.5.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Since slope is proportional to height",
+      "rewrite": "Because slope scales with height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|option-2",
+    "field": "option",
+    "text": "It becomes 9.5.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It becomes 9.5.",
+      "rewrite": "The slope is 9.5.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|reply-2",
+    "field": "reply",
+    "text": "Height was multiplied by 3, not added to. The slope scales by that same factor of 3.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope scales by that same factor of 3.",
+      "rewrite": "The slope multiplies by 3 as well.",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|option-3",
+    "field": "option",
+    "text": "It becomes 3.0.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It becomes 3.0.",
+      "rewrite": "The slope is 3.0.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|1|reply-3",
+    "field": "reply",
+    "text": "The slope doubles only when the height doubles. Here the height tripled, so the slope triples too.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope doubles only when the height doubles.",
+      "rewrite": "Slope only doubles if height doubles.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|2|check",
+    "field": "check",
+    "text": "A curve has a slope of 2 where its height is 3. What is its slope at a point where its height has grown to 15?",
+    "options": [
+      "The slope doubles to 4.",
+      "The slope becomes 14.",
+      "The slope becomes 10."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "grown to 15",
+      "rewrite": "reached 15",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|2|option-1",
+    "field": "option",
+    "text": "The slope doubles to 4.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "doubles to 4",
+      "rewrite": "doubles to 4",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|2|reply-1",
+    "field": "reply",
+    "text": "Slope only doubles when the height doubles. Here, the height grew 5 times larger, so the slope must grow 5 times larger too.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Slope only doubles when the height doubles.",
+      "rewrite": "Slope only doubles when height doubles.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|2|option-2",
+    "field": "option",
+    "text": "The slope becomes 14.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "becomes 14",
+      "rewrite": "becomes 14",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|2|reply-2",
+    "field": "reply",
+    "text": "Exponential slope scales by multiplication, not by adding. Because the height was multiplied by 5, the slope multiplies by 5 as well.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scales by multiplication",
+      "rewrite": "multiplies instead of adding",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|2|option-3",
+    "field": "option",
+    "text": "The slope becomes 10.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "becomes 10",
+      "rewrite": "becomes 10",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|2|reply-3",
+    "field": "reply",
+    "text": "That's it. Because the height multiplied by 5 (from 3 to 15), the slope multiplies by 5 as well (from 2 to 10).",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the height multiplied by 5",
+      "rewrite": "the height grew 5 times",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|hunch",
+    "field": "hunch",
+    "text": "Different bases multiply the height by different numbers to get the slope. For the natural base e, what is that multiplier?",
+    "options": [
+      "It is 0",
+      "It is 1",
+      "It is e"
+    ],
+    "flags": [],
+    "judgeFails": true,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": "natural base e",
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "natural base e",
+      "rewrite": "base e",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|hunch-1",
+    "field": "hunch option",
+    "text": "It is 0",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It is 0",
+      "rewrite": "It is 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|hunch-2",
+    "field": "hunch option",
+    "text": "It is 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It is 1",
+      "rewrite": "It is 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|hunch-3",
+    "field": "hunch option",
+    "text": "It is e",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It is e",
+      "rewrite": "It is e",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|check",
+    "field": "check",
+    "text": "At a point on the graph of eˣ where the curve reaches a height of 7, what is its slope?",
+    "options": [
+      "The slope is 7.",
+      "The slope is 8.",
+      "The slope is 1."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "reaches a height of 7",
+      "rewrite": "has height 7",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|option-1",
+    "field": "option",
+    "text": "The slope is 7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 7.",
+      "rewrite": "The slope is 7.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|reply-1",
+    "field": "reply",
+    "text": "That's it. For base e, the multiplier connecting slope to height is 1, so a height of 7 gives a slope of 7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the multiplier connecting slope to height is 1",
+      "rewrite": "slope equals 1 times height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|option-2",
+    "field": "option",
+    "text": "The slope is 8.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 8.",
+      "rewrite": "The slope is 8.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|reply-2",
+    "field": "reply",
+    "text": "The multiplier scales the height rather than adding to it. Multiplying the height 7 by 1 gives a slope of 7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scales the height rather than adding to it",
+      "rewrite": "multiplies the height instead of adding to it",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|option-3",
+    "field": "option",
+    "text": "The slope is 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 1.",
+      "rewrite": "The slope is 1.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|3|reply-3",
+    "field": "reply",
+    "text": "The slope is 1 only where the height is 1. As the height changes, the slope changes with it by a multiplier of 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "changes with it by a multiplier of 1",
+      "rewrite": "equals height times 1",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|4|check",
+    "field": "check",
+    "text": "On the curve eˣ, the graph reaches a height of 9 at a certain point. What is its slope at that point?",
+    "options": [
+      "The slope is 1.",
+      "The slope is 9.",
+      "The slope is 10."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "reaches a height of 9 at a certain point",
+      "rewrite": "has a height of 9",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|4|option-1",
+    "field": "option",
+    "text": "The slope is 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 1.",
+      "rewrite": "The slope is 1.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|4|reply-1",
+    "field": "reply",
+    "text": "The slope only equals 1 when the height is 1. When the height reaches 9, the slope must scale up to match it.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "must scale up to match it",
+      "rewrite": "scales up too",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|4|option-2",
+    "field": "option",
+    "text": "The slope is 9.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 9.",
+      "rewrite": "The slope is 9.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|4|reply-2",
+    "field": "reply",
+    "text": "That's it. Multiplying the height of 9 by the multiplier 1 gives a slope of 9.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Multiplying the height of 9 by the multiplier 1",
+      "rewrite": "Multiplying height 9 by 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|4|option-3",
+    "field": "option",
+    "text": "The slope is 10.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 10.",
+      "rewrite": "The slope is 10.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|4|reply-3",
+    "field": "reply",
+    "text": "The multiplier scales the height rather than adding to it. 1 times 9 gives a slope of 9.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scales the height rather than adding to it",
+      "rewrite": "multiplies the height instead of adding",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|hunch",
+    "field": "hunch",
+    "text": "How does the rate of change of eˣ compare to the value of the function itself at each point?",
+    "options": [
+      "It equals 1",
+      "It equals x · eˣ⁻¹",
+      "It equals eˣ"
+    ],
+    "flags": [],
+    "judgeFails": true,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": "rate of change",
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "rate of change of eˣ compare to the value of the function itself",
+      "rewrite": "slope of eˣ compare to its height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|hunch-1",
+    "field": "hunch option",
+    "text": "It equals 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It equals 1",
+      "rewrite": "It is 1.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|hunch-2",
+    "field": "hunch option",
+    "text": "It equals x · eˣ⁻¹",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It equals x · eˣ⁻¹",
+      "rewrite": "It is x · eˣ⁻¹.",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|hunch-3",
+    "field": "hunch option",
+    "text": "It equals eˣ",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It equals eˣ",
+      "rewrite": "It is eˣ.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|check",
+    "field": "check",
+    "text": "Why is the derivative of eˣ equal to eˣ instead of something else?",
+    "options": [
+      "Every exponential curve has a derivative identical to itself.",
+      "The derivative gives the slope, which equals the height eˣ at every point.",
+      "The power drops down in front while the exponent stays unchanged."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Why is the derivative of eˣ equal to eˣ instead of something else?",
+      "rewrite": "Why does the derivative of eˣ equal eˣ?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|option-1",
+    "field": "option",
+    "text": "Every exponential curve has a derivative identical to itself.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "derivative identical to itself",
+      "rewrite": "derivative equal to itself",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|reply-1",
+    "field": "reply",
+    "text": "Only base e has a multiplier of 1. Other bases have different multipliers, so their slope does not match their height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "their slope does not match their height",
+      "rewrite": "their slope does not equal their height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|option-2",
+    "field": "option",
+    "text": "The derivative gives the slope, which equals the height eˣ at every point.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The derivative gives the slope",
+      "rewrite": "The derivative is the slope",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|reply-2",
+    "field": "reply",
+    "text": "That's it. Because the derivative gives the slope, and the slope matches the height at every point, the derivative is eˣ.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "slope matches the height at every point",
+      "rewrite": "slope equals height everywhere",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|option-3",
+    "field": "option",
+    "text": "The power drops down in front while the exponent stays unchanged.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "drops down in front while the exponent stays unchanged",
+      "rewrite": "moves out front and the power stays the same",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|5|reply-3",
+    "field": "reply",
+    "text": "That rule applies when the variable is in the base, like x². For an exponential like eˣ, the derivative comes from its slope matching its height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "variable is in the base",
+      "rewrite": "letter is on the bottom",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|6|check",
+    "field": "check",
+    "text": "Say you have two curves, 2ˣ and eˣ. Why does eˣ match its own derivative while 2ˣ does not?",
+    "options": [
+      "Only eˣ has a slope multiplier of 1, so only its slope equals its height at every point.",
+      "Every exponential curve actually matches its own derivative, but 2ˣ grows too slowly to notice.",
+      "Only curves with decimal bases can have their slope equal their height."
+    ],
+    "flags": [
+      "negation"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Why does eˣ match its own derivative while 2ˣ does not?",
+      "rewrite": "Why does eˣ equal its own derivative, but 2ˣ does not?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|6|option-1",
+    "field": "option",
+    "text": "Only eˣ has a slope multiplier of 1, so only its slope equals its height at every point.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Only eˣ has a slope multiplier of 1",
+      "rewrite": "Only eˣ multiplies its height by 1 to get slope",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|6|reply-1",
+    "field": "reply",
+    "text": "That's it. Because the multiplier for e is 1, its slope is simply its height, so its derivative is eˣ.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "its slope is simply its height",
+      "rewrite": "its slope equals its height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|6|option-2",
+    "field": "option",
+    "text": "Every exponential curve actually matches its own derivative, but 2ˣ grows too slowly to notice.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "grows too slowly to notice",
+      "rewrite": "grows too slowly to see",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|6|reply-2",
+    "field": "reply",
+    "text": "All exponential slopes scale with height, but other bases have extra multipliers. Only base e has a multiplier of 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "other bases have extra multipliers",
+      "rewrite": "other bases use different multipliers",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|6|option-3",
+    "field": "option",
+    "text": "Only curves with decimal bases can have their slope equal their height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Only curves with decimal bases",
+      "rewrite": "Only curves with decimal numbers as bases",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Lost beginner|Explain why the derivative of eˣ is eˣ|6|reply-3",
+    "field": "reply",
+    "text": "The size or decimal nature of the base is not what matters. What matters is that e was chosen specifically so its slope multiplier is 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The size or decimal nature of the base is not what matters",
+      "rewrite": "Whether the base is a decimal does not matter",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|hunch",
+    "field": "hunch",
+    "text": "On the curve y = bˣ, what sets the multiplier between the curve's height and its slope?",
+    "options": [
+      "The slope where the curve crosses the vertical axis",
+      "The position of x along the horizontal axis",
+      "The steepness of the curve at very large values of x"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "what sets the multiplier between the curve's height and its slope?",
+      "rewrite": "what determines how height scales the slope?",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|hunch-1",
+    "field": "hunch option",
+    "text": "The slope where the curve crosses the vertical axis",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "crosses the vertical axis",
+      "rewrite": "crosses the y-axis",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|hunch-2",
+    "field": "hunch option",
+    "text": "The position of x along the horizontal axis",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "position of x along the horizontal axis",
+      "rewrite": "value of x",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|hunch-3",
+    "field": "hunch option",
+    "text": "The steepness of the curve at very large values of x",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "steepness of the curve at very large values of x",
+      "rewrite": "steepness when x is very large",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|check",
+    "field": "check",
+    "text": "A curve y = bˣ has a slope of 0.7 where it crosses the vertical axis. What is its slope at a point where its height is 10?",
+    "options": [
+      "0.7",
+      "10.7",
+      "7"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "slope of 0.7 where it crosses the vertical axis",
+      "rewrite": "slope of 0.7 at the y-axis",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|option-1",
+    "field": "option",
+    "text": "0.7",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "0.7",
+      "rewrite": "0.7",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|reply-1",
+    "field": "reply",
+    "text": "0.7 is only the slope at height 1. As the curve grows taller, its steepness multiplies by that same height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "steepness multiplies by that same height",
+      "rewrite": "steepness is multiplied by height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|option-2",
+    "field": "option",
+    "text": "10.7",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "10.7",
+      "rewrite": "10.7",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|reply-2",
+    "field": "reply",
+    "text": "The slope scales proportionally with the height rather than adding to it. Multiplying the height 10 by the starting slope 0.7 gives 7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scales proportionally with the height rather than adding to it",
+      "rewrite": "multiplies by height instead of adding",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|option-3",
+    "field": "option",
+    "text": "7",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "7",
+      "rewrite": "7",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|1|reply-3",
+    "field": "reply",
+    "text": "That's it. The slope at any point is the height there times the slope at the vertical axis, giving 10 * 0.7 = 7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "slope at the vertical axis",
+      "rewrite": "slope at the y-axis",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|hunch",
+    "field": "hunch",
+    "text": "What is the slope of the curve y = eˣ where it crosses the vertical axis at (0, 1)?",
+    "options": [
+      "Exactly 0",
+      "Exactly 1",
+      "Approximately 2.718"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "where it crosses the vertical axis at (0, 1)",
+      "rewrite": "where it crosses the y-axis at (0, 1)",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|hunch-1",
+    "field": "hunch option",
+    "text": "Exactly 0",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Exactly 0",
+      "rewrite": "0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|hunch-2",
+    "field": "hunch option",
+    "text": "Exactly 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Exactly 1",
+      "rewrite": "1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|hunch-3",
+    "field": "hunch option",
+    "text": "Approximately 2.718",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Approximately 2.718",
+      "rewrite": "About 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|check",
+    "field": "check",
+    "text": "A student looks at y = 2ˣ, y = eˣ, and y = 4ˣ. How does the steepness of y = eˣ compare to the others at x = 0?",
+    "options": [
+      "It is completely flat at x = 0, while the other two curves tilt upward.",
+      "It is steeper than both y = 2ˣ and y = 4ˣ because of its special base.",
+      "It is steeper than y = 2ˣ, but less steep than y = 4ˣ."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "How does the steepness of y = eˣ compare to the others at x = 0?",
+      "rewrite": "How steep is y = eˣ at x = 0 compared to the others?",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|option-1",
+    "field": "option",
+    "text": "It is completely flat at x = 0, while the other two curves tilt upward.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "while the other two curves tilt upward",
+      "rewrite": "while the other two tilt up",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|reply-1",
+    "field": "reply",
+    "text": "All exponential curves tilt upward as they cross the vertical axis. The curve y = eˣ has a slope of 1 there, not 0.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "All exponential curves tilt upward as they cross the vertical axis.",
+      "rewrite": "Every exponential curve tilts upward as it crosses the vertical axis.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|option-2",
+    "field": "option",
+    "text": "It is steeper than both y = 2ˣ and y = 4ˣ because of its special base.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "because of its special base",
+      "rewrite": "because its base is special",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|reply-2",
+    "field": "reply",
+    "text": "Larger bases produce steeper slopes at the axis. Because 4 is greater than e, y = 4ˣ is steeper at x = 0.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Larger bases produce steeper slopes at the axis.",
+      "rewrite": "A larger base makes a steeper slope at the axis.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|option-3",
+    "field": "option",
+    "text": "It is steeper than y = 2ˣ, but less steep than y = 4ˣ.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "steeper than y = 2ˣ, but less steep than y = 4ˣ",
+      "rewrite": "between the steepness of y = 2ˣ and y = 4ˣ",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|reply-3",
+    "field": "reply",
+    "text": "Right. The base e is between 2 and 4, so its slope of 1 sits right between their slopes.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "so its slope of 1 sits right between their slopes",
+      "rewrite": "so its slope of 1 falls between theirs",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|contrast",
+    "field": "contrast",
+    "text": "Picture the curve y = eˣ moving left to right through the point (0, 1). What does the curve do as it crosses that point?",
+    "options": [
+      "It levels off and runs horizontally.",
+      "It curves downward toward the axis.",
+      "It tilts upward at a 45-degree angle."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "moving left to right through the point (0, 1)",
+      "rewrite": "as it passes through (0, 1)",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|contrast-1",
+    "field": "contrast option",
+    "text": "It levels off and runs horizontally.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "levels off and runs horizontally",
+      "rewrite": "flattens out completely",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|contrast-2",
+    "field": "contrast option",
+    "text": "It curves downward toward the axis.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "curves downward toward the axis",
+      "rewrite": "bends down toward the axis",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|contrast-3",
+    "field": "contrast option",
+    "text": "It tilts upward at a 45-degree angle.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "contrast-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "tilts upward at a 45-degree angle",
+      "rewrite": "climbs at a 45-degree angle",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|2|fix",
+    "field": "fix",
+    "text": "The curve y = eˣ has a slope of 1 at the vertical axis, meaning it rises at a 45-degree angle rather than flattening out. A slope of zero would mean the curve is completely flat there, but exponential curves keep climbing.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "fix",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "meaning it rises at a 45-degree angle rather than flattening out",
+      "rewrite": "so it rises at a 45-degree angle instead of flattening",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|hunch",
+    "field": "hunch",
+    "text": "Which type of curve can you find the slope of using the power rule?",
+    "options": [
+      "Curves where the base varies, like x³",
+      "Curves where the exponent varies, like 3ˣ",
+      "Any curve that has an exponent in it"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "using the power rule",
+      "rewrite": "with the power rule",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|hunch-1",
+    "field": "hunch option",
+    "text": "Curves where the base varies, like x³",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "where the base varies",
+      "rewrite": "with a changing base",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|hunch-2",
+    "field": "hunch option",
+    "text": "Curves where the exponent varies, like 3ˣ",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "where the exponent varies",
+      "rewrite": "with a changing exponent",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|hunch-3",
+    "field": "hunch option",
+    "text": "Any curve that has an exponent in it",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "that has an exponent in it",
+      "rewrite": "with an exponent",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|check",
+    "field": "check",
+    "text": "Which of these functions can have its slope found using the power rule?",
+    "options": [
+      "The curve y = 5ˣ, because it has an exponent.",
+      "The curve y = eˣ, because e acts like a variable base.",
+      "The curve y = x⁵, because the variable sits in the base."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "can have its slope found using the power rule",
+      "rewrite": "can use the power rule",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|option-1",
+    "field": "option",
+    "text": "The curve y = 5ˣ, because it has an exponent.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The curve y = 5ˣ, because it has an exponent.",
+      "rewrite": "y = 5ˣ, because it has an exponent.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|reply-1",
+    "field": "reply",
+    "text": "In 5ˣ, the variable sits in the exponent rather than the base. The power rule cannot be used when the exponent varies.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "when the exponent varies",
+      "rewrite": "when the exponent changes",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|option-2",
+    "field": "option",
+    "text": "The curve y = eˣ, because e acts like a variable base.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "acts like a variable base",
+      "rewrite": "acts as a variable base",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|reply-2",
+    "field": "reply",
+    "text": "The letter e stands for a fixed number, not a variable. Because the variable x sits up in the exponent, the power rule does not apply.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The letter e stands for a fixed number",
+      "rewrite": "The number e is fixed",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|option-3",
+    "field": "option",
+    "text": "The curve y = x⁵, because the variable sits in the base.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the variable sits in the base",
+      "rewrite": "the variable is the base",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|3|reply-3",
+    "field": "reply",
+    "text": "Here the input variable sits at the base under a fixed number, which is exactly the shape the power rule needs.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "under a fixed number",
+      "rewrite": "below a fixed number",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|5|check",
+    "field": "check",
+    "text": "Suppose a scientist wants an exponential curve y = bˣ whose slope at the vertical axis is 0.8 instead of 1. Where must the base b sit?",
+    "options": [
+      "The base b must sit between 2 and e.",
+      "The base b must sit between 0 and 1.",
+      "The base b must sit between e and 3."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "whose slope at the vertical axis is 0.8 instead of 1",
+      "rewrite": "with a slope of 0.8 at the vertical axis",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|5|option-1",
+    "field": "option",
+    "text": "The base b must sit between 2 and e.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "sit between 2 and e",
+      "rewrite": "be between 2 and e",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|5|reply-1",
+    "field": "reply",
+    "text": "That's it. Base 2 gives a slope of about 0.693 and base e gives 1, so a slope of 0.8 requires a base between 2 and e.",
+    "flags": [
+      "long-sentence",
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Base 2 gives a slope of about 0.693",
+      "rewrite": "Base 2 has a slope around 0.693",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|5|option-2",
+    "field": "option",
+    "text": "The base b must sit between 0 and 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "sit between 0 and 1",
+      "rewrite": "be between 0 and 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|5|reply-2",
+    "field": "reply",
+    "text": "Bases between 0 and 1 tilt downward, giving negative slopes at the axis. A positive slope of 0.8 needs a base greater than 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "tilt downward, giving negative slopes at the axis",
+      "rewrite": "slope downward as they cross the axis",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|5|option-3",
+    "field": "option",
+    "text": "The base b must sit between e and 3.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "sit between e and 3",
+      "rewrite": "be between e and 3",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|5|reply-3",
+    "field": "reply",
+    "text": "Bases above e produce slopes greater than 1. To get a gentler slope like 0.8, the base must be smaller than e.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "To get a gentler slope like 0.8",
+      "rewrite": "For a gentler slope of 0.8",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|hunch",
+    "field": "hunch",
+    "text": "How does the slope of y = eˣ at any point compare to the function's value at that point?",
+    "options": [
+      "It equals the height of the curve, eˣ",
+      "It stays at 1 everywhere along the curve",
+      "It equals x times the height of the curve"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "compare to the function's value at that point",
+      "rewrite": "compare to its height there",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|hunch-1",
+    "field": "hunch option",
+    "text": "It equals the height of the curve, eˣ",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the height of the curve, eˣ",
+      "rewrite": "the curve's height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|hunch-2",
+    "field": "hunch option",
+    "text": "It stays at 1 everywhere along the curve",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "stays at 1 everywhere along the curve",
+      "rewrite": "stays 1 everywhere",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|hunch-3",
+    "field": "hunch option",
+    "text": "It equals x times the height of the curve",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "equals x times the height of the curve",
+      "rewrite": "equals x times its height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|check",
+    "field": "check",
+    "text": "At a certain point on the curve y = eˣ, the height of the curve is 7. What is the slope of the curve at that same point?",
+    "options": [
+      "The slope is less than 7 because the slope multiplier is less than 1.",
+      "The slope is e⁷.",
+      "The slope is 7."
+    ],
+    "flags": [
+      "option-ratio"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the height of the curve is 7",
+      "rewrite": "its height is 7",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|option-1",
+    "field": "option",
+    "text": "The slope is less than 7 because the slope multiplier is less than 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the slope multiplier is less than 1",
+      "rewrite": "its slope multiplier is under 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|reply-1",
+    "field": "reply",
+    "text": "For a base like 2, the multiplier is less than 1, but for base e, the multiplier at the vertical axis is exactly 1, so the slope is 7 · 1 = 7.",
+    "flags": [
+      "long-sentence",
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the multiplier at the vertical axis is exactly 1",
+      "rewrite": "its multiplier is exactly 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|option-2",
+    "field": "option",
+    "text": "The slope is e⁷.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is e⁷.",
+      "rewrite": "The slope is e⁷.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|reply-2",
+    "field": "reply",
+    "text": "That treats the height 7 as the input x and evaluates eˣ. On y = eˣ, the slope directly equals the current height, which is 7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "treats the height 7 as the input x and evaluates eˣ",
+      "rewrite": "plugs 7 into x instead of using height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|option-3",
+    "field": "option",
+    "text": "The slope is 7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 7.",
+      "rewrite": "The slope is 7.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Confidently wrong|Explain why the derivative of eˣ is eˣ|6|reply-3",
+    "field": "reply",
+    "text": "The slope of y = eˣ always equals its current height. Because the height is 7, the slope is 7 as well.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "always equals its current height",
+      "rewrite": "always matches its height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|hunch",
+    "field": "hunch",
+    "text": "If you change the base of an exponential curve, what happens to the multiplier between its height and its slope?",
+    "options": [
+      "It stays the same for every base",
+      "It changes depending on the base",
+      "It doubles each time the base increases"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the multiplier between its height and its slope",
+      "rewrite": "the fixed number connecting its height to slope",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|hunch-1",
+    "field": "hunch option",
+    "text": "It stays the same for every base",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "stays the same for every base",
+      "rewrite": "is the same for all bases",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|hunch-2",
+    "field": "hunch option",
+    "text": "It changes depending on the base",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "changes depending on the base",
+      "rewrite": "is different for each base",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|hunch-3",
+    "field": "hunch option",
+    "text": "It doubles each time the base increases",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "doubles each time the base increases",
+      "rewrite": "doubles as base grows",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|check",
+    "field": "check",
+    "text": "Suppose you draw the curves 2^x, 3^x, and 10^x. How do their slope multipliers compare?",
+    "options": [
+      "All three curves have the same multiplier because every exponential curve scales its slope with height.",
+      "The curve 2^x has the largest multiplier, and 10^x has the smallest multiplier.",
+      "The curve 10^x has the largest multiplier, and 2^x has the smallest multiplier."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "How do their slope multipliers compare?",
+      "rewrite": "Which curve has a larger slope multiplier?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|option-1",
+    "field": "option",
+    "text": "All three curves have the same multiplier because every exponential curve scales its slope with height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scales its slope with height",
+      "rewrite": "links its slope to height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|reply-1",
+    "field": "reply",
+    "text": "Every exponential curve scales slope with height, but each base scales at a different rate. A larger base has a larger multiplier.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scales slope with height",
+      "rewrite": "links slope to height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|option-2",
+    "field": "option",
+    "text": "The curve 2^x has the largest multiplier, and 10^x has the smallest multiplier.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "has the smallest multiplier",
+      "rewrite": "has the lowest multiplier",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|reply-2",
+    "field": "reply",
+    "text": "A base of 10 climbs much more sharply than a base of 2 at the same height. It needs a larger multiplier, not a smaller one.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "climbs much more sharply",
+      "rewrite": "rises much faster",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|option-3",
+    "field": "option",
+    "text": "The curve 10^x has the largest multiplier, and 2^x has the smallest multiplier.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "has the largest multiplier",
+      "rewrite": "has the biggest multiplier",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|1|reply-3",
+    "field": "reply",
+    "text": "That's it. Larger bases grow faster, so they need a larger multiplier to reach their steeper slope at every height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "reach their steeper slope at every height",
+      "rewrite": "match their steeper slope at each height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|hunch",
+    "field": "hunch",
+    "text": "Where on the curve can you read off the exact value of this slope multiplier?",
+    "options": [
+      "At the point where the height is zero",
+      "At the point where the height is one",
+      "Only as the curve approaches infinity"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "read off the exact value",
+      "rewrite": "find the exact value",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|hunch-1",
+    "field": "hunch option",
+    "text": "At the point where the height is zero",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "where the height is zero",
+      "rewrite": "where height is zero",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|hunch-2",
+    "field": "hunch option",
+    "text": "At the point where the height is one",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "where the height is one",
+      "rewrite": "where height is one",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|hunch-3",
+    "field": "hunch option",
+    "text": "Only as the curve approaches infinity",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "approaches infinity",
+      "rewrite": "goes on forever",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|check",
+    "field": "check",
+    "text": "A mystery exponential curve crosses the vertical axis with a steepness slope of 0.7. What is its slope when it climbs to a height of 10?",
+    "options": [
+      "10.7, because the curve adds its initial slope to its new height.",
+      "7.0, because the slope is always height multiplied by the steepness at height one.",
+      "0.7, because the slope of an exponential curve stays fixed everywhere."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "steepness slope of 0.7",
+      "rewrite": "slope of 0.7",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|option-1",
+    "field": "option",
+    "text": "10.7, because the curve adds its initial slope to its new height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "initial slope to its new height",
+      "rewrite": "starting slope to its height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|reply-1",
+    "field": "reply",
+    "text": "The slope is proportional to height, which means multiplying rather than adding.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "proportional to height",
+      "rewrite": "scales with height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|option-2",
+    "field": "option",
+    "text": "7.0, because the slope is always height multiplied by the steepness at height one.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "steepness at height one",
+      "rewrite": "slope at height 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|reply-2",
+    "field": "reply",
+    "text": "That is it. The slope at height one gives the multiplier 0.7, so at height 10 the slope is 10 times 0.7.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "gives the multiplier 0.7",
+      "rewrite": "is 0.7",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|option-3",
+    "field": "option",
+    "text": "0.7, because the slope of an exponential curve stays fixed everywhere.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "stays fixed everywhere",
+      "rewrite": "never changes",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|2|reply-3",
+    "field": "reply",
+    "text": "An exponential curve gets steeper as it climbs. Its slope multiplies with height rather than staying fixed.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "multiplies with height",
+      "rewrite": "scales with height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|hunch",
+    "field": "hunch",
+    "text": "What slope multiplier makes the special base e so convenient to work with?",
+    "options": [
+      "A multiplier of 0",
+      "A multiplier of 1",
+      "A multiplier of about 2.718"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "slope multiplier makes the special base e so convenient",
+      "rewrite": "multiplier makes the base e so convenient",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|hunch-1",
+    "field": "hunch option",
+    "text": "A multiplier of 0",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A multiplier of 0",
+      "rewrite": "A multiplier of 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|hunch-2",
+    "field": "hunch option",
+    "text": "A multiplier of 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A multiplier of 1",
+      "rewrite": "A multiplier of 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|hunch-3",
+    "field": "hunch option",
+    "text": "A multiplier of about 2.718",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A multiplier of about 2.718",
+      "rewrite": "A multiplier around 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|check",
+    "field": "check",
+    "text": "At the vertical axis where x is 0, the curve eˣ has reached a height of 1. What is the slope of eˣ at that exact spot?",
+    "options": [
+      "The slope is 0, because the horizontal position is 0.",
+      "The slope is about 2.718, matching the base number.",
+      "The slope is 1, matching the slope multiplier of the base."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the curve eˣ has reached a height of 1",
+      "rewrite": "the curve eˣ is at height 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|option-1",
+    "field": "option",
+    "text": "The slope is 0, because the horizontal position is 0.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "because the horizontal position is 0",
+      "rewrite": "because x is 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|reply-1",
+    "field": "reply",
+    "text": "The curve is climbing as it crosses the axis, so its slope cannot be 0. At height 1, its slope equals its multiplier, which is 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The curve is climbing as it crosses the axis",
+      "rewrite": "The curve is already rising there",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|option-2",
+    "field": "option",
+    "text": "The slope is about 2.718, matching the base number.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "matching the base number",
+      "rewrite": "matching the base itself",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|reply-2",
+    "field": "reply",
+    "text": "That is the value of e itself, not its steepness at that spot. At height 1, its slope multiplier is chosen to be 1, so the slope is 1.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "That is the value of e itself, not its steepness at that spot",
+      "rewrite": "That is e itself, not the curve's steepness there",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|option-3",
+    "field": "option",
+    "text": "The slope is 1, matching the slope multiplier of the base.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "matching the slope multiplier of the base",
+      "rewrite": "matching the base's slope multiplier",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|3|reply-3",
+    "field": "reply",
+    "text": "That is it. At height 1, the slope equals the base's multiplier, which was specifically chosen to be 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "which was specifically chosen to be 1",
+      "rewrite": "which was chosen to be 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|hunch",
+    "field": "hunch",
+    "text": "Knowing that exponential slopes are proportional to their height, what turns out to be the derivative of eˣ?",
+    "options": [
+      "eˣ",
+      "x · eˣ⁻¹",
+      "1"
+    ],
+    "flags": [
+      "option-ratio"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "exponential slopes are proportional to their height",
+      "rewrite": "an exponential curve's slope scales with height",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|hunch-1",
+    "field": "hunch option",
+    "text": "eˣ",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "eˣ",
+      "rewrite": "eˣ",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|hunch-2",
+    "field": "hunch option",
+    "text": "x · eˣ⁻¹",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "x · eˣ⁻¹",
+      "rewrite": "x times e to the power x minus 1",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|hunch-3",
+    "field": "hunch option",
+    "text": "1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "1",
+      "rewrite": "1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|check",
+    "field": "check",
+    "text": "At x = 3, the height of the curve eˣ is roughly 20.09. What is the slope of the tangent line to eˣ at that same point?",
+    "options": [
+      "Exactly 1, because the base multiplier is 1 across the whole curve.",
+      "Roughly 54.6, found by multiplying the height 20.09 by 2.718.",
+      "Roughly 20.09, because the multiplier is 1 so the slope matches the height."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the slope of the tangent line to eˣ",
+      "rewrite": "the slope of eˣ",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|option-1",
+    "field": "option",
+    "text": "Exactly 1, because the base multiplier is 1 across the whole curve.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "across the whole curve",
+      "rewrite": "everywhere",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|reply-1",
+    "field": "reply",
+    "text": "The multiplier is 1, but the slope is multiplier times height. Since the height is roughly 20.09, the slope must be 20.09 as well.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "multiplier times height",
+      "rewrite": "the multiplier multiplied by the height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|option-2",
+    "field": "option",
+    "text": "Roughly 54.6, found by multiplying the height 20.09 by 2.718.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "found by multiplying the height 20.09 by 2.718",
+      "rewrite": "multiplying 20.09 by 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|reply-2",
+    "field": "reply",
+    "text": "The multiplier for base e is 1, not 2.718. The slope matches the height directly.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "matches the height directly",
+      "rewrite": "equals the height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|option-3",
+    "field": "option",
+    "text": "Roughly 20.09, because the multiplier is 1 so the slope matches the height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "so the slope matches the height",
+      "rewrite": "so slope equals height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Partial understander|Explain why the derivative of eˣ is eˣ|4|reply-3",
+    "field": "reply",
+    "text": "That's it. Since the slope multiplier for e is 1, the slope at any point is simply 1 times the height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the slope multiplier for e is 1",
+      "rewrite": "e has a slope multiplier of 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|hunch",
+    "field": "hunch",
+    "text": "If you compare curves like 2ˣ and 10ˣ, how does the slope multiplier compare between them?",
+    "options": [
+      "Every base has its own distinct multiplier",
+      "Every base shares the exact same multiplier",
+      "The multiplier changes as x changes along the curve"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "how does the slope multiplier compare between them",
+      "rewrite": "do they share the same slope multiplier",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|hunch-1",
+    "field": "hunch option",
+    "text": "Every base has its own distinct multiplier",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "distinct multiplier",
+      "rewrite": "different multiplier",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|hunch-2",
+    "field": "hunch option",
+    "text": "Every base shares the exact same multiplier",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "shares the exact same multiplier",
+      "rewrite": "has the same multiplier",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|hunch-3",
+    "field": "hunch option",
+    "text": "The multiplier changes as x changes along the curve",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "changes as x changes along the curve",
+      "rewrite": "changes at each point",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|check",
+    "field": "check",
+    "text": "Suppose you look at the curves 2^x and 4^x. At the point where both curves have a height of 1, which curve has a larger slope?",
+    "options": [
+      "Both curves have the exact same slope, because their height is identical.",
+      "The curve 4^x has a larger slope, because a larger base climbs more steeply.",
+      "The curve 2^x has a larger slope, because a smaller base needs more steepness to grow."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "point where both curves have a height of 1",
+      "rewrite": "point where both curves equal 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|option-1",
+    "field": "option",
+    "text": "Both curves have the exact same slope, because their height is identical.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "because their height is identical",
+      "rewrite": "because they have the same height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|reply-1",
+    "field": "reply",
+    "text": "Not quite. Even at the same height, a larger base climbs more steeply than a smaller one.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "climbs more steeply than a smaller one",
+      "rewrite": "is steeper than a smaller one",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|option-2",
+    "field": "option",
+    "text": "The curve 4^x has a larger slope, because a larger base climbs more steeply.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "because a larger base climbs more steeply",
+      "rewrite": "because a larger base is steeper",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|reply-2",
+    "field": "reply",
+    "text": "That's it! Because 4^x rises more sharply, its slope is steeper and its multiplier is larger.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Because 4^x rises more sharply",
+      "rewrite": "Since 4^x is steeper",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|option-3",
+    "field": "option",
+    "text": "The curve 2^x has a larger slope, because a smaller base needs more steepness to grow.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "needs more steepness to grow",
+      "rewrite": "must be steeper to grow",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|1|reply-3",
+    "field": "reply",
+    "text": "Not quite. A smaller base grows more slowly, so its slope is gentler.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "its slope is gentler",
+      "rewrite": "it is less steep",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|hunch",
+    "field": "hunch",
+    "text": "Where on the curve y = bˣ does its slope equal the multiplier connecting height to slope?",
+    "options": [
+      "At x = 0",
+      "At x = 1",
+      "At no single point"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "multiplier connecting height to slope",
+      "rewrite": "slope multiplier",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|hunch-1",
+    "field": "hunch option",
+    "text": "At x = 0",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "At x = 0",
+      "rewrite": "When x is 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|hunch-2",
+    "field": "hunch option",
+    "text": "At x = 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "At x = 1",
+      "rewrite": "When x is 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|hunch-3",
+    "field": "hunch option",
+    "text": "At no single point",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "At no single point",
+      "rewrite": "Nowhere",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|check",
+    "field": "check",
+    "text": "Suppose a certain curve b^x has a slope of 0.693 at x = 0. What is its slope at the point where its height reaches 10?",
+    "options": [
+      "The slope is 0.693.",
+      "The slope is 10.693.",
+      "The slope is 6.93."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "where its height reaches 10",
+      "rewrite": "where height is 10",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|option-1",
+    "field": "option",
+    "text": "The slope is 0.693.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 0.693.",
+      "rewrite": "Its slope is 0.693.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|reply-1",
+    "field": "reply",
+    "text": "An exponential curve gets steeper as it climbs, so its slope changes with its height. The slope at x = 0 is only the starting slope.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope at x = 0 is only the starting slope.",
+      "rewrite": "The slope at zero is just where it starts.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|option-2",
+    "field": "option",
+    "text": "The slope is 10.693.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 10.693.",
+      "rewrite": "Its slope is 10.693.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|reply-2",
+    "field": "reply",
+    "text": "Exponential growth connects height and slope by multiplying, not by adding. You multiply the height of 10 by the slope at x = 0.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Exponential growth connects height and slope by multiplying, not by adding.",
+      "rewrite": "Height and slope multiply together instead of adding.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|option-3",
+    "field": "option",
+    "text": "The slope is 6.93.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 6.93.",
+      "rewrite": "Its slope is 6.93.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Expert|Explain why the derivative of eˣ is eˣ|2|reply-3",
+    "field": "reply",
+    "text": "The slope at x = 0 tells you the multiplier is 0.693. Multiplying that by the height of 10 gives 6.93.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "tells you the multiplier is 0.693",
+      "rewrite": "means the multiplier is 0.693",
+      "ease": 5
+    }
+  }
+]
