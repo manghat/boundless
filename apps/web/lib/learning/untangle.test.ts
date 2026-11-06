@@ -476,6 +476,15 @@ describe("Explaining the goal before the close", () => {
       expect(taught).toContain(everyFact);
     });
 
+    it("doesn't say a wrong idea twice when it is already open on the Fact", async () => {
+      const reads = [{ landed: false, missed: ["softmax-sums-to-one"], misconception: idea, reply: "Back over it." }, landedGoal];
+      const { calls } = structuredTutorWith({ judgement: (n) => (n === 1 ? judged("partly", idea) : judged("it")), goal: (n) => reads[n] });
+      await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact)]);
+      const taught = JSON.stringify(calls.filter((c) => c.name === "teaching").at(-1)!.prompt);
+      expect(taught).toContain(`Wrong ideas still open on this Fact: ${idea}`);
+      expect(taught).not.toContain("That explanation stated a wrong idea");
+    });
+
     it("doesn't land when the read says it landed but names a wrong idea, and keeps the Fact it names", async () => {
       const reads = [{ landed: true, missed: ["softmax-sums-to-one"], misconception: idea, reply: "Hm." }, landedGoal];
       structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });

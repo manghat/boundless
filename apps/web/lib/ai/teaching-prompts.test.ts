@@ -158,9 +158,11 @@ describe("detail no source checked (#280)", () => {
   });
 
   it("keeps a derivation's reasoning steps out of exact: only a procedure on a thing or a tool counts (#307)", () => {
-    const notProcedural = "a proof, a derivation or an explanation of why something is true is not, and its reasoning steps don't make a Fact exact";
-    expect(prompts.untanglePlanPrompt(ctx(false))).toContain(notProcedural);
-    expect(prompts.untangleFactCheckPrompt("g", [])).toContain(notProcedural);
+    const notProcedural = "a proof, a derivation or an explanation of why something is true is not";
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    for (const prompt of [prompts.untanglePlanPrompt(ctx(false)), prompts.untangleFactCheckPrompt("g", []), prompts.untangleTeachPrompt(ctx(false)), prompts.untangleTeachPrompt(ctx(true)), prompts.untangleTeachingCheckPrompt("g", words as never), prompts.untangleSearchPrompt(ctx(false))])
+      expect(prompt).toContain(notProcedural);
+    expect(prompts.untanglePlanPrompt(ctx(false))).toContain("its reasoning steps don't make a Fact exact");
   });
 
   it("has the searches write down the pages' method, so a mechanical Fact has a passage to stand on (#307)", () => {
@@ -176,7 +178,8 @@ describe("detail no source checked (#280)", () => {
     const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
     const checked = prompts.untangleTeachingCheckPrompt("g", words as never);
     expect(checked).toContain("that goes beyond what the Fact gives, a worked example's extra steps included: correct it back to what the Fact gives");
-    expect(checked).toContain("A wrong option is meant to say something false: leave that be.");
+    expect(checked).toContain("the check's question, the right option or a reply");
+    expect(checked).toContain("A wrong option is meant to state its wrong idea, so its being false is no error here; a move sequence the Fact doesn't give still is.");
   });
 
   it("no longer tells a teaching to say what a step does beyond its Fact", () => {

@@ -819,17 +819,20 @@ function renderGo(g: FactGo, lead = "-"): string {
 /** A claim about how a step works: as much a matter for a source as a move is (#307). */
 const MECHANICAL_CLAIM = "what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in";
 
+/** What counts as procedural, wherever a rule turns on it: a derivation's steps are reasoning, and stay out (#307). */
+const PROCEDURAL_TOPIC = "A topic is procedural when it is about doing something to a physical thing or a tool, like a puzzle, a command line or a recipe; a proof, a derivation or an explanation of why something is true is not";
+
 /** What makes a Fact exact. The plan and the fact-check read the same words. */
-const EXACT_MEANS = `the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) or, in a procedural topic, on ${MECHANICAL_CLAIM}. A topic is procedural when it is about doing something to a physical thing or a tool, like a puzzle, a command line or a recipe; a proof, a derivation or an explanation of why something is true is not, and its reasoning steps don't make a Fact exact`;
+const EXACT_MEANS = `the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) or, in a procedural topic, on ${MECHANICAL_CLAIM}. ${PROCEDURAL_TOPIC}, and its reasoning steps don't make a Fact exact`;
 
 /** Every teaching: exact detail a Fact doesn't give hasn't been checked against a source, even on a Fact that isn't exact (#280, #307). */
-const NO_UNCHECKED_DETAIL = `Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. In a procedural topic the same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. Say what the Fact says the step does, in plain words. Your own example's numbers and working are fine, but in a procedural topic an example walks only through what this Fact says: no steps of your own.`;
+const NO_UNCHECKED_DETAIL = `Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. In a procedural topic the same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. Say what the Fact says the step does, in plain words. Your own example's numbers and working are fine, but in a procedural topic an example walks only through what this Fact says: no steps of your own. ${PROCEDURAL_TOPIC}.`;
 
 /**
  * An exact Fact: its detail is used as given, and the check still asks for thinking. Keeping the detail exact
  * mustn't leave reading it back as the only check to write (#280: "what month is Earth farthest?").
  */
-const EXACT_FACT = `This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source. The same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. The check still can't be answered by repeating the teaching: never ask which month, number, name or command the Fact states. Give the detail in the question and ask what follows from it in a case you haven't shown, or why it matters there. The case may be new; its detail may not.`;
+const EXACT_FACT = `This Fact turns on exact detail. Use its notation, moves, commands, numbers and names exactly as it gives them, and add none it doesn't give, anywhere in what you write: nothing else here has been checked against a source. In a procedural topic the same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives, and an example adds no steps of its own. ${PROCEDURAL_TOPIC}. The check still can't be answered by repeating the teaching: never ask which month, number, name or command the Fact states. Give the detail in the question and ask what follows from it in a case you haven't shown, or why it matters there. The case may be new; its detail may not.`;
 
 function untangleCurrent(ctx: UntangleContext) {
   const c = ctx.current;
@@ -907,7 +910,7 @@ function renderSources(sources: RouteSources) {
 /** The API can't cap a search's queries, and "at most 4" came back as 5 in the harness: so it's asked for fewer, with the limit as the ceiling. */
 const SEARCH_RULES = (queries: number) => `Use Google Search. Run ${queries - 1 === 1 ? "one query" : `${queries - 1} queries`}, and never more than ${queries} in all. Look for high-trust pages: official documentation, standards bodies, textbooks, well-known references, university pages. Never forums, SEO content farms or AI-written summaries.
 
-Then write down, plainly, what those pages say. Give notation, command and move sequences, numbers, names and dates exactly as the pages give them, and never from memory. In a procedural topic, write down the pages' method too, step by step: ${MECHANICAL_CLAIM}.`;
+Then write down, plainly, what those pages say. Give notation, command and move sequences, numbers, names and dates exactly as the pages give them, and never from memory. In a procedural topic, write down the pages' method too, step by step: ${MECHANICAL_CLAIM}. ${PROCEDURAL_TOPIC}.`;
 
 /** The search before a Route is planned: pages for the goal, and for the gaps the Route fills. */
 export function untangleSearchPrompt(ctx: UntangleContext) {
@@ -984,7 +987,7 @@ ${worked.length ? `Sample values:\n${worked.join("\n")}` : "(No expressions to w
 function teachingCheckWords(goal: string, t: TeachingWords) {
   return `You are fact-checking one teaching a tutor is about to show a learner, toward this goal: ${goal}
 
-Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. So is a claim in the resolution, the because, a step or the right option, in a procedural topic, about ${MECHANICAL_CLAIM}, that goes beyond what the Fact gives, a worked example's extra steps included: correct it back to what the Fact gives. A wrong option is meant to say something false: leave that be. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
+Check the resolution, the because, every step, and the check's options and their replies for correctness. Work every number, calculation and worked example through yourself, step by step: a sum, product, power or comparison that doesn't come out as stated is an error, and so is a claim that is false or misleading as stated. The Fact itself has already been checked. A sequence of moves, commands or keystrokes, or a specific name or date, that the Fact doesn't give is an error too, however familiar: it hasn't been checked against a source, so correct it to plain words. So is a claim in the resolution, the because, a step, the check's question, the right option or a reply, in a procedural topic, about ${MECHANICAL_CLAIM}, that goes beyond what the Fact gives, a worked example's extra steps included: correct it back to what the Fact gives. ${PROCEDURAL_TOPIC}. A wrong option is meant to state its wrong idea, so its being false is no error here; a move sequence the Fact doesn't give still is. When you correct an option, keep it standing for the wrong idea it names; a corrected option that no longer says that idea is an error too.
 
 Then read the check as a learner would: is exactly one option right as written, and is it the one marked right? Set \`oneRight\` to say so. A wrong option that is actually true, or a right one that is only half-right, means it isn't.
 

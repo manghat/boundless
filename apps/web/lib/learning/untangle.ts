@@ -1233,6 +1233,8 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
   const models = untangleFactModels(state, outside.prior);
   const model = step && models.get(step.factSlug);
   const earlier = step ? state.steps.slice(0, -1).filter((s) => sameFact(s, step)) : [];
+  const reopening = step ? reopenedBy(state, step) : undefined;
+  const reopenedIdea = reopening?.read?.misconception ?? null;
   return {
     goal: state.statement?.capability ?? state.outcomeLabel,
     aim: state.statement ? { shownBy: state.statement.shownBy, kind: state.statement.kind, purpose: state.statement.purpose } : null,
@@ -1275,8 +1277,9 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             lost: model?.lost ?? false,
             beneath: beneathOf(state, step, factOf),
             cameBack: stopOf(detourBack(state, state.steps.length - 1)?.stop ?? "")?.facts.map((f) => f.statement) ?? null,
-            reopened: reopenedBy(state, step)?.answer ?? null,
-            reopenedIdea: reopenedBy(state, step)?.read?.misconception ?? null,
+            reopened: reopening?.answer ?? null,
+            // Already open on this Fact, it is listed there: no need to say it twice.
+            reopenedIdea: model?.openWrongIdeas.some((idea) => sameWrongIdea(idea, reopenedIdea)) ? null : reopenedIdea,
           }
         : null,
     foundation: foundationContext(state, factOf),
