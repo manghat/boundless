@@ -820,7 +820,7 @@ function renderGo(g: FactGo, lead = "-"): string {
 const MECHANICAL_CLAIM = "what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in";
 
 /** What makes a Fact exact. The plan and the fact-check read the same words. */
-const EXACT_MEANS = `the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) or, in a procedural topic, on ${MECHANICAL_CLAIM}`;
+const EXACT_MEANS = `the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) or, in a procedural topic, on ${MECHANICAL_CLAIM}. A topic is procedural when it is about doing something to a physical thing or a tool, like a puzzle, a command line or a recipe; a proof, a derivation or an explanation of why something is true is not, and its reasoning steps don't make a Fact exact`;
 
 /** Every teaching: exact detail a Fact doesn't give hasn't been checked against a source, even on a Fact that isn't exact (#280, #307). */
 const NO_UNCHECKED_DETAIL = `Write no sequence of moves, commands or keystrokes, and no specific name or date, that this Fact doesn't give: those haven't been checked against a source. In a procedural topic the same goes for ${MECHANICAL_CLAIM}: claim no more of that than this Fact gives. Say what the Fact says the step does, in plain words. Your own example's numbers and working are fine, but in a procedural topic an example walks only through what this Fact says: no steps of your own.`;
