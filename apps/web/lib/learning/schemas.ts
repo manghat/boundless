@@ -892,7 +892,15 @@ export const practiceProblem = z.object({
     .max(3)
     .describe("The hint ladder: a nudge, a narrower nudge, then a worked step that walks the reasoning without stating the final answer outright."),
 });
-export type PracticeProblem = z.infer<typeof practiceProblem>;
+
+/** A Spot the mistake problem, as the model writes it: the problem plus a worked answer holding one planted wrong idea. */
+export const mistakeProblem = practiceProblem.extend({
+  worked: z.array(z.string()).describe("The worked answer, one short entry per step: at most 4. Exactly one step holds the mistake; the rest are correct."),
+  plantedWrongIdea: z.string().describe("The wrong idea in the worked answer, in a few plain words."),
+  plantedStep: z.number().int().describe("Which step holds the wrong idea, counting from 1."),
+});
+export type MistakeProblem = z.infer<typeof mistakeProblem>;
+export type PracticeProblem = z.infer<typeof practiceProblem> & Partial<Pick<MistakeProblem, "worked" | "plantedWrongIdea" | "plantedStep">>;
 
 /**
  * Every way into a Practice Session: `workspace` the practice card; `desk` the
@@ -912,8 +920,8 @@ export type OutcomePracticeWayIn = z.infer<typeof outcomePracticeWayIn>;
 // so older rows still load.
 // ---------------------------------------------------------------------------
 
-/** The ladder a Fact climbs (recall, discrimination, composition), and `nutshell`, which is set on a concept and sits off the ladder. */
-export const practiceMode = z.enum(["recall", "discrimination", "composition", "nutshell"]);
+/** The ladder a Fact climbs (recall, mistake, discrimination, composition), and `nutshell`, which is set on a concept and sits off the ladder. */
+export const practiceMode = z.enum(["recall", "mistake", "discrimination", "composition", "nutshell"]);
 export type PracticeMode = z.infer<typeof practiceMode>;
 
 /** Highest hint rung asked for; 3 is the worked step. */
@@ -951,7 +959,14 @@ const storedTeaching = teachingWords.extend({ steps: z.array(z.object({ head: z.
 export type Teaching = z.infer<typeof storedTeaching>;
 /** A teaching's words: what is stored and fact-checked (the same shape as `Teaching`). */
 export type TeachingWords = Teaching;
-const storedPracticeProblem = practiceProblem.extend({ hints: z.array(z.string()) });
+const storedPracticeProblem = practiceProblem.extend({
+  hints: z.array(z.string()),
+  /** A Spot the mistake problem's worked answer. Shown to the learner. */
+  worked: z.array(z.string()).optional(),
+  /** The wrong idea in it, and the step it sits in. Server-side only, never in the view. */
+  plantedWrongIdea: z.string().optional(),
+  plantedStep: z.number().optional(),
+});
 
 /** A Check's or practice problem's judgement as stored: the model's, or "edge" for "I don't know". */
 export const storedJudgement = untangleJudgement.extend({
@@ -999,6 +1014,8 @@ export const practiceFact = metFact.extend({
   with: z.array(metFact).optional(),
   /** A Nutshell's concept, as stored: where a kept one goes. */
   conceptId: z.string().optional(),
+  /** The wrong idea a Spot the mistake problem plants: one the learner has moved past on this Fact, or null for the model to write one. Server-side only. */
+  plant: z.string().nullable().optional(),
 });
 
 /** Where the learner came in, past the practice card. Each kind is one of `practiceWayIn`. */

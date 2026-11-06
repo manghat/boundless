@@ -73,7 +73,8 @@ function structuralPath(evidence: BarEvidence[]): EarnedPath | null {
 /**
  * Whether one concept is ready for the Demonstrated offer, and if not, what
  * holds it. `evidence` is every answer on the concept's Facts (a chain may
- * reach it through a Fact not in `metFactIds`); `openWrongIdeas` are its open
+ * reach it through a Fact not in `metFactIds`, and a Spot the mistake answer
+ * counts as a Fact's latest but is no structural piece); `openWrongIdeas` are its open
  * Repair Activities' beliefs.
  */
 export function demonstratedReadiness(input: { metFactIds: string[]; evidence: BarEvidence[]; openWrongIdeas: string[] }): Readiness {

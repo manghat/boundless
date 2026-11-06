@@ -13,7 +13,7 @@ import type { WaitContext } from "@/components/ui/waiting-lines";
 
 /** Plain calls about the answer, never the learner. No ticks, crosses or red. */
 const VERDICT: Record<Verdict, string> = { it: "That's it.", partly: "Partly.", notquite: "Not quite.", edge: "That's the edge." };
-const MODE_LABEL: Record<PracticeMode, string> = { recall: "Recall", discrimination: "Tell apart", composition: "Chain", nutshell: "Nutshell" };
+const MODE_LABEL: Record<PracticeMode, string> = { recall: "Recall", mistake: "Spot the mistake", discrimination: "Tell apart", composition: "Chain", nutshell: "Nutshell" };
 const HINT_LABEL: string[] = ["A nudge", "A narrower nudge", "Show a worked step"];
 const GUTS: { id: Gut; label: string }[] = [
   { id: "guessing", label: "Guessing" },
@@ -222,9 +222,9 @@ function CloseOfferView({ view, onAnswered }: { view: PracticeView; onAnswered: 
   );
 }
 
-const MODES: PracticeMode[] = ["recall", "discrimination", "composition"];
+const MODES: PracticeMode[] = ["recall", "mistake", "discrimination", "composition"];
 
-/** Recall → Tell apart → Chain: where the practice is going, the live problem's mode current. A Nutshell ends the rail when the session has one. */
+/** Recall → Spot the mistake → Tell apart → Chain: where the practice is going, the live problem's mode current. A Nutshell ends the rail when the session has one. */
 function ModeRail({ modes, current }: { modes: PracticeMode[]; current: PracticeMode | null }) {
   const rail: PracticeMode[] = modes.includes("nutshell") ? [...MODES, "nutshell"] : MODES;
   return (
@@ -325,7 +325,17 @@ function ProblemView({
       {item.recent && p === "answer" && (
         <p className="mt-1 text-small text-ink-soft">You met this recently. We&apos;ll come back to this after a gap, so go on instinct.</p>
       )}
-      <p className="display mt-1 text-lead">{item.problem.question}</p>
+      {item.problem.worked && (
+        <figure className="mt-2">
+          <figcaption className="text-ui text-ink-soft">Someone worked it out like this:</figcaption>
+          <blockquote className="mt-2 space-y-1.5 border-l-2 border-rule pl-3 text-ui leading-relaxed">
+            {item.problem.worked.map((step, i) => (
+              <p key={i}>{step}</p>
+            ))}
+          </blockquote>
+        </figure>
+      )}
+      <p className={cn("display text-lead", item.problem.worked ? "mt-4" : "mt-1")}>{item.problem.question}</p>
 
       {/* The hint ladder: one rung per request, ending in a worked step. Never a penalty. */}
       {item.rung > 0 && (
@@ -341,7 +351,7 @@ function ProblemView({
 
       {p === "answer" && live ? (
         <div className="mt-4 space-y-4">
-          <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(submit)} rows={3} placeholder={nutshell ? "One sentence, your words." : "A sentence or two."} className={field} />
+          <textarea autoFocus value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={onEnter(submit)} rows={3} placeholder={nutshell ? "One sentence, your words." : item.mode === "mistake" ? "What's wrong, and how you'd put it right." : "A sentence or two."} className={field} />
           <div>
             <label className="eyebrow" htmlFor="practice-thinking">
               Thinking out loud <span className="normal-case tracking-normal text-ink-faint">· optional</span>

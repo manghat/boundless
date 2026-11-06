@@ -55,6 +55,7 @@ const contextOf = (c: Case): PracticeContext => ({
     mode: "nutshell",
     targets: c.facts.map((f) => ({ factId: f.slug, concept: c.concept, statement: f.statement })),
     contrast: null,
+    plant: null,
     difficulty: "",
     steer: null,
     problem: nutshellProblem(c.concept),

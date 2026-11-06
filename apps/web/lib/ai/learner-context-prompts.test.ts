@@ -170,7 +170,7 @@ describe("the block itself", () => {
 describe("prompt versions", () => {
   it("are bumped for each prompt the context reaches", () => {
     expect(prompts.UNTANGLE_PROMPT_VERSION).toBe("1.22.0");
-    expect(prompts.PRACTICE_PROMPT_VERSION).toBe("1.5.0");
+    expect(prompts.PRACTICE_PROMPT_VERSION).toBe("1.6.0");
     expect(prompts.COACH_PROMPT_VERSION).toBe("2.4.0");
     expect(prompts.PLAN_PROMPT_VERSION).toBe("2.6.0");
   });

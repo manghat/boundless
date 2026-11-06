@@ -1,5 +1,5 @@
 /**
- * The Practice Session engine: about six recall problems on Facts the learner
+ * The Practice Session engine: about six problems on Facts the learner
  * has met, one at a time, each set after the last one's verdict. A reducer
  * over (state, event) → (next state, records to store), plus the model work
  * the state is waiting on. Every model call goes through `PracticeTutor`, so
@@ -17,11 +17,16 @@
  * every met Fact, has fixed wording and no hints, and writes evidence only for
  * the Facts its sentence states or gets wrong.
  *
+ * At most one Spot the mistake is set a session (see ./spot-the-mistake): the
+ * learner finds the one wrong idea planted in a worked answer. What was
+ * planted, and where, stays server-side.
+ *
  * Everything the model is shown is assembled from the state alone, so a cold
  * resume carries on exactly as an unbroken session would.
  */
 import type { z } from "zod";
 import { keptWords, nutshellProblem } from "./nutshell";
+import { sameWrongIdea } from "./wrong-idea";
 import type {
   checkAnswer,
   Gut,
@@ -121,6 +126,8 @@ export type PracticeContext = {
     targets: { factId: string; concept: string; statement: string }[];
     /** A tell-apart problem's concept beside the target. */
     contrast: { concept: string; definition: string | null } | null;
+    /** A Spot the mistake problem's wrong idea to plant; null for the model to write one. */
+    plant: string | null;
     /** The hidden band, in words, and how the last answer steers this problem. */
     difficulty: string;
     steer: string | null;
@@ -231,15 +238,20 @@ function nutshellStands(fact: PracticeFact, items: PracticeItem[]): boolean {
   return items.every((i) => landed(i) || !i.factIds.some((id) => ids.has(id)));
 }
 
+/** A wrong idea to plant can't have come back on its Fact this session: planted, it would be one still open. */
+const plantReopened = (fact: PracticeFact, items: PracticeItem[]) => items.some((i) => i.factIds.includes(fact.id) && sameWrongIdea(i.judgement?.misconception, fact.plant));
+
 /**
  * The mode a Fact is set in now: the one the map chose, dropped back a mode
  * when the answer just before missed (a chain falls to telling apart if it
- * can, else recall). A Nutshell keeps its place through a miss elsewhere, and
- * falls to recall of its first Fact when this session shook one of its Facts.
+ * can, else recall; Spot the mistake falls to recall). A Nutshell keeps its
+ * place through a miss elsewhere, and falls to recall of its first Fact when
+ * this session shook one of its Facts.
  */
 function modeNow(fact: PracticeFact, items: PracticeItem[]): PracticeMode {
   const planned = fact.mode ?? "recall";
   if (planned === "nutshell") return nutshellStands(fact, items) ? "nutshell" : "recall";
+  if (planned === "mistake" && plantReopened(fact, items)) return "recall";
   if (!missed(items.at(-1)) || planned === "recall") return planned;
   return planned === "composition" && fact.contrast ? "discrimination" : "recall";
 }
@@ -329,7 +341,8 @@ export function reduce(state: PracticeState, event: PracticeEvent): { state: Pra
       return unchanged(state);
     case "problem-set":
       if (item?.phase !== "setting") return unchanged(state);
-      return unchanged(withCurrent(state, { problem: event.problem }));
+      // The tutor gives up on a worked answer that won't pass its check, and sets recall instead.
+      return unchanged(withCurrent(state, { problem: event.problem, mode: item.mode === "mistake" && !event.problem.worked ? "recall" : item.mode }));
     case "hint":
       if (item?.phase !== "answer" || item.rung >= 3 || item.mode === "nutshell") return unchanged(state);
       return unchanged(withCurrent(state, { rung: (item.rung + 1) as Rung }));
@@ -394,6 +407,7 @@ export function practiceContext(state: PracticeState): PracticeContext {
             mode: item.mode,
             targets: factsOf(state, item).map((f) => ({ factId: f.id, concept: f.conceptLabel, statement: f.statement })),
             contrast: contrastOf(state, item),
+            plant: state.facts.find((f) => f.id === item.factIds[0])?.plant ?? null,
             difficulty: difficultyWords(state.band ?? START_BAND),
             steer: steerWords(state.items.at(-2)),
             problem: item.problem,
@@ -468,7 +482,8 @@ export type WroteView = { fact: string; mode: PracticeMode; verdict: Verdict; gu
 
 export type PracticeItemView = {
   mode: PracticeMode;
-  problem: PracticeProblem | null;
+  /** What was planted in a worked answer, and where, is never here. */
+  problem: Pick<PracticeProblem, "question" | "hints" | "worked"> | null;
   rung: Rung;
   /** "We'll come back to this after a gap": a recent Fact never counts as unprompted. */
   recent: boolean;
@@ -543,7 +558,7 @@ function lightingMap(state: PracticeState): PracticeView["map"] {
 
 /**
  * The state as the page may see it: no Fact or concept named before its
- * verdict, and a wrong idea Broadly suspects stays server-side. Hints show
+ * verdict, and a wrong idea Broadly suspects or planted stays server-side. Hints show
  * only up to the rung asked for, so a later rung is never shown early.
  */
 export function practiceView(state: PracticeState): PracticeView {
@@ -574,7 +589,7 @@ export function practiceView(state: PracticeState): PracticeView {
       const { misconception: _, wrongFactIds: _wrong, statedFactIds: _stated, ...judgement } = item.judgement ?? ({} as PracticeJudgement);
       return {
         mode: item.mode,
-        problem: item.problem && { question: item.problem.question, hints: item.problem.hints.slice(0, item.rung) },
+        problem: item.problem && { question: item.problem.question, hints: item.problem.hints.slice(0, item.rung), ...(item.problem.worked ? { worked: item.problem.worked } : {}) },
         rung: item.rung,
         recent: facts.some((f) => f.recent),
         answer: item.answer,

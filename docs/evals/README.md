@@ -58,6 +58,20 @@ bun --conditions=react-server --env-file=.env.local scripts/nutshell-eval.ts \
 
 It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json); commit both. Run it, from a committed tree, for any change to the Nutshell's judge prompt.
 
+## Spot the mistake
+
+The harness doesn't run Practice, so Spot the mistake has its own eval (#288), in two parts on the real practice tutor:
+
+- **Judge**: 14 hand-labelled answers to four worked answers in `apps/web/lib/learning/fixtures/mistake-judge-cases.ts`: naming the mistake and fixing it, only one of the two, a wrong fix, the right step for the wrong reason, endorsing the planted idea, accepting the flawed reasoning, and "fixing" a right step. A case agrees when the verdict matches and the misconception is as labelled (the planted words when it endorses them, nothing when it doesn't, either way where the label doesn't rest on it). "I don't know" never reaches the judge. The working bar is **80%**. Move the prompt, never the labels.
+- **Worked answers**: the real `setProblem` on each fixture Fact, once with a wrong idea to plant and once leaving the model to choose. A reader told nothing of the plant reads each worked answer step by step; any it doesn't read as exactly one mistake, or finds in another step than the setter said, is flagged. None should be. A separate fact-check call comes in only if this shows bad worked answers.
+
+```sh
+bun --conditions=react-server --env-file=.env.local scripts/mistake-eval.ts \
+  --title "Spot the mistake after <change>" --out ../../docs/evals/mistake-<date>.md [--cases seasons-endorses] [--no-worked] [--runs 2]
+```
+
+It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json); commit both. Run it, from a committed tree, for any change to how Spot the mistake is set or judged.
+
 ## The gate
 
 **A prompt-version bump to the Untangle (`UNTANGLE_PROMPT_VERSION` in `apps/web/lib/ai/prompts.ts`), or a change to its teaching policy, needs a harness run that doesn't regress before it merges.** Commit the run's report next to the baseline and link it from the PR.
