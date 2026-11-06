@@ -16,7 +16,9 @@ import { distinctWrongIdeas } from "./wrong-idea";
 /**
  * One Fact on the map, as the learner model reads it: by its (canonical) id,
  * under its (canonical) concept. `pastWrongIdeas` are every wrong idea its
- * answers recorded, oldest first, open or not.
+ * answers recorded, open or not, each once, by when it last showed, oldest
+ * first. An Edge Finding pick is no answer's wrong idea: the learner model never
+ * opens one, so it can't be said to have been moved past.
  */
 export type MapFactModel = FactModel & { factId: string; conceptId: string; pastWrongIdeas: string[] };
 
@@ -84,7 +86,6 @@ async function readFactModels(
       factId: factEvidence.factId,
       verdict: factEvidence.verdict,
       misconception: factEvidence.misconception,
-      wrongIdea: factEvidence.wrongIdea,
       diagnostic: factEvidence.diagnostic,
       angle: factEvidence.angle,
       movedOn: factEvidence.movedOn,
@@ -111,7 +112,7 @@ async function readFactModels(
     }),
   ];
   const models = factModels(events);
-  const pastWrongIdeas = (id: string) => distinctWrongIdeas(rows.filter((r) => factOf(r.factId) === id).flatMap((r) => r.misconception ?? r.wrongIdea ?? []));
+  const pastWrongIdeas = (id: string) => distinctWrongIdeas(rows.filter((r) => factOf(r.factId) === id).flatMap((r) => r.misconception ?? []).reverse()).reverse();
   return { models: order.map((id) => ({ ...models.get(id)!, factId: id, conceptId: conceptOf(conceptById.get(id)!), pastWrongIdeas: pastWrongIdeas(id) })), factOf, conceptOf };
 }
 

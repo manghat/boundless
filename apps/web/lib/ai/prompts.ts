@@ -1251,7 +1251,7 @@ function practiceCurrent(ctx: PracticeContext) {
 /** Setting a Spot the mistake problem: one worked answer, one wrong idea, nobody's in particular. */
 const MISTAKE_SETTING = `
 This is a spot the mistake problem. Write someone's short worked answer to a fresh, concrete situation, reasoning with the target Fact, with exactly one mistake in it: one real wrong idea about the Fact, believed and applied.
-- worked: 2 to 4 short steps, each under 30 words. The first says what is being worked out. Every step before the mistake is correct; a step after it may only carry its result forward, adding no new error. Two wrong ideas, or none, is a failed problem.
+- worked: 2 to 4 short steps, each under 30 words, whatever the difficulty; the difficulty sets how tempting the mistake is, not how many steps it takes. The first says what is being worked out. Every step before the mistake is correct; a step after it may only carry its result forward, adding no new error. Two wrong ideas, or none, is a failed problem.
 - The mistake is a wrong idea, never a slip of arithmetic or spelling. The step holding it reads as sure as the others: no hedge and no clue.
 - The wrong idea to plant: if one is given, plant that idea, in fresh words. If not, choose one common wrong idea people really hold about this Fact, never one listed as shown in the answers.
 - plantedWrongIdea names it in a few plain words; plantedStep says which step holds it, counting from 1.

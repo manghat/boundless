@@ -895,6 +895,8 @@ export const practiceProblem = z.object({
 
 /** A Spot the mistake problem, as the model writes it: the problem plus a worked answer holding one planted wrong idea. */
 export const mistakeProblem = practiceProblem.extend({
+  question: z.string().describe("One short sentence, shown after the worked answer, asking what's wrong and how they'd put it right. Never names the Fact, its concept, the wrong idea or a step."),
+  hints: z.array(z.string()).min(3).max(3).describe("A nudge, a narrower nudge, and a single word for the third, which Broadly writes itself."),
   worked: z.array(z.string()).describe("The worked answer, one short entry per step: at most 4. Exactly one step holds the mistake; the rest are correct."),
   plantedWrongIdea: z.string().describe("The wrong idea in the worked answer, in a few plain words."),
   plantedStep: z.number().int().describe("Which step holds the wrong idea, counting from 1."),

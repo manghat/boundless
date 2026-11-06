@@ -238,8 +238,16 @@ function nutshellStands(fact: PracticeFact, items: PracticeItem[]): boolean {
   return items.every((i) => landed(i) || !i.factIds.some((id) => ids.has(id)));
 }
 
-/** A wrong idea to plant can't have come back on its Fact this session: planted, it would be one still open. */
-const plantReopened = (fact: PracticeFact, items: PracticeItem[]) => items.some((i) => i.factIds.includes(fact.id) && sameWrongIdea(i.judgement?.misconception, fact.plant));
+/**
+ * Whether this session has opened what a Spot the mistake problem might plant:
+ * its given wrong idea on any Fact, or, with the model to choose, any wrong
+ * idea on this Fact, which the model could write back in other words.
+ */
+const plantOpened = (fact: PracticeFact, items: PracticeItem[]) =>
+  items.some((i) => {
+    const idea = i.judgement?.misconception;
+    return !!idea && (fact.plant ? sameWrongIdea(idea, fact.plant) : i.factIds.includes(fact.id));
+  });
 
 /**
  * The mode a Fact is set in now: the one the map chose, dropped back a mode
@@ -251,7 +259,7 @@ const plantReopened = (fact: PracticeFact, items: PracticeItem[]) => items.some(
 function modeNow(fact: PracticeFact, items: PracticeItem[]): PracticeMode {
   const planned = fact.mode ?? "recall";
   if (planned === "nutshell") return nutshellStands(fact, items) ? "nutshell" : "recall";
-  if (planned === "mistake" && plantReopened(fact, items)) return "recall";
+  if (planned === "mistake" && plantOpened(fact, items)) return "recall";
   if (!missed(items.at(-1)) || planned === "recall") return planned;
   return planned === "composition" && fact.contrast ? "discrimination" : "recall";
 }
@@ -419,7 +427,8 @@ export function practiceContext(state: PracticeState): PracticeContext {
     // The close sees every answer (about six); a problem or a verdict sees the last few.
     recent: (pendingWork(state) === "write-moment" ? answered : answered.slice(-RECENT_ITEMS)).map((i) => ({
       facts: factsOf(state, i).map((f) => f.statement),
-      question: i.problem!.question,
+      // A worked answer is part of what was asked; what was planted in it is not.
+      question: [...(i.problem!.worked ?? []), i.problem!.question].join(" "),
       rung: i.rung,
       answer: i.answer!.dontKnow ? "(I don't know)" : i.answer!.answer,
       thinking: i.answer!.thinking || null,

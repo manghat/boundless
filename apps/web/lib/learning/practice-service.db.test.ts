@@ -174,7 +174,9 @@ describe.skipIf(!safe)("Practice Sessions through the service", { timeout: 60_00
       ...patch,
     });
     const idea = (id: string) => `old idea ${facts.findIndex((f) => f.id === id)}`;
-    await db.insert(schema.factEvidence).values(facts.flatMap((f, i) => [answer(f.id, i, { verdict: "notquite", misconception: idea(f.id) }), answer(f.id, 10 + i, { verdict: "it", cameToMindUnprompted: true })]));
+    // An Edge Finding pick is recorded apart, and is never planted.
+    const edgePick = (f: { id: string }) => ({ ...answer(f.id, 20, { verdict: "notquite" }), diagnostic: true, wrongIdea: "an edge pick" });
+    await db.insert(schema.factEvidence).values(facts.flatMap((f, i) => [answer(f.id, i, { verdict: "notquite", misconception: idea(f.id) }), answer(f.id, 10 + i, { verdict: "it", cameToMindUnprompted: true }), edgePick(f)]));
 
     const moved = await createPractice(learnerId, outcomeId, []);
     const planted = moved.state.facts.filter((f) => f.mode === "mistake");

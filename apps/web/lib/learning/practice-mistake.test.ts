@@ -130,6 +130,34 @@ describe("Which mode it runs in", () => {
     expect(state.items[1]?.mode).toBe("recall");
   });
 
+  it("drops to recall when its given plant came back on any Fact this session, so no call is spent on it", async () => {
+    const shown = { ...judged, verdict: "partly", misconception: PLANT };
+    const mock = tutorFor({ judgement: () => shown });
+    let { state } = await runPractice(session([fact("f0"), mistake()]), { type: "start" }, { tutor: practiceTutor() });
+    ({ state } = await runPractice(state, { type: "answer", answer: "An answer.", thinking: "", gut: null }, { tutor: practiceTutor() }));
+    expect(state.items[1]?.mode).toBe("recall");
+    expect(mock.calls.filter((c) => c.name === "mistake")).toHaveLength(0);
+  });
+
+  it("with the model to choose, drops to recall on any wrong idea this session showed on the Fact", () => {
+    let s = reduce(session([fact("f0", { with: [fact("f1")], mode: "composition" }), mistake("f1", null)]), { type: "start" }).state;
+    s = reduce(s, { type: "problem-set", problem: { question: "q", hints: ["a", "b", "c"] } }).state;
+    s = { ...s, items: s.items.map((i) => ({ ...i, factIds: ["f0", "f1"] })) };
+    s = reduce(s, { type: "answer", answer: "An answer.", thinking: "", gut: null }).state;
+    s = reduce(s, { type: "judged", judgement: { ...judged, verdict: "partly", misconception: "some other idea" } as never }).state;
+    expect(s.items[1]?.mode).toBe("recall");
+  });
+
+  it("gives later prompts the worked answer as part of what was asked, and never the plant", async () => {
+    tutorFor();
+    let { state } = await runPractice(session([mistake(), fact("f2")]), { type: "start" }, { tutor: practiceTutor() });
+    ({ state } = await runPractice(state, { type: "answer", answer: "Step two is wrong.", thinking: "", gut: null }, { tutor: practiceTutor() }));
+    const [before] = practiceContext(state).recent;
+    expect(before?.question).toContain(written.worked[1]);
+    expect(before?.question).toContain(written.question);
+    expect(JSON.stringify(practiceContext(state).recent)).not.toContain(PLANT);
+  });
+
   it("drops to recall when its plant came back on its Fact this session", () => {
     let s = reduce(session([fact("f0", { with: [fact("f1")], mode: "composition" }), mistake()]), { type: "start" }).state;
     s = reduce(s, { type: "problem-set", problem: { question: "q", hints: ["a", "b", "c"] } }).state;

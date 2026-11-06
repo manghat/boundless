@@ -55,7 +55,7 @@ mkdirSync(join(runDir, "transcripts"), { recursive: true });
 
 const git = (...a: string[]) => execFileSync("git", a, { cwd: import.meta.dirname, encoding: "utf8" }).trim();
 const commit = git("rev-parse", "HEAD");
-const uncommittedChanges = git("status", "--porcelain", "--", ".").length > 0;
+const uncommittedChanges = git("status", "--porcelain").length > 0;
 writeFileSync(join(runDir, "eval.json"), JSON.stringify({ title, date: now.toISOString(), commit, uncommittedChanges, models: MODEL_IDS, practicePromptVersion: PRACTICE_PROMPT_VERSION, options: { runs, worked: !args["no-worked"] }, sets: MISTAKE_SETS, cases }, null, 2) + "\n");
 
 const contextOf = (set: MistakeSet, plant: string | null, problem: PracticeProblem | null, answer: PracticeAnswer | null): PracticeContext => ({
