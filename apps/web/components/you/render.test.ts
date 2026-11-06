@@ -8,6 +8,7 @@ vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; chil
 
 const { ContextPage } = await import("./context-page");
 const { AdditionLine } = await import("./addition-line");
+const { CopyPrompt } = await import("./copy-prompt");
 
 const view = (over: Partial<ContextView> = {}): ContextView => ({ text: "I'm a nurse.", autoAdd: false, additions: [], version: "2026-11-04T00:00:00.000Z", ...over });
 const page = (over?: Partial<ContextView>, onboarding?: React.ReactNode) => renderToString(createElement(ContextPage, { initial: view(over), onboarding }));
@@ -36,6 +37,13 @@ describe("/you", () => {
     expect(html).toContain('id="copy-prompt"');
     expect(text(html)).not.toMatch(/Recently added|Clear everything/);
     expect(text(page())).not.toMatch(/paste what your AI knows/);
+  });
+
+  it("empty, a real copy-prompt fills the slot; with text, it's gone", () => {
+    const prompt = createElement(CopyPrompt, { prompt: "THE PROMPT", next: "Paste it into your AI." });
+    expect(page({ text: "", version: null }, prompt)).toContain("THE PROMPT");
+    expect(text(page({ text: "", version: null }, prompt))).toContain("Copy the prompt");
+    expect(page({}, prompt)).not.toContain("THE PROMPT");
   });
 
   it("the counter appears only near 6,000", () => {

@@ -21,6 +21,7 @@ const svc = vi.hoisted(() => ({
   keepAddition: vi.fn(async () => ({ id: "add_1", text: "t" })),
   declineAddition: vi.fn(async () => {}),
   undoAddition: vi.fn(async () => ({ undone: true, view: {} })),
+  answerInvitation: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/learning/learner-context-service", () => svc);
 vi.mock("@/lib/learning/service", () => {
@@ -39,6 +40,7 @@ vi.mock("@/lib/learning/service", () => {
 const you = await import("./route");
 const additions = await import("./additions/route");
 const undo = await import("./additions/[additionId]/undo/route");
+const invitation = await import("./invitation/route");
 
 const req = (method: string, body?: unknown) => new Request("http://test/api/you", { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const from = { kind: "untangle", id: "unt_1", index: 2 };
@@ -63,12 +65,19 @@ describe("/api/you", () => {
     expect(svc.declineAddition).toHaveBeenCalledWith("learner-1", from);
     await undo.POST(req("POST"), params);
     expect(svc.undoAddition).toHaveBeenCalledWith("learner-1", "add_1");
+    await invitation.POST(req("POST", { answer: "skip", learnerId: "someone-else" }));
+    expect(svc.answerInvitation).toHaveBeenCalledWith("learner-1", "skip");
+  });
+
+  it("passes on that a save was a paste-back", async () => {
+    await you.PUT(req("PUT", { text: "hi", version: null, pasted: true }));
+    expect(svc.saveLearnerContext).toHaveBeenCalledWith("learner-1", { text: "hi", version: null, pasted: true });
   });
 
   it("every route turns away someone signed out", async () => {
     auth.signedIn = false;
-    const responses = [await you.PUT(req("PUT", { text: "hi", version: null })), await you.PATCH(req("PATCH", { autoAdd: true })), await you.DELETE(), await additions.POST(req("POST", { answer: "decline", from })), await undo.POST(req("POST"), params)];
-    expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
+    const responses = [await you.PUT(req("PUT", { text: "hi", version: null })), await you.PATCH(req("PATCH", { autoAdd: true })), await you.DELETE(), await additions.POST(req("POST", { answer: "decline", from })), await undo.POST(req("POST"), params), await invitation.POST(req("POST", { answer: "skip" }))];
+    expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401, 401, 401]);
     expect(svc.saveLearnerContext).not.toHaveBeenCalled();
   });
 
@@ -77,5 +86,6 @@ describe("/api/you", () => {
     expect((await you.PATCH(req("PATCH", {}))).status).toBe(400);
     expect((await additions.POST(req("POST", { answer: "keep", text: "no step" }))).status).toBe(400);
     expect((await additions.POST(req("POST", { answer: "keep", from: { ...from, kind: "coach" }, text: "t" }))).status).toBe(400);
+    expect((await invitation.POST(req("POST", { answer: "maybe" }))).status).toBe(400);
   });
 });

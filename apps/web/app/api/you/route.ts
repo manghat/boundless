@@ -6,7 +6,7 @@ import { clearLearnerContext, saveLearnerContext, setAutoAdd } from "@/lib/learn
 import { LearningError } from "@/lib/learning/service";
 
 /** The page's autosave. The limits are the service's, whatever the page let through. */
-const save = z.object({ text: z.string().max(100_000), version: z.string().max(40).nullable() });
+const save = z.object({ text: z.string().max(100_000), version: z.string().max(40).nullable(), pasted: z.boolean().optional() });
 
 export const PUT = route(async (req: Request) => {
   const learner = await requireLearner();
