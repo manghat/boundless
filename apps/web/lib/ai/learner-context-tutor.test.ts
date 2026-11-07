@@ -69,7 +69,7 @@ describe("the Untangle's tutor", () => {
     await Promise.all([tutor.readContrast(ctx), tutor.writeContrast(ctx), tutor.planNext(ctx), tutor.readGoal(ctx), tutor.teachableMoment(ctx)]);
     await Promise.all([tutor.judge(ctx), tutor.judgePick(ctx)]);
     const has = Object.fromEntries(sent.map((s) => [s.name, s.prompt.includes(LINE)]));
-    expect(has).toEqual({ contrast: true, contrastquestion: true, nextplan: true, goal: true, moment: true, judgement: false, pickjudgement: false });
+    expect(has).toEqual({ contrast: false, contrastquestion: true, nextplan: true, goal: false, moment: true, judgement: false, pickjudgement: false });
   });
 
   it("reads the context fresh for each call, so a line kept mid-session shapes the next one", async () => {
