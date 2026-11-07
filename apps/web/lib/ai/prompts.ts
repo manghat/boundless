@@ -692,7 +692,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.22.0";
+export const UNTANGLE_PROMPT_VERSION = "1.22.1";
 
 /**
  * How a judge reads the Gut Check and a different path (#287): shared by the
@@ -1133,11 +1133,11 @@ ${untangleSession(ctx)}
 ${untangleCurrent(ctx)}`;
 }
 
-export function untangleContrastPrompt(ctx: UntangleContext, learnerContext: string | null = null) {
+export function untangleContrastPrompt(ctx: UntangleContext) {
   const c = ctx.current?.contrast;
   return `${UNTANGLE_GUIDANCE}
 
-The learner's answer showed a wrong idea, so you asked one contrast question. Read their answer to it: did the wrong idea give way? Then give the fix on the spot, building on what they just said.${contextPara(learnerContext)}
+The learner's answer showed a wrong idea, so you asked one contrast question. Read their answer to it: did the wrong idea give way? Then give the fix on the spot, building on what they just said.
 
 ${untangleSession(ctx)}
 
@@ -1186,7 +1186,7 @@ ${p?.goes.map((g) => renderGo(g)).join("\n") || "(none)"}
 Angles offered (not yet tried): ${p?.angles.map((a) => `${a}: ${ANGLE_GUIDE[a]}`).join("\n") || "(none)"}`;
 }
 
-export function untangleGoalPrompt(ctx: UntangleContext, learnerContext: string | null = null) {
+export function untangleGoalPrompt(ctx: UntangleContext) {
   const g = ctx.goalCheck;
   const earlier = g?.earlier.length
     ? `\nTheir earlier explanations, oldest first, and what each missed (taught again since):\n${g.earlier.map((e) => `- "${e.answer}" Missed: ${e.missed.join(" ") || "(nothing)"}`).join("\n")}`
@@ -1196,7 +1196,7 @@ export function untangleGoalPrompt(ctx: UntangleContext, learnerContext: string 
 Before the session closes, the learner explained the goal in their own words. Read their explanation against the chain of Facts below, the Route the goal rests on. Explaining the goal checks the pieces came together, so read two things:
 - The Facts. A Fact counts as there when its idea is in their words, however plainly put; it is missed when the explanation leaves it out where the goal needs it, or gets it wrong.
 - The links. Where a Fact rests on others (its "rests on" below), the explanation has to show how those lead to it: a because, a so, a therefore, or a step of reasoning that carries one to the next. A Fact stated true but set beside its premises with nothing joining them, as in a list, is a missing link, and counts as missing that Fact.
-Never require the Facts' wording or the Route's order. Sound reasoning that reaches a Fact, or joins two, by another path than the Route's counts. Never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there, joined to what it rests on, and nothing in it is wrong. List each missed Fact by its slug; for a missing link, list the Fact it leads to (the one that rests on the others), and say in your reply which link you'll go back over.${contextPara(learnerContext)}
+Never require the Facts' wording or the Route's order. Sound reasoning that reaches a Fact, or joins two, by another path than the Route's counts. Never count a bare restatement of the goal as explaining it. It lands when every Fact the goal needs is there, joined to what it rests on, and nothing in it is wrong. List each missed Fact by its slug; for a missing link, list the Fact it leads to (the one that rests on the others), and say in your reply which link you'll go back over.
 
 ${untangleSession(ctx, true)}
 

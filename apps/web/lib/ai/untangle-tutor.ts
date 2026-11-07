@@ -266,10 +266,10 @@ export function untangleTutor(
     },
     judge: (ctx) => call("judgement", untangleJudgement, untangleJudgePrompt(ctx)),
     judgePick: (ctx) => call("pickjudgement", pickRead, untanglePickJudgePrompt(ctx)),
-    readContrast: async (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx, await context())),
+    readContrast: async (ctx) => call("contrast", contrastRead, untangleContrastPrompt(ctx)),
     writeContrast: async (ctx) => call("contrastquestion", contrastQuestion, untangleContrastQuestionPrompt(ctx, await context())),
     planNext: async (ctx) => call("nextplan", nextPlan, untangleNextPlanPrompt(ctx, await context())),
-    readGoal: async (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx, await context())),
+    readGoal: async (ctx) => call("goal", goalRead, untangleGoalPrompt(ctx)),
     teachableMoment: async (ctx) => call("moment", teachableMoment, untangleMomentPrompt(ctx, await context())),
   };
 }
