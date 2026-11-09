@@ -1290,9 +1290,9 @@ export async function checkSystemSpend(now = new Date()): Promise<boolean> {
 }
 
 /** Owner alerts from the last two days, newest first, for the owner's Desk. */
-export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; message: string }[]> {
+export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; kind: string; message: string }[]> {
   return db
-    .select({ id: ownerAlerts.id, message: ownerAlerts.message })
+    .select({ id: ownerAlerts.id, kind: ownerAlerts.kind, message: ownerAlerts.message })
     .from(ownerAlerts)
     .where(gt(ownerAlerts.createdAt, new Date(now.getTime() - 2 * AI_WINDOW_MS)))
     .orderBy(desc(ownerAlerts.createdAt))

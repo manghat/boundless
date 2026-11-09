@@ -21,7 +21,7 @@
  */
 import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { aiUsage, commonGroundConcepts, commonGroundRebuilds, commonGroundVerdicts, resources } from "@/lib/db/schema";
+import { aiUsage, commonGroundConcepts, commonGroundRebuilds, commonGroundVerdicts, ownerAlerts, resources } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import type { AiCallRecord } from "./cost";
 import type { SameIdeaInput } from "./learner-map";
@@ -194,6 +194,7 @@ async function rebuild(db: MapDb, rebuildId: string, ops: CommonGroundOps, opts:
     .update(commonGroundRebuilds)
     .set({ status: "finished", finishedAt: new Date(), heartbeatAt: new Date(), ...counts, pairsJudged, pairsLeft })
     .where(eq(commonGroundRebuilds.id, rebuildId));
+  if (counts.flagged > 0 || opts.seed) await raiseRebuildAlert(db, rebuildId, counts);
   return { rebuildId, embedded: toEmbed.length, pairsJudged, pairsLeft, ...counts };
 }
 
@@ -300,7 +301,8 @@ async function loadClusterInput(db: MapDb, models: CommonGroundModels): Promise<
   return { concepts, verdicts, before, ideas: new Map(rows.map(({ row: r }) => [conceptKey(r.externalId, r.slug), { label: r.label, description: r.description }])) };
 }
 
-const pairHashOf = (hashes: ReadonlyMap<string, string>, aKey: string, bKey: string) => {
+/** The hash a model verdict was judged under, from both concepts' text hashes; null while either is unknown. */
+export const pairHashOf = (hashes: ReadonlyMap<string, string>, aKey: string, bKey: string) => {
   const a = hashes.get(aKey);
   const b = hashes.get(bKey);
   return a && b ? hash(`${a} ${b}`) : null;
@@ -357,6 +359,26 @@ async function writeClustering(db: MapDb, input: ClusterInput, clustering: Clust
   // Flagged for a look: each Common Idea with a flagged concept counts once, as does a flagged concept in none.
   const flagged = new Set(Object.keys(clustering.flags).map((k) => ideaOf.get(k) ?? k)).size;
   return { concepts: input.concepts.length, commonIdeas: clustering.ideas.length, flagged };
+}
+
+/**
+ * The owner's Desk alert for a rebuild (#300): one per rebuild, keyed by its
+ * id, raised when something is flagged and after the seed. It links to the
+ * review page, where the details live.
+ */
+async function raiseRebuildAlert(db: MapDb, rebuildId: string, counts: ClusterCounts): Promise<void> {
+  const message = commonGroundAlertMessage(counts);
+  const raised = await db
+    .insert(ownerAlerts)
+    .values({ id: newId("alr"), kind: "common-ground", key: rebuildId, message, payload: { rebuildId, ...counts } })
+    .onConflictDoNothing()
+    .returning({ id: ownerAlerts.id });
+  if (raised.length) console.error(`[owner-alert] ${message}`);
+}
+
+/** "Common Ground rebuilt: 412 Common Ideas, 7 flagged for a look." */
+export function commonGroundAlertMessage(counts: { commonIdeas: number; flagged: number }): string {
+  return `Common Ground rebuilt: ${counts.commonIdeas} Common Idea${counts.commonIdeas === 1 ? "" : "s"}, ${counts.flagged} flagged for a look.`;
 }
 
 /** Rebuild calls belong to no learner and draw from no pool. Never throws: accounting must not break a rebuild. */
