@@ -1,0 +1,2 @@
+ALTER TABLE "broadly"."gap_finds" ADD COLUMN "search_skipped" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "broadly"."gap_finds" ADD COLUMN "known_checked" jsonb DEFAULT '[]'::jsonb NOT NULL;

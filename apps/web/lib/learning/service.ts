@@ -57,7 +57,8 @@ import type {
   ResourceCandidate,
   ResourceUnderstanding,
 } from "./schemas";
-import { canFind, gapTargetHash, savedCandidates, type FindStore } from "./finder";
+import { canFind, failedKnownVideos, gapTargetHash, knownVideoText, savedCandidates, type FindStore, type KnownCheck, type KnownVideo } from "./finder";
+import { lookupKnownVideos, recordKnownVideoCheck } from "./known-video-store";
 import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
 import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups";
@@ -642,11 +643,16 @@ export async function getFinderGap(learnerId: string, attachmentId: string, gapI
   const gap = attachment.plan?.gaps.find((g) => g.id === gapId);
   if (!gap) throw new LearningError("That gap isn't on this outcome any more.", 404);
   if (!canFind(gap)) throw new LearningError("This gap is best closed by a challenge, not another resource.", 409);
+  const hash = gapTargetHash(gap);
+  const avoid = await finderAvoid(outcome.id, and(eq(resourceCandidates.attachmentId, attachmentId), eq(resourceCandidates.gapId, gapId))!);
+  const failed = await failedKnownFor(outcome.id, and(eq(gapFinds.attachmentId, attachmentId), eq(gapFinds.gapId, gapId))!, hash);
+  const node = gap.nodeId ? outcome.mapNodes.find((n) => n.id === gap.nodeId) : undefined;
   return {
     outcome,
     gap: gap as LearningGap & { resourceCriteria: string },
-    hash: gapTargetHash(gap),
-    avoid: await finderAvoid(outcome.id, and(eq(resourceCandidates.attachmentId, attachmentId), eq(resourceCandidates.gapId, gapId))!),
+    hash,
+    avoid,
+    known: knownVideoSource(knownVideoText.gap(gap, node?.label ?? null), outcome.calibration.familiarity, [...avoid, ...failed]),
   };
 }
 
@@ -660,7 +666,45 @@ export async function getFinderRepair(learnerId: string, repairId: string) {
   if (repair.status !== "open") throw new LearningError("That repair is already cleared up.", 409);
   const node = repair.nodeId ? outcome.mapNodes.find((n) => n.id === repair.nodeId) : undefined;
   const gap = repairFinderTarget(repair, node?.label ?? null);
-  return { outcome, repair, gap, hash: gapTargetHash(gap), avoid: await finderAvoid(outcome.id, eq(resourceCandidates.repairId, repairId)) };
+  const hash = gapTargetHash(gap);
+  const avoid = await finderAvoid(outcome.id, eq(resourceCandidates.repairId, repairId));
+  const failed = await failedKnownFor(outcome.id, eq(gapFinds.repairId, repairId), hash);
+  return {
+    outcome,
+    repair,
+    gap,
+    hash,
+    avoid,
+    known: knownVideoSource(knownVideoText.repair(node ?? null, repair.belief), outcome.calibration.familiarity, [...avoid, ...failed]),
+  };
+}
+
+/** Known Videos that failed the check in an earlier run for this target, while its hash is unchanged. */
+async function failedKnownFor(outcomeId: string, target: SQL, hash: string): Promise<string[]> {
+  const runs = await db
+    .select({ gapTargetHash: gapFinds.gapTargetHash, knownChecked: gapFinds.knownChecked })
+    .from(gapFinds)
+    .where(and(eq(gapFinds.outcomeId, outcomeId), target, eq(gapFinds.gapTargetHash, hash)));
+  return failedKnownVideos(runs, hash);
+}
+
+/**
+ * Where a Finder run gets its Known Videos: the gap's text to embed, the
+ * Common Ground lookup (current embedding model only, never the learner's
+ * excluded or already-failed videos), and the evidence each check adds.
+ */
+export type KnownVideoSource = {
+  text: { label: string; definition: string };
+  lookup: (embedding: number[], embeddingModel: string) => Promise<KnownVideo[]>;
+  evidence: (check: KnownCheck) => Promise<void>;
+};
+
+function knownVideoSource(text: KnownVideoSource["text"], familiarity: Calibration["familiarity"], avoid: string[]): KnownVideoSource {
+  return {
+    text,
+    lookup: (embedding, embeddingModel) => lookupKnownVideos(db, { embedding, embeddingModel, avoid, familiarity }),
+    evidence: (check) => recordKnownVideoCheck(db, check),
+  };
 }
 
 /** Videos the finder must not offer again: already attached to the outcome, or turned down for this target. */
@@ -680,13 +724,23 @@ async function finderAvoid(outcomeId: string, target: SQL): Promise<string[]> {
 }
 
 export type StoredCandidate = ResourceCandidate & { status: CandidateStatus };
-export type GapFindView = { attachmentId: string; gapId: string; gapTargetHash: string; searchedFor: string[]; createdAt: string; candidates: StoredCandidate[] };
+export type GapFindView = {
+  attachmentId: string;
+  gapId: string;
+  gapTargetHash: string;
+  searchedFor: string[];
+  /** True when the web search was skipped: two Known Videos passed and one closes. */
+  searchSkipped: boolean;
+  createdAt: string;
+  candidates: StoredCandidate[];
+};
 export type RepairFindView = Omit<GapFindView, "attachmentId" | "gapId"> & { repairId: string };
 
 function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status: CandidateStatus }[]) {
   return {
     gapTargetHash: find.gapTargetHash,
     searchedFor: find.searchedFor,
+    searchSkipped: find.searchSkipped,
     createdAt: find.createdAt.toISOString(),
     candidates: savedCandidates(rows),
   };
@@ -761,8 +815,8 @@ export function gapFindStore(
     add: async (findId, c) => {
       await db.insert(resourceCandidates).values({ id: c.id, findId, outcomeId, attachmentId, gapId, repairId, gapTargetHash, externalId: c.resource.externalId, candidate: c });
     },
-    finish: async (findId, candidates) => {
-      const [find] = await db.update(gapFinds).set({ inProgress: null }).where(eq(gapFinds.id, findId)).returning();
+    finish: async (findId, candidates, known) => {
+      const [find] = await db.update(gapFinds).set({ inProgress: null, knownChecked: known }).where(eq(gapFinds.id, findId)).returning();
       await recordEvent(
         learnerId,
         "ResourceCandidatesFound",
@@ -772,6 +826,9 @@ export function gapFindStore(
           repairId,
           searches: find?.searchedFor.length ?? 0,
           checked: find?.checked ?? 0,
+          knownChecked: known.length,
+          knownPassed: known.filter((k) => k.passed).length,
+          searchSkipped: find?.searchSkipped ?? false,
           offered: candidates.length,
           closes: candidates.filter((c) => c.verdict === "closes").length,
           model: find?.model ?? null,
