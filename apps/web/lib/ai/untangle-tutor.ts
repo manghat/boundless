@@ -130,10 +130,12 @@ export function untangleTutor(
   const sourcedStops = (stops: RouteStop[], sources: RouteSources): RouteStop[] => {
     const kept = dropUngroundedExact(stops, sources);
     const left = new Set(kept.flatMap((s) => s.facts.map((f) => f.slug)));
+    const emptied = stops.filter((s) => s.facts.length && !s.facts.some((f) => left.has(f.slug))).map(({ key, label, role }) => ({ key, label, role }));
     opts.onDropped?.({
       planned: stops.flatMap((s) => s.facts).length,
       facts: stops.flatMap((s) => s.facts.filter((f) => !left.has(f.slug)).map((f) => f.statement)),
-      stops: stops.filter((s) => s.facts.length).length - kept.length,
+      stops: emptied.length,
+      emptied,
     });
     return kept;
   };

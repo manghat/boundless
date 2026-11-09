@@ -79,7 +79,17 @@ export function runTotals(results: SessionResult[]): GateTotals {
     optionFaults: all.reduce((n, c) => n + c.optionFaults.filter((f) => !f.filler).length, 0),
     fillerOptions: all.reduce((n, c) => n + c.optionFaults.filter((f) => f.filler).length, 0),
     wrongIdea: { offered: all.reduce((n, c) => n + c.wrongIdea.offered, 0), caught: all.reduce((n, c) => n + c.wrongIdea.caught, 0) },
+    coreStopsEmptied: emptiedCoreStops(results).length,
   };
+}
+
+/** Each core stop a drop emptied, named by its session's Route (persona · outcome) and plan: the gate fails on any (#307). */
+export function emptiedCoreStops(results: SessionResult[]): string[] {
+  return results.flatMap((r) =>
+    (r.unsourced ?? []).flatMap((d, i) =>
+      (d.emptied ?? []).filter((s) => s.role === "core").map((s) => `${r.persona} · ${r.outcome}, plan ${i + 1}: "${s.label}" (\`${s.key}\`)`),
+    ),
+  );
 }
 
 const FIELDS: WordingField[] = ["edge question", "edge option", "hunch", "hunch option", "teaching", "check", "option", "reply", "contrast", "contrast option", "fix"];
@@ -218,7 +228,7 @@ export function renderReport(
     lines.push(
       "## Gate",
       "",
-      `Against ${meta.baseline?.totals ? meta.baseline.label : "no baseline"}. Fail: any option fault or untaught term, over 10% of items flagged or failing the judge, a rise in either, or spend per session up more than 20%.`,
+      `Against ${meta.baseline?.totals ? meta.baseline.label : "no baseline"}. Fail: any option fault, untaught term or core stop emptied, over 10% of items flagged or failing the judge, a rise in either, or spend per session up more than 20%.`,
       "",
       "| Check | Result | Detail |",
       "|---|---|---|",
@@ -232,7 +242,8 @@ export function renderReport(
       "",
     );
     const faults = results.flatMap((r) => (r.checks?.optionFaults ?? []).map((f) => `- ${r.persona} · ${r.outcome}, step ${f.step}: ${f.what}`));
-    lines.push(...(faults.length ? faults : ["- None."]), "", ...wordingSection(results), "", totalsComment(totals), "");
+    const emptied = emptiedCoreStops(results).map((s) => `- ${s}`);
+    lines.push(...(faults.length ? faults : ["- None."]), "", "### Core stops emptied", "", ...(emptied.length ? emptied : ["- None."]), "", ...wordingSection(results), "", totalsComment(totals), "");
   }
   lines.push("## Sessions");
   for (const r of results) {

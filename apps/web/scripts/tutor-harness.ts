@@ -39,7 +39,7 @@ const { baselineTotals } = await import("@/lib/harness/gate");
 type StepReview = import("@/lib/learning/schemas").StepReview;
 const { playSession } = await import("@/lib/harness/play");
 const { currentRoute } = await import("@/lib/learning/untangle");
-const { renderReport, searchCallTotals, teachingCallTotals } = await import("@/lib/harness/report");
+const { emptiedCoreStops, renderReport, searchCallTotals, teachingCallTotals } = await import("@/lib/harness/report");
 type SessionResult = import("@/lib/harness/report").SessionResult;
 type AiCallRecord = import("@/lib/learning/cost").AiCallRecord;
 type UnsourcedDrop = import("@/lib/learning/fact-check").UnsourcedDrop;
@@ -210,3 +210,5 @@ console.log(`\nReport: ${out}`);
   console.log(`Items: ${items.length} in ${itemsFile}; transcripts in ${transcriptsDir}`);
 }
 console.log(report.split("\n").filter((l) => l.startsWith("Tutor cost") || l.startsWith("Harness overhead") || /^\| [^|]+ \| (pass|fail|report) \|/.test(l)).join("\n"));
+// The gate fails on any core stop a drop emptied (#307): name each Route and stop that tripped it.
+for (const stop of emptiedCoreStops(results)) console.log(`Core stop emptied: ${stop}`);

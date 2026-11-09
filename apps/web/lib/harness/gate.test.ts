@@ -29,6 +29,12 @@ describe("the gate", () => {
     expect(status(gateChecks(totals({ fillerOptions: 3 }), totals()), "Option faults")).toBe("pass");
   });
 
+  it("fails on any core stop emptied, whatever the baseline, and leaves it out when the run didn't count it", () => {
+    expect(status(gateChecks(totals({ coreStopsEmptied: 1 }), totals({ coreStopsEmptied: 1 })), "Core stops emptied")).toBe("fail");
+    expect(status(gateChecks(totals({ coreStopsEmptied: 0 }), totals()), "Core stops emptied")).toBe("pass");
+    expect(status(gateChecks(totals(), totals()), "Core stops emptied")).toBeUndefined();
+  });
+
   it("fails on any untaught term", () => {
     const run = totals({ wording: { ...totals().wording, untaught: 1 } });
     expect(status(gateChecks(run, totals()), "Untaught terms")).toBe("fail");
