@@ -170,6 +170,7 @@ describe.skipIf(!safe || !migrated)("Reviewing Common Ground on the dev database
       return loadCommonGroundReview(tx, { embeddingModel: "mock-embedding", judgeModel: "mock-judge", promptVersion: "1.0.0" });
     });
     expect(review.flagged).toEqual([]);
+    expect(review.overrides).toEqual([]);
     expect(review.largest).toHaveLength(1);
     const idea = review.largest[0]!;
     expect(idea.centre).toMatchObject({ key: "vidA/gd", label: "Gradient descent", videoTitle: "Video vidA" });
@@ -227,9 +228,13 @@ describe.skipIf(!safe || !migrated)("Reviewing Common Ground on the dev database
       const owner = await tx.select().from(schema.commonGroundVerdicts).where(eq(schema.commonGroundVerdicts.by, "owner")).orderBy(schema.commonGroundVerdicts.createdAt);
       return { retired, rebuilt, undone, promoted, unpromoted, later: later.calls, refused, owner };
     });
-    // Retired: no Common Idea is left (no singletons), so nothing is listed.
-    expect(seen.retired).toEqual({ flagged: [], largest: [] });
-    expect(seen.rebuilt).toEqual({ flagged: [], largest: [] });
+    // Retired: no Common Idea is left (no singletons), so the pair is listed under Your overrides.
+    expect(seen.retired.largest).toEqual([]);
+    expect(seen.retired.overrides.map((o) => [o.a.key, o.a.videoTitle, o.b.key, o.verdict, o.reason])).toEqual([
+      ["vidA/gd", "Video vidA", "vidB/gd", "different", "Different course, different idea."],
+    ]);
+    expect(seen.rebuilt).toEqual(seen.retired);
+    expect(seen.undone.overrides).toEqual([]);
     expect(seen.later.judged).toBe(0);
 
     const undone = seen.undone.largest[0]!;
@@ -269,5 +274,33 @@ describe.skipIf(!safe || !migrated)("Reviewing Common Ground on the dev database
     expect(idea.centre.key).toBe("vidA/gd");
     expect(idea.members.map((m) => m.key)).toEqual(["vidB/gd", "vidD/gd"]);
     expect(idea.yours.map((p) => [p.key, p.verdict])).toEqual([["vidC/sd", "different"]]);
+  });
+
+  it("an override no longer shown under its centre (the centre moved) is listed under Your overrides until undone", async () => {
+    const MODELS = { embeddingModel: "mock-embedding", judgeModel: "mock-judge", promptVersion: "1.0.0" };
+    const seen = await rolledBack(async (tx) => {
+      await videos(tx, THREE);
+      await rebuildCommonGround(tx, fakeOps({ vectors: NEAR, same: [["Gradient descent", "Gradient Descent", "Steepest descent"]] }).ops, { seed: true });
+      await saveOwnerVerdict(tx, MODELS, { aKey: "vidC/sd", bKey: "vidA/gd", verdict: "different", reason: "Too loose." });
+      const moved = await loadCommonGroundReview(tx, MODELS);
+      await saveOwnerVerdict(tx, MODELS, { aKey: "vidA/gd", bKey: "vidC/sd", verdict: "same", reason: "Undo." });
+      const undone = await loadCommonGroundReview(tx, MODELS);
+      return { moved, undone };
+    });
+    // vidB now has the most matches, so it is the centre, and vidA–vidC is a member pair, not a centre pair.
+    expect(seen.moved.largest[0]!.centre.key).toBe("vidB/gd");
+    expect(seen.moved.overrides).toEqual([
+      {
+        a: { key: "vidA/gd", label: "Gradient descent", videoTitle: "Video vidA" },
+        b: { key: "vidC/sd", label: "Steepest descent", videoTitle: "Video vidC" },
+        verdict: "different",
+        reason: "Too loose.",
+        at: expect.any(Date),
+      },
+    ]);
+    // Promoted back, it is shown under the centre again, by you, and drops out of the list.
+    expect(seen.undone.largest[0]!.centre.key).toBe("vidA/gd");
+    expect(seen.undone.largest[0]!.members.find((m) => m.key === "vidC/sd")?.byYou).toBe(true);
+    expect(seen.undone.overrides).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getLearner } from "@/lib/learner";
 import { db } from "@/lib/db";
 import { commonGroundOps } from "@/lib/ai/common-ground";
-import { loadCommonGroundReview, LARGEST, type ReviewIdea, type ReviewMember, type ReviewPair } from "@/lib/learning/common-ground-review";
+import { loadCommonGroundReview, LARGEST, type OwnerOverride, type ReviewIdea, type ReviewMember, type ReviewPair } from "@/lib/learning/common-ground-review";
 import { Wordmark } from "@/components/ui/brand";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { SectionHead } from "@/components/ui/section-head";
@@ -39,6 +39,7 @@ export default async function CommonGroundPage() {
           empty="Nothing is flagged for a look."
         />
         <Section id="largest" label={`Largest ${LARGEST}`} ideas={review.largest} empty="No Common Ideas yet. They appear after the first rebuild." />
+        {review.overrides.length ? <Overrides overrides={review.overrides} /> : null}
       </main>
     </div>
   );
@@ -122,5 +123,35 @@ function Row({ pair, detail, byYou, children }: { pair: ReviewPair | ReviewMembe
       </div>
       <div className="shrink-0">{children}</div>
     </li>
+  );
+}
+
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** Owner verdicts not shown under a centre above (the centre moved, or no Common Idea is left), so each can still be undone. */
+function Overrides({ overrides }: { overrides: OwnerOverride[] }) {
+  return (
+    <section aria-labelledby="overrides">
+      <SectionHead id="overrides" label="Your overrides" meta={overrides.length} lede="Your decisions on pairs not shown under a centre above. The opposite button undoes each." />
+      <ul className="mt-3 divide-y divide-rule-soft border-t border-rule-soft">
+        {overrides.map((o) => (
+          <li key={`${o.a.key} ${o.b.key}`} className="flex flex-wrap items-start gap-x-4 gap-y-1 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-ui text-ink">
+                {o.a.label} <span className="text-ink-soft">· {o.a.videoTitle}</span>
+                <span className="text-ink-faint"> and </span>
+                {o.b.label} <span className="text-ink-soft">· {o.b.videoTitle}</span>
+              </p>
+              <p className="font-mono text-caption text-ink-faint">
+                {o.verdict === "different" ? "Retired" : "Promoted"} by you · {day.format(o.at)} · {o.reason}
+              </p>
+            </div>
+            <div className="shrink-0">
+              <VerdictForm action={ownerVerdict} aKey={o.a.key} bKey={o.b.key} verdict={o.verdict === "different" ? "same" : "different"} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

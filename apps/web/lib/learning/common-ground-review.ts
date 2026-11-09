@@ -52,7 +52,10 @@ export type ReviewIdea = {
   yours: ReviewPair[];
 };
 
-export type CommonGroundReview = { flagged: ReviewIdea[]; largest: ReviewIdea[] };
+/** An owner verdict whose pair isn't shown under a listed centre (say the centre moved): kept in view so it can always be undone. */
+export type OwnerOverride = { a: Concept; b: Concept; verdict: "same" | "different"; reason: string; at: Date };
+
+export type CommonGroundReview = { flagged: ReviewIdea[]; largest: ReviewIdea[]; overrides: OwnerOverride[] };
 
 export async function loadCommonGroundReview(db: MapDb, models: CommonGroundModels): Promise<CommonGroundReview> {
   const rows = await db
@@ -78,13 +81,18 @@ export async function loadCommonGroundReview(db: MapDb, models: CommonGroundMode
   const flaggedCentres = [...new Set([...byKey].filter(([, r]) => r.flag).map(([key, r]) => r.commonIdea ?? key))].sort(bySize);
   const largestCentres = [...membersOf.keys()].sort(bySize).slice(0, LARGEST);
   const centres = [...new Set([...flaggedCentres, ...largestCentres])];
-  if (!centres.length) return { flagged: [], largest: [] };
 
-  // The verdicts that count, for pairs with a centre.
+  // The verdicts that count, for pairs with a centre, and every owner verdict.
   const stored = await db
     .select()
     .from(commonGroundVerdicts)
-    .where(or(inArray(commonGroundVerdicts.aKey, centres), inArray(commonGroundVerdicts.bKey, centres)));
+    .where(or(eq(commonGroundVerdicts.by, "owner"), ...(centres.length ? [inArray(commonGroundVerdicts.aKey, centres), inArray(commonGroundVerdicts.bKey, centres)] : [])));
+  // The owner's newest word on each pair.
+  const owned = new Map<string, (typeof stored)[number]>();
+  for (const v of stored) {
+    const held = owned.get(pairKey(v.aKey, v.bKey));
+    if (v.by === "owner" && (!held || v.createdAt >= held.createdAt)) owned.set(pairKey(v.aKey, v.bKey), v);
+  }
   const hashes = new Map([...byKey].map(([key, r]) => [key, r.textHash]));
   const verdicts = effectiveVerdicts(
     stored.map((v) => ({ ...v, at: v.createdAt.toISOString() })),
@@ -94,7 +102,10 @@ export async function loadCommonGroundReview(db: MapDb, models: CommonGroundMode
   const withCentre = new Map<string, PairVerdict[]>();
   for (const v of verdicts.values()) for (const c of [v.aKey, v.bKey]) if (centreSet.has(c)) withCentre.set(c, [...(withCentre.get(c) ?? []), v]);
 
-  const involved = centres.flatMap((c) => [c, ...(membersOf.get(c) ?? []), ...(withCentre.get(c) ?? []).flatMap((v) => [v.aKey, v.bKey])]);
+  const involved = [
+    ...centres.flatMap((c) => [c, ...(membersOf.get(c) ?? []), ...(withCentre.get(c) ?? []).flatMap((v) => [v.aKey, v.bKey])]),
+    ...[...owned.values()].flatMap((v) => [v.aKey, v.bKey]),
+  ];
   const videoIds = [...new Set(involved.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!.externalId] : [])))];
   const [titled, embedded] = await Promise.all([videoTitles(db, videoIds), embeddings(db, videoIds, models.embeddingModel)]);
   // Only concepts of videos still understood somewhere are shown.
@@ -149,7 +160,22 @@ export async function loadCommonGroundReview(db: MapDb, models: CommonGroundMode
     if (idea) ideas.set(c, idea);
   }
   const pick = (list: string[]) => list.flatMap((c) => (ideas.has(c) ? [ideas.get(c)!] : []));
-  return { flagged: pick(flaggedCentres), largest: pick(largestCentres) };
+  const flagged = pick(flaggedCentres);
+  const largest = pick(largestCentres);
+
+  // Owner pairs shown under a listed centre, as a member by you or in `yours`.
+  const shown = new Set(
+    [...flagged, ...largest].flatMap((i) => [...i.members.filter((m) => m.byYou), ...i.yours].map((p) => pairKey(i.centre.key, p.key))),
+  );
+  const named = (key: string): Concept => {
+    const r = byKey.get(key);
+    return concept(key) ?? { key, label: r?.label ?? key, videoTitle: r ? (titled.get(r.externalId) ?? "no longer understood") : "no longer understood" };
+  };
+  const overrides = [...owned]
+    .filter(([key, v]) => !shown.has(key) && v.verdict !== "unsure")
+    .map(([, v]): OwnerOverride => ({ a: named(v.aKey), b: named(v.bKey), verdict: v.verdict as "same" | "different", reason: v.reason ?? "", at: v.createdAt }))
+    .sort((x, y) => y.at.getTime() - x.at.getTime());
+  return { flagged, largest, overrides };
 }
 
 /**

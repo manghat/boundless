@@ -20,6 +20,15 @@ const review: CommonGroundReview = {
     },
   ],
   largest: [],
+  overrides: [
+    {
+      a: { key: "vidE/a", label: "Momentum", videoTitle: "Faster training" },
+      b: { key: "vidF/b", label: "Heavy ball method", videoTitle: "Optimisation classics" },
+      verdict: "different",
+      reason: "Close, but not the same idea.",
+      at: new Date("2026-11-08T10:00:00Z"),
+    },
+  ],
 };
 
 vi.mock("next/navigation", () => ({ notFound }));
@@ -64,6 +73,16 @@ describe("the owner's Common Ground page", () => {
     }
     expect(html).toMatch(/Retire/);
     expect(html).toMatch(/Promote/);
+  });
+
+  it("lists overrides not shown under a centre, with both concepts, the verdict, reason, date and the opposite button", async () => {
+    getLearner.mockResolvedValue(owner);
+    const html = renderToString(await CommonGroundPage());
+    const section = html.slice(html.indexOf("Your overrides"));
+    expect(html).toContain("Your overrides");
+    for (const text of ["Momentum", "Faster training", "Heavy ball method", "Optimisation classics", "Retired", "Close, but not the same idea.", "8 Nov 2026", "Promote"]) {
+      expect(section).toContain(text);
+    }
   });
 
   it("refuses a save without a reason, and anyone but the owner", async () => {
