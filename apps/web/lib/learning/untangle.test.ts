@@ -5,8 +5,8 @@ vi.mock("server-only", () => ({}));
 const { planned, structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { derivative, seasonsBeam } = await import("@/lib/interactives/fixtures/prototype");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
-const { routeFact, untangleState } = await import("./schemas");
-const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt, reportOpensRecheck } = await import("./untangle");
+const { goalExplain, routeFact, untangleState } = await import("./schemas");
+const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt, reportOpensRecheck, proceduralRoute } = await import("./untangle");
 type Judgement = import("./schemas").UntangleJudgement;
 type RouteStop = import("./schemas").RouteStop;
 type UntangleState = import("./untangle").UntangleState;
@@ -89,7 +89,7 @@ const judged = (verdict: Judgement["verdict"], misconception: string | null = nu
 /** A mock model playing the tutor: a Route, a teaching per step, the given verdicts in order, and a teachable moment. */
 function scripted(verdicts: Judgement[] = [judged("it"), judged("it"), judged("it")], stops = STOPS) {
   return structuredTutor({
-    route: () => ({ stops }),
+    route: () => ({ procedural: false, stops }),
     teaching: (n) => ({
       resolution: "Close to something real.",
       fact: `Fact ${n + 1}`,
@@ -107,7 +107,7 @@ function scripted(verdicts: Judgement[] = [judged("it"), judged("it"), judged("i
 /** The scripted tutor with some of its answers swapped. */
 function structuredTutorWith(answers: Record<string, (n: number) => unknown>) {
   return structuredTutor({
-    route: () => ({ stops: STOPS }),
+    route: () => ({ procedural: false, stops: STOPS }),
     teaching: (n) => ({
       resolution: "Close.",
       fact: `Fact ${n + 1}`,
@@ -137,7 +137,7 @@ async function drive(state: UntangleState, events: Parameters<typeof runUntangle
 
 const answer = (text = "They become positive shares.") => ({ type: "answer" as const, answer: text, thinking: "I tried another case", gut: "think-so" as const });
 
-const landedGoal = { landed: true, missed: [], reply: "That holds together." };
+const landedGoal = { landed: true, missed: [], misconception: null, reply: "That holds together." };
 const explain = (text = "Scores become positive shares that add to one.") => ({ type: "explain-goal" as const, text });
 /** Every Fact taught and landed, then the goal explained: the close. */
 const throughClose = [...[0, 1, 2].flatMap(() => [{ type: "hunch" as const, text: "" }, answer()]), explain()];
@@ -459,14 +459,79 @@ describe("Explaining the goal before the close", () => {
     expect(reduce(state, explain("   ")).state).toBe(state);
   });
 
+  describe("a stated wrong idea (#307)", () => {
+    const idea = "Softmax picks one winner and zeroes the rest";
+    const everyFact = "Every score turns positive, so the shares add to one. Softmax picks one winner and zeroes the rest.";
+
+    it("doesn't land with every Fact present: it reopens the Fact it contradicts, and the teaching starts from the idea", async () => {
+      const reads = [{ landed: false, missed: ["softmax-sums-to-one"], misconception: idea, reply: "You've joined the shares up; let's go back over the idea that one wins." }, landedGoal];
+      const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
+      const { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact)]);
+
+      expect(state.status).toBe("lesson");
+      expect(state.goal![0]!.read).toEqual(reads[0]);
+      expect(currentStep(state)).toMatchObject({ factSlug: "softmax-sums-to-one", phase: "check" });
+      const taught = JSON.stringify(calls.filter((c) => c.name === "teaching").at(-1)!.prompt);
+      expect(taught).toContain(`That explanation stated a wrong idea: ${idea}.`);
+      expect(taught).toContain(everyFact);
+    });
+
+    it("doesn't say a wrong idea twice when it is already open on the Fact", async () => {
+      const reads = [{ landed: false, missed: ["softmax-sums-to-one"], misconception: idea, reply: "Back over it." }, landedGoal];
+      const { calls } = structuredTutorWith({ judgement: (n) => (n === 1 ? judged("partly", idea) : judged("it")), goal: (n) => reads[n] });
+      await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact)]);
+      const taught = JSON.stringify(calls.filter((c) => c.name === "teaching").at(-1)!.prompt);
+      expect(taught).toContain(`Wrong ideas still open on this Fact: ${idea}`);
+      expect(taught).not.toContain("That explanation stated a wrong idea");
+    });
+
+    it("doesn't land when the read says it landed but names a wrong idea, and keeps the Fact it names", async () => {
+      const reads = [{ landed: true, missed: ["softmax-sums-to-one"], misconception: idea, reply: "Hm." }, landedGoal];
+      structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
+      const { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact)]);
+      expect(state.goal![0]!.read).toMatchObject({ landed: false, missed: ["softmax-sums-to-one"], misconception: idea });
+      expect(state.status).toBe("lesson");
+    });
+
+    it("goes back over the last Fact when the wrong idea names none on the Route: it is taught, never just asked again", async () => {
+      const reads = [{ landed: false, missed: ["not-on-the-route"], misconception: idea, reply: "Let's look at the idea that one wins." }, landedGoal];
+      const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
+      const { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact)]);
+      expect(state.goal![0]!.read).toMatchObject({ landed: false, missed: ["query-key-score"] });
+      expect(currentStep(state)).toMatchObject({ factSlug: "query-key-score", phase: "check" });
+      expect(calls.map((c) => c.name)).not.toContain("moment");
+    });
+
+    it("lets a blank misconception land, and carries the wrong idea into the next read", async () => {
+      const reads = [{ landed: false, missed: ["softmax-sums-to-one"], misconception: idea, reply: "Back over it." }, { ...landedGoal, misconception: "  " }];
+      const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
+      const { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain(everyFact), answer(), explain()]);
+      expect(state.status).toBe("closed");
+      expect(state.goal!.at(-1)!.read).toEqual({ landed: true, missed: [], misconception: null, reply: landedGoal.reply });
+      expect(JSON.stringify(calls.filter((c) => c.name === "goal").at(-1)!.prompt)).toContain(`Wrong idea stated: ${idea}`);
+    });
+
+    it("lets a placeholder misconception (\"None\") land", async () => {
+      structuredTutorWith({ judgement: () => judged("it"), goal: () => ({ ...landedGoal, misconception: "None." }) });
+      const { state } = await drive(fresh(), [...allLanded, explain()]);
+      expect(state.status).toBe("closed");
+      expect(state.goal!.at(-1)!.read).toMatchObject({ landed: true, misconception: null });
+    });
+
+    it("reads a stored read from before the field", () => {
+      const parsed = goalExplain.parse({ afterStep: 3, answer: "a", read: { landed: true, missed: [], reply: "r" } });
+      expect(parsed.read?.misconception).toBeUndefined();
+    });
+  });
+
   it("reopens a Fact the explanation missed from a new angle, then asks again, and closes when it lands", async () => {
-    const reads = [{ landed: false, missed: ["softmax-sums-to-one", "not-on-the-route"], reply: "You've got the positive part; let's go back over the sharing out." }, landedGoal];
+    const reads = [{ landed: false, missed: ["softmax-sums-to-one", "not-on-the-route"], misconception: null, reply: "You've got the positive part; let's go back over the sharing out." }, landedGoal];
     const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
     let { state } = await drive(fresh({ "queries-keys": "in-view" }), [...allLanded, explain("They all turn positive.")]);
 
     // Reopened: taught again (no hunch) from the first angle, starting from what they said.
     expect(state.status).toBe("lesson");
-    expect(state.goal![0]!.read).toEqual({ landed: false, missed: ["softmax-sums-to-one"], reply: reads[0]!.reply });
+    expect(state.goal![0]!.read).toEqual({ landed: false, missed: ["softmax-sums-to-one"], misconception: null, reply: reads[0]!.reply });
     expect(currentStep(state)).toMatchObject({ stopKey: "softmax", factSlug: "softmax-sums-to-one", angle: "worked-example", phase: "check" });
     expect(untangleContext(state).current?.reopened).toBe("They all turn positive.");
     expect(JSON.stringify(calls.at(-1)!.prompt)).toContain("Reopened");
@@ -483,7 +548,7 @@ describe("Explaining the goal before the close", () => {
   });
 
   it("reads the explanation against stops already demonstrated too, and reopens a Fact there it gets wrong", async () => {
-    const reads = [{ landed: false, missed: ["softmax-sums-to-one"], reply: "The sharing out isn't there yet." }, landedGoal];
+    const reads = [{ landed: false, missed: ["softmax-sums-to-one"], misconception: null, reply: "The sharing out isn't there yet." }, landedGoal];
     const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
     const { state } = await drive(fresh({ softmax: "demonstrated" }), [{ type: "start" }, { type: "confirm-route" }, { type: "hunch", text: "" }, answer(), explain("Bigger scores win.")]);
 
@@ -494,7 +559,7 @@ describe("Explaining the goal before the close", () => {
   });
 
   it("reads the links too: each Fact's premises go to the read, and a missing link reopens the Fact it leads to", async () => {
-    const reads = [{ landed: false, missed: ["softmax-sums-to-one"], reply: "You have both pieces; let's go back over how being positive lets them share out to one." }, landedGoal];
+    const reads = [{ landed: false, missed: ["softmax-sums-to-one"], misconception: null, reply: "You have both pieces; let's go back over how being positive lets them share out to one." }, landedGoal];
     const { calls } = structuredTutorWith({ judgement: () => judged("it"), goal: (n) => reads[n] });
     const { state } = await drive(fresh(), [...allLanded, explain("Softmax makes the weights positive. The weights add up to one. A score is a query dotted with a key.")]);
 
@@ -515,7 +580,7 @@ describe("Explaining the goal before the close", () => {
   });
 
   it("stops asking after three goes: the last missed Fact is still taught again, then it closes", async () => {
-    structuredTutorWith({ judgement: () => judged("it"), goal: () => ({ landed: false, missed: ["softmax-positive"], reply: "Not yet." }) });
+    structuredTutorWith({ judgement: () => judged("it"), goal: () => ({ landed: false, missed: ["softmax-positive"], misconception: null, reply: "Not yet." }) });
     let { state } = await drive(fresh(), allLanded);
     for (let i = 0; i < 3; i++) ({ state } = await drive(state, [explain(), answer()]));
     expect(state.goal).toHaveLength(3);
@@ -574,7 +639,7 @@ describe("Fact-checking the Route at planning", () => {
     const guesses = (f: RouteStop["facts"][number]) => ({ ...f, hunchOptions: ["Old guess one", "Old guess two"] });
     const stops = STOPS.map((s) => ({ ...s, facts: s.facts.map(guesses) }));
     structuredTutorWith({
-      route: () => ({ stops }),
+      route: () => ({ procedural: false, stops }),
       factcheck: () => ({
         corrections: [{ slug: "softmax-sums-to-one", problem: "Leaks.", statement: "Softmax weights add up to one.", hunch: "What do the shares add to?" }],
         leakingHunches: [{ slug: "softmax-positive", hunch: "What could make a negative number positive?", options: ["Square it", "Add ten", "Raise e to it"] }],
@@ -615,14 +680,14 @@ describe("Fact-checking the Route at planning", () => {
     });
     const { state } = await drive(fresh(), [{ type: "start" }]);
     expect(state.routes.at(-1)!.stops).toEqual([
-      { ...STOPS[0], facts: [{ ...STOPS[0]!.facts[1]!, premises: [] }] },
+      { ...STOPS[0], procedural: false, facts: [{ ...STOPS[0]!.facts[1]!, premises: [] }] },
     ]);
   });
 
   it("keeps the Route as planned when the check itself fails", async () => {
     scripted();
     const { state } = await drive(fresh(), [{ type: "start" }]);
-    expect(state.routes.at(-1)?.stops).toEqual(STOPS);
+    expect(state.routes.at(-1)?.stops).toEqual(STOPS.map((s) => ({ ...s, procedural: false })));
   });
 });
 
@@ -1135,7 +1200,7 @@ describe("The real eˣ session, replayed (#204)", async () => {
     const [s1, s2] = real.steps;
     const verdicts = [s1!.judgement!, s2!.judgement!];
     structuredTutor({
-      route: () => ({ stops: planned(real.routes[0]!.stops) }),
+      route: () => ({ procedural: false, stops: planned(real.routes[0]!.stops) }),
       teaching: (n) => ({ resolution: "r", fact: `Fact ${n + 1}`, because: "b", steps: [], check: { question: `Question ${n + 1}?`, vocab: [], ...CHECK_OPTIONS } }),
       judgement: (n) => verdicts[n],
       contrast: () => ({ broke: false, fix: "The fix." }),
@@ -1747,6 +1812,14 @@ describe("Grounding on the Untangle", () => {
     const { state } = reduce(start(), { type: "route-planned", stops: STOPS, sources: SOURCES });
     expect(state.sources).toEqual(SOURCES);
     expect(untangleContext(state).sources).toEqual(SOURCES);
+  });
+
+  it("reads the Route as procedural when the plan marked it so, and as unknown on a Route from before (#307)", () => {
+    expect(proceduralRoute(STOPS.map((s) => ({ ...s, procedural: true })))).toBe(true);
+    expect(proceduralRoute(STOPS.map((s) => ({ ...s, procedural: false })))).toBe(false);
+    // A detour's foundation carries no mark; the Route's stops decide.
+    expect(proceduralRoute([{ ...STOPS[0]!, procedural: true }, STOPS[1]!])).toBe(true);
+    expect(proceduralRoute(STOPS)).toBeNull();
   });
 
   it("stores nothing when the search found nothing", () => {

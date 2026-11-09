@@ -507,7 +507,8 @@ const stopWords = z.object({
 });
 
 /** A stop on a stored Route. `goDeeper`: the best page to take the stop further, shown once at its end; a stop may have none. */
-export const routeStop = stopWords.extend({ facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."), goDeeper: grounding.nullable().optional() });
+/** `procedural`: the plan read the goal as procedural (#307), so teaching claims nothing about what a step does beyond its Fact. Absent on stops from before, and on detour foundations. */
+export const routeStop = stopWords.extend({ facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."), goDeeper: grounding.nullable().optional(), procedural: z.boolean().optional() });
 export type RouteStop = z.infer<typeof routeStop>;
 
 /** A Fact as the model plans it: a page number from the numbered list, never a URL. Code maps it to the page. */
@@ -527,6 +528,7 @@ const plannedStop = stopWords.extend({
 export type PlannedStop = z.infer<typeof plannedStop>;
 
 export const plannedRoute = z.object({
+  procedural: z.boolean().describe("True when the goal is procedural: about doing something to a physical thing or a tool, like a puzzle, a command line or a recipe. False for a proof, a derivation or an explanation of why something is true."),
   stops: z.array(plannedStop).min(1).max(7).describe("The shortest path of concept stops from where this learner is to the goal, in teaching order."),
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;
@@ -858,14 +860,19 @@ export type ContrastRead = z.infer<typeof contrastRead>;
 /**
  * The learner's explanation of the goal in their own words, read against the
  * Route's chain of Facts before the close. Every Fact missed or wrong is reopened,
- * and so is every Fact whose link to the Facts it rests on is missing.
+ * and so is every Fact whose link to the Facts it rests on is missing. A clear
+ * false claim stops it landing even with every Fact there (#307).
  */
 export const goalRead = z.object({
-  landed: z.boolean().describe("True when their explanation carries the goal: every Fact the goal rests on is there in their own words, joined to the Facts it rests on, and nothing in it is wrong. A slip of wording is fine; a list with the links missing is not."),
-  missed: z.array(z.string()).describe("The slugs (in brackets) of the Facts their explanation leaves out, gets wrong, or leaves unjoined to what they rest on (a missing link names the Fact it leads to), in Route order. Empty when it lands."),
-  reply: z.string().describe("Two sentences at most: what their explanation got hold of, in their own words, and, when a piece is missing, that you'll go back over it together. Never judging them."),
+  landed: z.boolean().describe("True when their explanation carries the goal: every Fact the goal rests on is there in their own words, joined to the Facts it rests on, and it states nothing false. A slip of wording is fine; a list with the links missing is not, and neither is a clear false claim, however much else is there."),
+  missed: z.array(z.string()).describe("The slugs (in brackets) of the Facts their explanation leaves out, gets wrong, contradicts, or leaves unjoined to what they rest on (a missing link names the Fact it leads to), in Route order. Empty when it lands."),
+  misconception: z.string().nullable().describe("The wrong idea their explanation clearly states as true, in a few plain words, its Fact listed in `missed`. Null otherwise: a vague or partial sentence, a loose wording or another sound path is not a wrong idea."),
+  reply: z.string().describe("Two sentences at most: what their explanation got hold of, in their own words, and, when a piece is missing or a wrong idea is stated, that you'll go back over it together. Never judging them."),
 });
 export type GoalRead = z.infer<typeof goalRead>;
+/** A read as kept on the session: those from before #307 have no `misconception`. */
+export const storedGoalRead = goalRead.extend({ misconception: z.string().nullable().optional() });
+export type StoredGoalRead = z.infer<typeof storedGoalRead>;
 
 /** The judge's read of a Nutshell against the concept's met Facts. A Fact in neither list was left out, which is no fault and writes no evidence. */
 export const nutshellRead = z.object({
@@ -1215,7 +1222,7 @@ export const untangleGap = z.object({
 export const goalExplain = z.object({
   afterStep: z.number().int(),
   answer: z.string().nullable(),
-  read: goalRead.nullable(),
+  read: storedGoalRead.nullable(),
   /** The learner chose to stop instead of explaining: the Untangle closes. */
   stopped: z.boolean().optional(),
 });

@@ -56,7 +56,7 @@ const STOP: RouteStop = {
 function tutorWith(parts = PARTS, route: RouteStop[] = [STOP]) {
   return structuredTutor({
     edge: () => ({ parts }),
-    route: () => ({ stops: planned(route) }),
+    route: () => ({ procedural: false, stops: planned(route) }),
     teaching: (n) => ({ resolution: "Close.", fact: `Fact ${n + 1}`, because: "Because.", steps: [], check: {
         question: `Question ${n + 1}?`,
         vocab: [],

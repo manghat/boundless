@@ -39,9 +39,10 @@ const { baselineTotals } = await import("@/lib/harness/gate");
 type StepReview = import("@/lib/learning/schemas").StepReview;
 const { playSession } = await import("@/lib/harness/play");
 const { currentRoute } = await import("@/lib/learning/untangle");
-const { renderReport, searchCallTotals, teachingCallTotals } = await import("@/lib/harness/report");
+const { emptiedCoreStops, renderReport, searchCallTotals, teachingCallTotals } = await import("@/lib/harness/report");
 type SessionResult = import("@/lib/harness/report").SessionResult;
 type AiCallRecord = import("@/lib/learning/cost").AiCallRecord;
+type UnsourcedDrop = import("@/lib/learning/fact-check").UnsourcedDrop;
 
 if (!process.env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is not set (run with --env-file=.env.local).");
 
@@ -65,7 +66,7 @@ const pick = <T extends { id: string }>(all: T[], ids: string | undefined) => {
   const chosen = ids.split(",").map((id) => all.find((x) => x.id === id) ?? (() => { throw new Error(`Unknown case: ${id}`); })());
   return chosen;
 };
-const personas = pick(PERSONAS, args.personas);
+const personas = pick(PERSONAS.filter((p) => args.personas || !p.apart), args.personas);
 const outcomes = pick(OUTCOMES.filter((o) => args.outcomes || !o.apart), args.outcomes);
 const runs = Number(args.runs ?? DEFAULT_RUNS);
 const now = new Date();
@@ -106,13 +107,14 @@ const jobs = outcomes.flatMap((outcome) => personas.flatMap((persona) => Array.f
 async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<SessionResult> {
   const tutorCalls: AiCallRecord[] = [];
   const harnessCalls: AiCallRecord[] = [];
+  const unsourced: UnsourcedDrop[] = [];
   const base = { persona: persona.label, outcome: outcome.label };
   const tag = `${persona.id} × ${outcome.id}${runs > 1 ? ` #${run + 1}` : ""}`;
   try {
     const played = await playSession({
       outcome: { id: `${outcome.id}-${persona.id}-${run}`, label: outcome.label, ...(args.articulated ? { statement: outcome.statement } : {}) },
       learner: personaLearner(persona, outcome, (c) => harnessCalls.push(c)),
-      tutor: untangleTutor((c) => void tutorCalls.push(c)),
+      tutor: untangleTutor((c) => void tutorCalls.push(c), { onDropped: (d) => void unsourced.push(d) }),
     });
     const grade = await gradeSession({ transcript: played.transcript, persona, outcome }, (c) => harnessCalls.push(c));
     // The wording judge and option grader, one call per step, a few at a time; a failed call leaves its step unjudged.
@@ -139,7 +141,7 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
     mkdirSync(transcriptsDir, { recursive: true });
     writeFileSync(join(transcriptsDir, `${tag.replace(/[^a-z0-9#-]+/gi, "_")}.md`), `${played.transcript}\n\n---\n\n${JSON.stringify(grade, null, 2)}\n`);
     const routeFacts = currentRoute(played.state).flatMap((s) => s.facts);
-    console.log(`done ${tag}: ${played.endedBy}, ${played.learnerTurns} turns, ${tutorCalls.length} tutor calls`);
+    console.log(`done ${tag}: ${played.endedBy}, ${played.learnerTurns} turns, ${tutorCalls.length} tutor calls, plans ${JSON.stringify(unsourced.map((d) => [d.planned, d.facts.length, d.stops]))}, Route ${routeFacts.length} Facts`);
     return {
       ...base,
       endedBy: played.endedBy,
@@ -154,13 +156,15 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
       teachingCalls: teachingCallTotals(tutorCalls, callCost),
       search: searchCallTotals(tutorCalls, callCost),
       routeFacts: { all: routeFacts.length, grounded: routeFacts.filter((f) => f.grounding).length },
+      unsourced,
       grade,
       checks,
     };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     console.error(`failed ${tag}: ${error}`);
-    return { ...base, endedBy: "error", learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, teachingCalls: teachingCallTotals(tutorCalls, callCost), search: searchCallTotals(tutorCalls, callCost), grade: null, error };
+    // What the rule dropped before the error still counts toward the gate.
+    return { ...base, endedBy: "error", unsourced, learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, teachingCalls: teachingCallTotals(tutorCalls, callCost), search: searchCallTotals(tutorCalls, callCost), grade: null, error };
   }
 }
 
@@ -207,3 +211,5 @@ console.log(`\nReport: ${out}`);
   console.log(`Items: ${items.length} in ${itemsFile}; transcripts in ${transcriptsDir}`);
 }
 console.log(report.split("\n").filter((l) => l.startsWith("Tutor cost") || l.startsWith("Harness overhead") || /^\| [^|]+ \| (pass|fail|report) \|/.test(l)).join("\n"));
+// The gate fails on any core stop a drop emptied (#307): name each Route and stop that tripped it.
+for (const stop of emptiedCoreStops(results)) console.log(`Core stop emptied: ${stop}`);

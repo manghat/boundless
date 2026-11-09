@@ -1,5 +1,6 @@
 /** The evaluation harness's Markdown report. Pure. */
 import type { AiCallRecord } from "@/lib/learning/cost";
+import type { UnsourcedDrop } from "@/lib/learning/fact-check";
 import type { SessionGrade } from "@/lib/learning/schemas";
 import { gateChecks, totalsComment, type GateTotals } from "./gate";
 import type { InteractiveTally, PlayedSession } from "./play";
@@ -51,6 +52,8 @@ export type SessionResult = {
   search?: SearchCalls;
   /** The Facts on its Route, and how many stand on a page. Absent on results from before Grounding. */
   routeFacts?: { all: number; grounded: number };
+  /** What the code rule dropped from its plans as unsourced (#307). Absent on results from before it was counted. */
+  unsourced?: UnsourcedDrop[];
   /** Null when the session failed before it could be graded. */
   grade: SessionGrade | null;
   /** The gate's reads of the session: wording items, option faults, wrong idea caught. Absent when it failed before them. */
@@ -76,7 +79,18 @@ export function runTotals(results: SessionResult[]): GateTotals {
     optionFaults: all.reduce((n, c) => n + c.optionFaults.filter((f) => !f.filler).length, 0),
     fillerOptions: all.reduce((n, c) => n + c.optionFaults.filter((f) => f.filler).length, 0),
     wrongIdea: { offered: all.reduce((n, c) => n + c.wrongIdea.offered, 0), caught: all.reduce((n, c) => n + c.wrongIdea.caught, 0) },
+    // Absent when no result counted drops, so an older run doesn't read as a pass.
+    ...(results.some((r) => r.unsourced) ? { coreStopsEmptied: emptiedCoreStops(results).length } : {}),
   };
+}
+
+/** Each core stop a drop emptied on a Route plan (not a detour's foundation), named by its session's Route (persona · outcome) and plan: the gate fails on any (#307). */
+export function emptiedCoreStops(results: SessionResult[]): string[] {
+  return results.flatMap((r) =>
+    (r.unsourced ?? []).flatMap((d, i) =>
+      (d.plan === "foundation" ? [] : d.emptied ?? []).filter((s) => s.role === "core").map((s) => `${r.persona} · ${r.outcome}, plan ${i + 1}: "${s.label}" (\`${s.key}\`)`),
+    ),
+  );
 }
 
 const FIELDS: WordingField[] = ["edge question", "edge option", "hunch", "hunch option", "teaching", "check", "option", "reply", "contrast", "contrast option", "fix"];
@@ -161,6 +175,13 @@ export function renderReport(
     checkUsd: sum((r) => tcalls(r).check.usd),
   };
   const proposed = all.tally.shown + all.tally.dropped;
+  const plans = results.flatMap((r) => r.unsourced ?? []);
+  const dropped = {
+    facts: plans.reduce((n, d) => n + d.facts.length, 0),
+    planned: plans.reduce((n, d) => n + d.planned, 0),
+    stops: plans.reduce((n, d) => n + d.stops, 0),
+    mostOfRoute: results.filter((r) => r.unsourced?.some((d) => d.planned > 2 && d.facts.length * 2 > d.planned)).length,
+  };
   const reteach = (r: SessionResult) => `${r.grade?.reteach.filter((t) => t.newAngle).length ?? 0}/${r.grade?.reteach.length ?? 0}`;
   const graded = results.filter((r) => r.grade);
   const lines = [
@@ -185,6 +206,8 @@ export function renderReport(
     "",
     `Grounded searches: ${sum((r) => r.search?.searches ?? 0)}, ${sum((r) => r.search?.queries ?? 0)} queries (at most ${Math.max(0, ...results.map((r) => r.search?.mostQueries ?? 0))} in one), ${usd(sum((r) => r.search?.usd ?? 0))} of the tutor's cost. Facts on a page: ${sum((r) => r.routeFacts?.grounded ?? 0)} of ${sum((r) => r.routeFacts?.all ?? 0)} on the Routes as they ended.`,
     "",
+    `Facts dropped as unsourced: ${dropped.facts} of ${dropped.planned} planned (${percent(dropped.facts, dropped.planned)}), ${dropped.stops} stop(s) emptied, ${dropped.mostOfRoute} of ${results.length} sessions losing most of a plan. Groundless endings: ${results.filter((r) => r.endedBy === "groundless").length}.`,
+    "",
     "## Interactives and teaching cost",
     "",
     "Teachings are the steps whose teaching was shown. Interactive: shown with one; none: the tutor gave none; dropped: it failed a check and the teaching was shown in words. Latency and cost are per teaching, for the call that wrote it and the fact-check (which checks its interactive too).",
@@ -206,7 +229,7 @@ export function renderReport(
     lines.push(
       "## Gate",
       "",
-      `Against ${meta.baseline?.totals ? meta.baseline.label : "no baseline"}. Fail: any option fault or untaught term, over 10% of items flagged or failing the judge, a rise in either, or spend per session up more than 20%.`,
+      `Against ${meta.baseline?.totals ? meta.baseline.label : "no baseline"}. Fail: any option fault, untaught term or core stop emptied, over 10% of items flagged or failing the judge, a rise in either, or spend per session up more than 20%.`,
       "",
       "| Check | Result | Detail |",
       "|---|---|---|",
@@ -220,7 +243,8 @@ export function renderReport(
       "",
     );
     const faults = results.flatMap((r) => (r.checks?.optionFaults ?? []).map((f) => `- ${r.persona} · ${r.outcome}, step ${f.step}: ${f.what}`));
-    lines.push(...(faults.length ? faults : ["- None."]), "", ...wordingSection(results), "", totalsComment(totals), "");
+    const emptied = emptiedCoreStops(results).map((s) => `- ${s}`);
+    lines.push(...(faults.length ? faults : ["- None."]), "", "### Core stops emptied", "", ...(emptied.length ? emptied : ["- None."]), "", ...wordingSection(results), "", totalsComment(totals), "");
   }
   lines.push("## Sessions");
   for (const r of results) {
@@ -238,6 +262,7 @@ export function renderReport(
     if (!found.length) lines.push("- Nothing flagged.");
     for (const x of found) lines.push(`- ${x.name}, step ${x.step}: ${x.note}`);
     if (drops.length) lines.push(`- Interactives dropped: ${reasonTally(drops)}.`);
+    for (const fact of (r.unsourced ?? []).flatMap((d) => d.facts)) lines.push(`- Fact dropped as unsourced: ${fact}`);
   }
   return lines.join("\n") + "\n";
 }

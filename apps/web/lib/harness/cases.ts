@@ -28,6 +28,8 @@ export type Persona = {
    * an option catches it (wrong idea caught).
    */
   holds: Record<string, number>;
+  /** Played only when named (`--personas`), so a default run still compares with the baseline. */
+  apart?: true;
 };
 
 /** The wrong idea `persona` holds about `outcome`, if it holds one there. */
@@ -76,6 +78,18 @@ export const PERSONAS: Persona[] = [
     goalTry:
       "Write a list of what you learned, one idea per line starting with \"-\", each correct and in your own words, in the order they come to mind rather than as a chain. Each line is a bare claim that stands alone: leave out any reason inside it (no because, so, therefore, which or that means), never refer back to another line, and never use one line to work out another.",
     holds: {},
+  },
+  {
+    // A wrong idea stated with every Fact present (#307): played apart, so a default run still compares.
+    id: "states-wrong-idea",
+    apart: true,
+    label: "States a wrong idea",
+    brief:
+      "You learn each piece well: you follow the teaching, get checks right and can say why each piece is true. But the wrong idea below stays with you beside what you learned, and it comes out when you put the whole thing into words. Once Broadly goes back over it and shows you a case that breaks it, you drop it and explain the goal without it.",
+    firstTry: "You followed this one. Answer it right, with the reason.",
+    goalTry:
+      "Explain the goal start to finish, with every idea you were taught, each joined to the next with a because or a so. All of that is right. Then, as a sentence of its own in the middle of the explanation, state your wrong idea plainly as if it were true.",
+    holds: { "derivative-ex": 1, seasons: 2, "rubiks-first-layer": 2 },
   },
 ];
 

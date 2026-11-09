@@ -129,7 +129,7 @@ describe("POST /api/untangles/:id", () => {
 
   it("schedules the background checkpoint when the Untangle closes, and not before", async () => {
     structuredTutor({
-      goal: () => ({ landed: true, missed: [], reply: "That holds." }),
+      goal: () => ({ landed: true, missed: [], misconception: null, reply: "That holds." }),
       moment: () => ({ lean: "You leaned on the biggest score.", start: "Queries & keys starts there." }),
     });
     const lastCheck = (): UntangleState => {

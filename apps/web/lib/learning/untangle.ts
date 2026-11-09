@@ -256,6 +256,10 @@ export type UntangleContext = {
     cameBack: string[] | null;
     /** Taught again because the learner's explanation of the goal missed it or got it wrong: their words. Else null. */
     reopened: string | null;
+    /** The wrong idea that explanation stated, if any (#307). It may be about another Fact it missed. */
+    reopenedIdea: string | null;
+    /** Whether the plan read the goal as procedural (#307); null on a Route planned before it said. */
+    procedural: boolean | null;
   } | null;
   /** While a detour is planned: the Fact that isn't landing, the missing piece the judge named, and the goes at it so far. */
   foundation: {
@@ -282,7 +286,7 @@ export type UntangleContext = {
   goalCheck: {
     facts: { slug: string; stop: string; statement: string; premises: string[] }[];
     answer: string;
-    earlier: { answer: string; missed: string[] }[];
+    earlier: { answer: string; missed: string[]; wrongIdea: string | null }[];
   } | null;
   factsKept: { stopKey: string; statement: string }[];
   evidence: { factSlug: string; verdict: Verdict; gut: Gut | null }[];
@@ -1163,10 +1167,17 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
     }
     case "goal-read": {
       if (state.status !== "lesson" || pendingWork(state, prior) !== "read-goal") return unchanged(state);
-      // Only Facts on the Route can be reopened; a read that names none of them carries the goal.
-      const route = new Set(goalChain(state).map(({ fact }) => fact.slug));
-      const missed = event.read.missed.filter((slug, i, all) => route.has(slug) && all.indexOf(slug) === i);
-      const read: GoalRead = { landed: event.read.landed || !missed.length, missed: event.read.landed ? [] : missed, reply: event.read.reply };
+      // Only Facts on the Route can be reopened; a read that names none of them carries the goal,
+      // unless it states a wrong idea, which never lands, whatever the read's `landed` says (#307):
+      // with no Fact named, it goes back over the last one, the nearest to the goal, so it is still taught.
+      const chain = goalChain(state).map(({ fact }) => fact.slug);
+      const named = event.read.missed.filter((slug, i, all) => chain.includes(slug) && all.indexOf(slug) === i);
+      // A placeholder ("none", "N/A") isn't a wrong idea; and with no Fact left on the chain there is nothing to go back over.
+      const stated = event.read.misconception?.trim() ?? "";
+      const misconception = stated && !/^(none|n\/?a|null|nothing)\.?$/i.test(stated) ? stated : null;
+      const landed = !(misconception && chain.length) && (event.read.landed || !named.length);
+      const missed = landed ? [] : named.length ? named : chain.slice(-1);
+      const read = { landed, missed, misconception, reply: event.read.reply };
       return openNext(patchGoal(state, { read }), prior);
     }
     case "moment-written":
@@ -1176,6 +1187,12 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       if (state.offerSettled || !offerAtClose(state)) return unchanged(state);
       return unchanged({ ...state, offerSettled: event.accepted ? "accepted" : "declined" });
   }
+}
+
+/** Whether the plan read the goal as procedural: any stop it marked so; null when no stop says (a Route from before #307). */
+export function proceduralRoute(stops: RouteStop[]): boolean | null {
+  const said = stops.flatMap((s) => (s.procedural === undefined ? [] : [s.procedural]));
+  return said.length ? said.some(Boolean) : null;
 }
 
 /** An event's sources, as a state patch: only when any page was found. */
@@ -1226,6 +1243,8 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
   const models = untangleFactModels(state, outside.prior);
   const model = step && models.get(step.factSlug);
   const earlier = step ? state.steps.slice(0, -1).filter((s) => sameFact(s, step)) : [];
+  const reopening = step ? reopenedBy(state, step) : undefined;
+  const reopenedIdea = reopening?.read?.misconception ?? null;
   return {
     goal: state.statement?.capability ?? state.outcomeLabel,
     aim: state.statement ? { shownBy: state.statement.shownBy, kind: state.statement.kind, purpose: state.statement.purpose } : null,
@@ -1268,7 +1287,10 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             lost: model?.lost ?? false,
             beneath: beneathOf(state, step, factOf),
             cameBack: stopOf(detourBack(state, state.steps.length - 1)?.stop ?? "")?.facts.map((f) => f.statement) ?? null,
-            reopened: state.goal?.findLast((g) => g.read?.missed.includes(step.factSlug) && g.afterStep < state.steps.length)?.answer ?? null,
+            reopened: reopening?.answer ?? null,
+            // Already open on this Fact, it is listed there: no need to say it twice.
+            reopenedIdea: model?.openWrongIdeas.some((idea) => sameWrongIdea(idea, reopenedIdea)) ? null : reopenedIdea,
+            procedural: proceduralRoute(currentRoute(state)),
           }
         : null,
     foundation: foundationContext(state, factOf),
@@ -1293,6 +1315,11 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
         verdict: s.judgement?.verdict ?? null,
       })),
   };
+}
+
+/** The latest explanation of the goal that reopened this step's Fact. */
+function reopenedBy(state: UntangleState, step: UntangleStep) {
+  return state.goal?.findLast((g) => g.read?.missed.includes(step.factSlug) && g.afterStep < state.steps.length);
 }
 
 /** How much support a teaching gives, from what the learner has shown (see `UntangleContext["current"]["support"]`). */
@@ -1373,7 +1400,7 @@ function goalCheckContext(state: UntangleState): UntangleContext["goalCheck"] {
   return {
     facts,
     answer: g.answer,
-    earlier: (state.goal ?? []).flatMap((e) => (e.read && e.answer ? [{ answer: e.answer, missed: e.read.missed.map(statement) }] : [])),
+    earlier: (state.goal ?? []).flatMap((e) => (e.read && e.answer ? [{ answer: e.answer, missed: e.read.missed.map(statement), wrongIdea: e.read.misconception ?? null }] : [])),
   };
 }
 

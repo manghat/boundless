@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderReport, teachingCallTotals, type SessionResult } from "./report";
+import { emptiedCoreStops, renderReport, runTotals, teachingCallTotals, type SessionResult } from "./report";
 import type { AiCallRecord } from "@/lib/learning/cost";
 import type { SessionGrade } from "@/lib/learning/schemas";
 
@@ -88,6 +88,30 @@ describe("renderReport", () => {
     expect(report).toContain(
       "Interactive rate: 33% of teachings. Null rate: 33% of teachings. Drop rate: 50% of the 4 interactives the tutor gave (check: leaks the answer ×1, deterministic: figure off-canvas ×1).",
     );
+  });
+
+  it("counts the Facts dropped as unsourced and the groundless endings, and names each Fact dropped", () => {
+    const planned: SessionResult = { ...EXPERT, unsourced: [{ planned: 4, facts: ["A corner lifts straight up.", "An edge stays put.", "U moves the top."], stops: 1, emptied: [{ key: "corners", label: "Corners", role: "core" }], plan: "route" }, { planned: 2, facts: [], stops: 0, emptied: [], plan: "route" }] };
+    const none: SessionResult = { ...EXPERT, endedBy: "groundless", unsourced: [{ planned: 6, facts: [], stops: 0, emptied: [], plan: "route" }] };
+    const out = renderReport([planned, none], { title: "Drops", date: "2026-11-07", model: "m", promptVersion: "1.23.0" });
+    expect(out).toContain("Facts dropped as unsourced: 3 of 12 planned (25%), 1 stop(s) emptied, 1 of 2 sessions losing most of a plan. Groundless endings: 1.");
+    expect(out).toContain("- Fact dropped as unsourced: A corner lifts straight up.");
+  });
+
+  it("names each core stop a drop emptied, by Route and plan, and leaves out prerequisite stops and a detour's foundation", () => {
+    const tripped: SessionResult = {
+      ...EXPERT,
+      unsourced: [
+        { planned: 5, facts: ["x"], stops: 0, emptied: [], plan: "route" },
+        { planned: 5, facts: ["x", "y"], stops: 2, emptied: [{ key: "corners", label: "Corners", role: "core" }, { key: "notation", label: "Notation", role: "prerequisite" }], plan: "route" },
+        { planned: 1, facts: ["z"], stops: 1, emptied: [{ key: "turns", label: "Turns", role: "core" }], plan: "foundation" },
+      ],
+    };
+    expect(emptiedCoreStops([tripped, EXPERT])).toEqual(['Expert · Explain why Earth has seasons, plan 2: "Corners" (`corners`)']);
+    expect(runTotals([tripped]).coreStopsEmptied).toBe(1);
+    expect(runTotals([{ ...EXPERT, unsourced: [] }]).coreStopsEmptied).toBe(0);
+    // A run from before drops were counted has no count, so the gate leaves the check out.
+    expect(runTotals([EXPERT]).coreStopsEmptied).toBeUndefined();
   });
 
   it("reads results and grades from before interactives without failing", () => {

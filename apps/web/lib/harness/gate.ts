@@ -28,6 +28,8 @@ export type GateTotals = {
   fillerOptions?: number;
   /** Checks offering the persona's own wrong idea, and those where the persona picked it. */
   wrongIdea: { offered: number; caught: number };
+  /** Core stops left with no Fact when the code rule dropped unsourced ones, over every plan (#307). Absent on runs from before it was counted. */
+  coreStopsEmptied?: number;
 };
 
 export type GateCheck = { name: string; status: "pass" | "fail" | "report"; detail: string };
@@ -95,6 +97,9 @@ export function gateChecks(run: GateTotals, baseline: Partial<GateTotals> | null
     });
   } else checks.push({ name: "Spend per session", status: "report", detail: `${usd(per)}${searchNote}; no baseline to compare` });
 
+  // Owner's call (#307): a Route missing a stop the goal needs can't land it, so any one fails, whatever the baseline.
+  if (run.coreStopsEmptied !== undefined)
+    checks.push({ name: "Core stops emptied", status: run.coreStopsEmptied ? "fail" : "pass", detail: `${run.coreStopsEmptied} core stops left with no Fact by unsourced drops (any fails)` });
   const wi = run.wrongIdea;
   checks.push({ name: "Wrong idea caught", status: "report", detail: `${wi.caught} of ${wi.offered} checks offering the persona's wrong idea (${pct(wi.caught, wi.offered)}%); a floor after this baseline` });
   return checks;

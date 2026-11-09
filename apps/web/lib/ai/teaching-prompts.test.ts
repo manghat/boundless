@@ -33,7 +33,7 @@ const current = (over: Partial<Current> = {}): Current => ({
   lost: false,
   beneath: null,
   cameBack: null,
-  reopened: null,
+  reopened: null, reopenedIdea: null, procedural: null,
   ...over,
 });
 const withCurrent = (over: Partial<Current> = {}): UntangleContext => ({ ...base, current: current(over) });
@@ -138,7 +138,7 @@ describe("judge fairly (#287, change 4)", () => {
 
 describe("detail no source checked (#280)", () => {
   const ctx = (exact: boolean) =>
-    ({ ...base, current: { stop: { key: "k", label: "l", definition: "d" }, fact: { slug: "s", statement: "t", premises: [], hunch: "h", exact }, hunchAnswer: "", teaching: null, check: null, contrast: null, angle: null, recheckOf: null, belief: null, deep: false, support: null, ownWords: false, fallback: null, played: false, earlier: [], wrongIdeas: [], lost: false, beneath: null, cameBack: null, reopened: null } }) as never;
+    ({ ...base, current: { stop: { key: "k", label: "l", definition: "d" }, fact: { slug: "s", statement: "t", premises: [], hunch: "h", exact }, hunchAnswer: "", teaching: null, check: null, contrast: null, angle: null, recheckOf: null, belief: null, deep: false, support: null, ownWords: false, fallback: null, played: false, earlier: [], wrongIdeas: [], lost: false, beneath: null, cameBack: null, reopened: null, reopenedIdea: null, procedural: null } }) as never;
 
   it("keeps a teaching to what an exact Fact gives", () => {
     expect(prompts.untangleTeachPrompt(ctx(true))).toContain("add none it doesn't give");
@@ -151,6 +151,63 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("never ask which month");
   });
 
+  it("counts a mechanical claim in a procedural topic as exact, in the plan and the fact-check alike (#307)", () => {
+    const means = "or, in a procedural topic, on what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in";
+    expect(prompts.untanglePlanPrompt(ctx(false))).toContain(`Set \`exact\` true when the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) ${means}.`);
+    expect(prompts.untangleFactCheckPrompt("g", [])).toContain(`flip \`exact\`, which is true when the Fact's truth turns on precise detail (notation, a move or command sequence, a number, a name or a date) ${means}.`);
+  });
+
+  it("keeps a derivation's reasoning steps out of exact: only a procedure on a thing or a tool counts (#307)", () => {
+    const notProcedural = "a proof, a derivation or an explanation of why something is true is not";
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    for (const prompt of [prompts.untanglePlanPrompt(ctx(false)), prompts.untangleFactCheckPrompt("g", []), prompts.untangleTeachPrompt(ctx(false)), prompts.untangleTeachPrompt(ctx(true)), prompts.untangleTeachingCheckPrompt("g", words as never), prompts.untangleSearchPrompt(ctx(false))])
+      expect(prompt).toContain(notProcedural);
+    expect(prompts.untanglePlanPrompt(ctx(false))).toContain("its reasoning steps don't make a Fact exact");
+  });
+
+  it("has the searches write down the pages' method, so a mechanical Fact has a passage to stand on (#307)", () => {
+    const method = "In a procedural topic, write down the pages' method too, step by step: what a step or action does to the state of things";
+    expect(prompts.untangleSearchPrompt(ctx(false))).toContain(method);
+    expect(prompts.untangleFoundationSearchPrompt("g", { key: "k", label: "l", definition: "d", why: "w", role: "core", facts: [] } as never)).toContain(method);
+  });
+
+  it("forbids a mechanical claim the Fact doesn't give, exact or not, and has the teaching check correct one (#307)", () => {
+    const claim = "what a step or action does to the state of things: which pieces move or stay put, what a command changes, what order steps must come in: claim no more of that than this Fact gives";
+    expect(prompts.untangleTeachPrompt(ctx(false))).toContain(claim);
+    expect(prompts.untangleTeachPrompt(ctx(true))).toContain(claim);
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    const checked = prompts.untangleTeachingCheckPrompt("g", words as never);
+    expect(checked).toContain("that goes beyond what the Fact gives, a worked example's extra steps included: correct it back to what the Fact gives");
+    expect(checked).toContain("the check's question, the right option or a reply");
+    expect(checked).toContain("A wrong option is meant to state its wrong idea, so its being false is no error here; a move sequence the Fact doesn't give still is.");
+  });
+
+  it("no longer tells a teaching to say what a step does beyond its Fact", () => {
+    expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("Say what the step does in plain words instead");
+    expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Say what the Fact says the step does, in plain words.");
+    expect(prompts.untangleTeachPrompt(ctx(false))).toContain("in a procedural topic an example walks only through what this Fact says: no steps of your own");
+  });
+
+  it("gives the mechanical rule only to a goal the plan read as procedural, and keeps it with its definition on a Route from before (#307)", () => {
+    const claim = "claim no more of that than this Fact gives";
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    const read = (exact: boolean, procedural: boolean | null) => {
+      const c = ctx(exact) as unknown as { current: object };
+      return prompts.untangleTeachPrompt({ ...c, current: { ...c.current, procedural } } as never);
+    };
+    for (const exact of [true, false]) {
+      expect(read(exact, false)).not.toContain(claim);
+      expect(read(exact, false)).not.toContain("procedural");
+      expect(read(exact, true)).toContain(`The same goes for what a step or action does`);
+      expect(read(exact, true)).not.toContain("A topic is procedural when");
+      expect(read(exact, null)).toContain("In a procedural topic the same goes");
+    }
+    expect(read(false, false)).toContain("Say what the step does in plain words instead. Your own example's numbers and working are fine.");
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never, undefined, false)).not.toContain("goes beyond what the Fact gives");
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never, undefined, true)).toContain("the right option or a reply about what a step or action does");
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never, undefined, true)).not.toContain("A topic is procedural when");
+  });
+
   it("keeps moves and commands off a Fact that isn't exact too", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Write no sequence of moves, commands or keystrokes");
   });
@@ -158,6 +215,24 @@ describe("detail no source checked (#280)", () => {
   it("keeps sequences out of hunches the passages don't back, and out of Edge Finding, which runs before the search", () => {
     expect(prompts.untanglePlanPrompt(ctx(false))).toContain("A hunch and its guesses hold no move or command sequence");
     expect(prompts.untangleEdgePrompt(ctx(false))).toContain("write no sequence of moves, commands or keystrokes");
+  });
+
+  it("gives a reopened Fact the explanation and its wrong idea, on a Fact with no earlier goes too (#307)", () => {
+    const prompt = prompts.untangleTeachPrompt({ ...base, current: current({ reopened: "A solved piece stays.", reopenedIdea: "a solved piece never moves", earlier: [] }) });
+    expect(prompt).toContain('the learner said "A solved piece stays."');
+    expect(prompt).toContain("That explanation stated a wrong idea: a solved piece never moves.");
+  });
+
+  it("has the goal judge stop a stated wrong idea landing, and only a clear one (#307)", () => {
+    const prompt = prompts.untangleGoalPrompt({ ...base, goalCheck: { facts: [], answer: "a", earlier: [{ answer: "Earlier go.", missed: ["Fact one."], wrongIdea: "a solved piece never moves" }] } });
+    expect(prompt).toContain("clearly states something false about the goal or a Fact doesn't land, even with every Fact there and joined");
+    expect(prompt).toContain("Name it in `misconception`");
+    expect(prompt).toContain("list the Fact it contradicts as missed");
+    // #286's rules stay.
+    expect(prompt).toContain("Only a clear false claim counts. A vague or partial sentence");
+    expect(prompt).toContain("by another path than the Route's counts");
+    expect(prompt).toContain("Never require the Facts' wording");
+    expect(prompt).toContain("Wrong idea stated: a solved piece never moves");
   });
 
   it("has the teaching check keep a corrected option on its wrong idea", () => {

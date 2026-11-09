@@ -36,7 +36,7 @@ const said = (verdict: Judgement["verdict"], misconception: string | null = null
   contrast: misconception ? "What about the southern hemisphere?" : null,
 });
 
-const LANDED: GoalRead = { landed: true, missed: [], reply: "That holds together." };
+const LANDED: GoalRead = { landed: true, missed: [], misconception: null, reply: "That holds together." };
 
 /** A fake tutor: one Edge Finding part, one stop of two Facts, the given verdicts in order, then the given reads of the explained goal. */
 function fakeTutor(verdicts: Judgement[], reads: GoalRead[] = []): UntangleTutor {
@@ -149,7 +149,7 @@ describe("playSession", () => {
 
   it("explains the goal, answers the reopened Fact's check, and explains it again before the close", async () => {
     const learner = scriptedLearner();
-    const missed: GoalRead = { landed: false, missed: ["tilt-sunlight"], reply: "Let's go back over the sunlight part." };
+    const missed: GoalRead = { landed: false, misconception: null, missed: ["tilt-sunlight"], reply: "Let's go back over the sunlight part." };
     const run = await playSession({ outcome: OUTCOME, learner, tutor: fakeTutor([said("it"), said("it"), said("it")], [missed, LANDED]) });
 
     expect(run.endedBy).toBe("closed");

@@ -62,6 +62,8 @@ export function untangleView(stored: UntangleState, now = new Date()): UntangleS
   return {
     ...state,
     ...(state.edge ? { edge: edgeForLearner(state.edge) } : {}),
+    // So does the wrong idea a goal read named (#307).
+    ...(state.goal ? { goal: state.goal.map((g) => (g.read ? { ...g, read: { ...g.read, misconception: null } } : g)) } : {}),
     steps: state.steps.map((s) => {
       const options = s.teaching?.check.options;
       const teaching = options ? { ...s.teaching!, check: { ...s.teaching!.check, options: options.map((o) => ({ ...o, wrongIdea: null })) } } : s.teaching;
