@@ -44,7 +44,17 @@ function find(over: Partial<WorkspaceFind> = {}): WorkspaceFind {
   return { attachmentId: gap.attachmentId, gapId: gap.id, gapTargetHash: gapTargetHash(gap), searchedFor: ["backprop chain rule visual"], searchSkipped: false, createdAt: "2026-10-01T10:00:00.000Z", candidates: [], ...over };
 }
 
-const render = (saved?: WorkspaceFind) => renderToString(createElement(CandidateFinder, { target: gapFinderTarget(gap), saved, onAttached: () => {} }));
+const render = (saved?: WorkspaceFind, target = gapFinderTarget(gap)) =>
+  renderToString(createElement(CandidateFinder, { target, saved, onAttached: () => {} })).replaceAll("<!-- -->", "");
+
+/** A candidate Broadly tried because it already knew the video (a Known Video). */
+function known(id: string, verdict: ResourceCandidate["verdict"], headline: string, over: Partial<WorkspaceFind["candidates"][number]> = {}): WorkspaceFind["candidates"][number] {
+  return { ...candidate(id, verdict, headline), source: "common-ground", match: { concept: "Ilg3gGewQ5U/chain-rule", commonIdea: "Ilg3gGewQ5U/chain-rule" }, ...over };
+}
+
+function web(id: string, verdict: ResourceCandidate["verdict"], headline: string): WorkspaceFind["candidates"][number] {
+  return { ...candidate(id, verdict, headline), source: "search" };
+}
 
 describe("CandidateFinder (server render)", () => {
   it("offers to search when nothing has been found yet", () => {
@@ -106,5 +116,68 @@ describe("CandidateFinder (server render)", () => {
     const html = render(find({ gapTargetHash: "deadbeef", candidates: [candidate("a", "closes", "Old news.")] }));
     expect(html).not.toContain("Old news.");
     expect(html).toContain("Look again for this");
+  });
+
+  describe("Known Videos and a fresh search", () => {
+    it("shows Known Videos first in their own group, then the fresh search with its queries", () => {
+      const html = render(find({ candidates: [web("w", "closes", "Found on the web."), known("k", "partly", "Known and checked.")] }));
+      const knownAt = html.indexOf("From videos Broadly already knows");
+      const webAt = html.indexOf("From a fresh search");
+      expect(knownAt).toBeGreaterThan(-1);
+      expect(html).toContain("Broadly has watched these closely before, so it tried them first. Each was checked again for this gap.");
+      expect(knownAt).toBeLessThan(html.indexOf("Known and checked."));
+      expect(html.indexOf("Known and checked.")).toBeLessThan(webAt);
+      expect(webAt).toBeLessThan(html.indexOf("Found on the web."));
+      expect(html).toContain("Searched for");
+      expect(html).toContain("backprop chain rule visual");
+    });
+
+    it("marks the checked window on a bar of the whole video, and offers Jump to, only on Known Videos", () => {
+      const html = render(find({ candidates: [known("k", "closes", "Known and checked."), web("w", "partly", "Found on the web.")] }));
+      const count = (needle: string) => html.split(needle).length - 1;
+      expect(count("3:10–9:20 of 14:00")).toBe(1);
+      expect(html).toContain("Jump to 3:10");
+      expect(count("Try 3:10–9:20")).toBe(1);
+      expect(html.indexOf("Jump to 3:10")).toBeLessThan(html.indexOf("Try 3:10–9:20"));
+    });
+
+    it("says plainly when it didn't search the web, offers to, and never claims a search", () => {
+      const html = render(find({ searchedFor: [], searchSkipped: true, candidates: [known("k1", "closes", "First known."), known("k2", "partly", "Second known.")] }));
+      expect(html).toContain("No fresh search");
+      expect(html).toContain(esc("Broadly didn’t search the web this time: two videos it already knew passed the check."));
+      expect(html).toContain("Search the web for this gap too");
+      expect(html).not.toContain("Searched for");
+      expect(html).not.toContain("From a fresh search");
+    });
+
+    it("says when the learner already has the video on another outcome", () => {
+      const html = render(find({ candidates: [known("k", "closes", "Known and checked.", { alreadyIn: "Build a tiny GPT" }), web("w", "partly", "Found on the web.")] }));
+      expect(html.split("Already in").length - 1).toBe(1);
+      expect(html).toContain("Already in “Build a tiny GPT”.");
+    });
+
+    it("speaks of the idea in a Repair Activity", () => {
+      const repair = { api: "/api/repairs/rep_1/candidates", hash: "h1", resourceCriteria: "A clear take on the chain rule", noun: "idea" as const };
+      const html = render(find({ gapTargetHash: "h1", searchedFor: [], searchSkipped: true, candidates: [known("k1", "closes", "First known."), known("k2", "partly", "Second known.")] }), repair);
+      expect(html).toContain("Each was checked again for this idea.");
+      expect(html).toContain("Search the web for this idea too");
+      expect(html.replace(/<[^>]*>/g, " ")).not.toMatch(/\bgap\b/);
+    });
+
+    it("shows only the fresh search when no Known Video passed", () => {
+      const html = render(find({ candidates: [web("w", "closes", "Found on the web.")] }));
+      expect(html).not.toContain("From videos Broadly already knows");
+      expect(html).not.toContain("No fresh search");
+      expect(html).toContain("From a fresh search");
+      expect(html).not.toContain("Jump to");
+    });
+
+    it("never says others liked it, recommended or trusted", () => {
+      const pockets = [
+        render(find({ candidates: [known("k", "closes", "Known and checked.", { alreadyIn: "Build a tiny GPT" }), web("w", "partly", "Found on the web.")] })),
+        render(find({ searchedFor: [], searchSkipped: true, candidates: [known("k1", "closes", "First known."), known("k2", "partly", "Second known.")] })),
+      ];
+      for (const html of pockets) expect(html.replace(/<[^>]*>/g, " ")).not.toMatch(/recommend|trusted|other learners|liked/i);
+    });
   });
 });

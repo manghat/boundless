@@ -724,6 +724,8 @@ async function finderAvoid(outcomeId: string, target: SQL): Promise<string[]> {
 }
 
 export type StoredCandidate = ResourceCandidate & { status: CandidateStatus };
+/** A candidate as the pocket loads it: with the other outcome, if any, that already has the video attached. */
+export type PocketCandidate = StoredCandidate & { alreadyIn: string | null };
 export type GapFindView = {
   attachmentId: string;
   gapId: string;
@@ -732,7 +734,7 @@ export type GapFindView = {
   /** True when the web search was skipped: two Known Videos passed and one closes. */
   searchSkipped: boolean;
   createdAt: string;
-  candidates: StoredCandidate[];
+  candidates: PocketCandidate[];
 };
 export type RepairFindView = Omit<GapFindView, "attachmentId" | "gapId"> & { repairId: string };
 
@@ -746,8 +748,26 @@ function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status:
   };
 }
 
+/**
+ * The first of the learner's other outcomes that already has each video attached, by YouTube id.
+ * Lets a pocket say *Already in "<outcome>"* on a video the learner holds elsewhere.
+ */
+async function alreadyInOtherOutcomes(learnerId: string, outcomeId: string, externalIds: string[]): Promise<Map<string, string>> {
+  if (!externalIds.length) return new Map();
+  const rows = await db
+    .select({ externalId: resources.externalId, label: outcomes.label })
+    .from(attachments)
+    .innerJoin(resources, eq(resources.id, attachments.resourceId))
+    .innerJoin(outcomes, eq(outcomes.id, attachments.outcomeId))
+    .where(and(eq(outcomes.learnerId, learnerId), ne(outcomes.id, outcomeId), inArray(resources.externalId, [...new Set(externalIds)])))
+    .orderBy(asc(attachments.createdAt));
+  const labels = new Map<string, string>();
+  for (const r of rows) if (!labels.has(r.externalId)) labels.set(r.externalId, r.label);
+  return labels;
+}
+
 /** The newest finished run per target (runs come newest first), each with its candidates. */
-async function latestFinds<T extends GapFind>(all: T[], sameTarget: (a: T, b: T) => boolean) {
+async function latestFinds<T extends GapFind>(learnerId: string, outcomeId: string, all: T[], sameTarget: (a: T, b: T) => boolean) {
   // A run still checking — here or on another server — isn't a result yet.
   const runs = all.filter((f) => !f.inProgress);
   const latest = runs.filter((f, i) => runs.findIndex((x) => sameTarget(x, f)) === i);
@@ -756,7 +776,11 @@ async function latestFinds<T extends GapFind>(all: T[], sameTarget: (a: T, b: T)
     where: inArray(resourceCandidates.findId, latest.map((f) => f.id)),
     orderBy: resourceCandidates.createdAt,
   });
-  return latest.map((f) => ({ find: f, view: viewOfFind(f, candidates.filter((r) => r.findId === f.id)) }));
+  const alreadyIn = await alreadyInOtherOutcomes(learnerId, outcomeId, candidates.map((r) => r.externalId));
+  return latest.map((f) => {
+    const view = viewOfFind(f, candidates.filter((r) => r.findId === f.id));
+    return { find: f, view: { ...view, candidates: view.candidates.map((c) => ({ ...c, alreadyIn: alreadyIn.get(c.resource.externalId) ?? null })) } };
+  });
 }
 
 /** The most recent finder run for each gap of an outcome, with its candidates. */
@@ -765,7 +789,7 @@ export async function listGapFinds(learnerId: string, outcomeId: string): Promis
   const rows = await db.query.gapFinds.findMany({ where: eq(gapFinds.outcomeId, outcomeId), orderBy: desc(gapFinds.createdAt) });
   // Runs from before gaps were scoped by attachment can't be matched to a gap; repair runs have no attachment either.
   const finds = rows.filter((f): f is GapFind & { attachmentId: string } => f.attachmentId !== null);
-  const latest = await latestFinds(finds, (a, b) => a.attachmentId === b.attachmentId && a.gapId === b.gapId);
+  const latest = await latestFinds(learnerId, outcomeId, finds, (a, b) => a.attachmentId === b.attachmentId && a.gapId === b.gapId);
   return latest.map(({ find, view }) => ({ attachmentId: find.attachmentId, gapId: find.gapId, ...view }));
 }
 
@@ -774,7 +798,7 @@ export async function listRepairFinds(learnerId: string, outcomeId: string): Pro
   await getOutcome(learnerId, outcomeId);
   const rows = await db.query.gapFinds.findMany({ where: and(eq(gapFinds.outcomeId, outcomeId), isNotNull(gapFinds.repairId)), orderBy: desc(gapFinds.createdAt) });
   const finds = rows.filter((f): f is GapFind & { repairId: string } => f.repairId !== null);
-  const latest = await latestFinds(finds, (a, b) => a.repairId === b.repairId);
+  const latest = await latestFinds(learnerId, outcomeId, finds, (a, b) => a.repairId === b.repairId);
   return latest.map(({ find, view }) => ({ repairId: find.repairId, ...view }));
 }
 
