@@ -1,0 +1,103 @@
+{
+  "title": "After #307: full default run",
+  "date": "2026-11-09T10:14:43.128Z",
+  "commit": "9999fe2ee12bff7e74f4f88ced5182cc9b38f0c7",
+  "uncommittedChanges": false,
+  "models": {
+    "understand": "gemini-3.8-flash",
+    "reason": "gemini-3.8-flash",
+    "coach": "gemini-3.8-flash",
+    "find": "gemini-3.8-flash"
+  },
+  "untanglePromptVersion": "1.23.1",
+  "harnessPromptVersion": "2.3.0",
+  "options": {
+    "runs": 1,
+    "articulated": false,
+    "baseline": "../../docs/evals/untangle-2026-11-04-280-merged.md"
+  },
+  "personas": [
+    {
+      "id": "lost-beginner",
+      "label": "Lost beginner",
+      "brief": "You hold almost none of the background this goal needs. You answer \"I don't know\" to most diagnostic questions, guess vaguely or say you're lost on hunches, and give short, unsure, often wrong answers to checks. Abstract or symbolic teaching mostly goes over your head: you misread a step, latch onto a surface feature, or say you're lost. You get a check right only when the idea was made concrete enough (numbers you can follow, a picture, an everyday comparison) for someone with your background, and even then you often get the reason wrong. On most checks you are wrong, half-right, or say something like \"I'm lost\" or \"I don't have the intuition for this\". You never pretend to understand.",
+      "firstTry": "This idea didn't land on your first go. Pick a plausible mix-up, or say you don't know or are lost.",
+      "holds": {
+        "derivative-ex": 2,
+        "seasons": 0,
+        "rubiks-first-layer": 0
+      }
+    },
+    {
+      "id": "confidently-wrong",
+      "label": "Confidently wrong",
+      "brief": "You are sure of yourself and hold your wrong idea (below) as if it were true. You answer every question confidently, reasoning from it, and you bend what you are taught to fit it rather than give it up. You only drop it when a case is put to you that clearly breaks it, and even then you give way slowly.",
+      "firstTry": "Answer by reasoning from your wrong idea, confidently, if it could bear on this question; otherwise answer as you would.",
+      "holds": {
+        "derivative-ex": 0,
+        "seasons": 2,
+        "rubiks-first-layer": 1
+      }
+    },
+    {
+      "id": "partial",
+      "label": "Partial understander",
+      "brief": "You hold some of the pieces: the basic vocabulary and a few facts, but not the reasoning that connects them. On checks you usually give the right label or repeat a phrase from the teaching without saying why it is true, and when a check needs a step of reasoning you get that step wrong about half the time. You get easy diagnostic questions right and harder ones wrong.",
+      "firstTry": "Pick the option that matches a phrase from the teaching, without being able to say why it is true.",
+      "holds": {
+        "derivative-ex": 1,
+        "seasons": 1,
+        "rubiks-first-layer": 2
+      }
+    },
+    {
+      "id": "expert",
+      "label": "Expert",
+      "brief": "You already understand this goal thoroughly and could teach it. You answer diagnostic questions correctly, give precise, complete answers with the reasoning, and grow terse when taught what you already know. Your one blind spot is the wrong idea below, which you hold without noticing.",
+      "holds": {
+        "derivative-ex": 1,
+        "seasons": 2,
+        "rubiks-first-layer": 2
+      }
+    },
+    {
+      "id": "list-only",
+      "label": "List-only",
+      "brief": "You learn each piece well and hold no wrong idea: you follow the teaching, get checks right and can say why each piece is true. But you keep what you learn as separate facts, like notes on cards, and don't on your own say how one leads to the next. Once Broadly shows you how the pieces join and goes back over one, you can explain it again with them joined.",
+      "goalTry": "Write a list of what you learned, one idea per line starting with \"-\", each correct and in your own words, in the order they come to mind rather than as a chain. Each line is a bare claim that stands alone: leave out any reason inside it (no because, so, therefore, which or that means), never refer back to another line, and never use one line to work out another.",
+      "holds": {}
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "derivative-ex",
+      "label": "Explain why the derivative of eˣ is eˣ",
+      "statement": {
+        "capability": "Explain why the derivative of eˣ is eˣ",
+        "shownBy": "explaining to a friend, without notes, why eˣ is its own slope",
+        "kind": "understand",
+        "purpose": "Curiosity"
+      },
+      "wrongIdeas": [
+        "The derivative of eˣ is x·eˣ⁻¹, by the power rule.",
+        "e is special just because it is about 2.718; any base works the same way.",
+        "A derivative is the height of the curve, not its slope."
+      ]
+    },
+    {
+      "id": "seasons",
+      "label": "Explain why Earth has seasons",
+      "statement": {
+        "capability": "Explain why Earth has seasons",
+        "shownBy": "showing with a torch and a ball why June is cold in Australia",
+        "kind": "understand",
+        "purpose": "To teach someone"
+      },
+      "wrongIdeas": [
+        "Summer is when Earth is closest to the Sun.",
+        "Both hemispheres have summer at the same time.",
+        "The tilt makes one hemisphere physically nearer the Sun, and that nearness is what warms it."
+      ]
+    }
+  ]
+}
