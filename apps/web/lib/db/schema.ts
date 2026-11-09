@@ -7,7 +7,7 @@
  * `lib/learning/schemas.ts`; learner-owned state (labels, progress, coverage)
  * is kept separate so regenerating a snapshot never erases learner meaning.
  */
-import { type AnyPgColumn, boolean, index, integer, jsonb, pgSchema, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, index, integer, jsonb, pgSchema, real, text, timestamp, uniqueIndex, vector } from "drizzle-orm/pg-core";
 import type { KindSource, OutcomePurpose, StatementEntry } from "@/lib/learning/outcome-statement";
 import type { ConceptEdgeType, ConceptSource, LinkCoverage, LinkRole, MapRecordSource } from "@/lib/learning/learner-map";
 import type {
@@ -409,14 +409,14 @@ export const learnerContext = broadly.table("learner_context", {
  * never stored: `estimatedCostUsd` in `lib/learning/cost.ts` derives it from
  * the dated price table and `createdAt`. Only the metered kinds
  * (`METERED_KINDS` in `lib/learning/budget.ts`) draw from the daily dollar pool.
+ * `learnerId` is null only on `common-ground` rows: Common Ground's rebuild
+ * calls belong to no learner and draw from no pool.
  */
 export const aiUsage = broadly.table(
   "ai_usage",
   {
     id: text("id").primaryKey(),
-    learnerId: text("learner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    learnerId: text("learner_id").references(() => user.id, { onDelete: "cascade" }),
     kind: text("kind").$type<AiCallKind>().notNull(),
     /** The Gemini model id; null on rows from before usage was recorded. */
     model: text("model"),
@@ -631,6 +631,87 @@ export const sharedFixes = broadly.table(
   },
   (t) => [uniqueIndex("shared_fixes_pair").on(t.externalId, t.aSlug, t.bSlug)],
 );
+
+// ---------------------------------------------------------------------------
+// Common Ground (docs/adr/0001-common-ground.md, `lib/learning/common-ground-store.ts`)
+// Built only from video understandings: no learner ids anywhere.
+// ---------------------------------------------------------------------------
+
+/**
+ * One row per video concept, keyed `(externalId, slug)`, from the video's
+ * earliest ready understanding. Upserted by every rebuild and never deleted,
+ * so the Known Video evidence (`tried`, `passed`) survives rebuilds. The
+ * embedding is the Same Idea text (`sameIdeaEmbeddingText`) and is only ever
+ * compared with rows of the same `embeddingModel`. `commonIdea` is the
+ * centre's key (`externalId/slug`) or null; Common Idea ids are not stable
+ * across rebuilds, so nothing outside Common Ground may hold one.
+ */
+export const commonGroundConcepts = broadly.table(
+  "common_ground_concepts",
+  {
+    id: text("id").primaryKey(),
+    externalId: text("external_id").notNull(),
+    slug: text("slug").notNull(),
+    label: text("label").notNull(),
+    description: text("description").notNull(),
+    role: text("role").$type<"core" | "supporting" | "assumed">().notNull(),
+    /** Hash of the embedded text: a change re-embeds the row and re-judges its pairs. */
+    textHash: text("text_hash").notNull(),
+    embedding: vector("embedding", { dimensions: 768 }),
+    embeddingModel: text("embedding_model"),
+    commonIdea: text("common_idea"),
+    flag: text("flag").$type<"far-from-centre" | "two-centres" | "grew">(),
+    /** Known Video checks made for this concept, and how many passed. */
+    tried: integer("tried").notNull().default(0),
+    passed: integer("passed").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("common_ground_concepts_key").on(t.externalId, t.slug), index("common_ground_concepts_idea").on(t.commonIdea)],
+);
+
+/**
+ * Append-only: one row per judgement of a pair of video concept keys
+ * (`externalId/slug`, sorted so `aKey < bKey`). The owner's newest row for a
+ * pair wins over any model row and survives every rebuild. A model row is
+ * reused only while `pairHash`, `judgeModel` and `promptVersion` all match.
+ */
+export const commonGroundVerdicts = broadly.table(
+  "common_ground_verdicts",
+  {
+    id: text("id").primaryKey(),
+    aKey: text("a_key").notNull(),
+    bKey: text("b_key").notNull(),
+    /** Hash of both concepts' label and description when judged. */
+    pairHash: text("pair_hash").notNull(),
+    judgeModel: text("judge_model"),
+    promptVersion: text("prompt_version"),
+    verdict: text("verdict").$type<"same" | "different" | "unsure">().notNull(),
+    grain: text("grain").$type<"same" | "a-narrower" | "b-narrower">().notNull(),
+    by: text("by").$type<"model" | "owner">().notNull(),
+    /** The owner's one-line reason; null on model rows. */
+    reason: text("reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("common_ground_verdicts_pair").on(t.aKey, t.bKey)],
+);
+
+/** One row per rebuild: its counts, and the lease that keeps rebuilds from overlapping (heartbeat). */
+export const commonGroundRebuilds = broadly.table("common_ground_rebuilds", {
+  id: text("id").primaryKey(),
+  /** The seed's rebuild judges with no pair limit, and never flags growth. */
+  seed: boolean("seed").notNull().default(false),
+  status: text("status").$type<"running" | "finished" | "failed">().notNull().default("running"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  concepts: integer("concepts").notNull().default(0),
+  commonIdeas: integer("common_ideas").notNull().default(0),
+  flagged: integer("flagged").notNull().default(0),
+  pairsJudged: integer("pairs_judged").notNull().default(0),
+  pairsLeft: integer("pairs_left").notNull().default(0),
+  error: text("error"),
+});
 
 /** An outcome's region of the map: the link carries role, coverage and outcome-framed wording. */
 export const outcomeConcepts = broadly.table(
@@ -896,6 +977,7 @@ export type Attachment = typeof attachments.$inferSelect;
 export type Evidence = typeof evidence.$inferSelect;
 export type ConceptLedgerRow = typeof conceptLedger.$inferSelect;
 export type GapFind = typeof gapFinds.$inferSelect;
+export type CommonGroundConceptRow = typeof commonGroundConcepts.$inferSelect;
 export type ResourceCandidateRow = typeof resourceCandidates.$inferSelect;
 export type Repair = typeof repairs.$inferSelect;
 export type FollowUp = typeof followUps.$inferSelect;
