@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, ne, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
   ownerAlerts,
@@ -68,7 +68,7 @@ import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerM
 import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
-import { pickReusable } from "./reuse";
+import { pickReusable, settleUnderstanding } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
@@ -103,10 +103,15 @@ export async function recordEvent(learnerId: string, type: string, payload: Reco
 // Resources
 // ---------------------------------------------------------------------------
 
-/** An understanding any learner already holds for this video, ready to copy. */
+/**
+ * An understanding any learner already holds for this video, ready to copy:
+ * the earliest ready copy. Every copy is identical, and its slugs are
+ * permanent once ready (#296, see reuse.ts): reuse copies, never re-watches.
+ */
 export async function findReusableUnderstanding(videoId: string) {
   const rows = await db.query.resources.findMany({
     where: and(eq(resources.provider, "youtube"), eq(resources.externalId, videoId), eq(resources.status, "ready"), isNotNull(resources.understanding)),
+    orderBy: asc(resources.createdAt),
     limit: 1,
   });
   return pickReusable(rows);
@@ -184,20 +189,39 @@ export async function listResources(learnerId: string) {
   return db.query.resources.findMany({ where: eq(resources.learnerId, learnerId), orderBy: desc(resources.createdAt), limit: 24 });
 }
 
+/**
+ * Moves a resource row along (understanding, failed, or ready with a copy).
+ * A ready row is never touched: its understanding's slugs are permanent
+ * (#296, see reuse.ts), so a late or failed run can't overwrite or un-ready it.
+ */
 export async function markUnderstanding(resourceId: string, status: Resource["status"], patch: Partial<Resource> = {}) {
-  await db.update(resources).set({ status, ...patch }).where(eq(resources.id, resourceId));
-}
-
-export async function saveUnderstanding(learnerId: string, resourceId: string, raw: ResourceUnderstanding, model: string) {
-  const resource = await getResource(learnerId, resourceId);
-  const understanding = repairUnderstanding(raw, resource.durationSeconds);
-  const last = understanding.segments[understanding.segments.length - 1];
   await db
     .update(resources)
-    .set({ status: "ready", understanding, model, error: null, durationSeconds: resource.durationSeconds ?? (last ? Math.round(last.end) : null) })
-    .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
+    .set({ status, ...patch })
+    .where(and(eq(resources.id, resourceId), ne(resources.status, "ready")));
+}
+
+/**
+ * Stores a finished run. If the video already has a ready copy (another
+ * learner's run won a race), that copy is stored instead, and a row that is
+ * already ready is left alone: a ready understanding is never replaced (#296).
+ */
+export async function saveUnderstanding(learnerId: string, resourceId: string, raw: ResourceUnderstanding, model: string) {
+  const resource = await getResource(learnerId, resourceId);
+  const held = await findReusableUnderstanding(resource.externalId);
+  const settled = settleUnderstanding(resource, held ? [held] : [], { understanding: repairUnderstanding(raw, resource.durationSeconds), model });
+  if (!settled) return;
+  const { understanding } = settled;
+  const last = understanding.segments[understanding.segments.length - 1];
+  const durationSeconds = resource.durationSeconds ?? held?.durationSeconds ?? (last ? Math.round(last.end) : null);
+  const [stored] = await db
+    .update(resources)
+    .set({ status: "ready", understanding, model: settled.model, error: null, durationSeconds })
+    .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId), ne(resources.status, "ready")))
+    .returning({ id: resources.id });
+  if (!stored) return;
   await writeUnderstandingToMap(db, learnerId, resource, understanding);
-  await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
+  await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model: settled.model });
 }
 
 /**
