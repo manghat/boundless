@@ -6,7 +6,7 @@ const { planned, structuredTutor, useTestTutor } = await import("@/lib/ai/testin
 const { derivative, seasonsBeam } = await import("@/lib/interactives/fixtures/prototype");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { goalExplain, routeFact, untangleState } = await import("./schemas");
-const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt, reportOpensRecheck } = await import("./untangle");
+const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt, reportOpensRecheck, proceduralRoute } = await import("./untangle");
 type Judgement = import("./schemas").UntangleJudgement;
 type RouteStop = import("./schemas").RouteStop;
 type UntangleState = import("./untangle").UntangleState;
@@ -89,7 +89,7 @@ const judged = (verdict: Judgement["verdict"], misconception: string | null = nu
 /** A mock model playing the tutor: a Route, a teaching per step, the given verdicts in order, and a teachable moment. */
 function scripted(verdicts: Judgement[] = [judged("it"), judged("it"), judged("it")], stops = STOPS) {
   return structuredTutor({
-    route: () => ({ stops }),
+    route: () => ({ procedural: false, stops }),
     teaching: (n) => ({
       resolution: "Close to something real.",
       fact: `Fact ${n + 1}`,
@@ -107,7 +107,7 @@ function scripted(verdicts: Judgement[] = [judged("it"), judged("it"), judged("i
 /** The scripted tutor with some of its answers swapped. */
 function structuredTutorWith(answers: Record<string, (n: number) => unknown>) {
   return structuredTutor({
-    route: () => ({ stops: STOPS }),
+    route: () => ({ procedural: false, stops: STOPS }),
     teaching: (n) => ({
       resolution: "Close.",
       fact: `Fact ${n + 1}`,
@@ -639,7 +639,7 @@ describe("Fact-checking the Route at planning", () => {
     const guesses = (f: RouteStop["facts"][number]) => ({ ...f, hunchOptions: ["Old guess one", "Old guess two"] });
     const stops = STOPS.map((s) => ({ ...s, facts: s.facts.map(guesses) }));
     structuredTutorWith({
-      route: () => ({ stops }),
+      route: () => ({ procedural: false, stops }),
       factcheck: () => ({
         corrections: [{ slug: "softmax-sums-to-one", problem: "Leaks.", statement: "Softmax weights add up to one.", hunch: "What do the shares add to?" }],
         leakingHunches: [{ slug: "softmax-positive", hunch: "What could make a negative number positive?", options: ["Square it", "Add ten", "Raise e to it"] }],
@@ -680,14 +680,14 @@ describe("Fact-checking the Route at planning", () => {
     });
     const { state } = await drive(fresh(), [{ type: "start" }]);
     expect(state.routes.at(-1)!.stops).toEqual([
-      { ...STOPS[0], facts: [{ ...STOPS[0]!.facts[1]!, premises: [] }] },
+      { ...STOPS[0], procedural: false, facts: [{ ...STOPS[0]!.facts[1]!, premises: [] }] },
     ]);
   });
 
   it("keeps the Route as planned when the check itself fails", async () => {
     scripted();
     const { state } = await drive(fresh(), [{ type: "start" }]);
-    expect(state.routes.at(-1)?.stops).toEqual(STOPS);
+    expect(state.routes.at(-1)?.stops).toEqual(STOPS.map((s) => ({ ...s, procedural: false })));
   });
 });
 
@@ -1200,7 +1200,7 @@ describe("The real eˣ session, replayed (#204)", async () => {
     const [s1, s2] = real.steps;
     const verdicts = [s1!.judgement!, s2!.judgement!];
     structuredTutor({
-      route: () => ({ stops: planned(real.routes[0]!.stops) }),
+      route: () => ({ procedural: false, stops: planned(real.routes[0]!.stops) }),
       teaching: (n) => ({ resolution: "r", fact: `Fact ${n + 1}`, because: "b", steps: [], check: { question: `Question ${n + 1}?`, vocab: [], ...CHECK_OPTIONS } }),
       judgement: (n) => verdicts[n],
       contrast: () => ({ broke: false, fix: "The fix." }),
@@ -1812,6 +1812,14 @@ describe("Grounding on the Untangle", () => {
     const { state } = reduce(start(), { type: "route-planned", stops: STOPS, sources: SOURCES });
     expect(state.sources).toEqual(SOURCES);
     expect(untangleContext(state).sources).toEqual(SOURCES);
+  });
+
+  it("reads the Route as procedural when the plan marked it so, and as unknown on a Route from before (#307)", () => {
+    expect(proceduralRoute(STOPS.map((s) => ({ ...s, procedural: true })))).toBe(true);
+    expect(proceduralRoute(STOPS.map((s) => ({ ...s, procedural: false })))).toBe(false);
+    // A detour's foundation carries no mark; the Route's stops decide.
+    expect(proceduralRoute([{ ...STOPS[0]!, procedural: true }, STOPS[1]!])).toBe(true);
+    expect(proceduralRoute(STOPS)).toBeNull();
   });
 
   it("stores nothing when the search found nothing", () => {

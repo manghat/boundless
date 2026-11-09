@@ -507,7 +507,8 @@ const stopWords = z.object({
 });
 
 /** A stop on a stored Route. `goDeeper`: the best page to take the stop further, shown once at its end; a stop may have none. */
-export const routeStop = stopWords.extend({ facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."), goDeeper: grounding.nullable().optional() });
+/** `procedural`: the plan read the goal as procedural (#307), so teaching claims nothing about what a step does beyond its Fact. Absent on stops from before, and on detour foundations. */
+export const routeStop = stopWords.extend({ facts: z.array(routeFact).min(1).max(3).describe("1-3 Facts taught at this stop, in order."), goDeeper: grounding.nullable().optional(), procedural: z.boolean().optional() });
 export type RouteStop = z.infer<typeof routeStop>;
 
 /** A Fact as the model plans it: a page number from the numbered list, never a URL. Code maps it to the page. */
@@ -527,6 +528,7 @@ const plannedStop = stopWords.extend({
 export type PlannedStop = z.infer<typeof plannedStop>;
 
 export const plannedRoute = z.object({
+  procedural: z.boolean().describe("True when the goal is procedural: about doing something to a physical thing or a tool, like a puzzle, a command line or a recipe. False for a proof, a derivation or an explanation of why something is true."),
   stops: z.array(plannedStop).min(1).max(7).describe("The shortest path of concept stops from where this learner is to the goal, in teaching order."),
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;

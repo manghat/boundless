@@ -258,6 +258,8 @@ export type UntangleContext = {
     reopened: string | null;
     /** The wrong idea that explanation stated, if any (#307). It may be about another Fact it missed. */
     reopenedIdea: string | null;
+    /** Whether the plan read the goal as procedural (#307); null on a Route planned before it said. */
+    procedural: boolean | null;
   } | null;
   /** While a detour is planned: the Fact that isn't landing, the missing piece the judge named, and the goes at it so far. */
   foundation: {
@@ -1187,6 +1189,12 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
   }
 }
 
+/** Whether the plan read the goal as procedural: any stop it marked so; null when no stop says (a Route from before #307). */
+export function proceduralRoute(stops: RouteStop[]): boolean | null {
+  const said = stops.flatMap((s) => (s.procedural === undefined ? [] : [s.procedural]));
+  return said.length ? said.some(Boolean) : null;
+}
+
 /** An event's sources, as a state patch: only when any page was found. */
 function sourcesFrom(event: { sources?: RouteSources }): Pick<UntangleState, "sources"> {
   return event.sources?.pages.length ? { sources: event.sources } : {};
@@ -1282,6 +1290,7 @@ export function untangleContext(state: UntangleState, outside: UntangleOutside =
             reopened: reopening?.answer ?? null,
             // Already open on this Fact, it is listed there: no need to say it twice.
             reopenedIdea: model?.openWrongIdeas.some((idea) => sameWrongIdea(idea, reopenedIdea)) ? null : reopenedIdea,
+            procedural: proceduralRoute(currentRoute(state)),
           }
         : null,
     foundation: foundationContext(state, factOf),

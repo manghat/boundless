@@ -33,7 +33,7 @@ const current = (over: Partial<Current> = {}): Current => ({
   lost: false,
   beneath: null,
   cameBack: null,
-  reopened: null, reopenedIdea: null,
+  reopened: null, reopenedIdea: null, procedural: null,
   ...over,
 });
 const withCurrent = (over: Partial<Current> = {}): UntangleContext => ({ ...base, current: current(over) });
@@ -138,7 +138,7 @@ describe("judge fairly (#287, change 4)", () => {
 
 describe("detail no source checked (#280)", () => {
   const ctx = (exact: boolean) =>
-    ({ ...base, current: { stop: { key: "k", label: "l", definition: "d" }, fact: { slug: "s", statement: "t", premises: [], hunch: "h", exact }, hunchAnswer: "", teaching: null, check: null, contrast: null, angle: null, recheckOf: null, belief: null, deep: false, support: null, ownWords: false, fallback: null, played: false, earlier: [], wrongIdeas: [], lost: false, beneath: null, cameBack: null, reopened: null, reopenedIdea: null } }) as never;
+    ({ ...base, current: { stop: { key: "k", label: "l", definition: "d" }, fact: { slug: "s", statement: "t", premises: [], hunch: "h", exact }, hunchAnswer: "", teaching: null, check: null, contrast: null, angle: null, recheckOf: null, belief: null, deep: false, support: null, ownWords: false, fallback: null, played: false, earlier: [], wrongIdeas: [], lost: false, beneath: null, cameBack: null, reopened: null, reopenedIdea: null, procedural: null } }) as never;
 
   it("keeps a teaching to what an exact Fact gives", () => {
     expect(prompts.untangleTeachPrompt(ctx(true))).toContain("add none it doesn't give");
@@ -186,6 +186,26 @@ describe("detail no source checked (#280)", () => {
     expect(prompts.untangleTeachPrompt(ctx(false))).not.toContain("Say what the step does in plain words instead");
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain("Say what the Fact says the step does, in plain words.");
     expect(prompts.untangleTeachPrompt(ctx(false))).toContain("in a procedural topic an example walks only through what this Fact says: no steps of your own");
+  });
+
+  it("gives the mechanical rule only to a goal the plan read as procedural, and keeps it with its definition on a Route from before (#307)", () => {
+    const claim = "claim no more of that than this Fact gives";
+    const words = { resolution: "r", fact: "f", because: "b", steps: [], check: { question: "q", vocab: [] } };
+    const read = (exact: boolean, procedural: boolean | null) => {
+      const c = ctx(exact) as unknown as { current: object };
+      return prompts.untangleTeachPrompt({ ...c, current: { ...c.current, procedural } } as never);
+    };
+    for (const exact of [true, false]) {
+      expect(read(exact, false)).not.toContain(claim);
+      expect(read(exact, false)).not.toContain("procedural");
+      expect(read(exact, true)).toContain(`The same goes for what a step or action does`);
+      expect(read(exact, true)).not.toContain("A topic is procedural when");
+      expect(read(exact, null)).toContain("In a procedural topic the same goes");
+    }
+    expect(read(false, false)).toContain("Say what the step does in plain words instead. Your own example's numbers and working are fine.");
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never, undefined, false)).not.toContain("goes beyond what the Fact gives");
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never, undefined, true)).toContain("the right option or a reply about what a step or action does");
+    expect(prompts.untangleTeachingCheckPrompt("g", words as never, undefined, true)).not.toContain("A topic is procedural when");
   });
 
   it("keeps moves and commands off a Fact that isn't exact too", () => {

@@ -53,7 +53,7 @@ const ctx: UntangleContext = {
     lost: false,
     beneath: null,
     cameBack: null,
-    reopened: null, reopenedIdea: null,
+    reopened: null, reopenedIdea: null, procedural: null,
   },
 };
 const practice = practiceContext(startPractice({ id: "prc_1", outcomeId: "out_1", outcomeLabel: "Explain attention", facts: [{ id: "f1", conceptKey: "softmax", conceptLabel: "Softmax", statement: "Softmax makes every weight positive.", recent: false }] }));

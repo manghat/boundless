@@ -157,10 +157,10 @@ export function untangleTutor(
     const { interactive: w, ...words } = taught;
     try {
       if (!w) {
-        const check = await call("teachingcheck", teachingCheck, untangleTeachingCheckPrompt(ctx.goal, words));
+        const check = await call("teachingcheck", teachingCheck, untangleTeachingCheckPrompt(ctx.goal, words, undefined, ctx.current?.procedural ?? null));
         return { taught: applyTeachingCheck(taught, check), oneRight: check.oneRight !== false };
       }
-      const check = await call("teachingcheck", teachingCheckWithInteractive, untangleTeachingCheckPrompt(ctx.goal, words, { interactive: w, samples: sampleValues(w) }));
+      const check = await call("teachingcheck", teachingCheckWithInteractive, untangleTeachingCheckPrompt(ctx.goal, words, { interactive: w, samples: sampleValues(w) }, ctx.current?.procedural ?? null));
       const checked = applyTeachingCheck(words, check);
       const oneRight = check.oneRight !== false;
       if (!check.interactiveProblems.length) return { taught: { ...checked, interactive: w }, oneRight };
@@ -239,8 +239,9 @@ export function untangleTutor(
     },
     planRoute: async (ctx) => {
       const sources = await search("routesearch", untangleSearchPrompt(ctx));
-      const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources, await context()));
-      return { stops: sourcedStops(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources, "route"), sources };
+      const { stops, procedural } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources, await context()));
+      const read = groundedStops(stops, sources.pages).map((s) => ({ ...s, procedural }));
+      return { stops: sourcedStops(await factCheckedStops(ctx.goal, read, sources), sources, "route"), sources };
     },
     planFoundation: async (ctx) => {
       const { stop: planned } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx, await context()));
