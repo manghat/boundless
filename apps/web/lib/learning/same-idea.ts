@@ -1,8 +1,8 @@
 /**
  * Same Idea, the learner map module's identity part: ranking a learner's
  * ideas by embedding to find each provisional idea's nearest matches. Pure:
- * no IO. Embeddings are plain arrays (stored as `real[]`), ranked per learner
- * in code; there is no vector store. Verdicts are written by
+ * no IO. Embeddings are plain arrays (stored as `real[]`) tagged with the
+ * model that made them, ranked per learner in code; there is no vector store. Verdicts are written by
  * `writeSameIdeaVerdicts` (learner-map.ts) and resolved on read by
  * `withAliases` (learner-map-read.ts).
  *
@@ -38,7 +38,7 @@ export type IdentityConcept = {
   id: string;
   label: string;
   definition: string | null;
-  embedding: number[] | null;
+  embedding: Embedding | null;
   /** False while provisional: not yet embedded and judged against its nearest matches. */
   checked: boolean;
   createdAt: string;
@@ -46,11 +46,26 @@ export type IdentityConcept = {
 
 export type CandidatePair = { a: IdentityConcept; b: IdentityConcept; similarity: number };
 
-export function cosine(a: readonly number[], b: readonly number[]): number {
+/**
+ * An embedding and the model that made it. Vectors from different models live
+ * in different spaces, so similarity only compares embeddings that agree.
+ */
+export type Embedding = { model: string; vector: readonly number[] };
+
+/**
+ * Cosine similarity of two embeddings from the same model. Callers load only
+ * current-model embeddings, so a mismatch here is a bug: it throws rather than
+ * return a number that means nothing.
+ */
+export function cosine(x: Embedding, y: Embedding): number {
+  if (x.model !== y.model) throw new Error(`cosine: embeddings from different models (${x.model} vs ${y.model})`);
+  const a = x.vector;
+  const b = y.vector;
+  if (a.length !== b.length) throw new Error(`cosine: embeddings of different length (${a.length} vs ${b.length}, ${x.model})`);
   let dot = 0;
   let na = 0;
   let nb = 0;
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+  for (let i = 0; i < a.length; i++) {
     dot += a[i]! * b[i]!;
     na += a[i]! * a[i]!;
     nb += b[i]! * b[i]!;

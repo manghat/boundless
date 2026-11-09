@@ -6,6 +6,7 @@ import {
   SAME_IDEA_MARGIN,
   SAME_IDEA_RECALL,
   chooseSameIdeaFloor,
+  cosine,
   nearestHeld,
   plannerHeldConcepts,
   sameIdeaCandidates,
@@ -20,12 +21,27 @@ const idea = (id: string, embedding: number[] | null, over: Partial<IdentityConc
   id,
   label: id,
   definition: null,
-  embedding,
+  embedding: embedding && { model: "m", vector: embedding },
   checked: true,
   createdAt: `2026-10-${String(10 + Number(id.replace(/\D/g, "") || 0)).padStart(2, "0")}T00:00:00.000Z`,
   ...over,
 });
 const fresh = (id: string, embedding: number[] | null) => idea(id, embedding, { checked: false });
+
+describe("cosine: similarity only within one embedding model", () => {
+  it("scores two embeddings from the same model", () => {
+    expect(cosine({ model: "m1", vector: [1, 0] }, { model: "m1", vector: [1, 1] })).toBeCloseTo(Math.SQRT1_2, 10);
+    expect(cosine({ model: "m1", vector: [1, 0] }, { model: "m1", vector: [0, 1] })).toBe(0);
+  });
+
+  it("refuses embeddings from different models, even of the same length", () => {
+    expect(() => cosine({ model: "m1", vector: [1, 0] }, { model: "m2", vector: [1, 0] })).toThrow(/m1.*m2/);
+  });
+
+  it("refuses embeddings of different lengths instead of comparing the shorter prefix", () => {
+    expect(() => cosine({ model: "m1", vector: [1, 0, 0] }, { model: "m1", vector: [1, 0] })).toThrow(/length/);
+  });
+});
 
 describe("sameIdeaCandidates: each provisional idea's nearest matches", () => {
   it("pairs each provisional idea with its nearest ideas above the floor, nearest first, newcomer as a", () => {

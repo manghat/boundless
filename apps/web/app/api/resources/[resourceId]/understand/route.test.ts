@@ -35,6 +35,7 @@ vi.mock("@/lib/learning/service", () => {
 });
 
 const { POST } = await import("./route");
+const service = await import("@/lib/learning/service");
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -51,6 +52,7 @@ const modelAnswer = {
 };
 
 afterEach(() => {
+  vi.clearAllMocks();
   useTestTutor(null);
   saved.length = 0;
 });
@@ -93,5 +95,33 @@ describe("understanding a new video", () => {
     streamingTutor([JSON.stringify(answer)]);
     await understand();
     expect(saved[0]!.segments[6]).toMatchObject({ facts: sampleFacts[6]!.facts, chains: sampleFacts[6]!.chains });
+  });
+});
+
+describe("a video with a ready understanding is never understood again (#296)", () => {
+  async function post() {
+    const res = await POST(new Request("http://localhost/api/resources/res-1/understand", { method: "POST" }), {
+      params: Promise.resolve({ resourceId: "res-1" }),
+    });
+    return JSON.parse(await res.text());
+  }
+
+  it("returns the learner's ready understanding as it is: no model call, nothing saved or marked", async () => {
+    const { model } = streamingTutor([JSON.stringify(modelAnswer)]);
+    vi.mocked(service.getResource).mockResolvedValueOnce({ id: "res-1", status: "ready", understanding: sampleUnderstanding } as never);
+    expect(await post()).toEqual(sampleUnderstanding);
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(service.reuseUnderstanding).not.toHaveBeenCalled();
+    expect(service.markUnderstanding).not.toHaveBeenCalled();
+    expect(saved).toHaveLength(0);
+  });
+
+  it("copies another learner's ready understanding instead of watching the video again", async () => {
+    const { model } = streamingTutor([JSON.stringify(modelAnswer)]);
+    vi.mocked(service.reuseUnderstanding).mockResolvedValueOnce(sampleUnderstanding);
+    expect(await post()).toEqual(sampleUnderstanding);
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(service.markUnderstanding).not.toHaveBeenCalled();
+    expect(saved).toHaveLength(0);
   });
 });
