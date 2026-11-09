@@ -11,6 +11,8 @@ vi.mock("@/lib/learner", () => {
 });
 
 const saved: ResourceUnderstanding[] = [];
+const scheduleCommonGroundRebuild = vi.fn();
+vi.mock("@/lib/learning/common-ground-schedule", () => ({ scheduleCommonGroundRebuild }));
 
 vi.mock("@/lib/learning/service", () => {
   class LearningError extends Error {
@@ -28,8 +30,10 @@ vi.mock("@/lib/learning/service", () => {
     reuseUnderstanding: vi.fn(async () => null),
     markUnderstanding: vi.fn(async () => {}),
     recordAiCall: vi.fn(async () => {}),
-    saveUnderstanding: vi.fn(async (_l: string, _r: string, u: ResourceUnderstanding) => {
+    // Stands in for a video's first understanding: the service runs the hook.
+    saveUnderstanding: vi.fn(async (_l: string, _r: string, u: ResourceUnderstanding, _m: string, opts?: { onFirstUnderstood?: () => void }) => {
       saved.push(u);
+      opts?.onFirstUnderstood?.();
     }),
   };
 });
@@ -84,6 +88,12 @@ describe("understanding a new video", () => {
     expect(JSON.parse(text).segments[4].facts).toEqual(sampleFacts[4]!.facts);
   });
 
+  it("schedules one Common Ground rebuild once the video's first understanding is saved", async () => {
+    streamingTutor([JSON.stringify(modelAnswer)]);
+    await understand();
+    expect(scheduleCommonGroundRebuild).toHaveBeenCalledTimes(1);
+  });
+
   it("saves only Facts under the video's own concepts, and only chains whose Facts it kept", async () => {
     const stray = { id: "stray", conceptId: "not-a-concept", statement: "Not one of this video's ideas." };
     const answer = {
@@ -123,5 +133,6 @@ describe("a video with a ready understanding is never understood again (#296)", 
     expect(model.doStreamCalls).toHaveLength(0);
     expect(service.markUnderstanding).not.toHaveBeenCalled();
     expect(saved).toHaveLength(0);
+    expect(scheduleCommonGroundRebuild).not.toHaveBeenCalled();
   });
 });

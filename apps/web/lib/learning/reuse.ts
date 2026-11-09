@@ -32,13 +32,14 @@ export function pickReusable<T extends ReusableCandidate>(rows: T[]): (T & { und
  * What a finished run stores on a learner's row (#296): the video's ready copy
  * when one exists, so its slugs stay the ones learners hold, else the fresh
  * understanding. Null when the row is already ready: it is never replaced.
+ * `first` is true only for the fresh understanding: the video's first ready one.
  */
 export function settleUnderstanding(
   own: Pick<ReusableCandidate, "status">,
   copies: ReusableCandidate[],
   fresh: { understanding: ResourceUnderstanding; model: string },
-): { understanding: ResourceUnderstanding; model: string | null } | null {
+): { understanding: ResourceUnderstanding; model: string | null; first: boolean } | null {
   if (own.status === "ready") return null;
   const held = pickReusable(copies);
-  return held ? { understanding: held.understanding, model: held.model } : fresh;
+  return held ? { understanding: held.understanding, model: held.model, first: false } : { ...fresh, first: true };
 }
