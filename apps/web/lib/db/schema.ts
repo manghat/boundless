@@ -38,6 +38,7 @@ import type {
 import type { AiCallKind } from "@/lib/learning/budget";
 import type { FactEvidence, UntangleDrafts, UntangleState } from "@/lib/learning/untangle";
 import type { PracticeState } from "@/lib/learning/practice";
+import type { KnownCheck } from "@/lib/learning/finder";
 import type { ContextAddition } from "@/lib/learning/learner-context";
 import type { EvidenceAnswered, Gut, ProblemAbout, ProblemReason, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 
@@ -283,6 +284,10 @@ export const gapFinds = broadly.table(
     gapTargetHash: text("gap_target_hash").notNull(),
     /** The searches Broadly ran, in plain words: the honest fallback when nothing passed. */
     searchedFor: jsonb("searched_for").$type<string[]>().notNull().default([]),
+    /** True when the web search was skipped: two Known Videos passed and one closes. `searchedFor` is then empty. */
+    searchSkipped: boolean("search_skipped").notNull().default(false),
+    /** Every Known Video the run checked and whether it passed. A failure is skipped on later runs for the same target hash. */
+    knownChecked: jsonb("known_checked").$type<KnownCheck[]>().notNull().default([]),
     checked: integer("checked").notNull().default(0),
     model: text("model"),
     /** True while the run is still checking videos; its candidates are saved as they pass. Null once finished. */

@@ -358,6 +358,10 @@ export const resourceCandidate = z.object({
   confidence: confidenceSignal,
   /** On a candidate from a Route stop's go deeper: the stop, as its Attachment Focus. */
   routeFocus: z.object({ title: z.string(), closureTarget: z.string(), nodeId: z.string() }).optional(),
+  /** How the Gap-Closing Finder came to check it: a Known Video from Common Ground, or the web search. Absent on older runs and on go-deeper videos. */
+  source: z.enum(["common-ground", "search"]).optional(),
+  /** On a Known Video: the video concept that matched (`externalId/slug`) and its Common Idea (its centre's key; null when it is in none). */
+  match: z.object({ concept: z.string(), commonIdea: z.string().nullable() }).optional(),
 });
 export type ResourceCandidate = z.infer<typeof resourceCandidate>;
 
