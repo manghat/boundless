@@ -164,6 +164,14 @@ _Avoid_: Conflict, duplicate warning
 What enough learners who watched the same video agree about a pair of its ideas (about five or more, at about 80%): the same idea, or different. Only learners' own verdicts count, and the count holds no learner ids. A later learner is offered a shared fix as a stack to confirm ("Other learners found these are the same idea"), never as a change made for them. The owner is alerted each time one is applied.
 _Avoid_: Crowd verdict, global merge, correction
 
+**Common Ground**:
+The shared layer beside every learner's learning map that records which ideas, taught in different videos, are one idea. It only ever offers things to a learner's map and never changes it.
+_Avoid_: Backbone, global graph, shared ontology, atlas
+
+**Common Idea**:
+One idea that several videos teach, recognised in common ground, such as "gradient descent" across ten videos. A learner's concept can point to a common idea, but the concept's words, verdicts and progress stay the learner's.
+_Avoid_: Canonical concept, master concept, shared concept
+
 **Checkpoint**:
 Background housekeeping on one learner's learning map, run after a session closes or on their next visit, never on their path: it checks new ideas for a same idea and recounts shared fixes. It never writes progress or any judgement about the learner.
 _Avoid_: Sync, cron job, batch
@@ -367,6 +375,10 @@ _Avoid_: Search query, recommendation
 **Resource Candidate**:
 A suggested learning resource that may help close an exploration pocket, teach the idea a repair activity revises when nothing attached does, or take a Route stop further (its *go deeper*, once the learner adds it). Attached, it is marked as found by Broadly, apart from resources the learner brought.
 _Avoid_: Recommendation, result
+
+**Known Video**:
+A video Broadly has already understood, tried first by the gap-closing finder because it teaches the idea of the gap through a common idea. It is checked like any other video, and once it passes it is a resource candidate like any other, with no extra weight.
+_Avoid_: Recommended video, library pick, trusted video
 
 **Attachment Focus**:
 Why a resource attachment exists when it came from a resource candidate: the learning gap it is meant to close and the window of the resource worth watching for it.
@@ -628,6 +640,7 @@ _Avoid_: Advancement gap
 - An **Exploration Pocket** can include **Resource Criteria** and **Resource Candidates**
 - **Resource Candidates** should be judged against **Resource Criteria**
 - A **Resource Candidate** should expose **Resource Provenance** and relevant **Resource Freshness**
+- A **Known Video** is tried before a web search and becomes a **Resource Candidate** only by passing the same check
 - Attaching a **Resource Candidate** creates a **Resource Attachment** with an **Attachment Focus** on the gap and window it was found for
 - A **Fact** on a **Route** has a **Grounding** or is ungrounded; a **Detour** reuses its Route's pages before searching again
 - A Route stop's *go deeper* video becomes a **Resource Candidate** only when the learner adds it, after the same check a finder candidate has
