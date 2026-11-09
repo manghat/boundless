@@ -1,8 +1,11 @@
 {
   "name": "launch-seed-corpus",
   "drafted": "2026-11-07",
-  "ticket": "manghat/boundless#308",
-  "rules": "English, 5-45 minutes, English captions, established explainer channels, no shorts or livestreams, several channels per core idea. 'idea' is the drafting group, not a Common Idea.",
+  "tickets": [
+    "manghat/boundless#308",
+    "manghat/boundless#316"
+  ],
+  "rules": "English, 5-45 minutes, English captions, established explainer channels, no shorts or livestreams, several channels per core idea. 'idea' is the drafting group, not a Common Idea. Career videos (field 'career', #316) may also come from conference talks and company channels; no full-length podcasts.",
   "videos": [
     {
       "youtubeId": "9vKqVkMQHKk",
@@ -3113,6 +3116,916 @@
       "field": "biology",
       "topic": "Cells",
       "idea": "Endosymbiosis and the origin of mitochondria"
+    },
+    {
+      "youtubeId": "UvW_yxQQia8",
+      "title": "What is AI product management, really? Jonathan Evens (AI Product Lead, Google DeepMind)",
+      "channel": "Mind the Product",
+      "durationSeconds": 2558,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "xzJdSi2Tsqw",
+      "title": "Why your product needs an AI product manager, and why it should be you — James Lowe, i.AI",
+      "channel": "AI Engineer",
+      "durationSeconds": 1116,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "JKaA6HcxyXU",
+      "title": "How to Become an AI Product Manager in 2026 | Ex-Google, Microsoft",
+      "channel": "Aishwarya Srinivasan",
+      "durationSeconds": 691,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "sEXdyK6woKU",
+      "title": "Why Claude can’t be your PM (yet) | Anthropic CPO Panel",
+      "channel": "Lenny's Podcast",
+      "durationSeconds": 1728,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "Js1gU6L1Zi8",
+      "title": "Anthropic CPO Mike Krieger: Building AI Products From the Bottom Up",
+      "channel": "Sequoia Capital",
+      "durationSeconds": 1438,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "qq3x23MfxkI",
+      "title": "The 5 Hidden Rules Behind Successful AI Products | Chris Pedregal (Granola)",
+      "channel": "Peter Yang",
+      "durationSeconds": 2290,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "7Kt9ugD3bGQ",
+      "title": "How To Use AI In Your Startup",
+      "channel": "Y Combinator",
+      "durationSeconds": 858,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "7-u4483zm6A",
+      "title": "Head of Product at Stripe | Framework for Building AI Products Users Can Trust",
+      "channel": "Product School",
+      "durationSeconds": 1255,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "3Elo_NwPwtI",
+      "title": "How to Write a Product Requirement Document PRD for an AI Feature | Product Management + AI",
+      "channel": "Think Like a PM",
+      "durationSeconds": 793,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "vdjaA08iVDM",
+      "title": "Why Prototypes Beat PRDs: How to Ship 10x Faster with AI | Jeremy Epling (CPO Vanta)",
+      "channel": "Peter Yang",
+      "durationSeconds": 2591,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "wMwrPT4rHDA",
+      "title": "The document that can replace PRDs — Rags Vadali",
+      "channel": "Mind the Product",
+      "durationSeconds": 2546,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "yYtLHiB71KM",
+      "title": "How to write a great PRD | Advice from CPO & ChatPRD Founder Claire Vo ✨",
+      "channel": "ChatPRD",
+      "durationSeconds": 367,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "QgvQbcPmioE",
+      "title": "The CORRECT Way to Prototype Apps with AI in 38 Min | Xinran Ma",
+      "channel": "Peter Yang",
+      "durationSeconds": 2294,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "lv5ue9Y7Clc",
+      "title": "AI Prototyping to Boost Product Development | Delivery Hero Director of PM",
+      "channel": "Product School",
+      "durationSeconds": 1248,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "BJjsfNO5JTo",
+      "title": "How To Get The Most Out Of Vibe Coding | Startup School",
+      "channel": "Y Combinator",
+      "durationSeconds": 999,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "gb6LxQyDj30",
+      "title": "From idea to prototype in 15 mins! AI for Product Managers",
+      "channel": "Phil Laufenberg",
+      "durationSeconds": 980,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "z1iF1c8w5Lg",
+      "title": "How To Talk To Users | Startup School",
+      "channel": "Y Combinator",
+      "durationSeconds": 1051,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "f_ZqAMe5fXY",
+      "title": "Webinar: The Art of Conducting Customer Interviews by Microsoft Product Lead, Nirav Patel",
+      "channel": "Product School",
+      "durationSeconds": 1207,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "OTkP2JDeGWM",
+      "title": "Customer Discovery: What Do You Ask, with Justin Wilcox",
+      "channel": "Techstars",
+      "durationSeconds": 419,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "rf5CBLf9ij0",
+      "title": "What most companies get wrong about product discovery – Frances Ibe (Tide): Rerun",
+      "channel": "Mind the Product",
+      "durationSeconds": 1611,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "m91Zk5ueT1I",
+      "title": "Head of Product, Amazon Games | From Hype to Moat: Building a Defensible AI Strategy\"",
+      "channel": "Product School",
+      "durationSeconds": 1833,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "FNVi1qIS6RI",
+      "title": "What's your real moat when AI can build anything?",
+      "channel": "ProductPlan",
+      "durationSeconds": 2628,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "LUlJLrmaq-k",
+      "title": "7 Powers: How to build a startup moat in the AI era",
+      "channel": "molfar - product wise guys",
+      "durationSeconds": 626,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "KpILHX2D-AA",
+      "title": "The Only SaaS Moats Left in 2026",
+      "channel": "Rob Walling",
+      "durationSeconds": 2390,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "CrqPcIZOOXA",
+      "title": "Mastering AI Pricing — Mayank Pant, Stripe",
+      "channel": "AI Engineer",
+      "durationSeconds": 1458,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "xlQB_0Nzoog",
+      "title": "How AI is Reinventing Software Business Models ft. Bret Taylor of Sierra",
+      "channel": "Sequoia Capital",
+      "durationSeconds": 2029,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "4hjiRmgmHiU",
+      "title": "How To Price For B2B | Startup School",
+      "channel": "Y Combinator",
+      "durationSeconds": 1065,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "Ez4YNkSjdTU",
+      "title": "A Masterclass In Pricing & Monetizing AI Products",
+      "channel": "AI, SaaS & Agentic Pricing with Monetizely",
+      "durationSeconds": 1980,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "KwhgfwOSToQ",
+      "title": "Forward Deployed Engineering 101 — Kevin Bai, Anthropic, ex Palantir & Rippling Founding FDE",
+      "channel": "AI Engineer",
+      "durationSeconds": 1068,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "Byv311hdoHE",
+      "title": "The Dirty Secret of Forward Deployed Engineering — Natalie Meurer, Sierra",
+      "channel": "AI Engineer",
+      "durationSeconds": 1009,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "RVxym6mmIns",
+      "title": "How Forward Deployed Engineering is done at Cognition — Jia Wu",
+      "channel": "AI Engineer",
+      "durationSeconds": 1058,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "3c0iaLanhyk",
+      "title": "How Palantir Scaled: Why the Best Software Is Built Backwards",
+      "channel": "a16z Deep Dives",
+      "durationSeconds": 1174,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "0Cv5763UX70",
+      "title": "Product-minded engineers in an AI-native world",
+      "channel": "The Pragmatic Engineer",
+      "durationSeconds": 2090,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "spamOhG7BOA",
+      "title": "Building LLM Applications for Production // Chip Huyen // LLMs in Prod Conference",
+      "channel": "AAIF Live",
+      "durationSeconds": 2123,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "XGJNo8TpuVA",
+      "title": "The New Stack and Ops for AI",
+      "channel": "OpenAI",
+      "durationSeconds": 2049,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "qtxBsUY3eYQ",
+      "title": "Operationalizing - Continuously monitor your LLM apps in production",
+      "channel": "Microsoft Developer",
+      "durationSeconds": 846,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "wPdoZRbvaF4",
+      "title": "Why Your AI Agent Fails in Production (And How to Catch It)",
+      "channel": "Google Cloud Tech",
+      "durationSeconds": 1567,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "zYGDpG-pTho",
+      "title": "RAG vs Fine-Tuning vs Prompt Engineering: Optimizing AI Models",
+      "channel": "IBM Technology",
+      "durationSeconds": 790,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "UPGB-hsAoVY",
+      "title": "The Powerful Alternative To Fine-Tuning",
+      "channel": "Y Combinator",
+      "durationSeconds": 1186,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "6SO-8FcSkz4",
+      "title": "Prompt Engineering Vs RAG Vs Finetuning Explained Easily",
+      "channel": "Krish Naik",
+      "durationSeconds": 1067,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "Q-_D_2NWECE",
+      "title": "RAG vs Fine Tuning vs Prompt Engineering",
+      "channel": "codebasics",
+      "durationSeconds": 563,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "CQywdSdi5iA",
+      "title": "The Model Context Protocol (MCP)",
+      "channel": "Anthropic",
+      "durationSeconds": 1175,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "7j1t3UZA1TY",
+      "title": "MCP vs API: Simplifying AI Agent Integration with External Data",
+      "channel": "IBM Technology",
+      "durationSeconds": 790,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "CDjjaTALI68",
+      "title": "Understanding MCP From Scratch",
+      "channel": "LangChain",
+      "durationSeconds": 742,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "oblaHqULUHk",
+      "title": "MCP Explained Simply — What It Is and Why It Exists",
+      "channel": "TechWorld with Nana",
+      "durationSeconds": 1806,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "Bx6sUDRMx-8",
+      "title": "OpenAI DevDay 2024 | Balancing accuracy, latency, and cost at scale",
+      "channel": "OpenAI",
+      "durationSeconds": 2016,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "u57EnkQaUTY",
+      "title": "What is Prompt Caching? Optimize LLM Latency with AI Transformers",
+      "channel": "IBM Technology",
+      "durationSeconds": 546,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "CXd0kDikK0U",
+      "title": "AI Dev 26 x SF | Or Dagan: Optimizing Accuracy, Cost, and Latency in Real-World Agents",
+      "channel": "DeepLearningAI",
+      "durationSeconds": 1123,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "9tvJ_GYJA-o",
+      "title": "Mastering LLM Inference Optimization From Theory to Cost Effective Deployment: Mark Moyou",
+      "channel": "AI Engineer",
+      "durationSeconds": 2019,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "gv4w23xYj-0",
+      "title": "How to Write Your First AI Eval - SallyAnn DeLucia, Arize AI",
+      "channel": "AI Engineer",
+      "durationSeconds": 2119,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "YEaKXjHENyQ",
+      "title": "Evals in Action: From Frontier Research to Production Applications",
+      "channel": "OpenAI",
+      "durationSeconds": 1297,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "U3EexsTeNDc",
+      "title": "Mastering AI Evaluation for Smarter Product Decisions | Amazon Group PM",
+      "channel": "Product School",
+      "durationSeconds": 2208,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "MltkRz94SWA",
+      "title": "The Most Important Skill for AI Engineers: Evals Explained",
+      "channel": "Aish Reganti",
+      "durationSeconds": 1064,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "vuBvf7ZRKTA",
+      "title": "How to evaluate agents in practice",
+      "channel": "Google Cloud Tech",
+      "durationSeconds": 653,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "ysPbXH0LpIE",
+      "title": "Prompting 101 | Code w/ Claude",
+      "channel": "Anthropic",
+      "durationSeconds": 1492,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "DL82mGde6wo",
+      "title": "State-Of-The-Art Prompting For AI Agents",
+      "channel": "Y Combinator",
+      "durationSeconds": 1886,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "1c9iyoVIwDs",
+      "title": "4 Methods of Prompt Engineering",
+      "channel": "IBM Technology",
+      "durationSeconds": 761,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "GElCu2kUlRs",
+      "title": "Understanding Prompt Engineering Fundamentals [Pt 4] | Generative AI for Beginners",
+      "channel": "Microsoft Developer",
+      "durationSeconds": 1403,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "T-D1OfcDW1M",
+      "title": "What is Retrieval-Augmented Generation (RAG)?",
+      "channel": "IBM Technology",
+      "durationSeconds": 395,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "TRjq7t2Ms5I",
+      "title": "Building Production-Ready RAG Applications: Jerry Liu",
+      "channel": "AI Engineer",
+      "durationSeconds": 1114,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "dDkynerzV-Q",
+      "title": "RAG Explained | All about RAG - Retrieval Augmented Generation",
+      "channel": "codebasics",
+      "durationSeconds": 876,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "4l8zhHUBeyI",
+      "title": "Retrieval Augmented Generation (RAG) and Vector Databases [Pt 15] | Generative AI for Beginners",
+      "channel": "Microsoft Developer",
+      "durationSeconds": 661,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "D7_ipDqhtwk",
+      "title": "How We Build Effective Agents: Barry Zhang, Anthropic",
+      "channel": "AI Engineer",
+      "durationSeconds": 909,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "LP5OCa20Zpg",
+      "title": "Tips for building AI agents",
+      "channel": "Anthropic",
+      "durationSeconds": 1099,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "F8NKVhkZZWI",
+      "title": "What are AI Agents?",
+      "channel": "IBM Technology",
+      "durationSeconds": 748,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "GDm_uH6VxPY",
+      "title": "AI agent design patterns",
+      "channel": "Google Cloud Tech",
+      "durationSeconds": 501,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "LG1e6c5mRz0",
+      "title": "How to read a research paper | Luís and João Batalha and Lex Fridman",
+      "channel": "Lex Clips",
+      "durationSeconds": 376,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "RjG689EwG5g",
+      "title": "3 ways to read an ML research paper | Explained by MIT PhD researcher",
+      "channel": "Vizuara",
+      "durationSeconds": 2598,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "Gv5ku0eoY6k",
+      "title": "How To Read A Paper Quickly & Effectively | Easy Research Reading Technique",
+      "channel": "Dr Amina Yonis",
+      "durationSeconds": 590,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "EXALI6jFu6E",
+      "title": "How To Read Papers Fast & Effectively - PhD student",
+      "channel": "Charlotte Fraza",
+      "durationSeconds": 457,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "n0YRllg7xYg",
+      "title": "Career advice in AI: Where to work? | Lex Fridman Podcast",
+      "channel": "Lex Clips",
+      "durationSeconds": 756,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "rHQPBqMULXo",
+      "title": "Machine Learning PhD Survival Guide 2021 | Advice on Topic Selection, Papers, Conferences & more!",
+      "channel": "Yannic Kilcher",
+      "durationSeconds": 986,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "cPu3SecmgUU",
+      "title": "How They Became Leading AI Researchers in Just 1 Year – Sholto Douglas & Trenton Bricken",
+      "channel": "Dwarkesh Patel",
+      "durationSeconds": 657,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "_b9tKsBau9U",
+      "title": "How to Start Doing AI Research? | feat. Joseph Suarez",
+      "channel": "Deep Learning with Yacine",
+      "durationSeconds": 1122,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "L4NnV_YpS2o",
+      "title": "Break Into Frontier AI Research in 2026",
+      "channel": "The Journey Angle",
+      "durationSeconds": 2320,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "GrloGdp5wdc",
+      "title": "Scaling Laws of AI explained | Dario Amodei and Lex Fridman",
+      "channel": "Lex Clips",
+      "durationSeconds": 1075,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "d6Ed5bZAtrM",
+      "title": "How Scaling Laws Will Determine AI's Future | YC Decoded",
+      "channel": "Y Combinator",
+      "durationSeconds": 612,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "5eqRuVp65eY",
+      "title": "AI can't cross this line and we don't know why.",
+      "channel": "Welch Labs",
+      "durationSeconds": 1447,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "7hbf4klU3ks",
+      "title": "Lec 20. Scaling Laws",
+      "channel": "MIT OpenCourseWare",
+      "durationSeconds": 2302,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "riniamTdUSo",
+      "title": "Mechanistic Interpretability explained | Chris Olah and Lex Fridman",
+      "channel": "Lex Clips",
+      "durationSeconds": 1367,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "UGO_Ehywuxc",
+      "title": "The Dark Matter of AI [Mechanistic Interpretability]",
+      "channel": "Welch Labs",
+      "durationSeconds": 1449,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "0704iLc55Fs",
+      "title": "An Introduction to Mechanistic Interpretability – Neel Nanda | IASEAI 2025",
+      "channel": "International Association for Safe & Ethical AI",
+      "durationSeconds": 1512,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "G85qi0_17YE",
+      "title": "Mechanistic Interpretability - David Louapre - Hugging Face - dotAI 2026",
+      "channel": "dotconferences",
+      "durationSeconds": 1181,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "DAlC8mL5ZlI",
+      "title": "Why AI Models Pause to Think: Test Time Compute Explained",
+      "channel": "IBM Technology",
+      "durationSeconds": 631,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "c9odj6pNEYo",
+      "title": "Has AI Hit the Pretraining Wall? Test-Time Compute Explained",
+      "channel": "MartinHanderPhD",
+      "durationSeconds": 1658,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "7YvBV59bS0s",
+      "title": "Why Reasoning Models Think Longer: Test-Time Compute Explained",
+      "channel": "Clyep",
+      "durationSeconds": 459,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "foZQ16w71kg",
+      "title": "Reasoning Models Explained: How AI Thinks Beyond LLMs | Test-Time Compute & AI Agents",
+      "channel": "Extreme Inference",
+      "durationSeconds": 950,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "IPmt8b-qLgk",
+      "title": "How difficult is AI alignment? | Anthropic Research Salon",
+      "channel": "Anthropic",
+      "durationSeconds": 1685,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
+    },
+    {
+      "youtubeId": "5WHObJWE1FE",
+      "title": "Stanford CS221 I The AI Alignment Problem: Reward Hacking & Negative Side Effects I 2023",
+      "channel": "Stanford Online",
+      "durationSeconds": 693,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
+    },
+    {
+      "youtubeId": "ZXA2dmFxXmg",
+      "title": "AI safety…ok doomer | Anca Dragan",
+      "channel": "Google DeepMind",
+      "durationSeconds": 2383,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
+    },
+    {
+      "youtubeId": "5mco9zAamRk",
+      "title": "How to Align AI: Put It in a Sandwich",
+      "channel": "Rational Animations",
+      "durationSeconds": 885,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
     }
   ]
 }
