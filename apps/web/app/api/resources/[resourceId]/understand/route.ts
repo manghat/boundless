@@ -6,6 +6,7 @@ import { tutor } from "@/lib/ai/tutor";
 import { understandPrompt } from "@/lib/ai/prompts";
 import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
 import { callRecordFromEnd } from "@/lib/learning/cost";
+import { scheduleCommonGroundRebuild } from "@/lib/learning/common-ground-schedule";
 import {
   getResource,
   LearningError,
@@ -62,7 +63,10 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
       // The model writes clock strings; learners' clients receive seconds.
       textStream: result.textStream.pipeThrough(clockToSecondsText()) as unknown as AsyncIterable<string>,
       finish: async () =>
-        saveUnderstanding(learner.id, resource.id, toCanonicalUnderstanding(await result.output), tutor().modelId("understand")),
+        // A video's first understanding rebuilds Common Ground after the response; a copy doesn't.
+        saveUnderstanding(learner.id, resource.id, toCanonicalUnderstanding(await result.output), tutor().modelId("understand"), {
+          onFirstUnderstood: scheduleCommonGroundRebuild,
+        }),
       fail: async (err) =>
         markUnderstanding(resource.id, "failed", { error: err instanceof Error ? err.message : String(err) }),
     };

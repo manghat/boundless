@@ -35,15 +35,16 @@ describe("pickReusable", () => {
 });
 
 describe("settleUnderstanding: a ready understanding is never replaced", () => {
+  // `first`: the video's first ready understanding (Common Ground rebuilds); a copy is not.
   const fresh = { understanding: { segments: [{ title: "fresh" }] } as unknown as NonNullable<ReusableCandidate["understanding"]>, model: "new-model" };
 
   it("stores the fresh understanding when the video has no ready copy", () => {
-    expect(settleUnderstanding({ status: "understanding" }, [row({ status: "failed" })], fresh)).toEqual({ understanding: fresh.understanding, model: "new-model" });
+    expect(settleUnderstanding({ status: "understanding" }, [row({ status: "failed" })], fresh)).toEqual({ understanding: fresh.understanding, model: "new-model", first: true });
   });
 
   it("stores the video's ready copy instead, so its slugs stay the ones learners already hold", () => {
     const held = row({ model: "first" });
-    expect(settleUnderstanding({ status: "understanding" }, [held], fresh)).toEqual({ understanding, model: "first" });
+    expect(settleUnderstanding({ status: "understanding" }, [held], fresh)).toEqual({ understanding, model: "first", first: false });
   });
 
   it("writes nothing to a row that is already ready", () => {

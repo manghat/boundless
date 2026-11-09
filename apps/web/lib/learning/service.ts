@@ -206,8 +206,18 @@ export async function markUnderstanding(resourceId: string, status: Resource["st
  * Stores a finished run. If the video already has a ready copy (another
  * learner's run won a race), that copy is stored instead, and a row that is
  * already ready is left alone: a ready understanding is never replaced (#296).
+ *
+ * `onFirstUnderstood` runs once the video's first ready understanding is
+ * stored (never for a copy): a request passes `scheduleCommonGroundRebuild`;
+ * code outside a request passes nothing, so nothing is scheduled.
  */
-export async function saveUnderstanding(learnerId: string, resourceId: string, raw: ResourceUnderstanding, model: string) {
+export async function saveUnderstanding(
+  learnerId: string,
+  resourceId: string,
+  raw: ResourceUnderstanding,
+  model: string,
+  opts: { onFirstUnderstood?: () => void } = {},
+) {
   const resource = await getResource(learnerId, resourceId);
   const held = await findReusableUnderstanding(resource.externalId);
   const settled = settleUnderstanding(resource, held ? [held] : [], { understanding: repairUnderstanding(raw, resource.durationSeconds), model });
@@ -223,6 +233,7 @@ export async function saveUnderstanding(learnerId: string, resourceId: string, r
   if (!stored) return;
   await writeUnderstandingToMap(db, learnerId, resource, understanding);
   await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model: settled.model });
+  if (settled.first) opts.onFirstUnderstood?.();
 }
 
 /**
@@ -1336,9 +1347,9 @@ export async function checkSystemSpend(now = new Date()): Promise<boolean> {
 }
 
 /** Owner alerts from the last two days, newest first, for the owner's Desk. */
-export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; message: string }[]> {
+export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; kind: string; message: string }[]> {
   return db
-    .select({ id: ownerAlerts.id, message: ownerAlerts.message })
+    .select({ id: ownerAlerts.id, kind: ownerAlerts.kind, message: ownerAlerts.message })
     .from(ownerAlerts)
     .where(gt(ownerAlerts.createdAt, new Date(now.getTime() - 2 * AI_WINDOW_MS)))
     .orderBy(desc(ownerAlerts.createdAt))
