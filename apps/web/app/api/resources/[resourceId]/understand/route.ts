@@ -1,14 +1,10 @@
-import { Output, streamText } from "ai";
 import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { sharedTextStream } from "@/lib/ai/inflight";
-import { tutor } from "@/lib/ai/tutor";
-import { understandPrompt } from "@/lib/ai/prompts";
-import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
-import { callRecordFromEnd } from "@/lib/learning/cost";
+import { understandVideo } from "@/lib/ai/understand";
+import { scheduleCommonGroundRebuild } from "@/lib/learning/common-ground-schedule";
 import {
   getResource,
-  LearningError,
   markUnderstanding,
   recordAiCall,
   reuseUnderstanding,
@@ -40,29 +36,14 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
 
   const stream = sharedTextStream(`understand:${resource.id}`, () => {
     void markUnderstanding(resource.id, "understanding");
-    const startedAt = Date.now();
-    const result = streamText({
-      model: tutor().model("understand"),
-      output: Output.object({ schema: modelUnderstanding }),
-      providerOptions: {
-        google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } },
-      },
-      onEnd: (e) => recordAiCall(learner.id, "understand", callRecordFromEnd(e, startedAt)),
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "file", data: resource.url, mediaType: "video/mp4" },
-            { type: "text", text: understandPrompt({ title: resource.title, author: resource.author, durationSeconds: resource.durationSeconds }) },
-          ],
-        },
-      ],
-    });
+    const run = understandVideo(resource, (call) => recordAiCall(learner.id, "understand", call));
     return {
-      // The model writes clock strings; learners' clients receive seconds.
-      textStream: result.textStream.pipeThrough(clockToSecondsText()) as unknown as AsyncIterable<string>,
+      textStream: run.textStream,
       finish: async () =>
-        saveUnderstanding(learner.id, resource.id, toCanonicalUnderstanding(await result.output), tutor().modelId("understand")),
+        // A video's first understanding rebuilds Common Ground after the response; a copy doesn't.
+        saveUnderstanding(learner.id, resource.id, await run.understanding(), run.model, {
+          onFirstUnderstood: scheduleCommonGroundRebuild,
+        }),
       fail: async (err) =>
         markUnderstanding(resource.id, "failed", { error: err instanceof Error ? err.message : String(err) }),
     };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickReusable, type ReusableCandidate } from "./reuse";
+import { pickReusable, settleUnderstanding, type ReusableCandidate } from "./reuse";
 
 const understanding = { segments: [] } as unknown as NonNullable<ReusableCandidate["understanding"]>;
 const row = (patch: Partial<ReusableCandidate>): ReusableCandidate => ({
@@ -31,5 +31,24 @@ describe("pickReusable", () => {
   it("takes the first of several ready rows", () => {
     const a = row({ model: "a" });
     expect(pickReusable([a, row({ model: "b" })])).toBe(a);
+  });
+});
+
+describe("settleUnderstanding: a ready understanding is never replaced", () => {
+  // `first`: the video's first ready understanding (Common Ground rebuilds); a copy is not.
+  const fresh = { understanding: { segments: [{ title: "fresh" }] } as unknown as NonNullable<ReusableCandidate["understanding"]>, model: "new-model" };
+
+  it("stores the fresh understanding when the video has no ready copy", () => {
+    expect(settleUnderstanding({ status: "understanding" }, [row({ status: "failed" })], fresh)).toEqual({ understanding: fresh.understanding, model: "new-model", first: true });
+  });
+
+  it("stores the video's ready copy instead, so its slugs stay the ones learners already hold", () => {
+    const held = row({ model: "first" });
+    expect(settleUnderstanding({ status: "understanding" }, [held], fresh)).toEqual({ understanding, model: "first", first: false });
+  });
+
+  it("writes nothing to a row that is already ready", () => {
+    expect(settleUnderstanding({ status: "ready" }, [row({})], fresh)).toBeNull();
+    expect(settleUnderstanding({ status: "ready" }, [], fresh)).toBeNull();
   });
 });

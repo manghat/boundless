@@ -11,6 +11,12 @@
  * Each candidate can be tried in place (just its window plays, nothing is
  * attached), added for this gap, or set aside for good with "Not for me".
  *
+ * Known Videos (ones Broadly has already watched closely, tried first) show in
+ * their own group ahead of the fresh search, each with a bar of the whole video
+ * marking the checked window. When the search was skipped the pocket says so,
+ * never claims queries it didn't run, and offers to search anyway. Grouping is
+ * display only: the ranking gives Known Videos no extra weight.
+ *
  * A Repair Activity with nothing attached that teaches its idea uses the same
  * finder, aimed at the idea instead of a gap.
  */
@@ -78,13 +84,15 @@ export function previewSrc(c: Pick<ResourceCandidate, "resource" | "window">): s
   return `https://www.youtube-nocookie.com/embed/${c.resource.externalId}?${q}`;
 }
 
+type FindBody = { refresh?: boolean; forceSearch?: boolean };
+
 export function CandidateFinder({
   target,
   saved,
   onAttached,
 }: {
   target: FinderTarget;
-  saved: Pick<WorkspaceFind, "gapTargetHash" | "searchedFor" | "candidates"> | undefined;
+  saved: Pick<WorkspaceFind, "gapTargetHash" | "searchedFor" | "searchSkipped" | "candidates"> | undefined;
   /** Called once a candidate is attached; the host refreshes and its plan starts streaming. */
   onAttached: (attachmentId: string) => void;
 }) {
@@ -94,6 +102,7 @@ export function CandidateFinder({
   // Status changes made here, ahead of the server's copy (streamed candidates carry none).
   const [statuses, setStatuses] = useState<Record<string, CandidateStatus>>({});
   const [previewing, setPreviewing] = useState<string | null>(null);
+  const [lastFind, setLastFind] = useState<FindBody>({});
   const finder = useObject({
     api: target.api,
     schema: finderResult,
@@ -114,17 +123,52 @@ export function CandidateFinder({
   const checking = (streamed?.checking ?? []).flatMap((v) => (v?.title ? [v.title] : []));
   const finished = started ? !finder.isLoading && !error && Boolean(streamed) : Boolean(fresh);
 
-  const find = (refresh: boolean) => {
+  // Two groups by source; within each, the existing ranking. A candidate saved before sources were recorded came from a search.
+  const knownShown = shown.filter((c) => c.source === "common-ground");
+  const webShown = shown.filter((c) => c.source !== "common-ground");
+  const skipped = Boolean(streamed?.searchSkipped ?? fresh?.searchSkipped);
+
+  const rows = (list: typeof shown, offset: number) =>
+    list.length ? (
+      <ul className="mt-2 divide-y divide-dusk/20">
+        <AnimatePresence initial={false}>
+          {list.map((c, i) => (
+            <motion.li
+              key={c.id}
+              layout={!reduce}
+              initial={reduce ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reduce ? 0 : 0.45, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : (offset + i) * 0.06 }}
+              className="py-3"
+            >
+              <CandidateRow
+                candidate={c}
+                previewing={previewing === c.id}
+                onPreview={(on) => setPreviewing(on ? c.id : null)}
+                onStatus={(status) => setStatuses((s) => ({ ...s, [c.id]: status }))}
+                onAttached={onAttached}
+                noun={target.noun}
+              />
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+    ) : null;
+
+  /** Run the finder: `refresh` looks again; `forceSearch` also searches the web when Known Videos alone would do. */
+  const find = (body: FindBody) => {
+    setLastFind(body);
     setError(null);
     setStarted(true);
-    finder.submit({ refresh });
+    finder.submit(body);
   };
 
   if (!started && !fresh) {
     return (
       <div className="space-y-1.5">
         {stale ? <p className="text-small text-ink-faint">Broadly looked for an earlier version of this {target.noun}. Its target has moved since.</p> : null}
-        <Button size="sm" variant="secondary" onClick={() => find(stale)}>
+        <Button size="sm" variant="secondary" onClick={() => find({ refresh: stale })}>
           <Search className="size-3.5" aria-hidden />
           {stale ? "Look again for this" : "Find something for this"}
         </Button>
@@ -152,31 +196,30 @@ export function CandidateFinder({
         </div>
       ) : null}
 
-      {shown.length ? (
-        <ul className="divide-y divide-dusk/20 border-t border-dusk/20">
-          <AnimatePresence initial={false}>
-            {shown.map((c, i) => (
-              <motion.li
-                key={c.id}
-                layout={!reduce}
-                initial={reduce ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={{ duration: reduce ? 0 : 0.45, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : i * 0.06 }}
-                className="py-3"
-              >
-                <CandidateRow
-                  candidate={c}
-                  previewing={previewing === c.id}
-                  onPreview={(on) => setPreviewing(on ? c.id : null)}
-                  onStatus={(status) => setStatuses((s) => ({ ...s, [c.id]: status }))}
-                  onAttached={onAttached}
-                  noun={target.noun}
-                />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
+      {knownShown.length ? (
+        <div className="rounded-md bg-living-wash/50 px-3 py-2.5">
+          <p className="eyebrow text-living">From videos Broadly already knows</p>
+          <p className="mt-0.5 text-small text-ink-soft">Broadly has watched these closely before, so it tried them first. Each was checked again for this {target.noun}.</p>
+          {rows(knownShown, 0)}
+        </div>
+      ) : null}
+
+      {webShown.length || (knownShown.length && !skipped) ? (
+        <div className={cn(knownShown.length && "px-3")}>
+          <p className="eyebrow">From a fresh search</p>
+          <SearchedFor queries={searchedFor} />
+          {rows(webShown, knownShown.length)}
+        </div>
+      ) : null}
+
+      {skipped ? (
+        <div className={cn(knownShown.length && "px-3")}>
+          <p className="eyebrow">No fresh search</p>
+          <p className="mt-0.5 text-small text-ink-soft">Broadly didn’t search the web this time: two videos it already knew passed the check.</p>
+          <Button size="sm" variant="ghost" onClick={() => find({ forceSearch: true })} disabled={searching} className="-ml-2.5">
+            <Search className="size-3" aria-hidden /> Search the web for this {target.noun} too
+          </Button>
+        </div>
       ) : null}
 
       {searching && shown.length ? (
@@ -211,7 +254,7 @@ export function CandidateFinder({
         <ErrorNote
           title="That search didn’t finish."
           action={
-            <Button size="sm" variant="secondary" onClick={() => find(false)}>
+            <Button size="sm" variant="secondary" onClick={() => find(lastFind)}>
               Try again
             </Button>
           }
@@ -221,11 +264,41 @@ export function CandidateFinder({
       ) : null}
 
       {finished && !searching ? (
-        <Button size="sm" variant="ghost" onClick={() => find(true)} className="-ml-2.5">
+        <Button size="sm" variant="ghost" onClick={() => find({ refresh: true })} className="-ml-2.5">
           <RefreshCw className="size-3" aria-hidden /> Look again
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/** The queries a fresh search ran. Never shown for a search that didn't happen. */
+function SearchedFor({ queries }: { queries: string[] }) {
+  if (!queries.length) return null;
+  return (
+    <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-small text-ink-faint">
+      Searched for{" "}
+      {queries.map((q) => (
+        <a key={q} href={`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`} target="_blank" rel="noreferrer" className="text-dusk underline-offset-4 hover:underline">
+          “{q}”
+        </a>
+      ))}
+    </p>
+  );
+}
+
+/** A hairline of the whole video with the checked window marked; clicking it plays that part. */
+function WindowBar({ window: w, length, onJump }: { window: ResourceCandidate["window"]; length: number; onJump: () => void }) {
+  const pct = (t: number) => `${(Math.min(Math.max(t, 0), length) / length) * 100}%`;
+  return (
+    <button type="button" onClick={onJump} className="group mt-1.5 flex w-full items-center gap-2" aria-label={`Play ${clock(w.start)}–${clock(w.end)}`}>
+      <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-rule-soft">
+        <span className="absolute inset-y-0 rounded-full bg-living/70 transition-colors group-hover:bg-living" style={{ left: pct(w.start), width: `calc(${pct(w.end)} - ${pct(w.start)})` }} />
+      </span>
+      <span className="shrink-0 font-mono text-caption text-ink-faint">
+        {clock(w.start)}–{clock(w.end)} of {clock(length)}
+      </span>
+    </button>
   );
 }
 
@@ -237,7 +310,7 @@ function CandidateRow({
   onAttached,
   noun,
 }: {
-  candidate: ResourceCandidate;
+  candidate: ResourceCandidate & { alreadyIn?: string | null };
   noun: FinderTarget["noun"];
   previewing: boolean;
   onPreview: (on: boolean) => void;
@@ -252,6 +325,9 @@ function CandidateRow({
       ? null
       : { words: c.verdict === "closes" ? (noun === "gap" ? "Closes this gap" : "Teaches this well") : "Gets you partway", className: VERDICT_CLASS[c.verdict] };
   const span = `${clock(c.window.start)}–${clock(c.window.end)}`;
+  // Broadly has watched a Known Video closely, so it can show where the part sits in the whole; a web result gets no bar.
+  const isKnown = c.source === "common-ground";
+  const length = isKnown ? c.resource.durationSeconds : null;
 
   const act = async (action: "attach" | "dismiss") => {
     setBusy(action);
@@ -292,7 +368,12 @@ function CandidateRow({
             <span className="font-medium text-ink">{c.resource.title}</span>
             {c.resource.author ? <span className="text-ink-faint"> · {c.resource.author}</span> : null}
           </p>
-          <p className="font-mono text-caption text-ink-faint">Watch {span}</p>
+          {length ? (
+            <WindowBar window={c.window} length={length} onJump={() => onPreview(true)} />
+          ) : (
+            <p className="font-mono text-caption text-ink-faint">Watch {span}</p>
+          )}
+          {c.alreadyIn ? <p className="mt-0.5 text-small text-ink-faint">Already in “{c.alreadyIn}”.</p> : null}
           <Disclosure label="Why this one" className="mt-1">
             <div className="space-y-1 text-small leading-relaxed text-ink-soft">
               <p>{c.provenance}</p>
@@ -304,7 +385,7 @@ function CandidateRow({
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant="secondary" onClick={() => onPreview(!previewing)} aria-expanded={previewing} disabled={Boolean(busy)}>
               {previewing ? <X className="size-3" aria-hidden /> : <Play className="size-3" aria-hidden />}
-              {previewing ? "Close" : `Try ${span}`}
+              {previewing ? "Close" : isKnown ? `Jump to ${clock(c.window.start)}` : `Try ${span}`}
             </Button>
             <Button size="sm" onClick={() => act("attach")} disabled={Boolean(busy)}>
               <Plus className="size-3" aria-hidden />

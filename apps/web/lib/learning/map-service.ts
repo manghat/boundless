@@ -76,7 +76,7 @@ export async function plannerHeldConcepts(learnerId: string, incomingKeys: strin
     key: r.key,
     label: r.label,
     definition: r.definition,
-    embedding: r.embedding?.length && r.embeddingModel === embeddingModel ? r.embedding : null,
+    embedding: r.embedding?.length && r.embeddingModel === embeddingModel ? { model: embeddingModel, vector: r.embedding } : null,
     checked: true,
     createdAt: r.createdAt.toISOString(),
   }));

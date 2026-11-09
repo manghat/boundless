@@ -5,6 +5,8 @@ import {
   clock,
   finderJson,
   finderResult,
+  failedKnownVideos,
+  knownVideoText,
   findStream,
   gapTargetHash,
   isStale,
@@ -18,6 +20,8 @@ import {
   windowUrl,
   type FindStore,
   type FoundVideo,
+  type KnownCheck,
+  type KnownVideo,
 } from "./finder";
 import type { CandidateCheck, ResourceCandidate } from "./schemas";
 
@@ -219,8 +223,8 @@ describe("findStream", () => {
     const slow = deferred<ResourceCandidate | null>();
     const saved = deferred<void>();
     const stream = findStream({
-      searchedFor: ["chain rule"],
-      videos: [videoA, videoB],
+      known: [],
+      search: async () => ({ searchedFor: ["chain rule"], videos: [videoA, videoB] }),
       model: "m",
       check: (v) => (v === videoA ? slow.promise : Promise.resolve(passes(v, { verdict: "partly" }))),
       store: recordingStore(log, saved.promise),
@@ -250,7 +254,7 @@ describe("findStream", () => {
   it("sends a valid result and still finishes the run when nothing passes", async () => {
     const log: string[] = [];
     let text = "";
-    for await (const chunk of findStream({ searchedFor: [], videos: [videoA], model: "m", check: async () => null, store: recordingStore(log) })) {
+    for await (const chunk of findStream({ known: [], search: async () => ({ searchedFor: [], videos: [videoA] }), model: "m", check: async () => null, store: recordingStore(log) })) {
       text += chunk;
     }
     expect(finderResult.parse(JSON.parse(text)).candidates).toEqual([]);
@@ -273,5 +277,184 @@ describe("a go-deeper video as a candidate", () => {
 
   it("says so when it couldn't be checked", () => {
     expect(routeCandidate("cand_1", { ...video, durationSeconds: null }, null, focus)).toMatchObject({ verdict: "no", confidence: "tentative", headline: "I couldn't check this video." });
+  });
+});
+
+describe("the Finder run: Known Videos first", () => {
+  const vid = (id: string): FoundVideo => ({ ...video, externalId: id.padEnd(11, id[0]), title: id });
+  const known = (id: string, concept = `${id}-vid/idea`): KnownVideo => ({ ...vid(id), match: { concept, commonIdea: "c/idea" } });
+  const pass = (v: FoundVideo, verdict: "closes" | "partly" = "partly") =>
+    candidate({ id: `cand_${v.title}`, verdict, resource: { ...candidate({}).resource, externalId: v.externalId } });
+
+  /** A store that keeps what the run saved. */
+  function memoryStore() {
+    const saved = { run: null as null | Parameters<FindStore["open"]>[0], added: [] as ResourceCandidate[], known: [] as KnownCheck[] };
+    const store: FindStore = {
+      open: async (run) => ((saved.run = run), "find_1"),
+      add: async (_id, c) => void saved.added.push(c),
+      finish: async (_id, _cs, k) => void (saved.known = k),
+    };
+    return { saved, store };
+  }
+
+  /** Runs the Finder to the end and returns what it streamed, parsed, plus every search asked for. */
+  async function run(opts: {
+    known?: KnownVideo[];
+    web?: FoundVideo[];
+    verdicts?: Record<string, "closes" | "partly" | "no">;
+    forceSearch?: boolean;
+  }) {
+    const { saved, store } = memoryStore();
+    const searches: { limit: number; avoid: string[] }[] = [];
+    const checked: string[] = [];
+    const evidence: KnownCheck[] = [];
+    let text = "";
+    for await (const chunk of findStream({
+      known: opts.known ?? [],
+      search: async (limit, avoid) => (searches.push({ limit, avoid }), { searchedFor: ["chain rule"], videos: (opts.web ?? []).slice(0, limit) }),
+      forceSearch: opts.forceSearch,
+      model: "m",
+      check: async (v) => {
+        checked.push(v.title);
+        const verdict = opts.verdicts?.[v.title] ?? "partly";
+        return verdict === "no" ? null : pass(v, verdict);
+      },
+      evidence: async (k) => void evidence.push(k),
+      store,
+    })) {
+      text += chunk;
+    }
+    return { result: finderResult.parse(JSON.parse(text)), saved, searches, checked, evidence };
+  }
+
+  const web = ["w1", "w2", "w3", "w4", "w5"].map(vid);
+
+  it("with no Known Video, searches and checks up to 4 web videos, as today", async () => {
+    const r = await run({ web });
+    expect(r.searches).toEqual([{ limit: 4, avoid: [] }]);
+    expect(r.checked.sort()).toEqual(["w1", "w2", "w3", "w4"]);
+    expect(r.result.searchedFor).toEqual(["chain rule"]);
+    expect(r.result.searchSkipped).toBe(false);
+    expect(r.result.candidates.map((c) => c.source)).toEqual(["search", "search", "search", "search"]);
+    expect(r.saved.run).toMatchObject({ searchedFor: ["chain rule"], checked: 4, searchSkipped: false });
+    expect(r.saved.known).toEqual([]);
+  });
+
+  const [k1, k2, k3] = [known("k1"), known("k2"), known("k3")];
+
+  it("skips the search when two Known Videos pass and one closes", async () => {
+    const r = await run({ known: [k1, k2], web, verdicts: { k1: "closes", k2: "partly" } });
+    expect(r.searches).toEqual([]);
+    expect(r.checked.sort()).toEqual(["k1", "k2"]);
+    expect(r.result.searchedFor).toEqual([]);
+    expect(r.result.searchSkipped).toBe(true);
+    expect(r.result.candidates.map((c) => [c.source, c.match])).toEqual([
+      ["common-ground", { concept: "k1-vid/idea", commonIdea: "c/idea" }],
+      ["common-ground", { concept: "k2-vid/idea", commonIdea: "c/idea" }],
+    ]);
+    expect(r.saved.run).toMatchObject({ searchedFor: [], checked: 2, searchSkipped: true });
+    // What is saved is what a cached run reads back.
+    expect(r.saved.added.map((c) => [c.source, c.match?.concept]).sort()).toEqual([
+      ["common-ground", "k1-vid/idea"],
+      ["common-ground", "k2-vid/idea"],
+    ]);
+  });
+
+  it("searches to fill the other two checks when both pass but neither closes", async () => {
+    const r = await run({ known: [k1, k2], web, verdicts: { k1: "partly", k2: "partly" } });
+    expect(r.searches).toEqual([{ limit: 2, avoid: [k1.externalId, k2.externalId] }]);
+    expect(r.checked.sort()).toEqual(["k1", "k2", "w1", "w2"]);
+    expect(r.result.searchSkipped).toBe(false);
+    expect(r.result.candidates.map((c) => c.source).sort()).toEqual(["common-ground", "common-ground", "search", "search"]);
+  });
+
+  it("searches when a Known Video fails, even if the other closes", async () => {
+    const r = await run({ known: [k1, k2], web, verdicts: { k1: "closes", k2: "no" } });
+    expect(r.searches).toHaveLength(1);
+    expect(r.checked).toHaveLength(4);
+  });
+
+  it("checks at most two Known Videos", async () => {
+    const r = await run({ known: [k1, k2, k3], web, verdicts: { k1: "closes" } });
+    expect(r.checked.sort()).toEqual(["k1", "k2"]);
+  });
+
+  it("with one Known Video, the search fills the other three checks", async () => {
+    const r = await run({ known: [k1], web, verdicts: { k1: "closes" } });
+    expect(r.searches).toEqual([{ limit: 3, avoid: [k1.externalId] }]);
+    expect(r.checked.sort()).toEqual(["k1", "w1", "w2", "w3"]);
+  });
+
+  it("never checks a web hit that is already being checked as a Known Video", async () => {
+    const r = await run({ known: [k1], web: [vid("k1"), ...web], verdicts: {} });
+    expect(r.checked.sort()).toEqual(["k1", "w1", "w2"]);
+  });
+
+  it("forceSearch searches even when the skip rule would skip it", async () => {
+    const r = await run({ known: [k1, k2], web, verdicts: { k1: "closes", k2: "closes" }, forceSearch: true });
+    expect(r.searches).toEqual([{ limit: 2, avoid: [k1.externalId, k2.externalId] }]);
+    expect(r.result.searchSkipped).toBe(false);
+    expect(r.checked).toHaveLength(4);
+  });
+
+  it("remembers every Known Video it checked and whether it passed, and reports each as evidence", async () => {
+    const r = await run({ known: [k1, k2], web, verdicts: { k1: "partly", k2: "no" } });
+    const expected = [
+      { externalId: k1.externalId, concept: "k1-vid/idea", commonIdea: "c/idea", passed: true },
+      { externalId: k2.externalId, concept: "k2-vid/idea", commonIdea: "c/idea", passed: false },
+    ];
+    const byId = (a: KnownCheck, b: KnownCheck) => a.externalId.localeCompare(b.externalId);
+    expect(r.saved.known.sort(byId)).toEqual(expected);
+    expect(r.evidence.sort(byId)).toEqual(expected);
+  });
+
+  it("starts the search as soon as a Known Video fails, without waiting for the other check", async () => {
+    let releaseSlow!: () => void;
+    const slow = new Promise<void>((r) => (releaseSlow = r));
+    const searched: string[] = [];
+    const { store } = memoryStore();
+    const stream = findStream({
+      known: [k1, k2],
+      search: async () => (searched.push("now"), releaseSlow(), { searchedFor: ["q"], videos: [] }),
+      model: "m",
+      check: async (v) => (v === k1 ? (await slow, pass(v, "closes")) : null),
+      store,
+    });
+    let text = "";
+    for await (const chunk of stream) text += chunk;
+    expect(searched).toEqual(["now"]);
+    expect(finderResult.parse(JSON.parse(text)).candidates).toHaveLength(1);
+  });
+});
+
+describe("Known Videos that failed", () => {
+  const k = (externalId: string, passed: boolean) => ({ externalId, concept: `${externalId}/a`, commonIdea: null, passed });
+  const runs = [
+    { gapTargetHash: "h1", knownChecked: [k("aaaaaaaaaaa", false), k("bbbbbbbbbbb", true)] },
+    { gapTargetHash: "h0", knownChecked: [k("ccccccccccc", false)] },
+  ];
+
+  it("are skipped on later runs for the same target hash", () => {
+    expect(failedKnownVideos(runs, "h1")).toEqual(["aaaaaaaaaaa"]);
+  });
+
+  it("are tried again once the target moves", () => {
+    expect(failedKnownVideos(runs, "h2")).toEqual([]);
+  });
+});
+
+describe("the text a Known Video lookup embeds", () => {
+  it("is a gap's title, closure target and the label of the node it blocks", () => {
+    expect(knownVideoText.gap({ title: "Chain rule intuition", closureTarget: "Explain why local gradients multiply." }, "Backpropagation")).toEqual({
+      label: "Chain rule intuition",
+      definition: "Explain why local gradients multiply. (Backpropagation)",
+    });
+  });
+
+  it("is a repair's node label and description, plus the misconception being revised", () => {
+    expect(knownVideoText.repair({ label: "Backpropagation", description: "How errors flow back." }, "Gradients add up.")).toEqual({
+      label: "Backpropagation",
+      definition: 'How errors flow back. Not: "Gradients add up."',
+    });
   });
 });

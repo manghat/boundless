@@ -26,7 +26,7 @@ import type { AiCallKind } from "./budget";
 import { writeSameIdeaVerdicts, type SameIdeaInput, type SameIdeaJudgement } from "./learner-map";
 import type { MapDb } from "./learner-map-store";
 import { refreshSharedFixes } from "./shared-fixes-store";
-import { IDENTITY_BATCH, sameIdeaCandidates, type IdentityConcept } from "./same-idea";
+import { IDENTITY_BATCH, sameIdeaCandidates, type Embedding, type IdentityConcept } from "./same-idea";
 
 type Idea = { id: string; label: string; definition: string | null };
 
@@ -79,18 +79,19 @@ async function identityBatch(tx: MapDb, learnerId: string, ops: CheckpointOps, n
     tx.select({ conceptId: progressStates.conceptId, state: progressStates.state }).from(progressStates).where(eq(progressStates.learnerId, learnerId)),
   ]);
   const batch = new Set(rows.filter((r) => !r.checkedAt).slice(0, IDENTITY_BATCH).map((r) => r.id));
-  const current = (r: (typeof rows)[number]) => (r.embedding?.length && r.embeddingModel === ops.embeddingModel ? r.embedding : null);
+  const current = (r: (typeof rows)[number]): Embedding | null =>
+    r.embedding?.length && r.embeddingModel === ops.embeddingModel ? { model: ops.embeddingModel, vector: r.embedding } : null;
   const stale = rows.filter((r) => !current(r));
   const toEmbed = [...stale.filter((r) => batch.has(r.id)), ...stale.filter((r) => !batch.has(r.id))].slice(0, EMBED_LIMIT);
 
-  const embedded = new Map<string, number[]>();
+  const embedded = new Map<string, Embedding>();
   if (toEmbed.length) {
     const { embeddings, model, call } = await ops.embed(toEmbed.map(({ id, label, definition }) => ({ id, label, definition })));
     await ops.record(learnerId, "identity", call);
     for (const [i, r] of toEmbed.entries()) {
       const embedding = embeddings[i];
       if (!embedding) continue;
-      embedded.set(r.id, embedding);
+      embedded.set(r.id, { model, vector: embedding });
       await tx.update(learnerConcepts).set({ embedding, embeddingModel: model }).where(eq(learnerConcepts.id, r.id));
     }
   }

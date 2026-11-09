@@ -1,0 +1,4031 @@
+{
+  "name": "launch-seed-corpus",
+  "drafted": "2026-11-07",
+  "tickets": [
+    "manghat/boundless#308",
+    "manghat/boundless#316"
+  ],
+  "rules": "English, 5-45 minutes, English captions, established explainer channels, no shorts or livestreams, several channels per core idea. 'idea' is the drafting group, not a Common Idea. Career videos (field 'career', #316) may also come from conference talks and company channels; no full-length podcasts.",
+  "videos": [
+    {
+      "youtubeId": "9vKqVkMQHKk",
+      "title": "The paradox of the derivative | Chapter 2, Essence of calculus",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1010,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The derivative"
+    },
+    {
+      "youtubeId": "N2PpRnFqnqY",
+      "title": "Derivative as a concept | Derivatives introduction | AP Calculus AB | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 436,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The derivative"
+    },
+    {
+      "youtubeId": "-aTLjoDT1GQ",
+      "title": "Definition of the Derivative",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 1411,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The derivative"
+    },
+    {
+      "youtubeId": "x3iEEDxrhyE",
+      "title": "What is a Derivative? Deriving the Power Rule",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 604,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The derivative"
+    },
+    {
+      "youtubeId": "YG15m2VwSjA",
+      "title": "Visualizing the chain rule and product rule | Chapter 4, Essence of calculus",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 956,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The chain rule"
+    },
+    {
+      "youtubeId": "0T0QrHO56qg",
+      "title": "Chain rule | Derivative rules | AP Calculus AB | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 307,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The chain rule"
+    },
+    {
+      "youtubeId": "_x1nCg2LfuA",
+      "title": "Derivatives of Composite Functions: The Chain Rule",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 748,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The chain rule"
+    },
+    {
+      "youtubeId": "wl1myxrtQHQ",
+      "title": "The Chain Rule, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1103,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "The chain rule"
+    },
+    {
+      "youtubeId": "rfG8ce4nNh0",
+      "title": "Integration and the fundamental theorem of calculus | Chapter 8, Essence of calculus",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1246,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Integrals and the fundamental theorem"
+    },
+    {
+      "youtubeId": "pWtt0AvU0KA",
+      "title": "Proof of fundamental theorem of calculus | AP Calculus AB | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 839,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Integrals and the fundamental theorem"
+    },
+    {
+      "youtubeId": "aeB5BWY0RlE",
+      "title": "Fundamental Theorem of Calculus Part 1",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 689,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Integrals and the fundamental theorem"
+    },
+    {
+      "youtubeId": "NLU9U8-wJrM",
+      "title": "The Fundamental Theorem of Calculus: Redefining Integration",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 577,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Integrals and the fundamental theorem"
+    },
+    {
+      "youtubeId": "3d6DsjIBzJ4",
+      "title": "Taylor series | Chapter 11, Essence of calculus",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1339,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Taylor series"
+    },
+    {
+      "youtubeId": "epgwuzzDHsQ",
+      "title": "Taylor & Maclaurin polynomials intro (part 1) | Series | AP Calculus BC | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 778,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Taylor series"
+    },
+    {
+      "youtubeId": "LDBnS4c7YbA",
+      "title": "Taylor Series and Maclaurin Series - Calculus 2",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 1761,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Taylor series"
+    },
+    {
+      "youtubeId": "a58otkmkHtk",
+      "title": "Taylor and Maclaurin Series",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 574,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Taylor series"
+    },
+    {
+      "youtubeId": "U7HQ_G_N6vo",
+      "title": "Gradient 1 | Partial derivatives, gradient, divergence, curl | Multivariable Calculus | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 585,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Partial derivatives and the gradient"
+    },
+    {
+      "youtubeId": "EoEV5-_mLeM",
+      "title": "What are derivatives in 3D? Intro to Partial Derivatives",
+      "channel": "Dr. Trefor Bazett",
+      "durationSeconds": 532,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Partial derivatives and the gradient"
+    },
+    {
+      "youtubeId": "CnVes9TdnPo",
+      "title": "How To Find The Directional Derivative and The Gradient Vector",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 1709,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Partial derivatives and the gradient"
+    },
+    {
+      "youtubeId": "AXH9Xm6Rbfc",
+      "title": "Partial Derivatives and the Gradient of a Function",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 656,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Partial derivatives and the gradient"
+    },
+    {
+      "youtubeId": "p_di4Zn4wz4",
+      "title": "Differential equations, a tourist's guide | DE1",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1636,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Differential equations"
+    },
+    {
+      "youtubeId": "9fQkLQZe3u8",
+      "title": "Differential Equations and Dynamical Systems: Overview",
+      "channel": "Steve Brunton",
+      "durationSeconds": 1770,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Differential equations"
+    },
+    {
+      "youtubeId": "6o7b9yyhH7k",
+      "title": "Differential equation introduction | First order differential equations | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 469,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Differential equations"
+    },
+    {
+      "youtubeId": "B5IjsTONKkw",
+      "title": "What is a DIFFERENTIAL EQUATION??   **Intro to my full ODE course**",
+      "channel": "Dr. Trefor Bazett",
+      "durationSeconds": 686,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Calculus",
+      "idea": "Differential equations"
+    },
+    {
+      "youtubeId": "fNk_zzaMoSs",
+      "title": "Vectors | Chapter 1, Essence of linear algebra",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 591,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Vectors"
+    },
+    {
+      "youtubeId": "rB0VBGAgckw",
+      "title": "Introduction to Vectors",
+      "channel": "Dr. Trefor Bazett",
+      "durationSeconds": 478,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Vectors"
+    },
+    {
+      "youtubeId": "KBSCMTYaH1s",
+      "title": "Introduction to Vectors and Their Operations",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 616,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Vectors"
+    },
+    {
+      "youtubeId": "EwSHKuSxX_8",
+      "title": "Vectors - Basic Introduction - Physics",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 732,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Vectors"
+    },
+    {
+      "youtubeId": "kYB8IZa5AuE",
+      "title": "Linear transformations and matrices | Chapter 3, Essence of linear algebra",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 658,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Linear transformations and matrices"
+    },
+    {
+      "youtubeId": "4PCktDZJH8E",
+      "title": "Linear transformations | Matrix transformations | Linear Algebra | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 832,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Linear transformations and matrices"
+    },
+    {
+      "youtubeId": "is1cg5yhdds",
+      "title": "Linear Transformations on Vector Spaces",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 550,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Linear transformations and matrices"
+    },
+    {
+      "youtubeId": "4csuTO7UTMo",
+      "title": "Dear linear algebra students, This is what matrices (and matrix manipulation) really look like",
+      "channel": "Zach Star",
+      "durationSeconds": 986,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Linear transformations and matrices"
+    },
+    {
+      "youtubeId": "XkY2DOUCWMU",
+      "title": "Matrix multiplication as composition | Chapter 4, Essence of linear algebra",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 603,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Matrix multiplication"
+    },
+    {
+      "youtubeId": "OMA2Mwo0aZg",
+      "title": "Multiplying a matrix by a matrix | Matrices | Precalculus | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 329,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Matrix multiplication"
+    },
+    {
+      "youtubeId": "P5GJJ02OG08",
+      "title": "Matrix Multiplication and Associated Properties",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 381,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Matrix multiplication"
+    },
+    {
+      "youtubeId": "vzt9c7iWPxs",
+      "title": "Multiplying Matrices",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 1060,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Matrix multiplication"
+    },
+    {
+      "youtubeId": "Ip3X9LOh2dk",
+      "title": "The determinant | Chapter 6, Essence of linear algebra",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 603,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The determinant"
+    },
+    {
+      "youtubeId": "0c7dt2SQfLw",
+      "title": "3 x 3 determinant | Matrix transformations | Linear Algebra | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 601,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The determinant"
+    },
+    {
+      "youtubeId": "FMqV8GZFqzQ",
+      "title": "Determinants - a \"quick\" computation to tell if a matrix is invertible",
+      "channel": "Dr. Trefor Bazett",
+      "durationSeconds": 554,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The determinant"
+    },
+    {
+      "youtubeId": "CcbyMH3Noow",
+      "title": "Evaluating the Determinant of a Matrix",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 429,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The determinant"
+    },
+    {
+      "youtubeId": "LyGKycYT2v0",
+      "title": "Dot products and duality | Chapter 9, Essence of linear algebra",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 851,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The dot product"
+    },
+    {
+      "youtubeId": "KDHuWxy53uM",
+      "title": "The dot product | Magnetic forces, magnetic fields, and Faraday's law | Physics | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 633,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The dot product"
+    },
+    {
+      "youtubeId": "0iNrGpwZwog",
+      "title": "The Vector Dot Product",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 419,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The dot product"
+    },
+    {
+      "youtubeId": "TBpDMLCC2uY",
+      "title": "The real world applications of the dot product",
+      "channel": "Zach Star",
+      "durationSeconds": 768,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "The dot product"
+    },
+    {
+      "youtubeId": "PFDu9oVAE-g",
+      "title": "Eigenvectors and eigenvalues | Chapter 14, Essence of linear algebra",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1035,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Eigenvalues and eigenvectors"
+    },
+    {
+      "youtubeId": "PhfbEr2btGQ",
+      "title": "Introduction to eigenvalues and eigenvectors | Linear Algebra | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 462,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Eigenvalues and eigenvectors"
+    },
+    {
+      "youtubeId": "4wTHFmZPhT0",
+      "title": "What eigenvalues and eigenvectors mean geometrically",
+      "channel": "Dr. Trefor Bazett",
+      "durationSeconds": 548,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Eigenvalues and eigenvectors"
+    },
+    {
+      "youtubeId": "ZSGrJBS_qtc",
+      "title": "Eigenvalues and Eigenvectors",
+      "channel": "Steve Brunton",
+      "durationSeconds": 2036,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Eigenvalues and eigenvectors"
+    },
+    {
+      "youtubeId": "nbBvuuNVfco",
+      "title": "Singular Value Decomposition (SVD): Mathematical Overview",
+      "channel": "Steve Brunton",
+      "durationSeconds": 770,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Singular value decomposition"
+    },
+    {
+      "youtubeId": "DG7YTlGnCEo",
+      "title": "Singular Value Decomposition (SVD) and Image Compression",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1735,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Singular value decomposition"
+    },
+    {
+      "youtubeId": "mBcLRGuAFUk",
+      "title": "Singular Value Decomposition (the SVD)",
+      "channel": "MIT OpenCourseWare",
+      "durationSeconds": 850,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Singular value decomposition"
+    },
+    {
+      "youtubeId": "HAJey9-Q8js",
+      "title": "Singular Value Decomposition : Data Science Basics",
+      "channel": "ritvikmath",
+      "durationSeconds": 540,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Singular value decomposition"
+    },
+    {
+      "youtubeId": "FgakZw6K1QQ",
+      "title": "StatQuest: Principal Component Analysis (PCA), Step-by-Step",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1317,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Principal component analysis"
+    },
+    {
+      "youtubeId": "fkf4IBRSeEc",
+      "title": "Principal Component Analysis (PCA)",
+      "channel": "Steve Brunton",
+      "durationSeconds": 825,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Principal component analysis"
+    },
+    {
+      "youtubeId": "g-Hb26agBFg",
+      "title": "Principal Component Analysis (PCA)",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1593,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Principal component analysis"
+    },
+    {
+      "youtubeId": "FD4DeN81ODY",
+      "title": "Principal Component Analysis (PCA)",
+      "channel": "Visually Explained",
+      "durationSeconds": 388,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Linear algebra",
+      "idea": "Principal component analysis"
+    },
+    {
+      "youtubeId": "HZGCoVF3YvM",
+      "title": "Bayes theorem, the geometry of changing beliefs",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 911,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Bayes' theorem"
+    },
+    {
+      "youtubeId": "9wCnvr7Xw4E",
+      "title": "Bayes' Theorem, Clearly Explained!!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 839,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Bayes' theorem"
+    },
+    {
+      "youtubeId": "R13BD8qKeTg",
+      "title": "The Bayesian Trap",
+      "channel": "Veritasium",
+      "durationSeconds": 636,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Bayes' theorem"
+    },
+    {
+      "youtubeId": "kqSzLo9fenk",
+      "title": "A friendly introduction to Bayes Theorem and Hidden Markov Models",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1966,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Bayes' theorem"
+    },
+    {
+      "youtubeId": "6xPkG2pA-TU",
+      "title": "Calculating conditional probability | Probability and Statistics | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 402,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Conditional probability"
+    },
+    {
+      "youtubeId": "SrEmzdOT65s",
+      "title": "Basic probability: Joint, marginal and conditional probability | Independence",
+      "channel": "zedstatistics",
+      "durationSeconds": 867,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Conditional probability"
+    },
+    {
+      "youtubeId": "sqDVrXq_eh0",
+      "title": "Conditional Probability With Venn Diagrams & Contingency Tables",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 986,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Conditional probability"
+    },
+    {
+      "youtubeId": "bgCMjHzXTXs",
+      "title": "An Introduction to Conditional Probability",
+      "channel": "jbstatistics",
+      "durationSeconds": 721,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Conditional probability"
+    },
+    {
+      "youtubeId": "rzFX5NWojp0",
+      "title": "The Normal Distribution, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 312,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The normal distribution"
+    },
+    {
+      "youtubeId": "hgtMWR3TFnY",
+      "title": "Introduction to the normal distribution | Probability and Statistics | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 1584,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The normal distribution"
+    },
+    {
+      "youtubeId": "cy8r7WSuT1I",
+      "title": "Why π is in the normal distribution (beyond integral tricks)",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1485,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The normal distribution"
+    },
+    {
+      "youtubeId": "RKdB1d5-OE0",
+      "title": "What is a Normal Distribution?",
+      "channel": "zedstatistics",
+      "durationSeconds": 540,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The normal distribution"
+    },
+    {
+      "youtubeId": "YAlJCEDH2uY",
+      "title": "The Central Limit Theorem, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 455,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The central limit theorem"
+    },
+    {
+      "youtubeId": "JNm3M9cqWyc",
+      "title": "Central limit theorem | Inferential statistics | Probability and Statistics | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 588,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The central limit theorem"
+    },
+    {
+      "youtubeId": "zeJD6dqJ5lo",
+      "title": "But what is the Central Limit Theorem?",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1874,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The central limit theorem"
+    },
+    {
+      "youtubeId": "ZskNGOGJxfA",
+      "title": "Understand The Normal Distribution and Central Limit Theorem  | VNT #3",
+      "channel": "Very Normal",
+      "durationSeconds": 880,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "The central limit theorem"
+    },
+    {
+      "youtubeId": "KLs_7b7SKi4",
+      "title": "Expected Values, Main Ideas!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 819,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Expected value and variance"
+    },
+    {
+      "youtubeId": "2egl_5c8i-g",
+      "title": "Variance and standard deviation of a discrete random variable | AP Statistics | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 385,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Expected value and variance"
+    },
+    {
+      "youtubeId": "b6VK2VPMXNI",
+      "title": "How To Calculate Expected Value",
+      "channel": "The Organic Chemistry Tutor",
+      "durationSeconds": 419,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Expected value and variance"
+    },
+    {
+      "youtubeId": "OvTEhNL96v0",
+      "title": "Expected Value and Variance of Discrete Random Variables",
+      "channel": "jbstatistics",
+      "durationSeconds": 477,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Expected value and variance"
+    },
+    {
+      "youtubeId": "XepXtl9YKwc",
+      "title": "Maximum Likelihood, clearly explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 372,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Maximum likelihood"
+    },
+    {
+      "youtubeId": "VOIhswqFWVc",
+      "title": "Maximum Likelihood : Data Science Concepts",
+      "channel": "ritvikmath",
+      "durationSeconds": 1244,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Maximum likelihood"
+    },
+    {
+      "youtubeId": "YevSE6bRhTo",
+      "title": "The most important theory in statistics | Maximum Likelihood",
+      "channel": "Very Normal",
+      "durationSeconds": 854,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Maximum likelihood"
+    },
+    {
+      "youtubeId": "rCdxlN6Ph14",
+      "title": "Maximum Likelihood Estimation (MLE) with Examples",
+      "channel": "Steve Brunton",
+      "durationSeconds": 1426,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Maximum likelihood"
+    },
+    {
+      "youtubeId": "vemZtEM63GY",
+      "title": "p-values: What they are and how to interpret them",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 681,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Hypothesis tests and p-values"
+    },
+    {
+      "youtubeId": "-FtlH4svqx4",
+      "title": "Hypothesis testing and p-values | Inferential statistics | Probability and Statistics | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 686,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Hypothesis tests and p-values"
+    },
+    {
+      "youtubeId": "4XfTpkGe1Kc",
+      "title": "What are p-values?? Seriously.",
+      "channel": "zedstatistics",
+      "durationSeconds": 1559,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Hypothesis tests and p-values"
+    },
+    {
+      "youtubeId": "FZ2_hzMyJpY",
+      "title": "The Essential Guide To Hypothesis Testing  | VNT #12",
+      "channel": "Very Normal",
+      "durationSeconds": 961,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Hypothesis tests and p-values"
+    },
+    {
+      "youtubeId": "VNHeFp6zXKU",
+      "title": "Markov Chains: Recurrence, Irreducibility, Classes | Part - 2",
+      "channel": "Normalized Nerd",
+      "durationSeconds": 388,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Markov chains"
+    },
+    {
+      "youtubeId": "KZeIEiBrT_w",
+      "title": "The Strange Math That Predicts (Almost) Anything",
+      "channel": "Veritasium",
+      "durationSeconds": 1952,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Markov chains"
+    },
+    {
+      "youtubeId": "o-jdJxXL_W4",
+      "title": "What is a Markov chain?",
+      "channel": "Art of the Problem",
+      "durationSeconds": 435,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Markov chains"
+    },
+    {
+      "youtubeId": "Ws63I3F7Moc",
+      "title": "Origin of Markov chains | Journey into information theory | Computer Science | Khan Academy",
+      "channel": "Khan Academy Labs",
+      "durationSeconds": 435,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Markov chains"
+    },
+    {
+      "youtubeId": "YtebGVx-Fxw",
+      "title": "Entropy (for data science) Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 994,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Entropy and information"
+    },
+    {
+      "youtubeId": "l6DKRf-fAAM",
+      "title": "Reinventing Entropy | Compression is Intelligence Part 1",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1939,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Entropy and information"
+    },
+    {
+      "youtubeId": "9r7FIXEAGvs",
+      "title": "Shannon Entropy and Information Gain",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1276,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Entropy and information"
+    },
+    {
+      "youtubeId": "R4OlXb9aTvQ",
+      "title": "Shannon's Information Entropy (Physical Analogy)",
+      "channel": "Art of the Problem",
+      "durationSeconds": 424,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Entropy and information"
+    },
+    {
+      "youtubeId": "q0AkK8aYbLY",
+      "title": "The KL Divergence : Data Science Basics",
+      "channel": "ritvikmath",
+      "durationSeconds": 1093,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Cross-entropy and KL divergence"
+    },
+    {
+      "youtubeId": "sjgZxuCm_8Q",
+      "title": "KL Divergence - How to tell how different two distributions are",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 828,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Cross-entropy and KL divergence"
+    },
+    {
+      "youtubeId": "6ArSys5qHAU",
+      "title": "Neural Networks Part 6: Cross Entropy",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 571,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Cross-entropy and KL divergence"
+    },
+    {
+      "youtubeId": "ErfnhcEV1O8",
+      "title": "A Short Introduction to Entropy, Cross-Entropy and KL-Divergence",
+      "channel": "Aurélien Géron",
+      "durationSeconds": 640,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Probability and statistics",
+      "idea": "Cross-entropy and KL divergence"
+    },
+    {
+      "youtubeId": "-j8PzkZ70Lg",
+      "title": "The Physics of Euler's Formula | Laplace Transform Prelude",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1669,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Complex numbers and Euler's formula"
+    },
+    {
+      "youtubeId": "f8CXG7dS-D0",
+      "title": "The most beautiful equation in math, explained visually [Euler’s Formula]",
+      "channel": "Welch Labs",
+      "durationSeconds": 1616,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Complex numbers and Euler's formula"
+    },
+    {
+      "youtubeId": "CRj-sbi2i2I",
+      "title": "Euler's Formula - Numberphile",
+      "channel": "Numberphile",
+      "durationSeconds": 1283,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Complex numbers and Euler's formula"
+    },
+    {
+      "youtubeId": "ysVcAYo7UPI",
+      "title": "Introduction to i and imaginary numbers | Imaginary and complex numbers | Precalculus | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 319,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Complex numbers and Euler's formula"
+    },
+    {
+      "youtubeId": "r6sGWTCMz2k",
+      "title": "But what is a Fourier series?  From heat flow to drawing with circles | DE4",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1487,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Fourier series"
+    },
+    {
+      "youtubeId": "MB6XGQWLV04",
+      "title": "Fourier Series: Part 1",
+      "channel": "Steve Brunton",
+      "durationSeconds": 735,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Fourier series"
+    },
+    {
+      "youtubeId": "3gjJDuCAEQQ",
+      "title": "The intuition behind Fourier and Laplace transforms I was never taught in school",
+      "channel": "Zach Star",
+      "durationSeconds": 1079,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Fourier series"
+    },
+    {
+      "youtubeId": "Eta7T0DoYu8",
+      "title": "Fourier Series and Transforms Part 1: Concepts in Frequency Analysis",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 661,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Fourier series"
+    },
+    {
+      "youtubeId": "spUNpyF58BY",
+      "title": "But what is the Fourier Transform?  A visual introduction.",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1181,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The Fourier transform"
+    },
+    {
+      "youtubeId": "jVYs-GTqm5U",
+      "title": "The Fourier Transform",
+      "channel": "Steve Brunton",
+      "durationSeconds": 876,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The Fourier transform"
+    },
+    {
+      "youtubeId": "mgXSevZmjPc",
+      "title": "The Fourier Series and Fourier Transform Demystified",
+      "channel": "Up and Atom",
+      "durationSeconds": 887,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The Fourier transform"
+    },
+    {
+      "youtubeId": "W8QZ-yxebFA",
+      "title": "To Understand the Fourier Transform, Start From Quantum Mechanics",
+      "channel": "Physics with Elliot",
+      "durationSeconds": 1897,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The Fourier transform"
+    },
+    {
+      "youtubeId": "h7apO7q16V0",
+      "title": "The Fast Fourier Transform (FFT): Most Ingenious Algorithm Ever?",
+      "channel": "Reducible",
+      "durationSeconds": 1703,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The fast Fourier transform"
+    },
+    {
+      "youtubeId": "nmgFG7PUHfo",
+      "title": "The Most Underrated Algorithm",
+      "channel": "Veritasium",
+      "durationSeconds": 1593,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The fast Fourier transform"
+    },
+    {
+      "youtubeId": "yYEMxqreA10",
+      "title": "The Discrete Fourier Transform: Most Important Algorithm Ever?",
+      "channel": "Reducible",
+      "durationSeconds": 1763,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The fast Fourier transform"
+    },
+    {
+      "youtubeId": "E8HeD-MUrjY",
+      "title": "The Fast Fourier Transform (FFT)",
+      "channel": "Steve Brunton",
+      "durationSeconds": 526,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "The fast Fourier transform"
+    },
+    {
+      "youtubeId": "KuXjwB4LzSA",
+      "title": "But what is a convolution?",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1381,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Convolution"
+    },
+    {
+      "youtubeId": "q1phVuNCuf0",
+      "title": "Linear Systems of Differential Equations with Forcing: Convolution and the Dirac Delta Function",
+      "channel": "Steve Brunton",
+      "durationSeconds": 2484,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Convolution"
+    },
+    {
+      "youtubeId": "IW4Reburjpc",
+      "title": "Introduction to the convolution | Laplace transform | Differential Equations | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 1139,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Fourier and signals",
+      "idea": "Convolution"
+    },
+    {
+      "youtubeId": "aircAruvnKk",
+      "title": "But what is a neural network? | Deep learning chapter 1",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1120,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "What a neural network is"
+    },
+    {
+      "youtubeId": "CqOfi41LfDw",
+      "title": "The Essential Main Ideas of Neural Networks",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1134,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "What a neural network is"
+    },
+    {
+      "youtubeId": "NrO20Jb-hy0",
+      "title": "The Misconception that Almost Stopped AI [How Models Learn Part 1]",
+      "channel": "Welch Labs",
+      "durationSeconds": 1376,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "What a neural network is"
+    },
+    {
+      "youtubeId": "BR9h47Jtqyw",
+      "title": "A friendly introduction to Deep Learning and Neural Networks",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 2000,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "What a neural network is"
+    },
+    {
+      "youtubeId": "IHZwWFHWa-w",
+      "title": "Gradient descent, how neural networks learn | Deep Learning Chapter 2",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1233,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Gradient descent"
+    },
+    {
+      "youtubeId": "sDv4f4s2SB8",
+      "title": "Gradient Descent, Step-by-Step",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1434,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Gradient descent"
+    },
+    {
+      "youtubeId": "i62czvwDlsw",
+      "title": "Gradient Descent Explained",
+      "channel": "IBM Technology",
+      "durationSeconds": 424,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Gradient descent"
+    },
+    {
+      "youtubeId": "-p1ldISb90Q",
+      "title": "Gradient Descent - THE MATH YOU SHOULD KNOW",
+      "channel": "CodeEmporium",
+      "durationSeconds": 1208,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Gradient descent"
+    },
+    {
+      "youtubeId": "Ilg3gGewQ5U",
+      "title": "Backpropagation, intuitively | Deep Learning Chapter 3",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 767,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Backpropagation"
+    },
+    {
+      "youtubeId": "IN2XmBhILt4",
+      "title": "Neural Networks Pt. 2: Backpropagation Main Ideas",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1053,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Backpropagation"
+    },
+    {
+      "youtubeId": "VkHfRKewkWw",
+      "title": "The F=ma of Artificial Intelligence [Backpropagation, How Models Learn Part 2]",
+      "channel": "Welch Labs",
+      "durationSeconds": 1831,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Backpropagation"
+    },
+    {
+      "youtubeId": "S5AGN9XfPK4",
+      "title": "What is Back Propagation",
+      "channel": "IBM Technology",
+      "durationSeconds": 479,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Backpropagation"
+    },
+    {
+      "youtubeId": "68BZ5f7P94E",
+      "title": "Neural Networks Pt. 3: ReLU In Action!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 538,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Activation functions"
+    },
+    {
+      "youtubeId": "s-V7gKrsels",
+      "title": "Activation Functions - EXPLAINED!",
+      "channel": "CodeEmporium",
+      "durationSeconds": 605,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Activation functions"
+    },
+    {
+      "youtubeId": "Xvg00QnyaIY",
+      "title": "Activation Functions (C1W3L06)",
+      "channel": "DeepLearningAI",
+      "durationSeconds": 657,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Activation functions"
+    },
+    {
+      "youtubeId": "Fu273ovPBmQ",
+      "title": "Activation Functions In Neural Networks Explained | Deep Learning Tutorial",
+      "channel": "AssemblyAI",
+      "durationSeconds": 403,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Activation functions"
+    },
+    {
+      "youtubeId": "xBEh66V9gZo",
+      "title": "Neural Networks Part 7: Cross Entropy Derivatives and Backpropagation",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1327,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Loss functions"
+    },
+    {
+      "youtubeId": "hnEjDGhd1Zw",
+      "title": "Loss functions in Neural Networks - EXPLAINED!",
+      "channel": "CodeEmporium",
+      "durationSeconds": 493,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Loss functions"
+    },
+    {
+      "youtubeId": "v_ueBW_5dLg",
+      "title": "What is a Loss Function? Understanding How AI Models Learn",
+      "channel": "IBM Technology",
+      "durationSeconds": 622,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Loss functions"
+    },
+    {
+      "youtubeId": "QBbC3Cjsnjg",
+      "title": "Loss Functions - EXPLAINED!",
+      "channel": "CodeEmporium",
+      "durationSeconds": 510,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Loss functions"
+    },
+    {
+      "youtubeId": "Q81RR3yKn30",
+      "title": "Regularization Part 1: Ridge (L2) Regression",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1226,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Overfitting and regularisation"
+    },
+    {
+      "youtubeId": "NGf0voTMlcs",
+      "title": "Regularization Part 2: Lasso (L1) Regression",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 499,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Overfitting and regularisation"
+    },
+    {
+      "youtubeId": "NyG-7nRpsW8",
+      "title": "Why Regularization Reduces Overfitting (C2W1L05)",
+      "channel": "DeepLearningAI",
+      "durationSeconds": 429,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Overfitting and regularisation"
+    },
+    {
+      "youtubeId": "0RT2Q0qwXSA",
+      "title": "Overfitting, Underfitting, and Bad Data Are Ruining Your Predictive Models",
+      "channel": "IBM Technology",
+      "durationSeconds": 408,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Overfitting and regularisation"
+    },
+    {
+      "youtubeId": "EuBBz3bI-aA",
+      "title": "Machine Learning Fundamentals: Bias and Variance",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 396,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "The bias-variance tradeoff"
+    },
+    {
+      "youtubeId": "SjQyLhQIXSM",
+      "title": "Bias/Variance (C2W1L02)",
+      "channel": "DeepLearningAI",
+      "durationSeconds": 526,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "The bias-variance tradeoff"
+    },
+    {
+      "youtubeId": "yLwZEuybaqE",
+      "title": "Learning To See [Part 9: Bias Variance Throwdown]",
+      "channel": "Welch Labs",
+      "durationSeconds": 485,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "The bias-variance tradeoff"
+    },
+    {
+      "youtubeId": "HGwBXDKFk9I",
+      "title": "Neural Networks Part 8: Image Classification with Convolutional Neural Networks (CNNs)",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 923,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Convolutional neural networks"
+    },
+    {
+      "youtubeId": "py5byOOHZM8",
+      "title": "CNN: Convolutional Neural Networks Explained - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 856,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Convolutional neural networks"
+    },
+    {
+      "youtubeId": "2-Ol7ZB0MmU",
+      "title": "A friendly introduction to Convolutional Neural Networks and Image Recognition",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1927,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Convolutional neural networks"
+    },
+    {
+      "youtubeId": "QzY57FaENXg",
+      "title": "What are Convolutional Neural Networks (CNNs)?",
+      "channel": "IBM Technology",
+      "durationSeconds": 380,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Convolutional neural networks"
+    },
+    {
+      "youtubeId": "AsNTP8Kwu80",
+      "title": "Recurrent Neural Networks (RNNs), Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 997,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Recurrent networks and LSTMs"
+    },
+    {
+      "youtubeId": "YCzL96nL7j0",
+      "title": "Long Short-Term Memory (LSTM), Clearly Explained",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1245,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Recurrent networks and LSTMs"
+    },
+    {
+      "youtubeId": "UNmqTiOnRfg",
+      "title": "A friendly introduction to Recurrent Neural Networks",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1363,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Recurrent networks and LSTMs"
+    },
+    {
+      "youtubeId": "b61DPVFX03I",
+      "title": "What is LSTM (Long Short Term Memory)?",
+      "channel": "IBM Technology",
+      "durationSeconds": 499,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Recurrent networks and LSTMs"
+    },
+    {
+      "youtubeId": "0QczhVg5HaI",
+      "title": "Why Neural Networks can learn (almost) anything",
+      "channel": "Emergent Garden",
+      "durationSeconds": 630,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Why neural networks can learn almost anything"
+    },
+    {
+      "youtubeId": "e5xKayCBOeU",
+      "title": "How Neural Networks Learn Concepts",
+      "channel": "Art of the Problem",
+      "durationSeconds": 862,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Why neural networks can learn almost anything"
+    },
+    {
+      "youtubeId": "qx7hirqgfuU",
+      "title": "Why Deep Learning Works Unreasonably Well [How Models Learn Part 3]",
+      "channel": "Welch Labs",
+      "durationSeconds": 2048,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Why neural networks can learn almost anything"
+    },
+    {
+      "youtubeId": "9zKuYvjFFS8",
+      "title": "Variational Autoencoders",
+      "channel": "Arxiv Insights",
+      "durationSeconds": 905,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Autoencoders"
+    },
+    {
+      "youtubeId": "SSXDkfiPs7c",
+      "title": "Denoising and Variational Autoencoders",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1906,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Autoencoders"
+    },
+    {
+      "youtubeId": "1icvxbAoPWc",
+      "title": "Encoder Decoder Network - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 379,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Autoencoders"
+    },
+    {
+      "youtubeId": "fcvYpzHmhvA",
+      "title": "Variational Autoencoders - EXPLAINED!",
+      "channel": "CodeEmporium",
+      "durationSeconds": 1056,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Neural networks",
+      "idea": "Autoencoders"
+    },
+    {
+      "youtubeId": "7ArmBVF2dCs",
+      "title": "Linear Regression, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1646,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Linear regression"
+    },
+    {
+      "youtubeId": "wYPUhge9w5c",
+      "title": "Linear Regression: A friendly introduction",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1865,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Linear regression"
+    },
+    {
+      "youtubeId": "yMgFHbjbAW8",
+      "title": "Introduction to residuals and least squares regression",
+      "channel": "Khan Academy",
+      "durationSeconds": 459,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Linear regression"
+    },
+    {
+      "youtubeId": "eYTumjgE2IY",
+      "title": "Learn Statistical Regression in 40 mins! My best video ever. Legit.",
+      "channel": "zedstatistics",
+      "durationSeconds": 2425,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Linear regression"
+    },
+    {
+      "youtubeId": "yIYKR4sgzI8",
+      "title": "StatQuest: Logistic Regression",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 527,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Logistic regression"
+    },
+    {
+      "youtubeId": "3bvM3NyMiE0",
+      "title": "Logistic Regression (and why it's different from Linear Regression)",
+      "channel": "Visually Explained",
+      "durationSeconds": 490,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Logistic regression"
+    },
+    {
+      "youtubeId": "AX-ZEC-71DI",
+      "title": "Machine Learning and Logistic Regression",
+      "channel": "IBM Technology",
+      "durationSeconds": 312,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Logistic regression"
+    },
+    {
+      "youtubeId": "9zw76PT3tzs",
+      "title": "Logistic Regression - Predicting Basketball Wins",
+      "channel": "ritvikmath",
+      "durationSeconds": 781,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Logistic regression"
+    },
+    {
+      "youtubeId": "J4Wdy0Wc_xQ",
+      "title": "StatQuest: Random Forests Part 1 - Building, Using and Evaluating",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 594,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Decision trees and random forests"
+    },
+    {
+      "youtubeId": "HkyWAhr9v8g",
+      "title": "Decision trees - A friendly introduction",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1343,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Decision trees and random forests"
+    },
+    {
+      "youtubeId": "LLBGiAAZqAM",
+      "title": "Decision Trees - VisuallyExplained",
+      "channel": "Visually Explained",
+      "durationSeconds": 529,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Decision trees and random forests"
+    },
+    {
+      "youtubeId": "v6VJ2RO66Ag",
+      "title": "Random Forest Algorithm Clearly Explained!",
+      "channel": "Normalized Nerd",
+      "durationSeconds": 481,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Decision trees and random forests"
+    },
+    {
+      "youtubeId": "efR1C6CvhmE",
+      "title": "Support Vector Machines Part 1 (of 3): Main Ideas!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 1232,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Support vector machines"
+    },
+    {
+      "youtubeId": "Lpr__X8zuE8",
+      "title": "Support Vector Machines (SVMs): A friendly introduction",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1857,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Support vector machines"
+    },
+    {
+      "youtubeId": "iEQ0e-WLgkQ",
+      "title": "Support Vector Machines : Data Science Concepts",
+      "channel": "ritvikmath",
+      "durationSeconds": 486,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Support vector machines"
+    },
+    {
+      "youtubeId": "05VABNfa1ds",
+      "title": "Support Vector Machines - THE MATH YOU  SHOULD KNOW",
+      "channel": "CodeEmporium",
+      "durationSeconds": 681,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Support vector machines"
+    },
+    {
+      "youtubeId": "4b5d3muPQmA",
+      "title": "StatQuest: K-means clustering",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 510,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "k-means clustering"
+    },
+    {
+      "youtubeId": "QXOkPvFM6NU",
+      "title": "Clustering: K-means and Hierarchical",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1042,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "k-means clustering"
+    },
+    {
+      "youtubeId": "AYcf-YEF09Y",
+      "title": "K-Means Clustering",
+      "channel": "ritvikmath",
+      "durationSeconds": 568,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "k-means clustering"
+    },
+    {
+      "youtubeId": "yR7k19YBqiw",
+      "title": "K-means & Image Segmentation - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 506,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "k-means clustering"
+    },
+    {
+      "youtubeId": "3CC4N4z3GJc",
+      "title": "Gradient Boost Part 1 (of 4): Regression Main Ideas",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 952,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Gradient boosting"
+    },
+    {
+      "youtubeId": "AtYN8QP-U6w",
+      "title": "What is AdaBoost? Friendly explanation with code!",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1061,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Gradient boosting"
+    },
+    {
+      "youtubeId": "en2bmeB4QUo",
+      "title": "Gradient Boosting : Data Science's Silver Bullet",
+      "channel": "ritvikmath",
+      "durationSeconds": 947,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Gradient boosting"
+    },
+    {
+      "youtubeId": "MIPkK5ZAsms",
+      "title": "Boosting - EXPLAINED!",
+      "channel": "CodeEmporium",
+      "durationSeconds": 1051,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Classic machine learning",
+      "idea": "Gradient boosting"
+    },
+    {
+      "youtubeId": "viZrOnJclY0",
+      "title": "Word Embedding and Word2Vec, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 971,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Word embeddings"
+    },
+    {
+      "youtubeId": "wgfSDrqYMJ4",
+      "title": "What are Word Embeddings?",
+      "channel": "IBM Technology",
+      "durationSeconds": 518,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Word embeddings"
+    },
+    {
+      "youtubeId": "gQddtTdmG_8",
+      "title": "Vectoring Words (Word Embeddings) - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 1016,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Word embeddings"
+    },
+    {
+      "youtubeId": "GmXkCCa4eVA",
+      "title": "Word Embeddings - EXPLAINED!",
+      "channel": "CodeEmporium",
+      "durationSeconds": 606,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Word embeddings"
+    },
+    {
+      "youtubeId": "eMlx5fFNoYc",
+      "title": "Attention in transformers, step-by-step | Deep Learning Chapter 6",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1569,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Attention"
+    },
+    {
+      "youtubeId": "PSs6nxngL6k",
+      "title": "Attention for Neural Networks, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 950,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Attention"
+    },
+    {
+      "youtubeId": "OxCpWwDCDFQ",
+      "title": "The Attention Mechanism in Large Language Models",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 1261,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Attention"
+    },
+    {
+      "youtubeId": "iDulhoQ2pro",
+      "title": "Attention Is All You Need",
+      "channel": "Yannic Kilcher",
+      "durationSeconds": 1626,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Attention"
+    },
+    {
+      "youtubeId": "wjZofJX0v4M",
+      "title": "Transformers, the tech behind LLMs | Deep Learning Chapter 5",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 1634,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "The transformer"
+    },
+    {
+      "youtubeId": "zxQyTK8quyY",
+      "title": "Transformer Neural Networks, ChatGPT's foundation, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 2175,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "The transformer"
+    },
+    {
+      "youtubeId": "ZXiruGOCn9s",
+      "title": "What are Transformers (Machine Learning Model)?",
+      "channel": "IBM Technology",
+      "durationSeconds": 350,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "The transformer"
+    },
+    {
+      "youtubeId": "rURRYI66E54",
+      "title": "AI Language Models & Transformers - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 1239,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "The transformer"
+    },
+    {
+      "youtubeId": "LPZh9BOjkQs",
+      "title": "Large Language Models explained briefly",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 478,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "How LLMs predict the next token"
+    },
+    {
+      "youtubeId": "bQ5BoolX9Ag",
+      "title": "Decoder-Only Transformers, ChatGPTs specific Transformer, Clearly Explained!!!",
+      "channel": "StatQuest with Josh Starmer",
+      "durationSeconds": 2204,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "How LLMs predict the next token"
+    },
+    {
+      "youtubeId": "5sLYAQS9sWQ",
+      "title": "How Large Language Models Work",
+      "channel": "IBM Technology",
+      "durationSeconds": 333,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "How LLMs predict the next token"
+    },
+    {
+      "youtubeId": "bdICz_sBI34",
+      "title": "Transforming Language with Generative Pre-trained Transformers (GPT)",
+      "channel": "IBM Technology",
+      "durationSeconds": 512,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "How LLMs predict the next token"
+    },
+    {
+      "youtubeId": "HEikzVL-lZU",
+      "title": "Byte Pair Encoding Tokenization",
+      "channel": "Hugging Face",
+      "durationSeconds": 323,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Tokenisation"
+    },
+    {
+      "youtubeId": "gstdcCDqdlc",
+      "title": "Tokenization and Byte Pair Encoding",
+      "channel": "Luis Serrano Academy",
+      "durationSeconds": 452,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Tokenisation"
+    },
+    {
+      "youtubeId": "-0HRzXk8vlk",
+      "title": "Why AI Tokens are so Expensive - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 1522,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Tokenisation"
+    },
+    {
+      "youtubeId": "WO2X3oZEJOA",
+      "title": "Glitch Tokens - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 1168,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Tokenisation"
+    },
+    {
+      "youtubeId": "T_X4XFwKX8k",
+      "title": "Reinforcement Learning from Human Feedback (RLHF) Explained",
+      "channel": "IBM Technology",
+      "durationSeconds": 688,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Reinforcement learning from human feedback"
+    },
+    {
+      "youtubeId": "LHsgtcNNM0A",
+      "title": "Gen AI & Reinforcement Learning- Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 970,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Reinforcement learning from human feedback"
+    },
+    {
+      "youtubeId": "dCelRItdGfc",
+      "title": "Reinforcement Learning through Human Feedback - EXPLAINED! | RLHF",
+      "channel": "CodeEmporium",
+      "durationSeconds": 616,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Reinforcement learning from human feedback"
+    },
+    {
+      "youtubeId": "1CIpzeNxIhU",
+      "title": "How AI Image Generators Work (Stable Diffusion / Dall-E) - Computerphile",
+      "channel": "Computerphile",
+      "durationSeconds": 1070,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Diffusion models"
+    },
+    {
+      "youtubeId": "iv-5mZ_9CPY",
+      "title": "But how do AI images and videos actually work? | Guest video by Welch Labs",
+      "channel": "3Blue1Brown",
+      "durationSeconds": 2240,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Diffusion models"
+    },
+    {
+      "youtubeId": "x2GRE-RzmD8",
+      "title": "Diffusion Models for AI Image Generation",
+      "channel": "IBM Technology",
+      "durationSeconds": 724,
+      "captions": "manual",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Diffusion models"
+    },
+    {
+      "youtubeId": "yTAMrHVG1ew",
+      "title": "Diffusion models explained in 4-difficulty levels",
+      "channel": "AssemblyAI",
+      "durationSeconds": 427,
+      "captions": "auto",
+      "field": "machine-learning",
+      "topic": "Large language models",
+      "idea": "Diffusion models"
+    },
+    {
+      "youtubeId": "m4DUZhnNo4s",
+      "title": "Fungi: Death Becomes Them - CrashCourse Biology #39",
+      "channel": "CrashCourse",
+      "durationSeconds": 711,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "What fungi are"
+    },
+    {
+      "youtubeId": "9bB-0dt6u-g",
+      "title": "Introduction to Fungal Phylogeny and Taxonomy",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 500,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "What fungi are"
+    },
+    {
+      "youtubeId": "dj9m7Oc36wM",
+      "title": "Fungi",
+      "channel": "Bozeman Science",
+      "durationSeconds": 554,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "What fungi are"
+    },
+    {
+      "youtubeId": "zK7Ckmxxqds",
+      "title": "Protists and Fungi",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 529,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "What fungi are"
+    },
+    {
+      "youtubeId": "5FqFg-rjzPo",
+      "title": "The Fascinating Map of Fungi",
+      "channel": "Domain of Science",
+      "durationSeconds": 1390,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "What fungi are"
+    },
+    {
+      "youtubeId": "Un2yBgIAxYs",
+      "title": "How trees talk to each other | Suzanne Simard",
+      "channel": "TED",
+      "durationSeconds": 1105,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Mycelium and mycorrhizal networks"
+    },
+    {
+      "youtubeId": "_tjt8WT5mRs",
+      "title": "The Earth's Internet: How Fungi Help Plants Communicate",
+      "channel": "SciShow",
+      "durationSeconds": 320,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Mycelium and mycorrhizal networks"
+    },
+    {
+      "youtubeId": "raZvqDd6VKI",
+      "title": "Why do Trees Talk to Each Other?",
+      "channel": "Be Smart",
+      "durationSeconds": 358,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Mycelium and mycorrhizal networks"
+    },
+    {
+      "youtubeId": "ZRFmCXBv5R4",
+      "title": "Merlin Sheldrake - How Fungi Make our Worlds",
+      "channel": "Bioneers",
+      "durationSeconds": 1482,
+      "captions": "auto",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Mycelium and mycorrhizal networks"
+    },
+    {
+      "youtubeId": "XI5frPV58tY",
+      "title": "6 ways mushrooms can save the world | Paul Stamets | TED",
+      "channel": "TED",
+      "durationSeconds": 1098,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Mycelium and mycorrhizal networks"
+    },
+    {
+      "youtubeId": "kBlzl0FpeC8",
+      "title": "Basidiomycota Part 2: The Mushroom Life Cycle",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 490,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "How mushrooms and moulds reproduce"
+    },
+    {
+      "youtubeId": "c6FiOzP0fwc",
+      "title": "Reproduction in Fungi | Biological Classification | Biology | Khan Academy",
+      "channel": "Khan Academy India - English",
+      "durationSeconds": 496,
+      "captions": "auto",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "How mushrooms and moulds reproduce"
+    },
+    {
+      "youtubeId": "cPbn9NiRxVM",
+      "title": "What Is Mold and Why Does It Love Bread?",
+      "channel": "Journey to the Microcosmos",
+      "durationSeconds": 555,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "How mushrooms and moulds reproduce"
+    },
+    {
+      "youtubeId": "mXlyKwpLbSw",
+      "title": "Cordyceps Turned These Ants Into Zombies",
+      "channel": "PBS Eons",
+      "durationSeconds": 562,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Parasitic and predatory fungi"
+    },
+    {
+      "youtubeId": "fNDqfY6nQpg",
+      "title": "Mind-Controlling Cordyceps Turn Insects into Zombies | Bad Natured | BBC Earth",
+      "channel": "BBC Earth",
+      "durationSeconds": 482,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Parasitic and predatory fungi"
+    },
+    {
+      "youtubeId": "jM5jf-8ekVA",
+      "title": "Could the Cordyceps Fungus Really Take Over?",
+      "channel": "Real Science",
+      "durationSeconds": 1121,
+      "captions": "auto",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Parasitic and predatory fungi"
+    },
+    {
+      "youtubeId": "V6g3OjkhClE",
+      "title": "The Fungus That Traps and Kills Nematodes",
+      "channel": "Journey to the Microcosmos",
+      "durationSeconds": 539,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Parasitic and predatory fungi"
+    },
+    {
+      "youtubeId": "uGCaL_Ge6tg",
+      "title": "The Frog That Unleashed the World’s Most Lethal Pathogen",
+      "channel": "Real Science",
+      "durationSeconds": 1120,
+      "captions": "auto",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Parasitic and predatory fungi"
+    },
+    {
+      "youtubeId": "0GOgiJlHkcY",
+      "title": "Lichen: The Mysterious Love Child of Fungi and Algae",
+      "channel": "Journey to the Microcosmos",
+      "durationSeconds": 660,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Lichens"
+    },
+    {
+      "youtubeId": "ryXZam912vg",
+      "title": "Moss & Lichen: Which One Is Actually a Plant?",
+      "channel": "Journey to the Microcosmos",
+      "durationSeconds": 485,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Lichens"
+    },
+    {
+      "youtubeId": "TL0iYKGBIt4",
+      "title": "Symbioses Are Way More Complex Than You Think!",
+      "channel": "SciShow",
+      "durationSeconds": 389,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Lichens"
+    },
+    {
+      "youtubeId": "KShXU9pwFnI",
+      "title": "SciShow Talk Show with Toby Spribille & A New Lichen Discovery",
+      "channel": "SciShow",
+      "durationSeconds": 1745,
+      "captions": "auto",
+      "field": "biology",
+      "topic": "Fungi",
+      "idea": "Lichens"
+    },
+    {
+      "youtubeId": "v6ubvEJ3KGM",
+      "title": "Ecosystem Ecology: Links in the Chain - Crash Course Ecology #7",
+      "channel": "CrashCourse",
+      "durationSeconds": 610,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Food webs and energy flow"
+    },
+    {
+      "youtubeId": "lnAKICtJIA4",
+      "title": "Energy Flow in Ecosystems",
+      "channel": "Bozeman Science",
+      "durationSeconds": 465,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Food webs and energy flow"
+    },
+    {
+      "youtubeId": "1z6hrVdDDb4",
+      "title": "Energy flow in food chains & webs | Our environment | Class 10 EVS | Khan Academy",
+      "channel": "Khan Academy India - English",
+      "durationSeconds": 455,
+      "captions": "auto",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Food webs and energy flow"
+    },
+    {
+      "youtubeId": "-oVavgmveyY",
+      "title": "Food Webs and Energy Pyramids: Bedrocks of Biodiversity",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 349,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Food webs and energy flow"
+    },
+    {
+      "youtubeId": "42Jjt2zUh00",
+      "title": "Food Webs and Trophic Cascades",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 361,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Keystone species and trophic cascades"
+    },
+    {
+      "youtubeId": "hRGg5it5FMI",
+      "title": "Some Animals Are More Equal than Others: Keystone Species and Trophic Cascades",
+      "channel": "biointeractive",
+      "durationSeconds": 1169,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Keystone species and trophic cascades"
+    },
+    {
+      "youtubeId": "JGcIp4YEKrc",
+      "title": "3 Animals That Keep Their Whole Ecosystem Together",
+      "channel": "SciShow",
+      "durationSeconds": 308,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Keystone species and trophic cascades"
+    },
+    {
+      "youtubeId": "ohe3ApJVS50",
+      "title": "Keystone species and conserving our delicate food webs | Agnes Mittermayr | TEDxProvincetown",
+      "channel": "TEDx Talks",
+      "durationSeconds": 767,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Keystone species and trophic cascades"
+    },
+    {
+      "youtubeId": "jZKIHe2LDP8",
+      "title": "Ecological Succession: Change is Good - Crash Course Ecology #6",
+      "channel": "CrashCourse",
+      "durationSeconds": 602,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Ecological succession"
+    },
+    {
+      "youtubeId": "V49IovRSJDs",
+      "title": "Ecological Succession",
+      "channel": "Bozeman Science",
+      "durationSeconds": 381,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Ecological succession"
+    },
+    {
+      "youtubeId": "4J8lciSyPPc",
+      "title": "Ecological succession | Middle school biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 431,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Ecological succession"
+    },
+    {
+      "youtubeId": "uqEUzgVAF6g",
+      "title": "Ecological Succession: Nature's Great Grit",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 383,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Ecological succession"
+    },
+    {
+      "youtubeId": "leHy-Y_8nRs",
+      "title": "Nitrogen & Phosphorus Cycles: Always Recycle! Part 2 - Crash Course Ecology #9",
+      "channel": "CrashCourse",
+      "durationSeconds": 562,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The nitrogen cycle"
+    },
+    {
+      "youtubeId": "09_sWPxQymA",
+      "title": "Biogeochemical Cycling",
+      "channel": "Bozeman Science",
+      "durationSeconds": 607,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The nitrogen cycle"
+    },
+    {
+      "youtubeId": "DsCMYyQ0NWU",
+      "title": "The nitrogen cycle | Energy and matter in biological systems | High school biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 344,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The nitrogen cycle"
+    },
+    {
+      "youtubeId": "NHqEthRCqQ4",
+      "title": "Carbon and Nitrogen Cycles",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 475,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The nitrogen cycle"
+    },
+    {
+      "youtubeId": "2D7hZpIYlCA",
+      "title": "The Hydrologic and Carbon Cycles: Always Recycle! - Crash Course Ecology #8",
+      "channel": "CrashCourse",
+      "durationSeconds": 603,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The carbon cycle"
+    },
+    {
+      "youtubeId": "aLuSi_6Ol8M",
+      "title": "The Global Carbon Cycle: Crash Course Chemistry #46",
+      "channel": "CrashCourse",
+      "durationSeconds": 633,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The carbon cycle"
+    },
+    {
+      "youtubeId": "Bn41lXKyVWQ",
+      "title": "Biogeochemical Cycles",
+      "channel": "Bozeman Science",
+      "durationSeconds": 514,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The carbon cycle"
+    },
+    {
+      "youtubeId": "_dYkByQ9Kmg",
+      "title": "The carbon cycle | Energy and matter in biological systems | High school biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 516,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "The carbon cycle"
+    },
+    {
+      "youtubeId": "E8dkWQVFAoA",
+      "title": "Human Population Growth - Crash Course Ecology #3",
+      "channel": "CrashCourse",
+      "durationSeconds": 653,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Population growth and carrying capacity"
+    },
+    {
+      "youtubeId": "rXlyYFXyfIM",
+      "title": "Logistic Growth",
+      "channel": "Bozeman Science",
+      "durationSeconds": 655,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Population growth and carrying capacity"
+    },
+    {
+      "youtubeId": "KyAKEisg2PQ",
+      "title": "Exponential and logistic growth in populations | High school biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 452,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Population growth and carrying capacity"
+    },
+    {
+      "youtubeId": "gTYpVAfQNg8",
+      "title": "Population Ecology (Life Tables, Age Structure, Population Growth)",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 595,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Population growth and carrying capacity"
+    },
+    {
+      "youtubeId": "mFDiiSqGB7M",
+      "title": "Community Ecology II: Predators - Crash Course Ecology #5",
+      "channel": "CrashCourse",
+      "durationSeconds": 623,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Predator-prey dynamics"
+    },
+    {
+      "youtubeId": "PQ-CQ3CQE3g",
+      "title": "Population Ecology",
+      "channel": "Bozeman Science",
+      "durationSeconds": 729,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Predator-prey dynamics"
+    },
+    {
+      "youtubeId": "UASWxKWdKCw",
+      "title": "Predator-prey population cycles | Ecology and natural systems | High school biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 388,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Predator-prey dynamics"
+    },
+    {
+      "youtubeId": "NYq2078_xqc",
+      "title": "Predator prey cycle | Ecology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 308,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Predator-prey dynamics"
+    },
+    {
+      "youtubeId": "yGYnwMSflBU",
+      "title": "Community Ecology: Interspecies Interactions: Crash Course Biology #6",
+      "channel": "CrashCourse",
+      "durationSeconds": 883,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Symbiosis between species"
+    },
+    {
+      "youtubeId": "q2zdiLn3gSE",
+      "title": "Interactions between populations | Ecology and natural systems | High school biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 491,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Symbiosis between species"
+    },
+    {
+      "youtubeId": "TwhLMK0gD2Q",
+      "title": "Behavioral Ecology (Foraging, Parasitism, Mutualism, Mate Choice, and Social Groups)",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 496,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Symbiosis between species"
+    },
+    {
+      "youtubeId": "rNjPI84sApQ",
+      "title": "Ecological Relationships",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 409,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Ecology",
+      "idea": "Symbiosis between species"
+    },
+    {
+      "youtubeId": "jsDxw63QqK0",
+      "title": "A Tour of the Cell: Crash Course Biology #23",
+      "channel": "CrashCourse",
+      "durationSeconds": 831,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cell structure and organelles"
+    },
+    {
+      "youtubeId": "6mgkoqcm6Sg",
+      "title": "Cell Organelles and Structures Review",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 496,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cell structure and organelles"
+    },
+    {
+      "youtubeId": "1Z9pqST72is",
+      "title": "A Tour of the Cell",
+      "channel": "Bozeman Science",
+      "durationSeconds": 857,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cell structure and organelles"
+    },
+    {
+      "youtubeId": "Hmwvj9X4GNY",
+      "title": "Parts of a cell",
+      "channel": "Khan Academy",
+      "durationSeconds": 1263,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cell structure and organelles"
+    },
+    {
+      "youtubeId": "kpk5wswBPPw",
+      "title": "Comparing Cell Types Review: Animal, Plant, Bacterial, Archaeal, Fungal, and \"Protist\" Cells",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 542,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cell structure and organelles"
+    },
+    {
+      "youtubeId": "dPKvHrD1eS4",
+      "title": "In Da Club - Membranes & Transport: Crash Course Biology #5",
+      "channel": "CrashCourse",
+      "durationSeconds": 705,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "The cell membrane and transport"
+    },
+    {
+      "youtubeId": "Ptmlvtei8hw",
+      "title": "Cell Transport",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 470,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "The cell membrane and transport"
+    },
+    {
+      "youtubeId": "y31DlJ6uGgE",
+      "title": "Cell Membranes",
+      "channel": "Bozeman Science",
+      "durationSeconds": 664,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "The cell membrane and transport"
+    },
+    {
+      "youtubeId": "knv4fNNoEG8",
+      "title": "How do things move across a cell membrane? | Cells | MCAT | Khan Academy",
+      "channel": "khanacademymedicine",
+      "durationSeconds": 710,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "The cell membrane and transport"
+    },
+    {
+      "youtubeId": "AcrqIxt8am8",
+      "title": "Structure Of The Cell Membrane: Active and Passive Transport",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 412,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "The cell membrane and transport"
+    },
+    {
+      "youtubeId": "8kK2zwjRV0M",
+      "title": "DNA Structure and Replication: Crash Course Biology #10",
+      "channel": "CrashCourse",
+      "durationSeconds": 754,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "DNA structure and replication"
+    },
+    {
+      "youtubeId": "Qqe4thU-os8",
+      "title": "DNA Replication (Updated)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 491,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "DNA structure and replication"
+    },
+    {
+      "youtubeId": "FBmO_rmXxIw",
+      "title": "DNA Replication",
+      "channel": "Bozeman Science",
+      "durationSeconds": 609,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "DNA structure and replication"
+    },
+    {
+      "youtubeId": "6gUY5NoX1Lk",
+      "title": "DNA replication and RNA transcription and translation | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 923,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "DNA structure and replication"
+    },
+    {
+      "youtubeId": "9kp9wiYMQUU",
+      "title": "DNA Replication: Copying the Molecule of Life",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 375,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "DNA structure and replication"
+    },
+    {
+      "youtubeId": "6ulXau2HyHg",
+      "title": "Translation: How RNA Gets Translated into Protein Power: Crash Course Biology #35",
+      "channel": "CrashCourse",
+      "durationSeconds": 770,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Transcription and translation"
+    },
+    {
+      "youtubeId": "oefAI2x2CQM",
+      "title": "Protein Synthesis: Transcription and Translation (Updated)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 527,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Transcription and translation"
+    },
+    {
+      "youtubeId": "h3b9ArupXZg",
+      "title": "Transcription and Translation",
+      "channel": "Bozeman Science",
+      "durationSeconds": 717,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Transcription and translation"
+    },
+    {
+      "youtubeId": "JQIwwJqF5D0",
+      "title": "Transcription and mRNA processing | Biomolecules | MCAT | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 624,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Transcription and translation"
+    },
+    {
+      "youtubeId": "bKIpDtJdK8Q",
+      "title": "Transcription and Translation: From DNA to Protein",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 386,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Transcription and translation"
+    },
+    {
+      "youtubeId": "L0k-enzoeOM",
+      "title": "Mitosis: Splitting Up is Complicated - Crash Course Biology #12",
+      "channel": "CrashCourse",
+      "durationSeconds": 648,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Mitosis"
+    },
+    {
+      "youtubeId": "ShEzlXZPpPM",
+      "title": "Mitosis (UPDATED 2026)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 521,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Mitosis"
+    },
+    {
+      "youtubeId": "1cVZBV9tD-A",
+      "title": "Mitosis",
+      "channel": "Bozeman Science",
+      "durationSeconds": 814,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Mitosis"
+    },
+    {
+      "youtubeId": "LLKX_4DHE3I",
+      "title": "Phases of Mitosis",
+      "channel": "Khan Academy",
+      "durationSeconds": 1241,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Mitosis"
+    },
+    {
+      "youtubeId": "gaoClYzS3Fw",
+      "title": "Mitosis: How One Cell Becomes Two",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 380,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Mitosis"
+    },
+    {
+      "youtubeId": "pj1oFx42d48",
+      "title": "Meiosis: Why Are All Humans Unique?: Crash Course Biology #30",
+      "channel": "CrashCourse",
+      "durationSeconds": 770,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Meiosis"
+    },
+    {
+      "youtubeId": "I-sucvMV0Ng",
+      "title": "Meiosis (UPDATED 2026)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 592,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Meiosis"
+    },
+    {
+      "youtubeId": "rB_8dTuh73c",
+      "title": "Meiosis",
+      "channel": "Bozeman Science",
+      "durationSeconds": 556,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Meiosis"
+    },
+    {
+      "youtubeId": "kaSIjIzAtYA",
+      "title": "Mitosis, Meiosis and Sexual Reproduction",
+      "channel": "Khan Academy",
+      "durationSeconds": 1103,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Meiosis"
+    },
+    {
+      "youtubeId": "k2DBsovDXxE",
+      "title": "Meiosis, Gametes, and the Human Life Cycle",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 606,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Meiosis"
+    },
+    {
+      "youtubeId": "00jbG_cfGuQ",
+      "title": "ATP & Respiration: Crash Course Biology #7",
+      "channel": "CrashCourse",
+      "durationSeconds": 805,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cellular respiration"
+    },
+    {
+      "youtubeId": "eJ9Zjc-jdys",
+      "title": "Cellular Respiration (UPDATED)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 527,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cellular respiration"
+    },
+    {
+      "youtubeId": "Gh2P5CmCC0M",
+      "title": "Cellular Respiration",
+      "channel": "Bozeman Science",
+      "durationSeconds": 853,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cellular respiration"
+    },
+    {
+      "youtubeId": "2f7YwCtHcgk",
+      "title": "Introduction to cellular respiration | Cellular respiration | Biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 859,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cellular respiration"
+    },
+    {
+      "youtubeId": "QImCld9YubE",
+      "title": "Why Are You Alive – Life, Energy & ATP",
+      "channel": "Kurzgesagt – In a Nutshell",
+      "durationSeconds": 616,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Cellular respiration"
+    },
+    {
+      "youtubeId": "sQK3Yr4Sc_k",
+      "title": "Photosynthesis: Crash Course Biology #8",
+      "channel": "CrashCourse",
+      "durationSeconds": 795,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Photosynthesis"
+    },
+    {
+      "youtubeId": "CMiPYHNNg28",
+      "title": "Photosynthesis (UPDATED)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 479,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Photosynthesis"
+    },
+    {
+      "youtubeId": "g78utcLQrJ4",
+      "title": "Photosynthesis",
+      "channel": "Bozeman Science",
+      "durationSeconds": 747,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Photosynthesis"
+    },
+    {
+      "youtubeId": "-rsYk4eCKnA",
+      "title": "Photosynthesis",
+      "channel": "Khan Academy",
+      "durationSeconds": 817,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Photosynthesis"
+    },
+    {
+      "youtubeId": "8oodcy8SEBk",
+      "title": "Types of Photosynthesis in Plants: C3, C4, and CAM",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 410,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Photosynthesis"
+    },
+    {
+      "youtubeId": "62cN8Z5Velo",
+      "title": "Chemical Reactions in Biology: Crash Course Biology #26",
+      "channel": "CrashCourse",
+      "durationSeconds": 806,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Enzymes"
+    },
+    {
+      "youtubeId": "qgVFkRn8f10",
+      "title": "Enzymes (Updated)",
+      "channel": "Amoeba Sisters",
+      "durationSeconds": 347,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Enzymes"
+    },
+    {
+      "youtubeId": "A90HKrgUOg0",
+      "title": "Enzymes | Energy and enzymes | Biology | Khan Academy",
+      "channel": "Khan Academy",
+      "durationSeconds": 492,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Enzymes"
+    },
+    {
+      "youtubeId": "H_1ULIKzwfA",
+      "title": "Enzymes: Nature's Factory Workers",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 437,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Enzymes"
+    },
+    {
+      "youtubeId": "jJUoQMLMV2E",
+      "title": "Biochemistry | Enzyme Inhibition",
+      "channel": "Ninja Nerd",
+      "durationSeconds": 1954,
+      "captions": "auto",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Enzymes"
+    },
+    {
+      "youtubeId": "lhF5G2k45vY",
+      "title": "How Two Microbes Changed History",
+      "channel": "PBS Eons",
+      "durationSeconds": 477,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Endosymbiosis and the origin of mitochondria"
+    },
+    {
+      "youtubeId": "VUfNEHl44hc",
+      "title": "What Caused Life's Major Evolutionary Transitions?",
+      "channel": "Stated Clearly",
+      "durationSeconds": 544,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Endosymbiosis and the origin of mitochondria"
+    },
+    {
+      "youtubeId": "4LhBZ2H5SwM",
+      "title": "Where Did Eukaryotic Cells Come From?",
+      "channel": "Journey to the Microcosmos",
+      "durationSeconds": 602,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Endosymbiosis and the origin of mitochondria"
+    },
+    {
+      "youtubeId": "6Ld5npeEzKo",
+      "title": "Eukaryotic Cells Part 1: Animal Cells and Endosymbiotic Theory",
+      "channel": "Professor Dave Explains",
+      "durationSeconds": 895,
+      "captions": "manual",
+      "field": "biology",
+      "topic": "Cells",
+      "idea": "Endosymbiosis and the origin of mitochondria"
+    },
+    {
+      "youtubeId": "UvW_yxQQia8",
+      "title": "What is AI product management, really? Jonathan Evens (AI Product Lead, Google DeepMind)",
+      "channel": "Mind the Product",
+      "durationSeconds": 2558,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "xzJdSi2Tsqw",
+      "title": "Why your product needs an AI product manager, and why it should be you — James Lowe, i.AI",
+      "channel": "AI Engineer",
+      "durationSeconds": 1116,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "JKaA6HcxyXU",
+      "title": "How to Become an AI Product Manager in 2026 | Ex-Google, Microsoft",
+      "channel": "Aishwarya Srinivasan",
+      "durationSeconds": 691,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "sEXdyK6woKU",
+      "title": "Why Claude can’t be your PM (yet) | Anthropic CPO Panel",
+      "channel": "Lenny's Podcast",
+      "durationSeconds": 1728,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "What an AI product manager does"
+    },
+    {
+      "youtubeId": "Js1gU6L1Zi8",
+      "title": "Anthropic CPO Mike Krieger: Building AI Products From the Bottom Up",
+      "channel": "Sequoia Capital",
+      "durationSeconds": 1438,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "qq3x23MfxkI",
+      "title": "The 5 Hidden Rules Behind Successful AI Products | Chris Pedregal (Granola)",
+      "channel": "Peter Yang",
+      "durationSeconds": 2290,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "7Kt9ugD3bGQ",
+      "title": "How To Use AI In Your Startup",
+      "channel": "Y Combinator",
+      "durationSeconds": 858,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "7-u4483zm6A",
+      "title": "Head of Product at Stripe | Framework for Building AI Products Users Can Trust",
+      "channel": "Product School",
+      "durationSeconds": 1255,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Principles for building AI products"
+    },
+    {
+      "youtubeId": "3Elo_NwPwtI",
+      "title": "How to Write a Product Requirement Document PRD for an AI Feature | Product Management + AI",
+      "channel": "Think Like a PM",
+      "durationSeconds": 793,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "vdjaA08iVDM",
+      "title": "Why Prototypes Beat PRDs: How to Ship 10x Faster with AI | Jeremy Epling (CPO Vanta)",
+      "channel": "Peter Yang",
+      "durationSeconds": 2591,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "wMwrPT4rHDA",
+      "title": "The document that can replace PRDs — Rags Vadali",
+      "channel": "Mind the Product",
+      "durationSeconds": 2546,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "yYtLHiB71KM",
+      "title": "How to write a great PRD | Advice from CPO & ChatPRD Founder Claire Vo ✨",
+      "channel": "ChatPRD",
+      "durationSeconds": 367,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Writing a spec for an AI feature"
+    },
+    {
+      "youtubeId": "QgvQbcPmioE",
+      "title": "The CORRECT Way to Prototype Apps with AI in 38 Min | Xinran Ma",
+      "channel": "Peter Yang",
+      "durationSeconds": 2294,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "lv5ue9Y7Clc",
+      "title": "AI Prototyping to Boost Product Development | Delivery Hero Director of PM",
+      "channel": "Product School",
+      "durationSeconds": 1248,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "BJjsfNO5JTo",
+      "title": "How To Get The Most Out Of Vibe Coding | Startup School",
+      "channel": "Y Combinator",
+      "durationSeconds": 999,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "gb6LxQyDj30",
+      "title": "From idea to prototype in 15 mins! AI for Product Managers",
+      "channel": "Phil Laufenberg",
+      "durationSeconds": 980,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Prototyping with AI tools"
+    },
+    {
+      "youtubeId": "z1iF1c8w5Lg",
+      "title": "How To Talk To Users | Startup School",
+      "channel": "Y Combinator",
+      "durationSeconds": 1051,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "f_ZqAMe5fXY",
+      "title": "Webinar: The Art of Conducting Customer Interviews by Microsoft Product Lead, Nirav Patel",
+      "channel": "Product School",
+      "durationSeconds": 1207,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "OTkP2JDeGWM",
+      "title": "Customer Discovery: What Do You Ask, with Justin Wilcox",
+      "channel": "Techstars",
+      "durationSeconds": 419,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "rf5CBLf9ij0",
+      "title": "What most companies get wrong about product discovery – Frances Ibe (Tide): Rerun",
+      "channel": "Mind the Product",
+      "durationSeconds": 1611,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Customer discovery"
+    },
+    {
+      "youtubeId": "m91Zk5ueT1I",
+      "title": "Head of Product, Amazon Games | From Hype to Moat: Building a Defensible AI Strategy\"",
+      "channel": "Product School",
+      "durationSeconds": 1833,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "FNVi1qIS6RI",
+      "title": "What's your real moat when AI can build anything?",
+      "channel": "ProductPlan",
+      "durationSeconds": 2628,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "LUlJLrmaq-k",
+      "title": "7 Powers: How to build a startup moat in the AI era",
+      "channel": "molfar - product wise guys",
+      "durationSeconds": 626,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "KpILHX2D-AA",
+      "title": "The Only SaaS Moats Left in 2026",
+      "channel": "Rob Walling",
+      "durationSeconds": 2390,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "AI product strategy and moats"
+    },
+    {
+      "youtubeId": "CrqPcIZOOXA",
+      "title": "Mastering AI Pricing — Mayank Pant, Stripe",
+      "channel": "AI Engineer",
+      "durationSeconds": 1458,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "xlQB_0Nzoog",
+      "title": "How AI is Reinventing Software Business Models ft. Bret Taylor of Sierra",
+      "channel": "Sequoia Capital",
+      "durationSeconds": 2029,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "4hjiRmgmHiU",
+      "title": "How To Price For B2B | Startup School",
+      "channel": "Y Combinator",
+      "durationSeconds": 1065,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "Ez4YNkSjdTU",
+      "title": "A Masterclass In Pricing & Monetizing AI Products",
+      "channel": "AI, SaaS & Agentic Pricing with Monetizely",
+      "durationSeconds": 1980,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI product management",
+      "idea": "Pricing AI products"
+    },
+    {
+      "youtubeId": "KwhgfwOSToQ",
+      "title": "Forward Deployed Engineering 101 — Kevin Bai, Anthropic, ex Palantir & Rippling Founding FDE",
+      "channel": "AI Engineer",
+      "durationSeconds": 1068,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "Byv311hdoHE",
+      "title": "The Dirty Secret of Forward Deployed Engineering — Natalie Meurer, Sierra",
+      "channel": "AI Engineer",
+      "durationSeconds": 1009,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "RVxym6mmIns",
+      "title": "How Forward Deployed Engineering is done at Cognition — Jia Wu",
+      "channel": "AI Engineer",
+      "durationSeconds": 1058,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "3c0iaLanhyk",
+      "title": "How Palantir Scaled: Why the Best Software Is Built Backwards",
+      "channel": "a16z Deep Dives",
+      "durationSeconds": 1174,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "0Cv5763UX70",
+      "title": "Product-minded engineers in an AI-native world",
+      "channel": "The Pragmatic Engineer",
+      "durationSeconds": 2090,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "What a forward-deployed engineer does"
+    },
+    {
+      "youtubeId": "spamOhG7BOA",
+      "title": "Building LLM Applications for Production // Chip Huyen // LLMs in Prod Conference",
+      "channel": "AAIF Live",
+      "durationSeconds": 2123,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "XGJNo8TpuVA",
+      "title": "The New Stack and Ops for AI",
+      "channel": "OpenAI",
+      "durationSeconds": 2049,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "qtxBsUY3eYQ",
+      "title": "Operationalizing - Continuously monitor your LLM apps in production",
+      "channel": "Microsoft Developer",
+      "durationSeconds": 846,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "wPdoZRbvaF4",
+      "title": "Why Your AI Agent Fails in Production (And How to Catch It)",
+      "channel": "Google Cloud Tech",
+      "durationSeconds": 1567,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Taking an LLM app from demo to production"
+    },
+    {
+      "youtubeId": "zYGDpG-pTho",
+      "title": "RAG vs Fine-Tuning vs Prompt Engineering: Optimizing AI Models",
+      "channel": "IBM Technology",
+      "durationSeconds": 790,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "UPGB-hsAoVY",
+      "title": "The Powerful Alternative To Fine-Tuning",
+      "channel": "Y Combinator",
+      "durationSeconds": 1186,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "6SO-8FcSkz4",
+      "title": "Prompt Engineering Vs RAG Vs Finetuning Explained Easily",
+      "channel": "Krish Naik",
+      "durationSeconds": 1067,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "Q-_D_2NWECE",
+      "title": "RAG vs Fine Tuning vs Prompt Engineering",
+      "channel": "codebasics",
+      "durationSeconds": 563,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Fine-tuning vs RAG vs prompting"
+    },
+    {
+      "youtubeId": "CQywdSdi5iA",
+      "title": "The Model Context Protocol (MCP)",
+      "channel": "Anthropic",
+      "durationSeconds": 1175,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "7j1t3UZA1TY",
+      "title": "MCP vs API: Simplifying AI Agent Integration with External Data",
+      "channel": "IBM Technology",
+      "durationSeconds": 790,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "CDjjaTALI68",
+      "title": "Understanding MCP From Scratch",
+      "channel": "LangChain",
+      "durationSeconds": 742,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "oblaHqULUHk",
+      "title": "MCP Explained Simply — What It Is and Why It Exists",
+      "channel": "TechWorld with Nana",
+      "durationSeconds": 1806,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "Tool use and the Model Context Protocol"
+    },
+    {
+      "youtubeId": "Bx6sUDRMx-8",
+      "title": "OpenAI DevDay 2024 | Balancing accuracy, latency, and cost at scale",
+      "channel": "OpenAI",
+      "durationSeconds": 2016,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "u57EnkQaUTY",
+      "title": "What is Prompt Caching? Optimize LLM Latency with AI Transformers",
+      "channel": "IBM Technology",
+      "durationSeconds": 546,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "CXd0kDikK0U",
+      "title": "AI Dev 26 x SF | Or Dagan: Optimizing Accuracy, Cost, and Latency in Real-World Agents",
+      "channel": "DeepLearningAI",
+      "durationSeconds": 1123,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "9tvJ_GYJA-o",
+      "title": "Mastering LLM Inference Optimization From Theory to Cost Effective Deployment: Mark Moyou",
+      "channel": "AI Engineer",
+      "durationSeconds": 2019,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Forward-deployed engineering",
+      "idea": "LLM cost and latency"
+    },
+    {
+      "youtubeId": "gv4w23xYj-0",
+      "title": "How to Write Your First AI Eval - SallyAnn DeLucia, Arize AI",
+      "channel": "AI Engineer",
+      "durationSeconds": 2119,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "YEaKXjHENyQ",
+      "title": "Evals in Action: From Frontier Research to Production Applications",
+      "channel": "OpenAI",
+      "durationSeconds": 1297,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "U3EexsTeNDc",
+      "title": "Mastering AI Evaluation for Smarter Product Decisions | Amazon Group PM",
+      "channel": "Product School",
+      "durationSeconds": 2208,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "MltkRz94SWA",
+      "title": "The Most Important Skill for AI Engineers: Evals Explained",
+      "channel": "Aish Reganti",
+      "durationSeconds": 1064,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "vuBvf7ZRKTA",
+      "title": "How to evaluate agents in practice",
+      "channel": "Google Cloud Tech",
+      "durationSeconds": 653,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Evals for LLM products"
+    },
+    {
+      "youtubeId": "ysPbXH0LpIE",
+      "title": "Prompting 101 | Code w/ Claude",
+      "channel": "Anthropic",
+      "durationSeconds": 1492,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "DL82mGde6wo",
+      "title": "State-Of-The-Art Prompting For AI Agents",
+      "channel": "Y Combinator",
+      "durationSeconds": 1886,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "1c9iyoVIwDs",
+      "title": "4 Methods of Prompt Engineering",
+      "channel": "IBM Technology",
+      "durationSeconds": 761,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "GElCu2kUlRs",
+      "title": "Understanding Prompt Engineering Fundamentals [Pt 4] | Generative AI for Beginners",
+      "channel": "Microsoft Developer",
+      "durationSeconds": 1403,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Prompt engineering"
+    },
+    {
+      "youtubeId": "T-D1OfcDW1M",
+      "title": "What is Retrieval-Augmented Generation (RAG)?",
+      "channel": "IBM Technology",
+      "durationSeconds": 395,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "TRjq7t2Ms5I",
+      "title": "Building Production-Ready RAG Applications: Jerry Liu",
+      "channel": "AI Engineer",
+      "durationSeconds": 1114,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "dDkynerzV-Q",
+      "title": "RAG Explained | All about RAG - Retrieval Augmented Generation",
+      "channel": "codebasics",
+      "durationSeconds": 876,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "4l8zhHUBeyI",
+      "title": "Retrieval Augmented Generation (RAG) and Vector Databases [Pt 15] | Generative AI for Beginners",
+      "channel": "Microsoft Developer",
+      "durationSeconds": 661,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Retrieval-augmented generation"
+    },
+    {
+      "youtubeId": "D7_ipDqhtwk",
+      "title": "How We Build Effective Agents: Barry Zhang, Anthropic",
+      "channel": "AI Engineer",
+      "durationSeconds": 909,
+      "captions": "auto",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "LP5OCa20Zpg",
+      "title": "Tips for building AI agents",
+      "channel": "Anthropic",
+      "durationSeconds": 1099,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "F8NKVhkZZWI",
+      "title": "What are AI Agents?",
+      "channel": "IBM Technology",
+      "durationSeconds": 748,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "GDm_uH6VxPY",
+      "title": "AI agent design patterns",
+      "channel": "Google Cloud Tech",
+      "durationSeconds": 501,
+      "captions": "manual",
+      "field": "career",
+      "topic": "Building with LLMs",
+      "idea": "Building agents"
+    },
+    {
+      "youtubeId": "LG1e6c5mRz0",
+      "title": "How to read a research paper | Luís and João Batalha and Lex Fridman",
+      "channel": "Lex Clips",
+      "durationSeconds": 376,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "RjG689EwG5g",
+      "title": "3 ways to read an ML research paper | Explained by MIT PhD researcher",
+      "channel": "Vizuara",
+      "durationSeconds": 2598,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "Gv5ku0eoY6k",
+      "title": "How To Read A Paper Quickly & Effectively | Easy Research Reading Technique",
+      "channel": "Dr Amina Yonis",
+      "durationSeconds": 590,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "EXALI6jFu6E",
+      "title": "How To Read Papers Fast & Effectively - PhD student",
+      "channel": "Charlotte Fraza",
+      "durationSeconds": 457,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "How to read a research paper"
+    },
+    {
+      "youtubeId": "n0YRllg7xYg",
+      "title": "Career advice in AI: Where to work? | Lex Fridman Podcast",
+      "channel": "Lex Clips",
+      "durationSeconds": 756,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "rHQPBqMULXo",
+      "title": "Machine Learning PhD Survival Guide 2021 | Advice on Topic Selection, Papers, Conferences & more!",
+      "channel": "Yannic Kilcher",
+      "durationSeconds": 986,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "cPu3SecmgUU",
+      "title": "How They Became Leading AI Researchers in Just 1 Year – Sholto Douglas & Trenton Bricken",
+      "channel": "Dwarkesh Patel",
+      "durationSeconds": 657,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "_b9tKsBau9U",
+      "title": "How to Start Doing AI Research? | feat. Joseph Suarez",
+      "channel": "Deep Learning with Yacine",
+      "durationSeconds": 1122,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "L4NnV_YpS2o",
+      "title": "Break Into Frontier AI Research in 2026",
+      "channel": "The Journey Angle",
+      "durationSeconds": 2320,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Careers in AI research"
+    },
+    {
+      "youtubeId": "GrloGdp5wdc",
+      "title": "Scaling Laws of AI explained | Dario Amodei and Lex Fridman",
+      "channel": "Lex Clips",
+      "durationSeconds": 1075,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "d6Ed5bZAtrM",
+      "title": "How Scaling Laws Will Determine AI's Future | YC Decoded",
+      "channel": "Y Combinator",
+      "durationSeconds": 612,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "5eqRuVp65eY",
+      "title": "AI can't cross this line and we don't know why.",
+      "channel": "Welch Labs",
+      "durationSeconds": 1447,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "7hbf4klU3ks",
+      "title": "Lec 20. Scaling Laws",
+      "channel": "MIT OpenCourseWare",
+      "durationSeconds": 2302,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Scaling laws"
+    },
+    {
+      "youtubeId": "riniamTdUSo",
+      "title": "Mechanistic Interpretability explained | Chris Olah and Lex Fridman",
+      "channel": "Lex Clips",
+      "durationSeconds": 1367,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "UGO_Ehywuxc",
+      "title": "The Dark Matter of AI [Mechanistic Interpretability]",
+      "channel": "Welch Labs",
+      "durationSeconds": 1449,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "0704iLc55Fs",
+      "title": "An Introduction to Mechanistic Interpretability – Neel Nanda | IASEAI 2025",
+      "channel": "International Association for Safe & Ethical AI",
+      "durationSeconds": 1512,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "G85qi0_17YE",
+      "title": "Mechanistic Interpretability - David Louapre - Hugging Face - dotAI 2026",
+      "channel": "dotconferences",
+      "durationSeconds": 1181,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Mechanistic interpretability"
+    },
+    {
+      "youtubeId": "DAlC8mL5ZlI",
+      "title": "Why AI Models Pause to Think: Test Time Compute Explained",
+      "channel": "IBM Technology",
+      "durationSeconds": 631,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "c9odj6pNEYo",
+      "title": "Has AI Hit the Pretraining Wall? Test-Time Compute Explained",
+      "channel": "MartinHanderPhD",
+      "durationSeconds": 1658,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "7YvBV59bS0s",
+      "title": "Why Reasoning Models Think Longer: Test-Time Compute Explained",
+      "channel": "Clyep",
+      "durationSeconds": 459,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "foZQ16w71kg",
+      "title": "Reasoning Models Explained: How AI Thinks Beyond LLMs | Test-Time Compute & AI Agents",
+      "channel": "Extreme Inference",
+      "durationSeconds": 950,
+      "captions": "auto",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "Reasoning models and test-time compute"
+    },
+    {
+      "youtubeId": "IPmt8b-qLgk",
+      "title": "How difficult is AI alignment? | Anthropic Research Salon",
+      "channel": "Anthropic",
+      "durationSeconds": 1685,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
+    },
+    {
+      "youtubeId": "5WHObJWE1FE",
+      "title": "Stanford CS221 I The AI Alignment Problem: Reward Hacking & Negative Side Effects I 2023",
+      "channel": "Stanford Online",
+      "durationSeconds": 693,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
+    },
+    {
+      "youtubeId": "ZXA2dmFxXmg",
+      "title": "AI safety…ok doomer | Anca Dragan",
+      "channel": "Google DeepMind",
+      "durationSeconds": 2383,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
+    },
+    {
+      "youtubeId": "5mco9zAamRk",
+      "title": "How to Align AI: Put It in a Sandwich",
+      "channel": "Rational Animations",
+      "durationSeconds": 885,
+      "captions": "manual",
+      "field": "career",
+      "topic": "AI research",
+      "idea": "AI alignment research"
+    }
+  ]
+}

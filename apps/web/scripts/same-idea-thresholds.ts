@@ -19,8 +19,8 @@ import { SAME_IDEA_RECALL, chooseSameIdeaFloor, cosine } from "@/lib/learning/sa
 const texts = new Map<string, { label: string; definition: string }>();
 for (const p of SAME_IDEA_PAIRS) for (const [label, definition] of [p.a, p.b]) texts.set(`${label}\n${definition}`, { label, definition });
 const keys = [...texts.keys()];
-const { embeddings, call } = await embedIdeas(keys.map((k) => texts.get(k)!));
-const vector = new Map(keys.map((k, i) => [k, embeddings[i]!]));
+const { embeddings, model, call } = await embedIdeas(keys.map((k) => texts.get(k)!));
+const vector = new Map(keys.map((k, i) => [k, { model, vector: embeddings[i]! }]));
 
 const similarities = SAME_IDEA_PAIRS.map((p) => {
   const s = cosine(vector.get(`${p.a[0]}\n${p.a[1]}`)!, vector.get(`${p.b[0]}\n${p.b[1]}`)!);

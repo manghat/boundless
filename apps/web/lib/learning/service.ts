@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, ne, sql, type SQL } from "drizzle-orm";
 import {
   aiUsage,
   ownerAlerts,
@@ -57,7 +57,8 @@ import type {
   ResourceCandidate,
   ResourceUnderstanding,
 } from "./schemas";
-import { canFind, gapTargetHash, savedCandidates, type FindStore } from "./finder";
+import { canFind, failedKnownVideos, gapTargetHash, knownVideoText, savedCandidates, type FindStore, type KnownCheck, type KnownVideo } from "./finder";
+import { lookupKnownVideos, recordKnownVideoCheck } from "./known-video-store";
 import { withoutKnownGaps } from "./ledger";
 import { focusPlan } from "./focus";
 import { laterDueAt, newlyDemonstrated, type FollowUpResult } from "./follow-ups";
@@ -68,7 +69,7 @@ import { acceptInRegion, heldConcepts, regionOf, type HeldConcept, type LearnerM
 import { decideImport, isOwnerEmail, type DenialReason } from "./allowance";
 import { ensureFacts, type ExtractFacts } from "./facts-store";
 import { extractFacts } from "@/lib/ai/facts";
-import { pickReusable } from "./reuse";
+import { pickReusable, settleUnderstanding } from "./reuse";
 import { recheckClears, repairFinderTarget, repairsToCreate } from "./repairs";
 import { repairUnderstanding } from "./timestamps";
 import { canonicalYouTubeUrl, fetchYouTubeMeta, parseYouTubeId } from "./youtube";
@@ -103,10 +104,15 @@ export async function recordEvent(learnerId: string, type: string, payload: Reco
 // Resources
 // ---------------------------------------------------------------------------
 
-/** An understanding any learner already holds for this video, ready to copy. */
+/**
+ * An understanding any learner already holds for this video, ready to copy:
+ * the earliest ready copy. Every copy is identical, and its slugs are
+ * permanent once ready (#296, see reuse.ts): reuse copies, never re-watches.
+ */
 export async function findReusableUnderstanding(videoId: string) {
   const rows = await db.query.resources.findMany({
     where: and(eq(resources.provider, "youtube"), eq(resources.externalId, videoId), eq(resources.status, "ready"), isNotNull(resources.understanding)),
+    orderBy: asc(resources.createdAt),
     limit: 1,
   });
   return pickReusable(rows);
@@ -184,20 +190,50 @@ export async function listResources(learnerId: string) {
   return db.query.resources.findMany({ where: eq(resources.learnerId, learnerId), orderBy: desc(resources.createdAt), limit: 24 });
 }
 
+/**
+ * Moves a resource row along (understanding, failed, or ready with a copy).
+ * A ready row is never touched: its understanding's slugs are permanent
+ * (#296, see reuse.ts), so a late or failed run can't overwrite or un-ready it.
+ */
 export async function markUnderstanding(resourceId: string, status: Resource["status"], patch: Partial<Resource> = {}) {
-  await db.update(resources).set({ status, ...patch }).where(eq(resources.id, resourceId));
-}
-
-export async function saveUnderstanding(learnerId: string, resourceId: string, raw: ResourceUnderstanding, model: string) {
-  const resource = await getResource(learnerId, resourceId);
-  const understanding = repairUnderstanding(raw, resource.durationSeconds);
-  const last = understanding.segments[understanding.segments.length - 1];
   await db
     .update(resources)
-    .set({ status: "ready", understanding, model, error: null, durationSeconds: resource.durationSeconds ?? (last ? Math.round(last.end) : null) })
-    .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId)));
+    .set({ status, ...patch })
+    .where(and(eq(resources.id, resourceId), ne(resources.status, "ready")));
+}
+
+/**
+ * Stores a finished run. If the video already has a ready copy (another
+ * learner's run won a race), that copy is stored instead, and a row that is
+ * already ready is left alone: a ready understanding is never replaced (#296).
+ *
+ * `onFirstUnderstood` runs once the video's first ready understanding is
+ * stored (never for a copy): a request passes `scheduleCommonGroundRebuild`;
+ * code outside a request passes nothing, so nothing is scheduled.
+ */
+export async function saveUnderstanding(
+  learnerId: string,
+  resourceId: string,
+  raw: ResourceUnderstanding,
+  model: string,
+  opts: { onFirstUnderstood?: () => void } = {},
+) {
+  const resource = await getResource(learnerId, resourceId);
+  const held = await findReusableUnderstanding(resource.externalId);
+  const settled = settleUnderstanding(resource, held ? [held] : [], { understanding: repairUnderstanding(raw, resource.durationSeconds), model });
+  if (!settled) return;
+  const { understanding } = settled;
+  const last = understanding.segments[understanding.segments.length - 1];
+  const durationSeconds = resource.durationSeconds ?? held?.durationSeconds ?? (last ? Math.round(last.end) : null);
+  const [stored] = await db
+    .update(resources)
+    .set({ status: "ready", understanding, model: settled.model, error: null, durationSeconds })
+    .where(and(eq(resources.id, resourceId), eq(resources.learnerId, learnerId), ne(resources.status, "ready")))
+    .returning({ id: resources.id });
+  if (!stored) return;
   await writeUnderstandingToMap(db, learnerId, resource, understanding);
-  await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model });
+  await recordEvent(learnerId, "ResourceUnderstood", { resourceId, segments: understanding.segments.length, model: settled.model });
+  if (settled.first) opts.onFirstUnderstood?.();
 }
 
 /**
@@ -607,11 +643,16 @@ export async function getFinderGap(learnerId: string, attachmentId: string, gapI
   const gap = attachment.plan?.gaps.find((g) => g.id === gapId);
   if (!gap) throw new LearningError("That gap isn't on this outcome any more.", 404);
   if (!canFind(gap)) throw new LearningError("This gap is best closed by a challenge, not another resource.", 409);
+  const hash = gapTargetHash(gap);
+  const avoid = await finderAvoid(outcome.id, and(eq(resourceCandidates.attachmentId, attachmentId), eq(resourceCandidates.gapId, gapId))!);
+  const failed = await failedKnownFor(outcome.id, and(eq(gapFinds.attachmentId, attachmentId), eq(gapFinds.gapId, gapId))!, hash);
+  const node = gap.nodeId ? outcome.mapNodes.find((n) => n.id === gap.nodeId) : undefined;
   return {
     outcome,
     gap: gap as LearningGap & { resourceCriteria: string },
-    hash: gapTargetHash(gap),
-    avoid: await finderAvoid(outcome.id, and(eq(resourceCandidates.attachmentId, attachmentId), eq(resourceCandidates.gapId, gapId))!),
+    hash,
+    avoid,
+    known: knownVideoSource(knownVideoText.gap(gap, node?.label ?? null), outcome.calibration.familiarity, [...avoid, ...failed]),
   };
 }
 
@@ -625,7 +666,45 @@ export async function getFinderRepair(learnerId: string, repairId: string) {
   if (repair.status !== "open") throw new LearningError("That repair is already cleared up.", 409);
   const node = repair.nodeId ? outcome.mapNodes.find((n) => n.id === repair.nodeId) : undefined;
   const gap = repairFinderTarget(repair, node?.label ?? null);
-  return { outcome, repair, gap, hash: gapTargetHash(gap), avoid: await finderAvoid(outcome.id, eq(resourceCandidates.repairId, repairId)) };
+  const hash = gapTargetHash(gap);
+  const avoid = await finderAvoid(outcome.id, eq(resourceCandidates.repairId, repairId));
+  const failed = await failedKnownFor(outcome.id, eq(gapFinds.repairId, repairId), hash);
+  return {
+    outcome,
+    repair,
+    gap,
+    hash,
+    avoid,
+    known: knownVideoSource(knownVideoText.repair(node ?? null, repair.belief), outcome.calibration.familiarity, [...avoid, ...failed]),
+  };
+}
+
+/** Known Videos that failed the check in an earlier run for this target, while its hash is unchanged. */
+async function failedKnownFor(outcomeId: string, target: SQL, hash: string): Promise<string[]> {
+  const runs = await db
+    .select({ gapTargetHash: gapFinds.gapTargetHash, knownChecked: gapFinds.knownChecked })
+    .from(gapFinds)
+    .where(and(eq(gapFinds.outcomeId, outcomeId), target, eq(gapFinds.gapTargetHash, hash)));
+  return failedKnownVideos(runs, hash);
+}
+
+/**
+ * Where a Finder run gets its Known Videos: the gap's text to embed, the
+ * Common Ground lookup (current embedding model only, never the learner's
+ * excluded or already-failed videos), and the evidence each check adds.
+ */
+export type KnownVideoSource = {
+  text: { label: string; definition: string };
+  lookup: (embedding: number[], embeddingModel: string) => Promise<KnownVideo[]>;
+  evidence: (check: KnownCheck) => Promise<void>;
+};
+
+function knownVideoSource(text: KnownVideoSource["text"], familiarity: Calibration["familiarity"], avoid: string[]): KnownVideoSource {
+  return {
+    text,
+    lookup: (embedding, embeddingModel) => lookupKnownVideos(db, { embedding, embeddingModel, avoid, familiarity }),
+    evidence: (check) => recordKnownVideoCheck(db, check),
+  };
 }
 
 /** Videos the finder must not offer again: already attached to the outcome, or turned down for this target. */
@@ -645,20 +724,50 @@ async function finderAvoid(outcomeId: string, target: SQL): Promise<string[]> {
 }
 
 export type StoredCandidate = ResourceCandidate & { status: CandidateStatus };
-export type GapFindView = { attachmentId: string; gapId: string; gapTargetHash: string; searchedFor: string[]; createdAt: string; candidates: StoredCandidate[] };
+/** A candidate as the pocket loads it: with the other outcome, if any, that already has the video attached. */
+export type PocketCandidate = StoredCandidate & { alreadyIn: string | null };
+export type GapFindView = {
+  attachmentId: string;
+  gapId: string;
+  gapTargetHash: string;
+  searchedFor: string[];
+  /** True when the web search was skipped: two Known Videos passed and one closes. */
+  searchSkipped: boolean;
+  createdAt: string;
+  candidates: PocketCandidate[];
+};
 export type RepairFindView = Omit<GapFindView, "attachmentId" | "gapId"> & { repairId: string };
 
 function viewOfFind(find: GapFind, rows: { candidate: ResourceCandidate; status: CandidateStatus }[]) {
   return {
     gapTargetHash: find.gapTargetHash,
     searchedFor: find.searchedFor,
+    searchSkipped: find.searchSkipped,
     createdAt: find.createdAt.toISOString(),
     candidates: savedCandidates(rows),
   };
 }
 
+/**
+ * The first of the learner's other outcomes that already has each video attached, by YouTube id.
+ * Lets a pocket say *Already in "<outcome>"* on a video the learner holds elsewhere.
+ */
+async function alreadyInOtherOutcomes(learnerId: string, outcomeId: string, externalIds: string[]): Promise<Map<string, string>> {
+  if (!externalIds.length) return new Map();
+  const rows = await db
+    .select({ externalId: resources.externalId, label: outcomes.label })
+    .from(attachments)
+    .innerJoin(resources, eq(resources.id, attachments.resourceId))
+    .innerJoin(outcomes, eq(outcomes.id, attachments.outcomeId))
+    .where(and(eq(outcomes.learnerId, learnerId), ne(outcomes.id, outcomeId), inArray(resources.externalId, [...new Set(externalIds)])))
+    .orderBy(asc(attachments.createdAt));
+  const labels = new Map<string, string>();
+  for (const r of rows) if (!labels.has(r.externalId)) labels.set(r.externalId, r.label);
+  return labels;
+}
+
 /** The newest finished run per target (runs come newest first), each with its candidates. */
-async function latestFinds<T extends GapFind>(all: T[], sameTarget: (a: T, b: T) => boolean) {
+async function latestFinds<T extends GapFind>(learnerId: string, outcomeId: string, all: T[], sameTarget: (a: T, b: T) => boolean) {
   // A run still checking — here or on another server — isn't a result yet.
   const runs = all.filter((f) => !f.inProgress);
   const latest = runs.filter((f, i) => runs.findIndex((x) => sameTarget(x, f)) === i);
@@ -667,7 +776,11 @@ async function latestFinds<T extends GapFind>(all: T[], sameTarget: (a: T, b: T)
     where: inArray(resourceCandidates.findId, latest.map((f) => f.id)),
     orderBy: resourceCandidates.createdAt,
   });
-  return latest.map((f) => ({ find: f, view: viewOfFind(f, candidates.filter((r) => r.findId === f.id)) }));
+  const alreadyIn = await alreadyInOtherOutcomes(learnerId, outcomeId, candidates.map((r) => r.externalId));
+  return latest.map((f) => {
+    const view = viewOfFind(f, candidates.filter((r) => r.findId === f.id));
+    return { find: f, view: { ...view, candidates: view.candidates.map((c) => ({ ...c, alreadyIn: alreadyIn.get(c.resource.externalId) ?? null })) } };
+  });
 }
 
 /** The most recent finder run for each gap of an outcome, with its candidates. */
@@ -676,7 +789,7 @@ export async function listGapFinds(learnerId: string, outcomeId: string): Promis
   const rows = await db.query.gapFinds.findMany({ where: eq(gapFinds.outcomeId, outcomeId), orderBy: desc(gapFinds.createdAt) });
   // Runs from before gaps were scoped by attachment can't be matched to a gap; repair runs have no attachment either.
   const finds = rows.filter((f): f is GapFind & { attachmentId: string } => f.attachmentId !== null);
-  const latest = await latestFinds(finds, (a, b) => a.attachmentId === b.attachmentId && a.gapId === b.gapId);
+  const latest = await latestFinds(learnerId, outcomeId, finds, (a, b) => a.attachmentId === b.attachmentId && a.gapId === b.gapId);
   return latest.map(({ find, view }) => ({ attachmentId: find.attachmentId, gapId: find.gapId, ...view }));
 }
 
@@ -685,7 +798,7 @@ export async function listRepairFinds(learnerId: string, outcomeId: string): Pro
   await getOutcome(learnerId, outcomeId);
   const rows = await db.query.gapFinds.findMany({ where: and(eq(gapFinds.outcomeId, outcomeId), isNotNull(gapFinds.repairId)), orderBy: desc(gapFinds.createdAt) });
   const finds = rows.filter((f): f is GapFind & { repairId: string } => f.repairId !== null);
-  const latest = await latestFinds(finds, (a, b) => a.repairId === b.repairId);
+  const latest = await latestFinds(learnerId, outcomeId, finds, (a, b) => a.repairId === b.repairId);
   return latest.map(({ find, view }) => ({ repairId: find.repairId, ...view }));
 }
 
@@ -726,8 +839,8 @@ export function gapFindStore(
     add: async (findId, c) => {
       await db.insert(resourceCandidates).values({ id: c.id, findId, outcomeId, attachmentId, gapId, repairId, gapTargetHash, externalId: c.resource.externalId, candidate: c });
     },
-    finish: async (findId, candidates) => {
-      const [find] = await db.update(gapFinds).set({ inProgress: null }).where(eq(gapFinds.id, findId)).returning();
+    finish: async (findId, candidates, known) => {
+      const [find] = await db.update(gapFinds).set({ inProgress: null, knownChecked: known }).where(eq(gapFinds.id, findId)).returning();
       await recordEvent(
         learnerId,
         "ResourceCandidatesFound",
@@ -737,6 +850,9 @@ export function gapFindStore(
           repairId,
           searches: find?.searchedFor.length ?? 0,
           checked: find?.checked ?? 0,
+          knownChecked: known.length,
+          knownPassed: known.filter((k) => k.passed).length,
+          searchSkipped: find?.searchSkipped ?? false,
           offered: candidates.length,
           closes: candidates.filter((c) => c.verdict === "closes").length,
           model: find?.model ?? null,
@@ -1255,9 +1371,9 @@ export async function checkSystemSpend(now = new Date()): Promise<boolean> {
 }
 
 /** Owner alerts from the last two days, newest first, for the owner's Desk. */
-export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; message: string }[]> {
+export async function recentOwnerAlerts(now = new Date()): Promise<{ id: string; kind: string; message: string }[]> {
   return db
-    .select({ id: ownerAlerts.id, message: ownerAlerts.message })
+    .select({ id: ownerAlerts.id, kind: ownerAlerts.kind, message: ownerAlerts.message })
     .from(ownerAlerts)
     .where(gt(ownerAlerts.createdAt, new Date(now.getTime() - 2 * AI_WINDOW_MS)))
     .orderBy(desc(ownerAlerts.createdAt))
