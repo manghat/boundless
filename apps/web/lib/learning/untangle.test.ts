@@ -511,6 +511,13 @@ describe("Explaining the goal before the close", () => {
       expect(JSON.stringify(calls.filter((c) => c.name === "goal").at(-1)!.prompt)).toContain(`Wrong idea stated: ${idea}`);
     });
 
+    it("lets a placeholder misconception (\"None\") land", async () => {
+      structuredTutorWith({ judgement: () => judged("it"), goal: () => ({ ...landedGoal, misconception: "None." }) });
+      const { state } = await drive(fresh(), [...allLanded, explain()]);
+      expect(state.status).toBe("closed");
+      expect(state.goal!.at(-1)!.read).toMatchObject({ landed: true, misconception: null });
+    });
+
     it("reads a stored read from before the field", () => {
       const parsed = goalExplain.parse({ afterStep: 3, answer: "a", read: { landed: true, missed: [], reply: "r" } });
       expect(parsed.read?.misconception).toBeUndefined();

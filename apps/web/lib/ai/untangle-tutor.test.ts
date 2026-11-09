@@ -218,7 +218,7 @@ describe("Grounding", () => {
       queue("factcheck", { corrections: [] });
       const onDropped = vi.fn();
       await untangleTutor(() => {}, { search: async () => SOURCES, onDropped }).planRoute(ctx());
-      expect(onDropped).toHaveBeenCalledWith({ planned: 2, facts: ["a"], stops: 1, emptied: [{ key: "moves", label: "Moves", role: "core" }] });
+      expect(onDropped).toHaveBeenCalledWith({ planned: 2, facts: ["a"], stops: 1, emptied: [{ key: "moves", label: "Moves", role: "core" }], plan: "route" });
     });
 
     it("drops an ungrounded exact Fact after the fact-check", async () => {

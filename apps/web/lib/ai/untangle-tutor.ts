@@ -127,7 +127,7 @@ export function untangleTutor(
     }
   };
   /** The stops without what the rule drops, and what it dropped reported. */
-  const sourcedStops = (stops: RouteStop[], sources: RouteSources): RouteStop[] => {
+  const sourcedStops = (stops: RouteStop[], sources: RouteSources, plan: UnsourcedDrop["plan"]): RouteStop[] => {
     const kept = dropUngroundedExact(stops, sources);
     const left = new Set(kept.flatMap((s) => s.facts.map((f) => f.slug)));
     const emptied = stops.filter((s) => s.facts.length && !s.facts.some((f) => left.has(f.slug))).map(({ key, label, role }) => ({ key, label, role }));
@@ -136,6 +136,7 @@ export function untangleTutor(
       facts: stops.flatMap((s) => s.facts.filter((f) => !left.has(f.slug)).map((f) => f.statement)),
       stops: emptied.length,
       emptied,
+      plan,
     });
     return kept;
   };
@@ -239,7 +240,7 @@ export function untangleTutor(
     planRoute: async (ctx) => {
       const sources = await search("routesearch", untangleSearchPrompt(ctx));
       const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources, await context()));
-      return { stops: sourcedStops(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources), sources };
+      return { stops: sourcedStops(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources, "route"), sources };
     },
     planFoundation: async (ctx) => {
       const { stop: planned } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx, await context()));
@@ -256,7 +257,7 @@ export function untangleTutor(
           checked = await checkedOn(open, sources);
         }
       }
-      return { stop: sourcedStops([checked], sources)[0] ?? { ...checked, facts: [] }, sources };
+      return { stop: sourcedStops([checked], sources, "foundation")[0] ?? { ...checked, facts: [] }, sources };
     },
     teachStep: async (ctx) => {
       const taught = await fairTeaching(ctx, (redo) => writeTeaching(ctx, redo));

@@ -50,7 +50,7 @@ export function dropUngroundedExact(stops: RouteStop[], sources: RouteSources = 
 /** A stop a drop emptied, named for the report: its concept and whether it was core to the goal or a prerequisite. */
 export type EmptiedStop = Pick<RouteStop, "key" | "label" | "role">;
 /** What the rule dropped from one plan: how many Facts reached it after the fact-check, the statements of those dropped, and the stops they emptied. */
-export type UnsourcedDrop = { planned: number; facts: string[]; stops: number; emptied: EmptiedStop[] };
+export type UnsourcedDrop = { planned: number; facts: string[]; stops: number; emptied: EmptiedStop[]; plan: "route" | "foundation" };
 
 /** Whether a Fact stands on no passage: no page, a page no passage came from, or a page whose passages don't hold its detail. A Fact planned before Grounding doesn't count. */
 export function needsSource(fact: RouteFact, sources: RouteSources): boolean {

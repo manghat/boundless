@@ -163,7 +163,8 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     console.error(`failed ${tag}: ${error}`);
-    return { ...base, endedBy: "error", learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, teachingCalls: teachingCallTotals(tutorCalls, callCost), search: searchCallTotals(tutorCalls, callCost), grade: null, error };
+    // What the rule dropped before the error still counts toward the gate.
+    return { ...base, endedBy: "error", unsourced, learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, teachingCalls: teachingCallTotals(tutorCalls, callCost), search: searchCallTotals(tutorCalls, callCost), grade: null, error };
   }
 }
 

@@ -79,15 +79,16 @@ export function runTotals(results: SessionResult[]): GateTotals {
     optionFaults: all.reduce((n, c) => n + c.optionFaults.filter((f) => !f.filler).length, 0),
     fillerOptions: all.reduce((n, c) => n + c.optionFaults.filter((f) => f.filler).length, 0),
     wrongIdea: { offered: all.reduce((n, c) => n + c.wrongIdea.offered, 0), caught: all.reduce((n, c) => n + c.wrongIdea.caught, 0) },
-    coreStopsEmptied: emptiedCoreStops(results).length,
+    // Absent when no result counted drops, so an older run doesn't read as a pass.
+    ...(results.some((r) => r.unsourced) ? { coreStopsEmptied: emptiedCoreStops(results).length } : {}),
   };
 }
 
-/** Each core stop a drop emptied, named by its session's Route (persona · outcome) and plan: the gate fails on any (#307). */
+/** Each core stop a drop emptied on a Route plan (not a detour's foundation), named by its session's Route (persona · outcome) and plan: the gate fails on any (#307). */
 export function emptiedCoreStops(results: SessionResult[]): string[] {
   return results.flatMap((r) =>
     (r.unsourced ?? []).flatMap((d, i) =>
-      (d.emptied ?? []).filter((s) => s.role === "core").map((s) => `${r.persona} · ${r.outcome}, plan ${i + 1}: "${s.label}" (\`${s.key}\`)`),
+      (d.plan === "foundation" ? [] : d.emptied ?? []).filter((s) => s.role === "core").map((s) => `${r.persona} · ${r.outcome}, plan ${i + 1}: "${s.label}" (\`${s.key}\`)`),
     ),
   );
 }

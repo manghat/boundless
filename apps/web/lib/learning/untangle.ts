@@ -1170,8 +1170,10 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       // with no Fact named, it goes back over the last one, the nearest to the goal, so it is still taught.
       const chain = goalChain(state).map(({ fact }) => fact.slug);
       const named = event.read.missed.filter((slug, i, all) => chain.includes(slug) && all.indexOf(slug) === i);
-      const misconception = event.read.misconception?.trim() || null;
-      const landed = !misconception && (event.read.landed || !named.length);
+      // A placeholder ("none", "N/A") isn't a wrong idea; and with no Fact left on the chain there is nothing to go back over.
+      const stated = event.read.misconception?.trim() ?? "";
+      const misconception = stated && !/^(none|n\/?a|null|nothing)\.?$/i.test(stated) ? stated : null;
+      const landed = !(misconception && chain.length) && (event.read.landed || !named.length);
       const missed = landed ? [] : named.length ? named : chain.slice(-1);
       const read = { landed, missed, misconception, reply: event.read.reply };
       return openNext(patchGoal(state, { read }), prior);
