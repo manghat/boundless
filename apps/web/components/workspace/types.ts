@@ -67,6 +67,8 @@ export type WorkspaceFind = {
   /** Fingerprint of the gap target it was made for; compare with the gap's current one to spot staleness. */
   gapTargetHash: string;
   searchedFor: string[];
+  /** True when the web search was skipped: two Known Videos passed and one closes. `searchedFor` is then empty. */
+  searchSkipped: boolean;
   createdAt: string;
   candidates: (ResourceCandidate & { status: CandidateStatus })[];
 };

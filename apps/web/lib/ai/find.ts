@@ -17,10 +17,12 @@ import {
   type FinderResult,
   type FindStore,
   type FoundVideo,
+  type KnownVideo,
 } from "@/lib/learning/finder";
 import type { Calibration, CandidateCheck, ResourceCandidate } from "@/lib/learning/schemas";
 import { callRecordFromEnd } from "@/lib/learning/cost";
-import type { AiMeter, StoredCandidate } from "@/lib/learning/service";
+import type { AiMeter, KnownVideoSource, StoredCandidate } from "@/lib/learning/service";
+import { embedIdeas } from "@/lib/ai/same-idea";
 import { canonicalYouTubeUrl, fetchYouTubeMeta } from "@/lib/learning/youtube";
 
 const TEXT = { "content-type": "text/plain; charset=utf-8" };
@@ -57,19 +59,24 @@ export async function checkVideo(video: FoundVideo, context: CandidateContext, o
 /**
  * The Gap-Closing Finder's pipeline, whatever it is closing — a gap from a
  * plan, or a repair with nothing attached that teaches it. Searches with
- * Gemini's Google Search grounding, keeps only YouTube videos that really
+ * Gemini's Google Search grounding (after trying up to two Known Videos from
+ * Common Ground, see `findStream`), keeps only YouTube videos that really
  * exist, then pre-watches a few of them with a cheap, focused check: does
  * this close the target, and where? Candidates stream in as each check
  * finishes; ones that don't help are never sent. Each is saved before it is
  * sent (see `findStream`), so it can be added straight away.
  *
- * A fresh saved run is returned as one chunk unless `refresh` is set.
- * Concurrent requests for the same `key` share one run.
+ * A fresh saved run is returned as one chunk unless `refresh` or
+ * `forceSearch` is set. Concurrent requests for the same `key` share one run.
  */
 export async function findResponse(input: {
   key: string;
   refresh: boolean;
-  fresh: () => Promise<{ searchedFor: string[]; candidates: StoredCandidate[] } | null>;
+  /** Run again and search the web even when two Known Videos pass and one closes. */
+  forceSearch?: boolean;
+  fresh: () => Promise<{ searchedFor: string[]; searchSkipped: boolean; candidates: StoredCandidate[] } | null>;
+  /** Common Ground's Known Videos for this target. Absent: search only. */
+  known?: KnownVideoSource;
   context: CandidateContext;
   avoid: string[];
   store: FindStore;
@@ -81,11 +88,12 @@ export async function findResponse(input: {
 }): Promise<Response> {
   const { key, context, avoid } = input;
 
-  if (!input.refresh && !isInflight(key)) {
+  if (!input.refresh && !input.forceSearch && !isInflight(key)) {
     const cached = await input.fresh();
     if (cached) {
       const result: FinderResult = {
         searchedFor: cached.searchedFor,
+        searchSkipped: cached.searchSkipped,
         checking: [],
         candidates: cached.candidates.filter((c) => c.status === "offered"),
       };
@@ -103,12 +111,26 @@ export async function findResponse(input: {
       return checked && toCandidate(newId("cand"), video, checked);
     }
 
-    async function* run(): AsyncGenerator<string> {
+    /** Known Videos for the gap's text. A failed lookup only means the search does all the work. */
+    async function knownVideos(): Promise<KnownVideo[]> {
+      if (!input.known) return [];
+      try {
+        const { embeddings, model, call } = await embedIdeas([input.known.text]);
+        await meter?.(call);
+        return embeddings[0] ? await input.known.lookup(embeddings[0], model) : [];
+      } catch (err) {
+        console.error("[finder] Known Video lookup failed", err);
+        return [];
+      }
+    }
+
+    async function searchWeb(limit: number, alsoAvoid: string[]): Promise<{ searchedFor: string[]; videos: FoundVideo[] }> {
+      const skip = [...avoid, ...alsoAvoid];
       const search = await generateText({
         model: tutor().model("find"),
         tools: tutor().searchTools,
         providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
-        prompt: findSearchPrompt({ ...context, avoid }),
+        prompt: findSearchPrompt({ ...context, avoid: skip }),
         onEnd: record,
       });
       const grounding = (search.providerMetadata?.google as GoogleProviderMetadata | undefined)?.groundingMetadata;
@@ -116,7 +138,7 @@ export async function findResponse(input: {
       const mentioned = [search.text, ...search.sources.flatMap((s) => (s.sourceType === "url" ? [s.url] : []))].join("\n");
 
       // Made-up links don't survive YouTube's own lookup.
-      const ids = pickToCheck(youTubeIdsIn(mentioned), avoid, CHECK_LIMIT * 2);
+      const ids = pickToCheck(youTubeIdsIn(mentioned), skip, CHECK_LIMIT * 2);
       const looked = await Promise.all(ids.map(async (id) => ({ id, meta: await fetchYouTubeMeta(id).catch(() => null) })));
       const videos: FoundVideo[] = looked
         .flatMap(({ id, meta }) =>
@@ -124,9 +146,20 @@ export async function findResponse(input: {
             ? [{ provider: "youtube" as const, externalId: id, url: canonicalYouTubeUrl(id), ...meta }]
             : [],
         )
-        .slice(0, CHECK_LIMIT);
+        .slice(0, limit);
+      return { searchedFor, videos };
+    }
 
-      yield* findStream({ searchedFor, videos, model: tutor().modelId("find"), check, store: input.store });
+    async function* run(): AsyncGenerator<string> {
+      yield* findStream({
+        known: await knownVideos(),
+        search: searchWeb,
+        forceSearch: input.forceSearch,
+        model: tutor().modelId("find"),
+        check,
+        evidence: input.known?.evidence,
+        store: input.store,
+      });
     }
 
     // The run is saved as it streams; nothing is left to do once it ends.

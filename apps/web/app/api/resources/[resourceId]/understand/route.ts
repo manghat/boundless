@@ -2,6 +2,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { sharedTextStream } from "@/lib/ai/inflight";
 import { understandVideo } from "@/lib/ai/understand";
+import { scheduleCommonGroundRebuild } from "@/lib/learning/common-ground-schedule";
 import {
   getResource,
   markUnderstanding,
@@ -38,7 +39,11 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
     const run = understandVideo(resource, (call) => recordAiCall(learner.id, "understand", call));
     return {
       textStream: run.textStream,
-      finish: async () => saveUnderstanding(learner.id, resource.id, await run.understanding(), run.model),
+      finish: async () =>
+        // A video's first understanding rebuilds Common Ground after the response; a copy doesn't.
+        saveUnderstanding(learner.id, resource.id, await run.understanding(), run.model, {
+          onFirstUnderstood: scheduleCommonGroundRebuild,
+        }),
       fail: async (err) =>
         markUnderstanding(resource.id, "failed", { error: err instanceof Error ? err.message : String(err) }),
     };

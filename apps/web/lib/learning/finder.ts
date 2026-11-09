@@ -176,60 +176,159 @@ export function windowUrl(c: Pick<ResourceCandidate, "resource" | "window">): st
 }
 
 // ---------------------------------------------------------------------------
+// The run: Known Videos first, then the web search only to fill.
+// ---------------------------------------------------------------------------
+
+/** Of the CHECK_LIMIT checks, at most this many go to Known Videos. */
+export const KNOWN_LIMIT = 2;
+
+/** Where a candidate's video came from. */
+export type CandidateSource = NonNullable<ResourceCandidate["source"]>;
+export type KnownMatch = NonNullable<ResourceCandidate["match"]>;
+
+/** A video Broadly has already understood, tried first because a concept it teaches matches the gap (directly or through its Common Idea). */
+export type KnownVideo = FoundVideo & { match: KnownMatch };
+
+/** One Known Video check, as the run remembers it: a failure is skipped on later runs for the same target hash. */
+export type KnownCheck = KnownMatch & { externalId: string; passed: boolean };
+
+/**
+ * The search is skipped only when KNOWN_LIMIT Known Videos were checked, all
+ * passed, and at least one closes the gap. Returns null while it can't yet tell.
+ */
+export function needsSearch(checking: number, results: readonly { passed: boolean; verdict: ResourceCandidate["verdict"] | null }[], forceSearch = false): boolean | null {
+  if (forceSearch || checking < KNOWN_LIMIT) return true;
+  if (results.some((r) => !r.passed)) return true;
+  if (results.length < checking) return null;
+  return !results.some((r) => r.verdict === "closes");
+}
+
+// ---------------------------------------------------------------------------
 // The stream: one JSON object, written in order so `useObject` can render it
 // at every moment — what was searched, what is being watched, what passed.
 // ---------------------------------------------------------------------------
 
 export const finderResult = z.object({
   searchedFor: z.array(z.string()),
-  checking: z.array(z.object({ externalId: z.string(), title: z.string() })),
+  /** True when the web search was skipped because two Known Videos passed and one closes. Absent on older runs. */
+  searchSkipped: z.boolean().optional(),
+  checking: z.array(z.object({ externalId: z.string(), title: z.string(), source: z.enum(["common-ground", "search"]).optional() })),
   candidates: z.array(resourceCandidate),
 });
 export type FinderResult = z.infer<typeof finderResult>;
 
 export const finderJson = {
-  open: (searchedFor: string[], checking: FinderResult["checking"]) =>
-    `{"searchedFor":${JSON.stringify(searchedFor)},"checking":${JSON.stringify(checking)},"candidates":[`,
+  open: (searchedFor: string[], checking: FinderResult["checking"], searchSkipped = false) =>
+    `{"searchedFor":${JSON.stringify(searchedFor)},"searchSkipped":${searchSkipped},"checking":${JSON.stringify(checking)},"candidates":[`,
   candidate: (c: ResourceCandidate, first: boolean) => `${first ? "" : ","}${JSON.stringify(c)}`,
   close: () => "]}",
 };
 
 /** Where a run is saved as it goes. `open` returns the run's id. */
 export type FindStore = {
-  open: (run: { searchedFor: string[]; checked: number; model: string }) => Promise<string>;
+  open: (run: { searchedFor: string[]; checked: number; model: string; searchSkipped: boolean }) => Promise<string>;
   add: (findId: string, candidate: ResourceCandidate) => Promise<void>;
-  finish: (findId: string, candidates: ResourceCandidate[]) => Promise<void>;
+  /** `known` is every Known Video the run checked and whether it passed. */
+  finish: (findId: string, candidates: ResourceCandidate[], known: KnownCheck[]) => Promise<void>;
 };
 
 /**
- * The stream after the search: checks race, and whatever passes is sent as it
- * finishes. Everything is saved before it is sent — the run before it opens,
- * each candidate before its card (so Add works the moment it appears), and
- * the finished run before the stream closes. Kept even when nothing passed.
+ * One Finder run. Known Videos (ranked, eligible; at most KNOWN_LIMIT are
+ * checked) start their checks at once. The web search starts as soon as it is
+ * known to be needed (see `needsSearch`) and fills the rest, up to
+ * CHECK_LIMIT checks. With no Known Video it is today's Finder.
+ *
+ * Checks race, and whatever passes is sent as it finishes; a Known Video that
+ * passes before the search is settled waits for it, since the stream opens
+ * with what was searched for. Everything is saved before it is sent — the run
+ * before it opens, each candidate before its card (so Add works the moment it
+ * appears), and the finished run before the stream closes. Kept even when
+ * nothing passed. Each Known Video check is reported to `evidence` as it
+ * finishes.
  */
 export async function* findStream(input: {
-  searchedFor: string[];
-  videos: FoundVideo[];
+  known: readonly KnownVideo[];
+  /** The web search: up to `limit` videos, none of `avoid`. */
+  search: (limit: number, avoid: string[]) => Promise<{ searchedFor: string[]; videos: FoundVideo[] }>;
+  /** Search even when two Known Videos pass and one closes ("Search the web for this gap too"). */
+  forceSearch?: boolean;
   model: string;
   check: (video: FoundVideo) => Promise<ResourceCandidate | null>;
+  evidence?: (check: KnownCheck) => Promise<void>;
   store: FindStore;
 }): AsyncGenerator<string> {
-  const { searchedFor, videos, store } = input;
-  const findId = await store.open({ searchedFor, checked: videos.length, model: input.model });
+  const { store } = input;
+  const known = input.known.slice(0, KNOWN_LIMIT);
+  const knownIds = known.map((v) => v.externalId);
+
+  const results: { passed: boolean; verdict: ResourceCandidate["verdict"] | null }[] = [];
+  const knownChecks: KnownCheck[] = [];
+  let decide!: (search: boolean) => void;
+  const decided = new Promise<boolean>((resolve) => (decide = resolve));
+  const settle = () => {
+    const search = needsSearch(known.length, results, input.forceSearch);
+    if (search !== null) decide(search);
+  };
+
+  const pending = new Map<string, Promise<{ id: string; c: ResourceCandidate | null }>>();
+  for (const v of known) {
+    const done = input.check(v).then(async (c) => {
+      const candidate: ResourceCandidate | null = c && { ...c, source: "common-ground", match: v.match };
+      const k: KnownCheck = { externalId: v.externalId, ...v.match, passed: Boolean(candidate) };
+      knownChecks.push(k);
+      results.push({ passed: k.passed, verdict: candidate?.verdict ?? null });
+      settle();
+      await input.evidence?.(k).catch((err) => console.error("[finder] Known Video evidence not recorded", err));
+      return { id: v.externalId, c: candidate };
+    });
+    pending.set(v.externalId, done);
+  }
+  settle();
+
+  const search = await decided;
+  const slots = CHECK_LIMIT - known.length;
+  const found = search ? await input.search(slots, knownIds) : { searchedFor: [], videos: [] };
+  const web = found.videos.filter((v) => !knownIds.includes(v.externalId)).slice(0, slots);
+  for (const v of web) {
+    pending.set(
+      v.externalId,
+      input.check(v).then((c) => ({ id: v.externalId, c: c && { ...c, source: "search" as const } })),
+    );
+  }
+
+  const findId = await store.open({ searchedFor: found.searchedFor, checked: known.length + web.length, model: input.model, searchSkipped: !search });
   yield finderJson.open(
-    searchedFor,
-    videos.map((v) => ({ externalId: v.externalId, title: v.title })),
+    found.searchedFor,
+    [...known.map((v) => ({ externalId: v.externalId, title: v.title, source: "common-ground" as const })), ...web.map((v) => ({ externalId: v.externalId, title: v.title, source: "search" as const }))],
+    !search,
   );
-  const found: ResourceCandidate[] = [];
-  const pending = new Map(videos.map((v) => [v.externalId, input.check(v).then((c) => ({ id: v.externalId, c }))]));
+  const passed: ResourceCandidate[] = [];
   while (pending.size) {
     const { id, c } = await Promise.race(pending.values());
     pending.delete(id);
     if (!c) continue;
     await store.add(findId, c);
-    yield finderJson.candidate(c, found.length === 0);
-    found.push(c);
+    yield finderJson.candidate(c, passed.length === 0);
+    passed.push(c);
   }
-  await store.finish(findId, rankCandidates(found));
+  await store.finish(findId, rankCandidates(passed), knownChecks);
   yield finderJson.close();
 }
+
+/** Known Videos that failed the check in any saved run for this target hash: skipped until a re-plan moves the target. */
+export function failedKnownVideos(runs: readonly { gapTargetHash: string; knownChecked: readonly KnownCheck[] }[], hash: string): string[] {
+  const failed = runs.filter((r) => r.gapTargetHash === hash).flatMap((r) => r.knownChecked.filter((k) => !k.passed).map((k) => k.externalId));
+  return [...new Set(failed)];
+}
+
+/** What a Known Video lookup embeds, as Same Idea embeds an idea (label and definition). */
+export const knownVideoText = {
+  gap: (gap: { title: string; closureTarget: string }, nodeLabel: string | null) => ({
+    label: gap.title.trim(),
+    definition: `${gap.closureTarget.trim()}${nodeLabel ? ` (${nodeLabel.trim()})` : ""}`,
+  }),
+  repair: (node: { label: string; description: string } | null, belief: string) => ({
+    label: node?.label.trim() ?? "this idea",
+    definition: `${node ? `${node.description.trim()} ` : ""}Not: "${belief.trim()}"`,
+  }),
+};

@@ -24,6 +24,8 @@
  * - **`--copy-from <database url>`** copies each video's ready understanding
  *   (and model id) from that database into the owner's rows through the same
  *   save path, with no understand calls, then builds.
+ * - Saves pass no `onFirstUnderstood`, so they schedule no `after()` rebuild:
+ *   the seed builds once, at the end, with no pair limit.
  * - **`--rebuild`** only builds Common Ground.
  * - **`--limit <n>`** takes the first n corpus videos: a trial run.
  *

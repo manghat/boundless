@@ -41,7 +41,7 @@ function candidate(id: string, verdict: ResourceCandidate["verdict"], headline: 
 }
 
 function find(over: Partial<WorkspaceFind> = {}): WorkspaceFind {
-  return { attachmentId: gap.attachmentId, gapId: gap.id, gapTargetHash: gapTargetHash(gap), searchedFor: ["backprop chain rule visual"], createdAt: "2026-10-01T10:00:00.000Z", candidates: [], ...over };
+  return { attachmentId: gap.attachmentId, gapId: gap.id, gapTargetHash: gapTargetHash(gap), searchedFor: ["backprop chain rule visual"], searchSkipped: false, createdAt: "2026-10-01T10:00:00.000Z", candidates: [], ...over };
 }
 
 const render = (saved?: WorkspaceFind) => renderToString(createElement(CandidateFinder, { target: gapFinderTarget(gap), saved, onAttached: () => {} }));
