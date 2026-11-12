@@ -5,5 +5,6 @@ export default defineConfig({
   out: "./lib/db/migrations",
   dialect: "postgresql",
   schemaFilter: ["broadly"],
-  dbCredentials: { url: process.env.DATABASE_URL! },
+  // The rollout script names its target explicitly. A bare `bun run db:migrate` goes to the dev database when one is set, never production by default.
+  dbCredentials: { url: (process.env.DRIZZLE_DATABASE_URL ?? process.env.DEV_DATABASE_URL ?? process.env.DATABASE_URL)! },
 });

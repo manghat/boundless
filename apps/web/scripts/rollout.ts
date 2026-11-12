@@ -52,7 +52,7 @@ async function status() {
 
 function migrate() {
   console.log(`Applying pending migrations to ${target} (endpoint ${host.slice(0, 12)}…)`);
-  const run = spawnSync("bun", ["run", "db:migrate"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: url } });
+  const run = spawnSync("bun", ["run", "db:migrate"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: url, DRIZZLE_DATABASE_URL: url } });
   // drizzle-kit can echo connection details; print only its last lines with anything URL-like removed.
   const out = `${run.stdout}${run.stderr}`.replace(/postgres(ql)?:\/\/\S+/g, "<url>").trim().split("\n").slice(-8).join("\n");
   console.log(out);
