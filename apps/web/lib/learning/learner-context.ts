@@ -26,7 +26,38 @@ export type ContextAddition = { id: string; text: string; source: AdditionSource
 
 /** What `learning_events` records of a change: that it happened, never the text. */
 export const CONTEXT_EVENT = "LearnerContextChanged";
-export type ContextEvent = { kind: "save" | "clear" | "addition" | "undo" | "auto-add"; chars: number; source: "typed" | AdditionSource };
+export type ContextEvent = { kind: "save" | "clear" | "addition" | "undo" | "auto-add"; chars: number; source: "typed" | "pasted" | AdditionSource };
+
+/** The Desk's invitation to bring what their AI knows, as the learner answered it. All that's ever recorded of it. */
+export const CONTEXT_INVITATION_EVENT = "ContextInvitationAnswered";
+export const INVITATION_ANSWERS = ["skip", "reminded"] as const;
+export type InvitationAnswer = (typeof INVITATION_ANSWERS)[number];
+export type InvitationStage = "invite" | "remind";
+
+/**
+ * What the Desk offers. The invitation stands until it's answered, for anyone
+ * who has never had a Learner Context. Skipped, it comes back for one visit,
+ * smaller, after a finished session. Having a context, or having cleared one,
+ * ends it.
+ */
+export function invitationStage(seen: { hadContext: boolean; skipped: boolean; reminded: boolean; finishedSinceSkip: boolean }): InvitationStage | null {
+  if (seen.hadContext || seen.reminded) return null;
+  if (!seen.skipped) return "invite";
+  return seen.finishedSinceSkip ? "remind" : null;
+}
+
+/** How much text arriving at once counts as a paste-back, whatever the box already holds. */
+export const PASTE_BACK_FROM = 200;
+
+/**
+ * Whether a paste is the learner bringing a brief in, which waits for them to
+ * read it and save, rather than a few words dropped into what they're writing,
+ * which autosaves like typing.
+ */
+export function isPasteBack(before: string, pasted: string): boolean {
+  if (!pasted.trim()) return false;
+  return !before.trim() || pasted.length >= PASTE_BACK_FROM;
+}
 
 /** The judge's sentence as one line, or null when there's nothing to keep or it is more than a sentence. */
 export function cleanAddition(raw: string | null | undefined): string | null {

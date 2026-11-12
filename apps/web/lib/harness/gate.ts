@@ -10,6 +10,8 @@ export type GateTotals = {
   sessions: number;
   /** The tutor's spend over the whole run (Broadly's calls, not the harness's). */
   tutorCostUsd: number;
+  /** Of that, what the grounded searches cost. Absent on runs from before Grounding (#280). */
+  searchCostUsd?: number;
   wording: {
     /** Items the script measured, and those it flagged. */
     items: number;
@@ -78,16 +80,20 @@ export function gateChecks(run: GateTotals, baseline: Partial<GateTotals> | null
     });
   } else checks.push({ name: "Wording no-regress", status: "report", detail: "no wording counts in the baseline: this run records them" });
 
-  const per = run.tutorCostUsd / Math.max(1, run.sessions);
+  // The grounded searches were priced in on purpose (#280): spend compares without them, and they're named beside it.
+  const spendOf = (t: Partial<GateTotals>) => (t.tutorCostUsd ?? 0) - (t.searchCostUsd ?? 0);
+  const per = spendOf(run) / Math.max(1, run.sessions);
+  const search = (run.searchCostUsd ?? 0) / Math.max(1, run.sessions);
+  const searchNote = search ? `, without ${usd(search)} a session on grounded searches` : "";
   if (baseline?.sessions && baseline.tutorCostUsd !== undefined) {
-    const before = baseline.tutorCostUsd / baseline.sessions;
+    const before = spendOf(baseline) / baseline.sessions;
     const rise = before ? per / before - 1 : 0;
     checks.push({
       name: "Spend per session",
       status: rise > SPEND_RISE ? "fail" : "pass",
-      detail: `${usd(per)} against ${usd(before)} (${rise >= 0 ? "+" : ""}${Math.round(rise * 100)}%; over +${SPEND_RISE * 100}% fails)`,
+      detail: `${usd(per)} against ${usd(before)} (${rise >= 0 ? "+" : ""}${Math.round(rise * 100)}%; over +${SPEND_RISE * 100}% fails)${searchNote}`,
     });
-  } else checks.push({ name: "Spend per session", status: "report", detail: `${usd(per)}; no baseline to compare` });
+  } else checks.push({ name: "Spend per session", status: "report", detail: `${usd(per)}${searchNote}; no baseline to compare` });
 
   const wi = run.wrongIdea;
   checks.push({ name: "Wrong idea caught", status: "report", detail: `${wi.caught} of ${wi.offered} checks offering the persona's wrong idea (${pct(wi.caught, wi.offered)}%); a floor after this baseline` });

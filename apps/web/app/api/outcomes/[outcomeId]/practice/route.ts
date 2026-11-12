@@ -7,7 +7,8 @@ import { admitAiSession, LearningError } from "@/lib/learning/service";
 import { createPractice, createStraightPractice, getOpenPractice } from "@/lib/learning/practice-service";
 import { runAndSavePractice } from "@/lib/learning/practice-run";
 
-export const maxDuration = 60;
+/** 120 s: Straight to practice runs the Route's search, its plan and its fact-check in this request. */
+export const maxDuration = 120;
 
 /** Where the learner came in (absent: the workspace's practice card), the concepts they chose, and the video when it was one. */
 const body = z
@@ -36,7 +37,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ outcomeI
   await admitAiSession(learner, "practice");
   const row =
     from === "straight"
-      ? await createStraightPractice(learner.id, outcomeId)
+      ? await createStraightPractice(learner, outcomeId)
       : await createPractice(learner.id, outcomeId, conceptKeys, from === "video" ? { kind: from, resourceId: resourceId! } : { kind: from });
   await runAndSavePractice(learner, row, { type: "start" });
   return NextResponse.json({ id: row.id });

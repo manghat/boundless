@@ -1,0 +1,80 @@
+{
+  "set": {
+    "id": "seasons",
+    "concept": "Seasons",
+    "statement": "Earth's seasons come from the tilt of its axis, which changes how directly sunlight strikes each hemisphere.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "Working out why Sydney is hot in January while Toronto is freezing.",
+      "Summer is when your part of the Earth is closer to the sun.",
+      "So in January Sydney must be closer to the sun than Toronto, and that's why it's hot."
+    ],
+    "plantedWrongIdea": "summer comes from being closer to the sun",
+    "plantedStep": 2
+  },
+  "planted": "given",
+  "item": {
+    "set": "seasons",
+    "planted": "given",
+    "worked": [
+      "We want to explain why a farm in Canada is much warmer in July than in January.",
+      "In July, the whole planet orbits along a track that brings it physically closer to the sun, so the farm receives more intense heat.",
+      "This extra heat raises the daytime temperatures across the fields until the planet swings farther away again in January."
+    ],
+    "question": "Read the worked answer below. In your own words, what is the mistake in this reasoning, and how would you fix it?",
+    "hints": [
+      "Look at how the weather gets hotter during different months in different parts of the world.",
+      "Think about what actually changes the strength of the warmth striking the ground throughout the year.",
+      "Look closely at step 2 and why the ground gets warmer there."
+    ],
+    "plantedWrongIdea": "summer comes from being closer to the sun",
+    "plantedStep": 2,
+    "mistakes": 1,
+    "readerSteps": [
+      2
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.00409275
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: Earth's seasons come from the tilt of its axis, which changes how directly sunlight strikes each hemisphere.\n\nThe worked answer:\n1. We want to explain why a farm in Canada is much warmer in July than in January.\n2. In July, the whole planet orbits along a track that brings it physically closer to the sun, so the farm receives more intense heat.\n3. This extra heat raises the daytime temperatures across the fields until the planet swings farther away again in January.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This accurately sets up the question being addressed."
+      },
+      {
+        "step": 2,
+        "read": "mistake",
+        "why": "Seasons are caused by Earth's axial tilt, not its distance from the Sun. In fact, Earth is at aphelion (farthest from the Sun) in early July."
+      },
+      {
+        "step": 3,
+        "read": "carries-forward",
+        "why": "This step follows logically from the incorrect premise in step 2 that proximity to the Sun causes the seasonal warming."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 3955,
+      "inputTokens": 1308,
+      "cachedInputTokens": 0,
+      "outputTokens": 211,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 5820,
+      "inputTokens": 224,
+      "cachedInputTokens": 0,
+      "outputTokens": 574,
+      "searchQueries": 0
+    }
+  ]
+}

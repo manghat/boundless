@@ -60,7 +60,8 @@ function structuralPath(evidence: BarEvidence[]): EarnedPath | null {
   const counted = evidence.filter((e) => holdOf(e) === null);
   if (counted.some((e) => e.mode === "composition")) return "composition";
   if (counted.some((e) => e.mode === "discrimination")) return "discrimination";
-  const recalls = counted.filter((e) => e.mode === "recall");
+  // A Nutshell counts as recalled again; it is no structural piece of its own.
+  const recalls = counted.filter((e) => e.mode === "recall" || e.mode === "nutshell");
   for (const a of recalls) {
     for (const b of recalls) {
       if (a.sessionId !== b.sessionId && new Date(b.at).getTime() - new Date(a.at).getTime() >= SPACED_RECALL_MS) return "spaced-recalls";
@@ -72,7 +73,8 @@ function structuralPath(evidence: BarEvidence[]): EarnedPath | null {
 /**
  * Whether one concept is ready for the Demonstrated offer, and if not, what
  * holds it. `evidence` is every answer on the concept's Facts (a chain may
- * reach it through a Fact not in `metFactIds`); `openWrongIdeas` are its open
+ * reach it through a Fact not in `metFactIds`, and a Spot the mistake answer
+ * counts as a Fact's latest but is no structural piece); `openWrongIdeas` are its open
  * Repair Activities' beliefs.
  */
 export function demonstratedReadiness(input: { metFactIds: string[]; evidence: BarEvidence[]; openWrongIdeas: string[] }): Readiness {

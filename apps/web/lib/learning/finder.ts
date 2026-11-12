@@ -104,6 +104,34 @@ export function toCandidate(id: string, video: FoundVideo, check: CandidateCheck
   };
 }
 
+/** What a go-deeper candidate says when its video was never checked (the call failed, or it's too long to check). */
+export const UNCHECKED_HEADLINE = "I couldn't check this video.";
+
+/** Where a go-deeper video is aimed: the stop it takes further. */
+export type RouteFocus = NonNullable<ResourceCandidate["routeFocus"]>;
+
+/**
+ * A go-deeper video as a Resource Candidate, whatever its check said: unlike
+ * the finder's, a learner may add one the check turned down, and then the
+ * whole video is the window. `check` is null when it couldn't be checked.
+ */
+export function routeCandidate(id: string, video: FoundVideo, check: CandidateCheck | null, routeFocus: RouteFocus): ResourceCandidate {
+  const checked = check && toCandidate(id, video, check);
+  if (checked) return { ...checked, routeFocus };
+  const { publishedAt, ...resource } = video;
+  return {
+    id,
+    resource,
+    verdict: check?.verdict ?? "no",
+    window: { start: 0, end: video.durationSeconds ?? MAX_CHECK_SECONDS },
+    headline: check?.headline.trim() || UNCHECKED_HEADLINE,
+    provenance: check?.provenance.trim() || "Picked from the pages found for this stop.",
+    freshness: { publishedAt, pace: check?.pace ?? "settled", note: check?.freshnessNote?.trim() || null },
+    confidence: check?.confidence ?? "tentative",
+    routeFocus,
+  };
+}
+
 const VERDICT_ORDER = { closes: 0, partly: 1, no: 2 } as const;
 const CONFIDENCE_ORDER: Record<ConfidenceSignal, number> = { confident: 0, "fairly-sure": 1, tentative: 2 };
 

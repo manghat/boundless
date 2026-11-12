@@ -63,15 +63,13 @@ const coach = (learnerContext?: string | null) => prompts.coachSystemPrompt({ ou
 
 /** Every prompt the context reaches, by what the issue calls it. */
 const IN: Record<string, (context: string | null) => string> = {
-  plan: (c) => prompts.untanglePlanPrompt(ctx, c),
+  plan: (c) => prompts.untanglePlanPrompt(ctx, undefined, c),
   foundation: (c) => prompts.untangleFoundationPrompt(ctx, c),
   edge: (c) => prompts.untangleEdgePrompt(ctx, c),
   teach: (c) => prompts.untangleTeachPrompt(ctx, null, c),
   "fresh check": (c) => prompts.untangleFreshCheckPrompt(ctx, null, c),
-  contrast: (c) => prompts.untangleContrastPrompt(ctx, c),
   "contrast question": (c) => prompts.untangleContrastQuestionPrompt(ctx, c),
   "next plan": (c) => prompts.untangleNextPlanPrompt(ctx, c),
-  "explain the goal": (c) => prompts.untangleGoalPrompt(ctx, c),
   "teachable moment": (c) => prompts.untangleMomentPrompt(ctx, c),
   "practice problem": (c) => prompts.practiceProblemPrompt(practice, c),
   "practice moment": (c) => prompts.practiceMomentPrompt(practice, c),
@@ -107,6 +105,8 @@ describe("the context never reaches a judge or a shared read", () => {
   const judges: Record<string, string> = {
     "Untangle judge": prompts.untangleJudgePrompt(ctx),
     "pick judge": prompts.untanglePickJudgePrompt(ctx),
+    "contrast read": prompts.untangleContrastPrompt(ctx),
+    "goal read": prompts.untangleGoalPrompt(ctx),
     "Practice judge": prompts.practiceJudgePrompt(practice),
     assessPrompt: prompts.assessPrompt({ outcome, challenge, nodes: [], transcript: "Learner: it shares attention." }),
     understandPrompt: prompts.understandPrompt({ title: "A video", author: null, durationSeconds: 60 }),
@@ -120,7 +120,7 @@ describe("the context never reaches a judge or a shared read", () => {
   }
 
   it("a judge's prompt has no way to take a context: each takes the session alone", () => {
-    for (const judge of [prompts.untangleJudgePrompt, prompts.untanglePickJudgePrompt, prompts.practiceJudgePrompt, prompts.assessPrompt, prompts.understandPrompt]) expect(judge.length).toBe(1);
+    for (const judge of [prompts.untangleJudgePrompt, prompts.untanglePickJudgePrompt, prompts.untangleContrastPrompt, prompts.untangleGoalPrompt, prompts.practiceJudgePrompt, prompts.assessPrompt, prompts.understandPrompt]) expect(judge.length).toBe(1);
   });
 
   it("the harness prompts carry none", () => {
@@ -169,10 +169,34 @@ describe("the block itself", () => {
 
 describe("prompt versions", () => {
   it("are bumped for each prompt the context reaches", () => {
-    expect(prompts.UNTANGLE_PROMPT_VERSION).toBe("1.21.0");
-    expect(prompts.PRACTICE_PROMPT_VERSION).toBe("1.4.0");
+    expect(prompts.UNTANGLE_PROMPT_VERSION).toBe("1.22.1");
+    expect(prompts.PRACTICE_PROMPT_VERSION).toBe("1.6.0");
     expect(prompts.COACH_PROMPT_VERSION).toBe("2.4.0");
     expect(prompts.PLAN_PROMPT_VERSION).toBe("2.6.0");
+  });
+});
+
+describe("the copy-prompt", () => {
+  it("is versioned", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it("forbids labelling how they learn and judging their ability", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain(`Don't label how I learn ("visual learner", "kinaesthetic" and the like)`);
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("Don't judge my ability");
+  });
+
+  it("keeps private details out", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("Leave out anything private that has nothing to do with learning: health, relationships, finances, location, other people's details.");
+  });
+
+  it("asks for what the 6,000 can hold, and the brief alone", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("under 4,000 characters");
+    expect(prompts.CONTEXT_EXPORT_PROMPT).toContain("Reply with the brief only");
+  });
+
+  it("never says profile", () => {
+    expect(prompts.CONTEXT_EXPORT_PROMPT).not.toMatch(/profile/i);
   });
 });
 

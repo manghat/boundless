@@ -13,6 +13,7 @@ import type { ConceptEdgeType, ConceptSource, LinkCoverage, LinkRole, MapRecordS
 import type {
   AttachmentFocus,
   BloomLevel,
+  CandidateOrigin,
   CandidateStatus,
   Calibration,
   Challenge,
@@ -291,7 +292,7 @@ export const gapFinds = broadly.table(
   (t) => [index("gap_finds_outcome_gap").on(t.outcomeId, t.gapId, t.createdAt), index("gap_finds_attachment_gap").on(t.attachmentId, t.gapId)],
 );
 
-/** Resource Candidates offered to an Exploration Pocket or a Repair Activity. Only ones that passed the check are stored. */
+/** Resource Candidates offered to an Exploration Pocket or a Repair Activity, and Route stops' go-deeper videos a learner added. Of the finder's, only ones that passed the check are stored. */
 export const resourceCandidates = broadly.table(
   "resource_candidates",
   {
@@ -307,6 +308,8 @@ export const resourceCandidates = broadly.table(
     repairId: text("repair_id").references(() => repairs.id, { onDelete: "cascade" }),
     gapTargetHash: text("gap_target_hash").notNull(),
     externalId: text("external_id").notNull(),
+    /** Where it came from: the Gap-Closing Finder, or a Route stop's go deeper. Never shown to learners. */
+    origin: text("origin").$type<CandidateOrigin>().notNull().default("gap"),
     status: text("status").$type<CandidateStatus>().notNull().default("offered"),
     candidate: jsonb("candidate").$type<ResourceCandidate>().notNull(),
     createdAt: createdAt(),
@@ -805,6 +808,34 @@ export const practiceSessions = broadly.table(
  * Evidence per Fact, written by every check (and, later, every practice and
  * Edge Finding answer). Never moves Progress State by itself.
  */
+/**
+ * The learner's own one-sentence definition of a concept (a Nutshell). Apart
+ * from `learner_concepts.definition`, which stays Broadly's wording, so
+ * regenerating the map never touches it. Same Idea resolves on read, so both
+ * rows of a merge are kept and its undo brings each back. Removing is soft.
+ */
+export const conceptNutshells = broadly.table(
+  "concept_nutshells",
+  {
+    id: text("id").primaryKey(),
+    learnerId: text("learner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    conceptId: text("concept_id")
+      .notNull()
+      .references(() => learnerConcepts.id, { onDelete: "cascade" }),
+    /** At most 300 characters, held by the server (`NUTSHELL_MAX_CHARS`). */
+    text: text("text").notNull(),
+    /** Where it was kept; stays through edits. Outlives the session, so a deleted outcome leaves the sentence. */
+    practiceSessionId: text("practice_session_id").references(() => practiceSessions.id, { onDelete: "set null" }),
+    /** Set while removed. It reads as no Nutshell, and can be brought back. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("concept_nutshells_learner_concept").on(t.learnerId, t.conceptId)],
+);
+
 export const factEvidence = broadly.table(
   "fact_evidence",
   {

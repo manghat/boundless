@@ -4,6 +4,7 @@ import type { RouteStop } from "./schemas";
 import {
   emptyLearnerMap,
   writeLearnerMap,
+  factGrounding,
   writeSameIdeaVerdicts,
   type IdentityState,
   type LearnerMapSnapshot,
@@ -264,6 +265,18 @@ describe("writeLearnerMap: an Untangle", () => {
     const second = writeLearnerMap(map, step("sums-to-one", ["positive", "never-kept"]), counter());
     expect(second.chains).toEqual([expect.objectContaining({ premiseFactIds: [first.facts[0]!.id], conclusionFactId: second.facts[0]!.id })]);
     expect(second.log.map((e) => e.type)).toEqual(["FactAdded", "ChainAdded"]);
+  });
+
+  it("carries the Grounding its Route Fact had, for Field Notes, and one with none reads as none", () => {
+    const page = { url: "https://example.org/a", title: "A" };
+    const map = applied(emptyLearnerMap(), writeLearnerMap(emptyLearnerMap(), route([stop("softmax")]), counter()));
+    const fact = { slug: "positive", statement: "Statement positive.", premises: [], hunch: "Guess?" };
+    const taught = (more: object) => writeLearnerMap(map, { kind: "untangle-step", untangleId: "unt_1", stopKey: "softmax", fact: { ...fact, ...more } }, counter()).facts[0]!;
+    expect(factGrounding(taught({ grounding: page }))).toEqual(page);
+    expect(factGrounding(taught({ grounding: null }))).toBeNull();
+    expect(taught({}).source).not.toHaveProperty("grounding");
+    expect(factGrounding(taught({}))).toBeNull();
+    expect(factGrounding({ source: { kind: "video-understanding", resourceId: "r", externalId: "e", segmentIndex: 0, factSlug: "f" } })).toBeNull();
   });
 
   it("keeps nothing for a stop that never joined the map, or a Fact already kept", () => {

@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { newId } from "@/lib/id";
-import { CONTEXT_EVENT, TYPED_LIMIT, CEILING, type AdditionFrom } from "./learner-context";
+import { CONTEXT_EVENT, CONTEXT_INVITATION_EVENT, TYPED_LIMIT, CEILING, type AdditionFrom } from "./learner-context";
 import { startUntangle, type StepJudgement, type UntangleState } from "./untangle";
 import { startPractice, type PracticeState } from "./practice";
 
@@ -30,7 +30,7 @@ vi.mock("@/lib/db", async () => {
 
 const { db } = await import("@/lib/db");
 const ctxService = await import("./learner-context-service");
-const { clearLearnerContext, declineAddition, keepAddition, loadLearnerContext, placeAdditions, readLearnerContext, saveLearnerContext, setAutoAdd, undoAddition, withdrawAdditions } = ctxService;
+const { answerInvitation, clearLearnerContext, contextInvitation, declineAddition, keepAddition, loadLearnerContext, placeAdditions, readLearnerContext, saveLearnerContext, setAutoAdd, undoAddition, withdrawAdditions } = ctxService;
 const { readUntangleRow, saveUntangleState } = await import("./untangle-store");
 const { savePracticeState, readPracticeRow } = await import("./practice-store");
 
@@ -279,5 +279,112 @@ describe.skipIf(!safe)("Learner Context through the service", { timeout: 60_000 
     await savePracticeState(db as never, learnerId, { id: state.id, rev: 0 }, state);
     const [row] = await db.select().from(schema.practiceSessions).where(eq(schema.practiceSessions.id, state.id));
     expect(readPracticeRow(row!).state.items[0]!.judgement).toMatchObject({ additionStatus: "kept", contextAddition: "Keep it short." });
+  });
+});
+
+describe.skipIf(!safe)("Bringing what your AI knows (#292)", { timeout: 60_000 }, () => {
+  const BRIEF = "You work as a nurse on night shifts.";
+
+  /** A finished (or not) session, last active just after the learner's skip. */
+  async function closed(learnerId: string, kind: "untangle" | "practice", opts: { moment: boolean; ago?: number }) {
+    const outcomeId = newId("out");
+    await db.insert(schema.outcomes).values({ id: outcomeId, learnerId, label: "Explain attention", calibration: { familiarity: "new" } });
+    const lastActivityAt = new Date(Date.now() + 60_000 - (opts.ago ?? 0));
+    const moment = opts.moment ? { kind: "moment" } : null;
+    if (kind === "untangle") {
+      const start = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: "Explain attention", held: {}, known: [] });
+      const state = { ...start, status: "closed", moment } as never as UntangleState;
+      await db.insert(schema.untangles).values({ id: start.id, learnerId, outcomeId, state, status: "closed", lastActivityAt });
+    } else {
+      const start = startPractice({ id: newId("prc"), outcomeId, outcomeLabel: "Explain attention", facts: [{ id: "f1", conceptKey: "k", conceptLabel: "K", statement: "S", recent: false }] });
+      const state = { ...start, status: "closed", moment } as never as PracticeState;
+      await db.insert(schema.practiceSessions).values({ id: start.id, learnerId, outcomeId, state, status: "closed", lastActivityAt });
+    }
+  }
+
+  it("a new learner is invited", async () => {
+    expect(await contextInvitation(await learner())).toBe("invite");
+  });
+
+  it("an existing learner with a context isn't, and nor is one who cleared theirs", async () => {
+    const learnerId = await learner();
+    await save(learnerId, BRIEF);
+    expect(await contextInvitation(learnerId)).toBeNull();
+    await clearLearnerContext(learnerId);
+    expect(await contextInvitation(learnerId)).toBeNull();
+  });
+
+  it("skipped, it's quiet until a session finishes, then reminds once, for an Untangle or a Practice", async () => {
+    for (const kind of ["untangle", "practice"] as const) {
+      const learnerId = await learner();
+      await answerInvitation(learnerId, "skip");
+      expect(await contextInvitation(learnerId)).toBeNull();
+      await closed(learnerId, kind, { moment: true });
+      expect(await contextInvitation(learnerId)).toBe("remind");
+      await answerInvitation(learnerId, "reminded");
+      expect(await contextInvitation(learnerId)).toBeNull();
+    }
+  });
+
+  it("only a session finished since the skip counts, and one left idle doesn't", async () => {
+    const learnerId = await learner();
+    await closed(learnerId, "untangle", { moment: true, ago: 3_600_000 });
+    await closed(learnerId, "practice", { moment: false });
+    await answerInvitation(learnerId, "skip");
+    expect(await contextInvitation(learnerId)).toBeNull();
+  });
+
+  it("saving a context after skipping ends the reminder", async () => {
+    const learnerId = await learner();
+    await answerInvitation(learnerId, "skip");
+    await closed(learnerId, "practice", { moment: true });
+    await save(learnerId, BRIEF);
+    expect(await contextInvitation(learnerId)).toBeNull();
+  });
+
+  it("no learner's answers reach another", async () => {
+    const [a, b] = [await learner(), await learner()];
+    await answerInvitation(a, "skip");
+    expect(await contextInvitation(b)).toBe("invite");
+  });
+
+  it("a paste-back is stored raw, and the events hold its length, never its words", async () => {
+    const learnerId = await learner();
+    const raw = `  ${BRIEF}\n\n  Odd spacing stays.  `;
+    await saveLearnerContext(learnerId, { text: raw, version: null, pasted: true });
+    expect(await loadLearnerContext(learnerId)).toBe(raw);
+    const rows = await db.select().from(schema.learningEvents).where(eq(schema.learningEvents.learnerId, learnerId));
+    expect(rows.map((e) => e.payload)).toEqual([{ kind: "save", chars: raw.length, source: "pasted" }]);
+    expect(JSON.stringify(rows)).not.toContain("night shifts");
+  });
+
+  it("the invitation's event holds the answer and nothing else", async () => {
+    const learnerId = await learner();
+    await answerInvitation(learnerId, "skip");
+    const rows = await db.select().from(schema.learningEvents).where(eq(schema.learningEvents.learnerId, learnerId));
+    expect(rows.map((e) => [e.type, e.payload])).toEqual([[CONTEXT_INVITATION_EVENT, { answer: "skip" }]]);
+  });
+
+  it("the server refuses a paste over 6,000 and stores nothing", async () => {
+    const learnerId = await learner();
+    await expect(saveLearnerContext(learnerId, { text: "x".repeat(TYPED_LIMIT + 1), version: null, pasted: true })).rejects.toMatchObject({ status: 422 });
+    expect(await loadLearnerContext(learnerId)).toBeNull();
+    expect(await events(learnerId)).toHaveLength(0);
+  });
+
+  it("a paste-back meets the 6,000 even when it's shorter than what's stored; an edit there doesn't", async () => {
+    const learnerId = await learner();
+    await save(learnerId, "x".repeat(TYPED_LIMIT));
+    for (let i = 0; i < 3; i++) {
+      const { text, version } = await readLearnerContext(learnerId);
+      const line = `${String(i).repeat(250)}`;
+      await db.update(schema.learnerContext).set({ text: `${text}\n${line}`, additions: [] }).where(eq(schema.learnerContext.learnerId, learnerId));
+      expect(version).not.toBeNull();
+    }
+    const { text, version } = await readLearnerContext(learnerId);
+    const shorter = text.slice(0, TYPED_LIMIT + 10);
+    expect(shorter.length).toBeLessThan(text.length);
+    await expect(saveLearnerContext(learnerId, { text: shorter, version, pasted: true })).rejects.toMatchObject({ status: 422 });
+    await expect(saveLearnerContext(learnerId, { text: shorter, version })).resolves.toMatchObject({ text: shorter });
   });
 });

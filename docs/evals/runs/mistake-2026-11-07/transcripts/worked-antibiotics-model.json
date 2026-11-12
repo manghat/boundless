@@ -1,0 +1,80 @@
+{
+  "set": {
+    "id": "antibiotics",
+    "concept": "Antibiotics",
+    "statement": "Antibiotics kill bacteria and do nothing against viruses.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "A friend has the flu, which is caused by a virus, and wants to get better faster.",
+      "The flu is an infection, and antibiotics cure infections.",
+      "So a course of antibiotics would clear up the flu."
+    ],
+    "plantedWrongIdea": "antibiotics cure any infection",
+    "plantedStep": 2
+  },
+  "planted": "model",
+  "item": {
+    "set": "antibiotics",
+    "planted": "model",
+    "worked": [
+      "A dairy farmer notices cows in two pens are sick: pen A has a bacterial hoof rot, while pen B has a viral respiratory flu.",
+      "The farmer adds an antibiotic to the drinking water of both pens to cure both groups of animals quickly.",
+      "The farmer expects all cows to recover equally well from the single treatment."
+    ],
+    "question": "Take a look at the short plan below. What is the mistake in this reasoning, and how would you fix it?",
+    "hints": [
+      "Check what kind of germ causes each illness before deciding on the treatment.",
+      "Think about which type of germ this medicine actually acts upon.",
+      "Look closely at Step 2 and what the medicine is expected to cure."
+    ],
+    "plantedWrongIdea": "Antibiotics cure viral infections as well as bacterial ones.",
+    "plantedStep": 2,
+    "mistakes": 1,
+    "readerSteps": [
+      2
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.012062999999999999
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: Antibiotics kill bacteria and do nothing against viruses.\n\nThe worked answer:\n1. A dairy farmer notices cows in two pens are sick: pen A has a bacterial hoof rot, while pen B has a viral respiratory flu.\n2. The farmer adds an antibiotic to the drinking water of both pens to cure both groups of animals quickly.\n3. The farmer expects all cows to recover equally well from the single treatment.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This step sets up a valid scenario identifying bacterial and viral infections in two separate pens."
+      },
+      {
+        "step": 2,
+        "read": "mistake",
+        "why": "Antibiotics do nothing against viruses, so treating pen B with an antibiotic to cure a viral flu is faulty reasoning."
+      },
+      {
+        "step": 3,
+        "read": "carries-forward",
+        "why": "Expecting all cows to recover follows logically from the mistaken assumption in step 2 that antibiotics would cure both infections."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 5234,
+      "inputTokens": 1294,
+      "cachedInputTokens": 0,
+      "outputTokens": 199,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 25751,
+      "inputTokens": 210,
+      "cachedInputTokens": 0,
+      "outputTokens": 2717,
+      "searchQueries": 0
+    }
+  ]
+}

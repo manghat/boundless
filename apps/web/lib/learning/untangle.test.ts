@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
+const { planned, structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { derivative, seasonsBeam } = await import("@/lib/interactives/fixtures/prototype");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
+const { routeFact, untangleState } = await import("./schemas");
 const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt, reportOpensRecheck } = await import("./untangle");
 type Judgement = import("./schemas").UntangleJudgement;
 type RouteStop = import("./schemas").RouteStop;
@@ -12,7 +13,7 @@ type UntangleState = import("./untangle").UntangleState;
 
 afterEach(() => useTestTutor(null));
 
-const STOPS: RouteStop[] = [
+const STOPS: RouteStop[] = planned<RouteStop["facts"][number], RouteStop>([
   {
     key: "softmax",
     label: "Softmax",
@@ -32,17 +33,19 @@ const STOPS: RouteStop[] = [
     role: "core",
     facts: [{ slug: "query-key-score", statement: "A score is a query dotted with a key.", premises: [], hunch: "How might a word ask a question?" }],
   },
-];
+]);
 
 /** A foundation stop the planner puts beneath Softmax, and one beneath that. */
-const FOUNDATION: RouteStop = {
-  key: "ratios",
-  label: "Ratios",
-  definition: "A ratio compares two amounts by dividing one by the other.",
-  why: "Softmax's shares are ratios.",
-  role: "prerequisite",
-  facts: [{ slug: "ratio-compares", statement: "A ratio compares two amounts by division.", premises: [], hunch: "How would you compare 6 with 3?" }],
-};
+const [FOUNDATION]: RouteStop[] = planned<RouteStop["facts"][number], RouteStop>([
+  {
+    key: "ratios",
+    label: "Ratios",
+    definition: "A ratio compares two amounts by dividing one by the other.",
+    why: "Softmax's shares are ratios.",
+    role: "prerequisite",
+    facts: [{ slug: "ratio-compares", statement: "A ratio compares two amounts by division.", premises: [], hunch: "How would you compare 6 with 3?" }],
+  },
+]) as [RouteStop];
 const DIVISION: RouteStop = {
   key: "division",
   label: "Division",
@@ -256,9 +259,9 @@ describe("Untangle", () => {
     // Three Facts to teach (a teaching and a check each, and one re-teach each expected), one detour (planning, its
     // fact-check, a teaching and a check), up to three reads of the explained goal with a reopened Fact taught
     // between them, and the close: the whole session's estimate.
-    expect(stepsLeft(state)).toBe(24);
+    expect(stepsLeft(state)).toBe(26);
     ({ state } = await drive(state, [{ type: "confirm-route" }, { type: "hunch", text: "" }, answer()]));
-    expect(stepsLeft(state)).toBe(20);
+    expect(stepsLeft(state)).toBe(22);
     expect(needsReadmission(new Date("2026-10-27T23:50:00Z"), new Date("2026-10-28T00:10:00Z"))).toBe(true);
     expect(needsReadmission(new Date("2026-10-28T00:10:00Z"), new Date("2026-10-28T23:00:00Z"))).toBe(false);
   });
@@ -1097,7 +1100,7 @@ describe("Foundation detours", () => {
   it("nests detours only so deep, then unwinds them in order back to the first Fact", async () => {
     const { calls } = structuredTutorWith({
       judgement: (n) => [needs("ratios"), needs("division"), needs("counting")][n] ?? judged("it"),
-      foundation: (n) => ({ stop: [FOUNDATION, DIVISION][n] }),
+      foundation: (n) => ({ stop: planned([FOUNDATION, DIVISION])[n] }),
     });
     let { state } = await drive(fresh(), [...toCheck, answer(), { type: "hunch", text: "" }, answer()]);
     expect(currentRoute(state).map((s) => s.key)).toEqual(["division", "ratios", "softmax", "queries-keys"]);
@@ -1132,7 +1135,7 @@ describe("The real eˣ session, replayed (#204)", async () => {
     const [s1, s2] = real.steps;
     const verdicts = [s1!.judgement!, s2!.judgement!];
     structuredTutor({
-      route: () => ({ stops: real.routes[0]!.stops }),
+      route: () => ({ stops: planned(real.routes[0]!.stops) }),
       teaching: (n) => ({ resolution: "r", fact: `Fact ${n + 1}`, because: "b", steps: [], check: { question: `Question ${n + 1}?`, vocab: [], ...CHECK_OPTIONS } }),
       judgement: (n) => verdicts[n],
       contrast: () => ({ broke: false, fix: "The fix." }),
@@ -1732,5 +1735,48 @@ describe("support fades as the learner shows they hold it, and comes back on a m
     ({ state } = await drive(state, [{ type: "hunch", text: "" }, answer()]));
     expect(currentStep(state)).toMatchObject({ factSlug: "softmax-positive" });
     expect(support(state)).toBe("concrete");
+  });
+});
+
+describe("Grounding on the Untangle", () => {
+  const page = { url: "https://example.org/a", title: "A" };
+  const SOURCES = { pages: [page], passages: [{ text: "t", pages: [1] }] };
+  const start = () => startUntangle({ id: "unt_1", outcomeId: "out_1", outcomeLabel: "Explain attention", held: {}, known: [] });
+
+  it("stores the Route's pages, and hands them to a Detour's context", () => {
+    const { state } = reduce(start(), { type: "route-planned", stops: STOPS, sources: SOURCES });
+    expect(state.sources).toEqual(SOURCES);
+    expect(untangleContext(state).sources).toEqual(SOURCES);
+  });
+
+  it("stores nothing when the search found nothing", () => {
+    const { state } = reduce(start(), { type: "route-planned", stops: STOPS, sources: { pages: [], passages: [] } });
+    expect(state.sources).toBeUndefined();
+    expect(untangleContext(state).sources).toEqual({ pages: [], passages: [] });
+  });
+
+  it("closes untaught when the Route comes out empty, and asks nothing more of the model", async () => {
+    const { state } = await runUntangle(start(), { type: "route-planned", stops: [], sources: { pages: [], passages: [] } }, { tutor: untangleTutor() });
+    expect(state).toMatchObject({ status: "closed", groundless: true, steps: [], moment: null });
+    expect(offerAtClose(state)).toBeNull();
+  });
+
+  it("closes groundless when the plan comes out empty, even with parts Edge Finding found held", () => {
+    const question = { factSlug: "f", fact: "A fact.", question: "q?", options: ["a", "b"], answer: 0, level: "foundation" };
+    const part = { key: "held", label: "Held", definition: "d", why: "w", role: "core", questions: [question] };
+    const edge = { parts: [part], answers: [{ partKey: "held", factSlug: "f", choice: 0, thinking: "" }], skipped: true };
+    const { state } = reduce({ ...start(), edge } as never, { type: "route-planned", stops: [] });
+    expect(state).toMatchObject({ status: "closed", groundless: true });
+  });
+
+  it("a stored Route from before Grounding still loads", () => {
+    const old = { ...start(), status: "context", routes: [{ version: 1, stops: [{ key: "k", label: "l", definition: "d", why: "w", role: "core", facts: [{ slug: "s", statement: "t", premises: [], hunch: "h" }] }] }] };
+    const parsed = untangleState.parse(old);
+    expect(parsed.routes[0]!.stops[0]!.facts[0]).not.toHaveProperty("grounding");
+  });
+
+  it("stored Facts keep null apart from missing", () => {
+    const fact = { slug: "s", statement: "t", premises: [], hunch: "h", grounding: null, exact: true };
+    expect(routeFact.parse(fact)).toEqual(fact);
   });
 });

@@ -14,13 +14,19 @@ import { DEFAULT_PRICED_MODEL, estimatedCostUsd, type AiCallRecord, type CallUsa
 export const AI_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Dollars per learner per window. Sized for about two Untangles a day at the
- * doubled 2027 prices (~$0.23 each), so the promise holds through 2027-01-01.
+ * Dollars per learner per window. Sized for about two Untangles a day today
+ * (~$0.18 each, with the Route's search); at the doubled 2027 prices (~$0.29
+ * each) that is one, and the Desk's room-left line follows by itself.
  */
 export const DAILY_POOL_USD = 0.5;
 
 /** Google Search grounding queries per learner per window. */
 export const SEARCH_QUERY_DAILY_CAP = 40;
+
+/** The most queries one Route's search may run, at about $0.056 today. */
+export const ROUTE_SEARCH_QUERIES = 4;
+/** The most queries a Detour's search may run. */
+export const DETOUR_SEARCH_QUERIES = 2;
 
 /** A session may spend up to this many times its own estimate before it stops, between steps. */
 export const SESSION_CEILING_FACTOR = 2;
@@ -64,9 +70,10 @@ const CALL_USAGE: Record<AiUsageKind, CallUsage> = {
 
 const costAt = (u: CallUsage, at: Date) => estimatedCostUsd({ ...u, model: DEFAULT_PRICED_MODEL, createdAt: at });
 
-/** Estimated dollars for a session, or for its remaining steps on a resume. */
-export function sessionEstimateUsd(kind: SessionKind, at: Date, stepsLeft = SESSION_STEPS[kind]): number {
-  return costAt(STEP_USAGE[kind], at) * Math.max(0, stepsLeft);
+/** Estimated dollars for a session, or for its remaining steps on a resume. A whole Untangle includes its Route's search; a resume past it doesn't. */
+export function sessionEstimateUsd(kind: SessionKind, at: Date, stepsLeft?: number): number {
+  const search = kind === "untangle" && stepsLeft === undefined ? costAt(usage(0, 0, ROUTE_SEARCH_QUERIES), at) : 0;
+  return costAt(STEP_USAGE[kind], at) * Math.max(0, stepsLeft ?? SESSION_STEPS[kind]) + search;
 }
 
 /** Estimated dollars for one coach turn, find or interactive build. */
@@ -116,6 +123,11 @@ export function mayTakeNextStep(input: { isOwner: boolean; kind: SessionKind; sp
   return input.spentInSessionUsd < SESSION_CEILING_FACTOR * sessionEstimateUsd(input.kind, input.at);
 }
 
+/** Whether a grounded search may run: the finder's, a Route's or a Detour's. Past the cap, a Route or Detour goes on without one. */
+export function searchRoom(input: { isOwner: boolean; searchQueriesUsed: number }): boolean {
+  return input.isOwner || input.searchQueriesUsed < SEARCH_QUERY_DAILY_CAP;
+}
+
 /** Whether one coach turn, find or interactive build may draw from the pool. */
 export function admitCall(input: {
   isOwner: boolean;
@@ -126,7 +138,7 @@ export function admitCall(input: {
   at: Date;
 }): Admission {
   if (input.isOwner) return { ok: true };
-  if (input.kind === "find" && input.searchQueriesUsed >= SEARCH_QUERY_DAILY_CAP) return { ok: false, reason: "search" };
+  if (input.kind === "find" && !searchRoom(input)) return { ok: false, reason: "search" };
   return input.spentUsd + callEstimateUsd(input.kind, input.at) <= DAILY_POOL_USD ? { ok: true } : { ok: false, reason: "pool" };
 }
 

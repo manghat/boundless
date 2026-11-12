@@ -1,0 +1,87 @@
+{
+  "set": {
+    "id": "interest",
+    "concept": "Compound interest",
+    "statement": "With compound interest, each period's interest is earned on the whole balance, including interest already added.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "Saving 1000 at 10% a year, compounded yearly, for two years.",
+      "Year one earns 10% of 1000, which is 100.",
+      "Year two earns 10% of the original 1000 again, another 100.",
+      "So after two years the balance is 1200."
+    ],
+    "plantedWrongIdea": "interest is only ever earned on the original deposit",
+    "plantedStep": 3
+  },
+  "planted": "given",
+  "item": {
+    "set": "interest",
+    "planted": "given",
+    "worked": [
+      "Find the total balance after two years on a 200 dollar gift that earns 10 percent interest each year.",
+      "In the first year, 10 percent of 200 dollars adds 20 dollars, giving a new balance of 220 dollars.",
+      "In the second year, the account earns another 20 dollars, because 10 percent is calculated on the original 200 dollars.",
+      "Adding 20 dollars to 220 dollars gives a final balance of 240 dollars."
+    ],
+    "question": "What is wrong with the reasoning, and how would you fix it?",
+    "hints": [
+      "Look at the balance at the start of year two.",
+      "Think about what earns extra money during that second year.",
+      "Look closely at step 3: something in it doesn't hold."
+    ],
+    "plantedWrongIdea": "interest is only ever earned on the original deposit",
+    "plantedStep": 3,
+    "mistakes": 1,
+    "readerSteps": [
+      3
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.003669
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: With compound interest, each period's interest is earned on the whole balance, including interest already added.\n\nThe worked answer:\n1. Find the total balance after two years on a 200 dollar gift that earns 10 percent interest each year.\n2. In the first year, 10 percent of 200 dollars adds 20 dollars, giving a new balance of 220 dollars.\n3. In the second year, the account earns another 20 dollars, because 10 percent is calculated on the original 200 dollars.\n4. Adding 20 dollars to 220 dollars gives a final balance of 240 dollars.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This simply states the problem to be solved."
+      },
+      {
+        "step": 2,
+        "read": "correct",
+        "why": "Calculating 10% of $200 yields $20, resulting in a correct balance of $220 after the first year."
+      },
+      {
+        "step": 3,
+        "read": "mistake",
+        "why": "Under compound interest, the second year's interest must be earned on the full balance of $220 (including interest already added), not on the original $200."
+      },
+      {
+        "step": 4,
+        "read": "carries-forward",
+        "why": "Adding $20 to the previous balance of $220 correctly yields $240, logically following the mistake made in step 3."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 3969,
+      "inputTokens": 1341,
+      "cachedInputTokens": 0,
+      "outputTokens": 221,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 4858,
+      "inputTokens": 271,
+      "cachedInputTokens": 0,
+      "outputTokens": 435,
+      "searchQueries": 0
+    }
+  ]
+}

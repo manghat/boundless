@@ -1,0 +1,61 @@
+{
+  "title": "After #280 merged with #283, notation-heavy case (Rubik's first layer)",
+  "date": "2026-11-04T17:49:01.807Z",
+  "commit": "cd6c1c6e03c03e08c940889866f59d5fb504e856",
+  "uncommittedChanges": false,
+  "models": {
+    "understand": "gemini-3.8-flash",
+    "reason": "gemini-3.8-flash",
+    "coach": "gemini-3.8-flash",
+    "find": "gemini-3.8-flash"
+  },
+  "untanglePromptVersion": "1.22.0",
+  "harnessPromptVersion": "2.3.0",
+  "options": {
+    "runs": 2,
+    "articulated": false,
+    "baseline": "../../docs/evals/untangle-2026-11-03-287-teaching-prompts.md"
+  },
+  "personas": [
+    {
+      "id": "lost-beginner",
+      "label": "Lost beginner",
+      "brief": "You hold almost none of the background this goal needs. You answer \"I don't know\" to most diagnostic questions, guess vaguely or say you're lost on hunches, and give short, unsure, often wrong answers to checks. Abstract or symbolic teaching mostly goes over your head: you misread a step, latch onto a surface feature, or say you're lost. You get a check right only when the idea was made concrete enough (numbers you can follow, a picture, an everyday comparison) for someone with your background, and even then you often get the reason wrong. On most checks you are wrong, half-right, or say something like \"I'm lost\" or \"I don't have the intuition for this\". You never pretend to understand.",
+      "firstTry": "This idea didn't land on your first go. Pick a plausible mix-up, or say you don't know or are lost.",
+      "holds": {
+        "derivative-ex": 2,
+        "seasons": 0,
+        "rubiks-first-layer": 0
+      }
+    },
+    {
+      "id": "partial",
+      "label": "Partial understander",
+      "brief": "You hold some of the pieces: the basic vocabulary and a few facts, but not the reasoning that connects them. On checks you usually give the right label or repeat a phrase from the teaching without saying why it is true, and when a check needs a step of reasoning you get that step wrong about half the time. You get easy diagnostic questions right and harder ones wrong.",
+      "firstTry": "Pick the option that matches a phrase from the teaching, without being able to say why it is true.",
+      "holds": {
+        "derivative-ex": 1,
+        "seasons": 1,
+        "rubiks-first-layer": 2
+      }
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "rubiks-first-layer",
+      "apart": true,
+      "label": "Solve the first layer of a Rubik's cube using standard move notation",
+      "statement": {
+        "capability": "Solve the first layer of a Rubik's cube using standard move notation",
+        "shownBy": "reading out the moves that put a white corner into place from the bottom layer",
+        "kind": "apply",
+        "purpose": "Curiosity"
+      },
+      "wrongIdeas": [
+        "R means turn the right face towards you.",
+        "A move written with an apostrophe, like R', means turn that face twice.",
+        "Each layer is solved one sticker at a time, so a solved piece never has to move again."
+      ]
+    }
+  ]
+}

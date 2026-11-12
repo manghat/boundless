@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
+const { planned, structuredTutor, useTestTutor } = await import("@/lib/ai/testing");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { runUntangle, startUntangle, currentStep, currentRoute, edgeQuestion, stopStatus, stepsLeft } = await import("./untangle");
 const { cleanEdgePlan, edgeForLearner, locateParts, overallConfidence, storedEdgePlan } = await import("./edge-finding");
@@ -56,7 +56,7 @@ const STOP: RouteStop = {
 function tutorWith(parts = PARTS, route: RouteStop[] = [STOP]) {
   return structuredTutor({
     edge: () => ({ parts }),
-    route: () => ({ stops: route }),
+    route: () => ({ stops: planned(route) }),
     teaching: (n) => ({ resolution: "Close.", fact: `Fact ${n + 1}`, because: "Because.", steps: [], check: {
         question: `Question ${n + 1}?`,
         vocab: [],

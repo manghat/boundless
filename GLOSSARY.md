@@ -148,6 +148,10 @@ _Avoid_: Topic, skill, map node (in learner-facing copy)
 A single true claim that sits under a concept and rests on other facts by reasoning, such as "attention weights each value by how well its key matches the query". Facts are what a teaching step teaches and what practice brings back to mind. "Nugget" and "Claim" are the alternative names, still to be decided.
 _Avoid_: Proposition, statement, atom
 
+**Grounding**:
+The page a Fact rests on, found by a search before its Route is planned: a title and link, or none when nothing found supports it (the Fact is then **ungrounded**). It sits one quiet tap from the Fact, never as a footnote. An ungrounded Fact that turns on exact detail (notation, steps, commands, numbers, names, dates) is never taught. It is about a claim, not a resource: why a resource is suggested is its **Resource Provenance**. Gemini's "Google Search grounding" is only how the pages are found.
+_Avoid_: Citation, reference, footnote, backing, source (unqualified)
+
 **Same Idea**:
 A judgement that two concepts or two facts in a learner's learning map are one idea at the same grain, said in different words. A narrower or broader idea is never the same idea; it is part of it. Broadly or the learner can make the judgement, the learner's always wins, and it can be undone by saying "not the same".
 _Avoid_: Duplicate, match, dedupe, merge (in learner-facing copy)
@@ -189,8 +193,16 @@ A question after a teaching step, or a practice question, whose answer Broadly c
 _Avoid_: Quiz, test question, grade
 
 **Practice Session**:
-A separate sitting, offered on any outcome, where facts the learner has already met have to come to mind in situations unlike the ones they were learned in: first plain recall, then telling similar ideas apart, then putting several together. Broadly picks what's due across all the learner's outcomes, or only one outcome's, or the concepts the learner chooses. A session only adds evidence to facts; it never adds ideas to the map.
+A separate sitting, offered on any outcome, where facts the learner has already met have to come to mind in situations unlike the ones they were learned in: first plain recall, then spotting the mistake in someone's worked answer, then telling similar ideas apart, then putting several together, and, once every fact under a concept has landed, a **nutshell** of it. Broadly picks what's due across all the learner's outcomes, or only one outcome's, or the concepts the learner chooses. A session only adds evidence to facts; it never adds ideas to the map.
 _Avoid_: Quiz, drill, review, spaced repetition
+
+**Spot the mistake**:
+A practice question that shows a short worked answer, from someone unnamed, with one real wrong idea in it; the learner says what's wrong and puts it right, in their own words. It comes once a Fact's recall has come to mind unprompted, at most once a session, and plants a wrong idea the learner has moved past on that Fact, else a common one, never one still open. It is judged like any practice answer and adds evidence to the Fact, but is never one of the pieces that earn the Demonstrated offer. The worked answer is always written fresh, never from the learner's own past words.
+_Avoid_: Error analysis, find the bug, critique, "a student says"
+
+**Nutshell**:
+The learner's own one-sentence definition of a concept. A practice session asks for one ("Put attention in a nutshell") once every fact the learner has met under the concept has landed, and calls it like any practice answer: it lands when it is true to every one of those facts and carries the core idea, without having to list them. One that lands can be kept. A kept nutshell belongs to the learner: it is shown before Broadly's definition wherever the concept appears, they can edit it freely or remove it and bring it back, and regenerating the map never touches it. While a fact under the concept is shaky, it is marked worth another look, never cleared, and the mark lifts when the fact lands again.
+_Avoid_: Summary, flashcard, definition (unqualified), learner definition
 
 **Untangle**:
 Broadly teaching a goal-first outcome directly, with no video: it shows a route, then teaches one reasoning step at a time (a hunch, the teaching, a check), moving on only once a fact has **landed**: a check that doesn't land it is met with another go from a new **teaching angle**, until it lands or the learner chooses *Move on anyway* (the fact stays **shaky**). The learner can also ask to have it explained differently, to be shown an example, for something to play with, or say they're lost. The learner thinks out loud as they go, by voice or typing. Checks add evidence to facts; they never move a concept's progress state by themselves. On a video outcome the same Untangle fills its Prerequisite and Coverage Gaps ("Untangle it"): one per outcome, its route pre-filled from the gaps. A gap it has taught stays on the outcome, drawn **untangled**, with the way back to the moment in the video it unlocks.
@@ -353,7 +365,7 @@ A description of what kind of learning resource would help close an exploration 
 _Avoid_: Search query, recommendation
 
 **Resource Candidate**:
-A suggested learning resource that may help close an exploration pocket, or teach the idea a repair activity revises when nothing attached does.
+A suggested learning resource that may help close an exploration pocket, teach the idea a repair activity revises when nothing attached does, or take a Route stop further (its *go deeper*, once the learner adds it). Attached, it is marked as found by Broadly, apart from resources the learner brought.
 _Avoid_: Recommendation, result
 
 **Attachment Focus**:
@@ -617,6 +629,8 @@ _Avoid_: Advancement gap
 - **Resource Candidates** should be judged against **Resource Criteria**
 - A **Resource Candidate** should expose **Resource Provenance** and relevant **Resource Freshness**
 - Attaching a **Resource Candidate** creates a **Resource Attachment** with an **Attachment Focus** on the gap and window it was found for
+- A **Fact** on a **Route** has a **Grounding** or is ungrounded; a **Detour** reuses its Route's pages before searching again
+- A Route stop's *go deeper* video becomes a **Resource Candidate** only when the learner adds it, after the same check a finder candidate has
 - A **Queue Update** should respond to meaningful learner activity without making the **Learning Queue** feel unstable
 - An **Evidence Conversation** is a form of **Learning Evidence**
 - A **Learner** selects or refines **Learning Outcomes**

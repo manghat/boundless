@@ -47,6 +47,31 @@ bun --conditions=react-server --env-file=.env.local scripts/articulation-followu
 
 It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json) like the Untangle harness; commit both. Run it, from a committed tree, for any change to the alternatives or level prompts (`ARTICULATION_PROMPT_VERSION`). The full articulation eval (#270) can fold these cases in.
 
+## Nutshell judge
+
+The harness only plays Untangles, so the Nutshell's judge has its own eval (#282): 22 hand-labelled sentences in `apps/web/lib/learning/fixtures/nutshell-reads.ts`, covering ones that land, too thin, one Fact wrong, main claim wrong, a list not a sentence, and off-topic. A case agrees when the call and the wrong slugs both match its labels. The bar is **80%**. Move the prompt, never the labels.
+
+```sh
+bun --conditions=react-server --env-file=.env.local scripts/nutshell-eval.ts \
+  --title "Nutshell judge after <change>" --out ../../docs/evals/nutshell-<date>.md [--cases attention-lands,seasons-thin] [--runs 2]
+```
+
+It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json); commit both. Run it, from a committed tree, for any change to the Nutshell's judge prompt.
+
+## Spot the mistake
+
+The harness doesn't run Practice, so Spot the mistake has its own eval (#288), in two parts on the real practice tutor:
+
+- **Judge**: 14 hand-labelled answers to four worked answers in `apps/web/lib/learning/fixtures/mistake-judge-cases.ts`: naming the mistake and fixing it, only one of the two, a wrong fix, the right step for the wrong reason, endorsing the planted idea, accepting the flawed reasoning, and "fixing" a right step. A case agrees when the verdict matches and the misconception is as labelled (the planted words when it endorses them, nothing when it doesn't, either way where the label doesn't rest on it). "I don't know" never reaches the judge. The working bar is **80%**. Move the prompt, never the labels.
+- **Worked answers**: the real `setProblem` on each fixture Fact, once with a wrong idea to plant and once leaving the model to choose. A reader told nothing of the plant reads each worked answer step by step; any it doesn't read as exactly one mistake, or finds in another step than the setter said, is flagged. None should be. A separate fact-check call comes in only if this shows bad worked answers.
+
+```sh
+bun --conditions=react-server --env-file=.env.local scripts/mistake-eval.ts \
+  --title "Spot the mistake after <change>" --out ../../docs/evals/mistake-<date>.md [--cases seasons-endorses] [--no-worked] [--runs 2]
+```
+
+It writes the report and `docs/evals/runs/<report name>/` (eval.json, transcripts/, items.json); commit both. Run it, from a committed tree, for any change to how Spot the mistake is set or judged.
+
 ## The gate
 
 **A prompt-version bump to the Untangle (`UNTANGLE_PROMPT_VERSION` in `apps/web/lib/ai/prompts.ts`), or a change to its teaching policy, needs a harness run that doesn't regress before it merges.** Commit the run's report next to the baseline and link it from the PR.
@@ -71,5 +96,7 @@ Doesn't regress means, against [the baseline](untangle-2026-11-03-wording-calibr
 The report's Gate section works out the option, wording and spend checks (`lib/harness/gate.ts`); the rubric counts above are compared by hand.
 
 The interactives' check is held to about +1 s and +$0.001 per teaching over the fact-check without them (#242). Reports from before harness prompt version 1.1.0 have no latency, so measure that overhead against a run of the same harness on the last prompt version without interactives.
+
+**Grounding (#280).** Every session starts with a grounded search, so spend per session is compared without the searches (the report's *Grounded searches* line and the Gate's detail name them apart), and a Route that comes out empty ends a session `groundless`. `rubiks-first-layer` in `cases.ts` is the notation-heavy case: it is `apart`, played only when named (`--outcomes rubiks-first-layer`), so a default run of the two original outcomes still compares. Transcripts show each Fact's page and exact mark and the search's text: read them for invented notation (notation in a teaching, check or option that the Fact and passages don't give).
 
 The grader and the personas are models, so a single run is noisy: when a count moves by one, re-run the sessions concerned (`--personas`, `--outcomes`, `--runs`) before calling it. When the cases in `cases.ts` change, record a new baseline: old reports no longer compare.

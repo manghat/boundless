@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 /**
  * Gathering Field Notes from the Learning Map, against the dev database only
  * (`DEV_DATABASE_URL`), in transactions that are rolled back. Skipped when it
@@ -134,7 +135,23 @@ describe.skipIf(!safe)("Field Notes, gathered from the Learning Map", { timeout:
       await evidence(tx, me, lost, "notquite");
 
       const out = await notes(tx, me, o);
-      expect(out.concepts).toEqual([{ conceptId: slope, key: "slope", label: "slope", definition: "How steep a line is.", facts: [{ factId: held, statement: "held is so" }] }]);
+      expect(out.concepts).toEqual([{ conceptId: slope, key: "slope", label: "slope", nutshell: null, definition: "How steep a line is.", facts: [{ factId: held, statement: "held is so" }] }]);
+    });
+  });
+
+  it("reads the Grounding a taught Fact carried from its Route Fact", async () => {
+    await rolledBack(async (tx) => {
+      const me = await learner(tx);
+      const o = await outcome(tx, me);
+      const slope = await concept(tx, me, "slope");
+      await link(tx, o, slope);
+      const page = { url: "https://example.org/a", title: "A" };
+      const held = await fact(tx, me, slope, "held");
+      await tx.update(schema.learnerFacts).set({ source: { kind: "untangle-step", untangleId: "unt_1", stopKey: "slope", factSlug: "held", grounding: page } }).where(eq(schema.learnerFacts.id, held));
+      await evidence(tx, me, held, "it");
+
+      const out = await notes(tx, me, o);
+      expect(out.concepts[0]!.facts).toEqual([{ factId: held, statement: "held is so", grounding: page }]);
     });
   });
 

@@ -4,7 +4,7 @@
  */
 import { FIRST_MOVE_COPY, firstMove, type FirstMove } from "@/lib/learning/first-move";
 import { FALLBACK_GOAL_ID } from "@/lib/learning/learner-map-read";
-import type { Calibration, MapEdge, MapNode, MapProgress, ProgressState, TeachingAngle, Verdict } from "@/lib/learning/schemas";
+import type { Calibration, Grounding, MapEdge, MapNode, MapProgress, ProgressState, TeachingAngle, Verdict } from "@/lib/learning/schemas";
 import { callFromPick, choiceSet } from "@/lib/learning/options";
 import { locateParts, overallConfidence, type OverallConfidence, type PartLocation } from "@/lib/learning/edge-finding";
 import {
@@ -358,6 +358,8 @@ export type StackDetour = {
   /** Set once a later step is back on the stop it stepped down from: the "Back up to …" line. */
   backUpTo: string | null;
   kept: string[];
+  /** The stop's go-deeper page, once the Detour is over. */
+  goDeeper: Grounding | null;
 };
 
 export type StackStop = {
@@ -374,6 +376,8 @@ export type StackStop = {
   kept: string[];
   /** Its last step was set aside with Move on anyway. */
   movedOn: boolean;
+  /** The stop's go-deeper page: at its end, once, and never before its last Fact is settled. */
+  goDeeper: Grounding | null;
 };
 
 export type StackSection = StackStop | { kind: "goal"; at: number };
@@ -420,6 +424,7 @@ export function lessonStack(state: UntangleState): StackSection[] {
     ended: false,
     kept: [],
     movedOn: false,
+    goDeeper: null,
   });
   const out: StackSection[] = [];
   const goalAt = (at: number) => {
@@ -435,7 +440,7 @@ export function lessonStack(state: UntangleState): StackSection[] {
     const detour = detourOf(state, i);
     if (detour) {
       if (open?.kind === "detour" && open.stopKey === step.stopKey && open.backUpTo === null) return void open.steps.push(entry);
-      const block: StackDetour = { kind: "detour", stopKey: step.stopKey, label: label(step.stopKey), need: detour.need, from: label(detour.stopKey), steps: [entry], backUpTo: null, kept: [] };
+      const block: StackDetour = { kind: "detour", stopKey: step.stopKey, label: label(step.stopKey), need: detour.need, from: label(detour.stopKey), steps: [entry], backUpTo: null, kept: [], goDeeper: null };
       if (host?.stopKey === detour.stopKey) host.entries.push(block);
       else out.push(section(detour.stopKey, [block]));
       return;
@@ -457,6 +462,19 @@ export function lessonStack(state: UntangleState): StackSection[] {
     s.movedOn = lastOwn !== undefined && !!state.steps[lastOwn]!.movedOn;
     for (const e of s.entries) if (e.kind === "detour") e.kept = keptOn(state, e.stopKey, e.steps.map((d) => d.index));
   });
+  // A stop may come round again in the stack, so go deeper sits at the last time it ended.
+  const offered = new Set<string>();
+  const goDeeperOf = (key: string, ended: boolean) => {
+    const page = route.find((s) => s.key === key)?.goDeeper ?? null;
+    if (!ended || !page || offered.has(key)) return null;
+    offered.add(key);
+    return page;
+  };
+  for (const s of out.toReversed()) {
+    if (s.kind !== "stop") continue;
+    s.goDeeper = goDeeperOf(s.stopKey, s.ended);
+    for (const e of s.entries.toReversed()) if (e.kind === "detour") e.goDeeper = goDeeperOf(e.stopKey, e.backUpTo !== null);
+  }
   return out;
 }
 

@@ -1,0 +1,87 @@
+{
+  "set": {
+    "id": "interest",
+    "concept": "Compound interest",
+    "statement": "With compound interest, each period's interest is earned on the whole balance, including interest already added.",
+    "question": "What's wrong in this, and how would you put it right?",
+    "worked": [
+      "Saving 1000 at 10% a year, compounded yearly, for two years.",
+      "Year one earns 10% of 1000, which is 100.",
+      "Year two earns 10% of the original 1000 again, another 100.",
+      "So after two years the balance is 1200."
+    ],
+    "plantedWrongIdea": "interest is only ever earned on the original deposit",
+    "plantedStep": 3
+  },
+  "planted": "given",
+  "item": {
+    "set": "interest",
+    "planted": "given",
+    "worked": [
+      "To find the balance after two years on 200 dollars at 10 percent interest per year, start with the first year.",
+      "The first year earns 10 percent of 200 dollars, which is 20 dollars, bringing the pot to 220 dollars.",
+      "The second year earns another 10 percent of 200 dollars, which is 20 dollars.",
+      "Add 20 dollars to 220 dollars to get the final balance of 240 dollars."
+    ],
+    "question": "What is wrong with the reasoning in this calculation, and how would you fix it?",
+    "hints": [
+      "Look at how the starting number for the second year is chosen.",
+      "Think about what happens to the total pot of money after the first year's gains are added.",
+      "Look closely at Step 2. Notice which amount is being multiplied to find the interest."
+    ],
+    "plantedWrongIdea": "interest is only ever earned on the original deposit",
+    "plantedStep": 3,
+    "mistakes": 1,
+    "readerSteps": [
+      3
+    ],
+    "fellBack": false,
+    "flag": null,
+    "costUsd": 0.004221
+  },
+  "readerPrompt": "You are checking a short worked answer against one true Fact. Go through it step by step and read each step:\n- \"correct\": true, and sound reasoning from what came before.\n- \"mistake\": this step brings in a false claim or faulty reasoning of its own.\n- \"carries-forward\": this step reasons soundly from an earlier mistake, so its only fault is the earlier one. It adds no new error.\nA step that is a sensible simplification is correct. Don't be pedantic about rounding, wording or what the step leaves out.\n\nThe Fact: With compound interest, each period's interest is earned on the whole balance, including interest already added.\n\nThe worked answer:\n1. To find the balance after two years on 200 dollars at 10 percent interest per year, start with the first year.\n2. The first year earns 10 percent of 200 dollars, which is 20 dollars, bringing the pot to 220 dollars.\n3. The second year earns another 10 percent of 200 dollars, which is 20 dollars.\n4. Add 20 dollars to 220 dollars to get the final balance of 240 dollars.",
+  "read": {
+    "steps": [
+      {
+        "step": 1,
+        "read": "correct",
+        "why": "This correctly sets up the problem of calculating the balance after two years."
+      },
+      {
+        "step": 2,
+        "read": "correct",
+        "why": "Calculating 10 percent of 200 dollars gives 20 dollars, making the balance 220 dollars at the end of the first year."
+      },
+      {
+        "step": 3,
+        "read": "mistake",
+        "why": "With compound interest, the second year's interest must be calculated on the whole balance of 220 dollars, not the initial 200 dollars."
+      },
+      {
+        "step": 4,
+        "read": "carries-forward",
+        "why": "Adding the 20 dollars calculated in step 3 to the 220 dollars from step 2 is mathematically sound based on the prior error."
+      }
+    ]
+  },
+  "calls": [
+    {
+      "model": "gemini-3.8-flash",
+      "name": "mistake",
+      "latencyMs": 3582,
+      "inputTokens": 1310,
+      "cachedInputTokens": 0,
+      "outputTokens": 248,
+      "searchQueries": 0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "name": "steps",
+      "latencyMs": 6138,
+      "inputTokens": 268,
+      "cachedInputTokens": 0,
+      "outputTokens": 562,
+      "searchQueries": 0
+    }
+  ]
+}

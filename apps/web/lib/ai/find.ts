@@ -18,12 +18,41 @@ import {
   type FindStore,
   type FoundVideo,
 } from "@/lib/learning/finder";
-import type { Calibration, ResourceCandidate } from "@/lib/learning/schemas";
+import type { Calibration, CandidateCheck, ResourceCandidate } from "@/lib/learning/schemas";
 import { callRecordFromEnd } from "@/lib/learning/cost";
 import type { AiMeter, StoredCandidate } from "@/lib/learning/service";
 import { canonicalYouTubeUrl, fetchYouTubeMeta } from "@/lib/learning/youtube";
 
 const TEXT = { "content-type": "text/plain; charset=utf-8" };
+
+type CandidateContext = { outcome: OutcomeReading; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
+
+/** The candidate check: a cheap, focused watch of one video against one target. Null when the call fails. */
+export async function checkVideo(video: FoundVideo, context: CandidateContext, onEnd: (e: Parameters<typeof callRecordFromEnd>[0]) => void): Promise<CandidateCheck | null> {
+  try {
+    const { output } = await generateText({
+      model: tutor().model("find"),
+      output: Output.object({ schema: modelCandidateCheck }),
+      providerOptions: { google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } } },
+      abortSignal: AbortSignal.timeout(120_000),
+      onEnd,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "file", data: video.url, mediaType: "video/mp4" },
+            { type: "text", text: candidateCheckPrompt({ ...context, video }) },
+          ],
+        },
+      ],
+    });
+    return toCandidateCheck(output);
+  } catch (err) {
+    // One video failing its check is the same as it not passing.
+    console.error(`candidate check ${video.externalId} failed`, err);
+    return null;
+  }
+}
 
 /**
  * The Gap-Closing Finder's pipeline, whatever it is closing — a gap from a
@@ -41,7 +70,7 @@ export async function findResponse(input: {
   key: string;
   refresh: boolean;
   fresh: () => Promise<{ searchedFor: string[]; candidates: StoredCandidate[] } | null>;
-  context: { outcome: OutcomeReading; calibration: Calibration; gap: { title: string; description?: string; closureTarget: string; resourceCriteria: string } };
+  context: CandidateContext;
   avoid: string[];
   store: FindStore;
   /**
@@ -70,29 +99,8 @@ export async function findResponse(input: {
   const stream = sharedTextStream(key, () => {
 
     async function check(video: FoundVideo): Promise<ResourceCandidate | null> {
-      try {
-        const { output } = await generateText({
-          model: tutor().model("find"),
-          output: Output.object({ schema: modelCandidateCheck }),
-          providerOptions: { google: { mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "low" } } },
-          abortSignal: AbortSignal.timeout(120_000),
-          onEnd: record,
-          messages: [
-            {
-              role: "user",
-              content: [
-                { type: "file", data: video.url, mediaType: "video/mp4" },
-                { type: "text", text: candidateCheckPrompt({ ...context, video }) },
-              ],
-            },
-          ],
-        });
-        return toCandidate(newId("cand"), video, toCandidateCheck(output));
-      } catch (err) {
-        // One video failing its check is the same as it not passing.
-        console.error(`candidate check ${video.externalId} failed`, err);
-        return null;
-      }
+      const checked = await checkVideo(video, context, record);
+      return checked && toCandidate(newId("cand"), video, checked);
     }
 
     async function* run(): AsyncGenerator<string> {

@@ -50,6 +50,7 @@ export function toWorkspaceData(ws: Loaded, finds: WorkspaceFind[] = [], repairF
       createdAt: e.createdAt.toISOString(),
     })),
     alsoIn: outcome.region.alsoIn,
+    nutshells: outcome.region.nutshells,
     neighbours: outcome.region.neighbours,
     finds,
     repairs: ws.repairs.map((r) => {

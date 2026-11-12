@@ -19,6 +19,7 @@ import type { Challenge, ChallengeSource, MapEdge, MapNode, ProgressState } from
 import { EvidenceSection, type ChallengeEntry, type EvidenceRow } from "./evidence-section";
 import { GapsSection, type PocketEntry, type PocketGap } from "./gaps-section";
 import { MapPanel } from "./map-panel";
+import { NutshellHead } from "@/components/map/nutshell-head";
 import { NextUp, type QueueAction, type QueueEntry } from "./next-up";
 import { NodeInspector } from "./node-inspector";
 import { OutcomeHero } from "./outcome-hero";
@@ -26,7 +27,7 @@ import { capabilityOf, planIsStale } from "@/lib/learning/outcome-statement";
 import { PipelineStrip, type StripRun } from "./pipeline-strip";
 import { PlanRunner, type RunInfo, type RunJob } from "./plan-runner";
 import { ResourcesSection } from "./resources-section";
-import { FIND_TO_WATCH_EVENT } from "./find-to-watch";
+import { FIND_TO_WATCH_EVENT, requestFindToWatch } from "./find-to-watch";
 import { FitPanel } from "./fit-panel";
 import { FollowUpOpener, type OpeningFollowUp } from "./follow-up-opener";
 import { isQueueItemDone, mapSignature, recentlyUpdated, STAGE_LABELS, stagesOf, viewOfPlan, type GapView, type QueueView } from "./derive";
@@ -46,6 +47,7 @@ function omit<T>(record: Record<string, T>, keys: string[]): Record<string, T> {
 export function Workspace({
   data,
   followUp = null,
+  findToWatch = false,
   untangle = null,
   gapUntangles = {},
   hasUntangle = false,
@@ -53,6 +55,8 @@ export function Workspace({
 }: {
   data: WorkspaceData;
   followUp?: OpeningFollowUp | null;
+  /** Open on Find something to watch, as the First Move card's button does. */
+  findToWatch?: boolean;
   /** The outcome's Untangle, while it's still open: one Continue in the queue, and its stop marked in progress. */
   untangle?: UntangleContinue | null;
   /** How each gap the outcome's Untangle was opened for links to it (open or closed). */
@@ -461,6 +465,12 @@ export function Workspace({
     window.addEventListener(FIND_TO_WATCH_EVENT, open);
     return () => window.removeEventListener(FIND_TO_WATCH_EVENT, open);
   }, [reduce]);
+  // Arrived from an Untangle that found no solid ground: the same move. Dropped from the URL so a refresh doesn't repeat it.
+  useEffect(() => {
+    if (!findToWatch) return;
+    window.history.replaceState(null, "", `/o/${outcome.id}`);
+    requestFindToWatch();
+  }, [findToWatch, outcome.id]);
   const focusGap = useCallback(
     (gapId: string) => {
       setTab("gaps");
@@ -559,6 +569,10 @@ export function Workspace({
               heldUpIds,
               inProgressIds: untangle?.stopKey ? [untangle.stopKey] : undefined,
               selectedId,
+              detailHead: (node) => {
+                const nutshell = data.nutshells[node.id];
+                return nutshell ? <NutshellHead conceptId={nutshell.conceptId} read={nutshell} definition={node.description} editable={false} /> : undefined;
+              },
               onSelect: setSelectedId,
               neighbours: data.neighbours,
             }}
@@ -613,6 +627,7 @@ export function Workspace({
                 gap={gaps.find((g) => g.nodeId === selectedNode.id)}
                 challenges={challenges}
                 alsoIn={data.alsoIn[selectedNode.id] ?? []}
+                nutshell={data.nutshells[selectedNode.id]}
                 heldUp={outcome.progress[selectedNode.id]?.state === "demonstrated" ? outcome.progress[selectedNode.id]?.heldUp : undefined}
                 untangleHref={untangle && untangle.stopKey === selectedNode.id ? untangle.href : undefined}
                 onOpenChallenge={openChallenge}

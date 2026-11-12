@@ -28,10 +28,10 @@ export async function getUntangle(learnerId: string, untangleId: string): Promis
   return readUntangleRow(row);
 }
 
-/** The outcome's Untangle, if it has one (one per outcome). */
+/** The outcome's Untangle, if it has one (one per outcome). One that found no solid ground doesn't count: the outcome may try again. */
 export async function getOutcomeUntangle(learnerId: string, outcomeId: string): Promise<UntangleRow | null> {
   const row = await db.query.untangles.findFirst({
-    where: and(eq(untangles.outcomeId, outcomeId), eq(untangles.learnerId, learnerId)),
+    where: and(eq(untangles.outcomeId, outcomeId), eq(untangles.learnerId, learnerId), sql`${untangles.state}->>'groundless' is null`),
     orderBy: desc(untangles.createdAt),
   });
   return row ? readUntangleRow(row) : null;
@@ -69,7 +69,7 @@ async function latestStraightPractice(learnerId: string, outcomeId: string): Pro
 export async function createUntangle(learnerId: string, outcomeId: string, opts: { findEdge?: boolean; gaps?: UntangleGap[] } = {}): Promise<UntangleRow> {
   const { outcome, held, known } = await untangleStart(learnerId, outcomeId);
   const straight = !opts.findEdge && !opts.gaps?.length ? await latestStraightPractice(learnerId, outcomeId) : null;
-  const planned = straight?.plan ? { stops: straight.plan, heldCold: heldCold(straight) } : undefined;
+  const planned = straight?.plan ? { stops: straight.plan, heldCold: heldCold(straight), sources: straight.planSources } : undefined;
   const state = startUntangle({ id: newId("unt"), outcomeId, outcomeLabel: outcome.label, statement: outcomeStatement(outcome), held, known }, { ...opts, planned });
   const [row] = await db.insert(untangles).values({ id: state.id, learnerId, outcomeId, state, status: state.status }).returning();
   await recordEvent(learnerId, "UntangleStarted", { untangleId: state.id }, outcomeId);

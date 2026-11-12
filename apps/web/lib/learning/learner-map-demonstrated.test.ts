@@ -19,6 +19,23 @@ const answer = (factId: string, days: number, patch: Partial<BarEvidence> = {}):
   ...patch,
 });
 
+describe("The Demonstrated bar: Spot the mistake", () => {
+  it("counts as the Fact's latest answer: a miss holds the Fact, a clean one releases it", () => {
+    const earned = answer("f1", 2, { mode: "composition" });
+    const missed = demonstratedReadiness({ metFactIds: ["f1"], evidence: [earned, answer("f1", 3, { mode: "mistake", verdict: "notquite" })], openWrongIdeas: [] });
+    expect(missed).toEqual({ ready: false, holding: [{ kind: "fact", factId: "f1", why: "missed" }] });
+    const landed = demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 1, { mode: "recall", verdict: "partly" }), earned, answer("f1", 3, { mode: "mistake" })], openWrongIdeas: [] });
+    expect(landed).toEqual({ ready: true, path: "composition" });
+  });
+
+  it("never earns a structural path: not alone, and not as a spaced recall", () => {
+    const alone = demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 2, { mode: "mistake" }), answer("f1", 5, { mode: "mistake" })], openWrongIdeas: [] });
+    expect(alone).toEqual({ ready: false, holding: [{ kind: "structure" }] });
+    const withRecall = demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 2), answer("f1", 5, { mode: "mistake" })], openWrongIdeas: [] });
+    expect(withRecall).toEqual({ ready: false, holding: [{ kind: "structure" }] });
+  });
+});
+
 describe("The Demonstrated bar: every met Fact after a gap", () => {
   it("is ready once every met Fact's latest answer came back after a gap and a chain used the concept", () => {
     const r = demonstratedReadiness({ metFactIds: ["f1", "f2"], evidence: [answer("f1", 2), answer("f2", 3, { mode: "composition" })], openWrongIdeas: [] });
@@ -37,6 +54,12 @@ describe("The Demonstrated bar: every met Fact after a gap", () => {
     expect(holds({ hintRung: 3 })).toEqual({ ready: false, holding: [{ kind: "fact", factId: "f1", why: "worked-step" }] });
     expect(holds({ gut: "guessing" })).toEqual({ ready: false, holding: [{ kind: "fact", factId: "f1", why: "guessing" }] });
     expect(holds({ verdict: "partly" })).toEqual({ ready: false, holding: [{ kind: "fact", factId: "f1", why: "missed" }] });
+  });
+
+  it("counts a Nutshell as recalled again in a later sitting, but never as a structural piece alone", () => {
+    const later = answer("f1", 4, { mode: "nutshell" });
+    expect(demonstratedReadiness({ metFactIds: ["f1"], evidence: [answer("f1", 2), later], openWrongIdeas: [] })).toEqual({ ready: true, path: "spaced-recalls" });
+    expect(demonstratedReadiness({ metFactIds: ["f1"], evidence: [later], openWrongIdeas: [] })).toEqual({ ready: false, holding: [{ kind: "structure" }] });
   });
 
   it("counts an answer that took a nudge short of the worked step", () => {

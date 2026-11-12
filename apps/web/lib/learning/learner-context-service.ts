@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { db, learnerContext, learningEvents, practiceSessions, untangles } from "@/lib/db";
 import { newId } from "@/lib/id";
 import {
@@ -7,7 +7,9 @@ import {
   appendLine,
   cleanAddition,
   CONTEXT_EVENT,
+  CONTEXT_INVITATION_EVENT,
   fitsCeiling,
+  invitationStage,
   liveAdditions,
   removeLine,
   saveFault,
@@ -15,6 +17,8 @@ import {
   type AdditionStatus,
   type ContextAddition,
   type ContextEvent,
+  type InvitationAnswer,
+  type InvitationStage,
 } from "./learner-context";
 import { readPracticeState } from "./practice-store";
 import type { StepJudgement } from "./untangle";
@@ -77,8 +81,10 @@ export async function loadLearnerContext(learnerId: string): Promise<string | nu
  * started from: a line added elsewhere since is never overwritten. Blank text
  * clears the context. The 6,000 caps what's typed and the 10,000 caps the
  * whole; a save that doesn't grow the text is only ever held to the ceiling.
+ * A paste-back is new text however long the old one was, so `pasted` always
+ * meets the 6,000.
  */
-export async function saveLearnerContext(learnerId: string, input: { text: string; version: string | null }): Promise<ContextView> {
+export async function saveLearnerContext(learnerId: string, input: { text: string; version: string | null; pasted?: boolean }): Promise<ContextView> {
   return db.transaction(async (tx) => {
     const row = await lockedRow(tx, learnerId);
     if ((row?.updatedAt.toISOString() ?? null) !== input.version) throw new LearningError("This changed somewhere else. Reload to pick it up.", 409);
@@ -87,10 +93,10 @@ export async function saveLearnerContext(learnerId: string, input: { text: strin
       return EMPTY;
     }
     if (row?.text === input.text) return viewOf(row);
-    const fault = saveFault(input.text, row?.additions ?? [], row?.text.length ?? 0);
+    const fault = saveFault(input.text, row?.additions ?? [], input.pasted ? 0 : (row?.text.length ?? 0));
     if (fault) throw new LearningError(fault === "over-ceiling" ? "That's more than I can hold in mind. Trim it a little and I'll keep it." : "That's more than I can take in one go. Trim it a little and I'll keep it.", 422);
     const saved = await store(tx, learnerId, { text: input.text, additions: liveAdditions(input.text, row?.additions ?? []) });
-    await event(tx, learnerId, { kind: "save", chars: input.text.length, source: "typed" });
+    await event(tx, learnerId, { kind: "save", chars: input.text.length, source: input.pasted ? "pasted" : "typed" });
     return viewOf(saved);
   });
 }
@@ -118,6 +124,36 @@ export async function setAutoAdd(learnerId: string, autoAdd: boolean): Promise<C
     await event(tx, learnerId, { kind: "auto-add", chars: row.text.length, source: "typed" });
     return viewOf(saved);
   });
+}
+
+/** A session the learner saw through to its close since then. One left idle or stopped by the ceiling has no moment. */
+async function finishedSince(learnerId: string, since: Date): Promise<boolean> {
+  const finished = (t: typeof untangles | typeof practiceSessions) =>
+    db
+      .select({ id: t.id })
+      .from(t)
+      .where(and(eq(t.learnerId, learnerId), eq(t.status, "closed"), gt(t.lastActivityAt, since), sql`${t.state}->>'moment' is not null`))
+      .limit(1);
+  const [untangle, practice] = await Promise.all([finished(untangles), finished(practiceSessions)]);
+  return untangle.length + practice.length > 0;
+}
+
+/** What the Desk offers this learner, worked out from `learning_events`: every change to a context records one, so one kept or cleared shows here. */
+export async function contextInvitation(learnerId: string): Promise<InvitationStage | null> {
+  const ofType = (type: string) => and(eq(learningEvents.learnerId, learnerId), eq(learningEvents.type, type));
+  const [changed, answers] = await Promise.all([
+    db.select({ id: learningEvents.id }).from(learningEvents).where(ofType(CONTEXT_EVENT)).limit(1),
+    db.select({ payload: learningEvents.payload, createdAt: learningEvents.createdAt }).from(learningEvents).where(ofType(CONTEXT_INVITATION_EVENT)).orderBy(asc(learningEvents.createdAt)),
+  ]);
+  const skippedAt = answers.find((a) => a.payload.answer === "skip")?.createdAt;
+  const reminded = answers.some((a) => a.payload.answer === "reminded");
+  const hadContext = changed.length > 0;
+  const finishedSinceSkip = !!skippedAt && !reminded && !hadContext && (await finishedSince(learnerId, skippedAt));
+  return invitationStage({ hadContext, skipped: !!skippedAt, reminded, finishedSinceSkip });
+}
+
+export async function answerInvitation(learnerId: string, answer: InvitationAnswer): Promise<void> {
+  await db.insert(learningEvents).values({ id: newId("evt"), learnerId, type: CONTEXT_INVITATION_EVENT, payload: { answer } });
 }
 
 type StepFate = { contextAddition: string | null; additionStatus?: AdditionStatus; additionId?: string };

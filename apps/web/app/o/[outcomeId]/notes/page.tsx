@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { getLearner } from "@/lib/learner";
 import { loadFieldNotes } from "@/lib/learning/map-service";
+import { groundingView } from "@/lib/learning/grounding";
 import { LearningError } from "@/lib/learning/service";
 import { PrintButton, TodaysDate } from "@/components/field-notes/notes-controls";
+import { WhereThisComesFrom } from "@/components/untangle/grounding";
 import { AppShell } from "@/components/shell/app-shell";
 import { SignInScreen } from "@/components/shell/sign-in-screen";
 
@@ -77,10 +79,24 @@ export default async function FieldNotesPage({ params }: Params) {
                     {c.label}
                   </Link>
                 </h2>
-                {c.definition && <p className="mt-1 text-ui text-ink-soft">{c.definition}</p>}
+                {c.nutshell && (
+                  <p className="mt-1.5">
+                    <span className="eyebrow block">Your nutshell</span>
+                    {c.nutshell}
+                  </p>
+                )}
+                {c.definition && (
+                  <p className="mt-1 text-ui text-ink-soft">
+                    {c.nutshell && <span className="eyebrow block">Broadly&apos;s definition</span>}
+                    {c.definition}
+                  </p>
+                )}
                 <ul className="mt-2.5 list-disc space-y-1.5 pl-4 marker:text-ink-faint">
                   {c.facts.map((f) => (
-                    <li key={f.factId}>{f.statement}</li>
+                    <li key={f.factId}>
+                      {f.statement}
+                      <WhereThisComesFrom view={f.grounding ? groundingView({ grounding: f.grounding }) : null} className="print:hidden" />
+                    </li>
                   ))}
                 </ul>
               </section>

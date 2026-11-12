@@ -8,6 +8,7 @@ import { judgeSameIdea, type LearnerSameIdea } from "./same-idea-store";
 import { hasFieldNotes, readFieldNotes } from "./field-notes-store";
 import type { FieldNotes } from "./field-notes";
 import { loadMapView, storeMapView } from "./map-view-store";
+import { storeNutshellBroughtBack, storeNutshellEdit, storeNutshellRemoved } from "./nutshell-store";
 import type { MapView } from "./schemas";
 import { getOutcome, LearningError, listHeldConcepts, type RegionalOutcome } from "./service";
 
@@ -27,6 +28,18 @@ export async function regionHasFieldNotes(learnerId: string, region: OutcomeRegi
 export async function loadFieldNotes(learnerId: string, outcomeId: string): Promise<{ outcome: RegionalOutcome; notes: FieldNotes }> {
   const outcome = await getOutcome(learnerId, outcomeId);
   return { outcome, notes: await readFieldNotes(db, learnerId, outcome.region) };
+}
+
+/** The learner's own hand on a kept Nutshell: edited as written, removed, or brought back. */
+export type NutshellChange = { action: "edit"; conceptId: string; text: string } | { action: "remove"; conceptId: string } | { action: "bring-back"; conceptId: string };
+
+/** 404 when the concept has no such Nutshell of this learner's. Each change logs itself, in one transaction with its write. */
+export async function changeNutshell(learnerId: string, change: NutshellChange): Promise<void> {
+  const done = await db.transaction((tx) => {
+    if (change.action === "edit") return storeNutshellEdit(tx, learnerId, change.conceptId, change.text);
+    return change.action === "remove" ? storeNutshellRemoved(tx, learnerId, change.conceptId) : storeNutshellBroughtBack(tx, learnerId, change.conceptId);
+  });
+  if (!done) throw new LearningError("That nutshell isn't here any more.", 404);
 }
 
 /** How the learner likes to look at their whole map: lens and tuning drawer. Defaults until they change it. */

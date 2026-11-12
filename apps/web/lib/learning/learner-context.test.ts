@@ -8,8 +8,11 @@ import {
   cleanAddition,
   fitsCeiling,
   hasLine,
+  invitationStage,
+  isPasteBack,
   lengthNote,
   liveAdditions,
+  PASTE_BACK_FROM,
   recentAdditions,
   removeLine,
   saveFault,
@@ -135,5 +138,44 @@ describe("a settled addition survives a save in flight", () => {
     const carried = carryAdditions([proposed], steps);
     expect(carried[0]).toBe(steps[0]);
     expect(carried[1]).toBe(steps[1]);
+  });
+});
+
+describe("the Desk's invitation", () => {
+  const seen = { hadContext: false, skipped: false, reminded: false, finishedSinceSkip: false };
+
+  it("stands until it's answered", () => {
+    expect(invitationStage(seen)).toBe("invite");
+  });
+
+  it("never shows to someone who has or had a context, whatever else is true", () => {
+    expect(invitationStage({ ...seen, hadContext: true })).toBeNull();
+    expect(invitationStage({ ...seen, hadContext: true, skipped: true, finishedSinceSkip: true })).toBeNull();
+  });
+
+  it("skipped, it stays away until a session has finished, then reminds", () => {
+    expect(invitationStage({ ...seen, skipped: true })).toBeNull();
+    expect(invitationStage({ ...seen, skipped: true, finishedSinceSkip: true })).toBe("remind");
+  });
+
+  it("reminds once: seen, it's over", () => {
+    expect(invitationStage({ ...seen, skipped: true, finishedSinceSkip: true, reminded: true })).toBeNull();
+  });
+});
+
+describe("what counts as a paste-back", () => {
+  it("anything into a blank box", () => {
+    expect(isPasteBack("", "I'm a nurse.")).toBe(true);
+    expect(isPasteBack("  \n", "I'm a nurse.")).toBe(true);
+  });
+
+  it("a brief's worth into a box with something in it", () => {
+    expect(isPasteBack("I'm a nurse.", "x".repeat(PASTE_BACK_FROM))).toBe(true);
+    expect(isPasteBack("I'm a nurse.", "x".repeat(PASTE_BACK_FROM - 1))).toBe(false);
+  });
+
+  it("nothing readable isn't one (an image on the clipboard, say)", () => {
+    expect(isPasteBack("", "")).toBe(false);
+    expect(isPasteBack("", "  ")).toBe(false);
   });
 });

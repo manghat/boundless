@@ -10,10 +10,11 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { AlsoIn } from "@/lib/learning/learner-map-read";
+import type { AlsoIn, RegionNutshell } from "@/lib/learning/learner-map-read";
 import { heldUpLine } from "@/lib/learning/follow-ups";
 import { formatTime } from "@/lib/learning/map";
 import { HeldUpMark } from "@/components/map/state-glyph";
+import { NutshellHead } from "@/components/map/nutshell-head";
 import type { Challenge, MapNode, MapProgress, ProgressState } from "@/lib/learning/schemas";
 import type { GapView } from "./derive";
 import type { AttachmentEntry } from "./types";
@@ -27,6 +28,7 @@ export function NodeInspector({
   gap,
   challenges,
   alsoIn,
+  nutshell,
   heldUp,
   untangleHref,
   onOpenChallenge,
@@ -40,6 +42,8 @@ export function NodeInspector({
   challenges: { challenge: Challenge; attachmentId: string }[];
   /** Other outcomes that link this idea. */
   alsoIn: AlsoIn[];
+  /** The learner's Nutshell on this idea, kept or there to bring back. */
+  nutshell?: RegionNutshell;
   /** The latest Follow-up Challenge round this demonstrated idea held up in. */
   heldUp?: MapProgress[string]["heldUp"];
   /** Set when the outcome's open Untangle is at this concept. */
@@ -85,7 +89,11 @@ export function NodeInspector({
                   ) : null}
                 </p>
                 <p className="display mt-1 text-lead">{node.label}</p>
-                {node.description ? <p className="mt-0.5 text-small leading-relaxed text-ink-soft">{node.description}</p> : null}
+                {nutshell ? (
+                  <NutshellHead conceptId={nutshell.conceptId} read={nutshell} definition={node.description} />
+                ) : node.description ? (
+                  <p className="mt-0.5 text-small leading-relaxed text-ink-soft">{node.description}</p>
+                ) : null}
               </div>
               <button
                 type="button"

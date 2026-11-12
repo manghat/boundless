@@ -359,8 +359,8 @@ describe("the lesson stack", () => {
     const state = lesson();
     state.steps.splice(1, 1, at("softmax", "s-1"), live("softmax", "s-2"));
     expect(lessonStack(state)).toEqual([
-      { kind: "stop", stopKey: "dot-product", label: "dot-product", n: 1, of: 2, entries: [{ kind: "step", index: 0 }], ended: true, kept: ["dot-product-1 statement."], movedOn: false },
-      { kind: "stop", stopKey: "softmax", label: "softmax", n: 2, of: 2, entries: [{ kind: "step", index: 1 }, { kind: "step", index: 2 }], ended: false, kept: ["s-1 statement."], movedOn: false },
+      { kind: "stop", stopKey: "dot-product", label: "dot-product", n: 1, of: 2, entries: [{ kind: "step", index: 0 }], ended: true, kept: ["dot-product-1 statement."], movedOn: false, goDeeper: null },
+      { kind: "stop", stopKey: "softmax", label: "softmax", n: 2, of: 2, entries: [{ kind: "step", index: 1 }, { kind: "step", index: 2 }], ended: false, kept: ["s-1 statement."], movedOn: false, goDeeper: null },
     ]);
   });
 
@@ -491,3 +491,39 @@ describe("what a re-teach says it's doing", () => {
     expect(againLine(s, 2, s.steps[2]!)).toBe("This time as a picture you can see.");
   });
 });
+
+describe("go deeper in the lesson stack", () => {
+  const page = { url: "https://example.org/a", title: "A" };
+  const goesDeeper = (state: UntangleState, key: string): UntangleState => ({
+    ...state,
+    routes: [...state.routes.slice(0, -1), { version: state.routes.length, stops: state.routes.at(-1)!.stops.map((s) => (s.key === key ? { ...s, goDeeper: page } : s)) }],
+  });
+  const stops = (state: UntangleState) => lessonStack(state).flatMap((s) => (s.kind === "stop" ? [s] : []));
+
+  it("waits for the stop to end", () => {
+    const state = goesDeeper(lesson(), "softmax");
+    state.steps.splice(1, 1, live("softmax", "s-1"));
+    expect(stops(state).map((s) => s.goDeeper)).toEqual([null, null]);
+  });
+
+  it("sits at the end of a stop once something follows it", () => {
+    const state = goesDeeper(lesson(), "dot-product");
+    state.steps.splice(1, 1, live("softmax", "s-1"));
+    expect(stops(state).map((s) => s.goDeeper)).toEqual([page, null]);
+  });
+
+  it("shows once, at the last time a stop that came round again ended", () => {
+    const state = goesDeeper(lesson(), "dot-product");
+    state.steps = [at("dot-product", "dot-product-1"), at("softmax", "s-1"), at("dot-product", "dot-product-1"), live("softmax", "s-2")];
+    expect(stops(state).map((s) => s.goDeeper)).toEqual([null, null, page, null]);
+  });
+
+  it("closes a Detour with its stop's page once the lesson is back up", () => {
+    const state = goesDeeper(withRatios(lesson()), "ratios");
+    state.steps = [at("dot-product", "dot-product-1"), at("softmax", "s-1", { judgement: notQuite }), at("ratios", "ratios-1"), live("softmax", "s-1")];
+    const host = stops(state)[1]!;
+    expect(host.entries[1]).toMatchObject({ kind: "detour", goDeeper: page });
+    expect(host.goDeeper).toBeNull();
+  });
+});
+

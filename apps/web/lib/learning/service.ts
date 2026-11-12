@@ -28,6 +28,7 @@ import {
   AI_WINDOW_MS,
   admitCall,
   admitSession,
+  searchRoom,
   budgetMessage,
   heldUsage,
   mayTakeNextStep,
@@ -756,9 +757,33 @@ async function getCandidate(learnerId: string, candidateId: string) {
   return row;
 }
 
-/** What a candidate was found for — a gap in one plan, or a repair — as an attachment's focus. */
+/** The Route stop a go-deeper candidate was checked for: one per stop, so a second tap never checks again. */
+export function goDeeperTarget(untangleId: string, stopKey: string) {
+  return `route:${untangleId}:${stopKey}`;
+}
+
+/** The candidate a go-deeper video already made for this target, if any. */
+export async function getGoDeeperCandidate(outcomeId: string, gapId: string) {
+  return (await db.query.resourceCandidates.findFirst({ where: and(eq(resourceCandidates.outcomeId, outcomeId), eq(resourceCandidates.gapId, gapId), eq(resourceCandidates.origin, "route")) })) ?? null;
+}
+
+/**
+ * Store a go-deeper video's check as a Resource Candidate of origin `route`,
+ * with a finished run of its own, since every candidate belongs to a run. Its
+ * run has no attachment or repair, so no pocket ever lists it.
+ */
+export async function storeGoDeeperCandidate(outcomeId: string, gapId: string, candidate: ResourceCandidate, model: string) {
+  await db.transaction(async (tx) => {
+    const findId = newId("find");
+    await tx.insert(gapFinds).values({ id: findId, outcomeId, attachmentId: null, gapId, repairId: null, gapTargetHash: gapId, searchedFor: [], checked: 1, model });
+    await tx.insert(resourceCandidates).values({ id: candidate.id, findId, outcomeId, attachmentId: null, gapId, repairId: null, gapTargetHash: gapId, externalId: candidate.resource.externalId, origin: "route", candidate });
+  });
+}
+
+/** What a candidate was found for — a gap in one plan, a repair, or a Route stop — as an attachment's focus. */
 async function focusOf(learnerId: string, row: ResourceCandidateRow): Promise<AttachmentFocus> {
   const base = { gapId: row.gapId, candidateId: row.id, window: row.candidate.window };
+  if (row.candidate.routeFocus) return { ...base, sourceAttachmentId: null, gap: row.candidate.routeFocus };
   if (row.repairId) {
     // A repair cleared in the meantime still names the idea the video was found for.
     const { repair, outcome } = await getRepair(learnerId, row.repairId);
@@ -1188,6 +1213,13 @@ export async function admitAiSession(
   const spend = await learnerSpend(learner.id, now);
   const admission = admitSession({ isOwner: false, kind, spentUsd: spend.spentUsd, at: now, stepsLeft: opts.stepsLeft });
   if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason, stepsLeft: opts.stepsLeft ?? null });
+}
+
+/** Whether a Route's or Detour's grounded search may run: past the cap, it goes on without one. Never refuses anything. */
+export async function searchRoomFor(learner: { id: string; isOwner: boolean }): Promise<boolean> {
+  if (learner.isOwner) return true;
+  const spend = await learnerSpend(learner.id, new Date());
+  return searchRoom({ isOwner: false, searchQueriesUsed: spend.searchQueries });
 }
 
 /** Checked between steps, never mid-step: whether an admitted session may take another step. */

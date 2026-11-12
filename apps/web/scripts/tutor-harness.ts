@@ -38,7 +38,8 @@ const { judgeFails, judgedItems, sessionChecks, stepItems } = await import("@/li
 const { baselineTotals } = await import("@/lib/harness/gate");
 type StepReview = import("@/lib/learning/schemas").StepReview;
 const { playSession } = await import("@/lib/harness/play");
-const { renderReport, teachingCallTotals } = await import("@/lib/harness/report");
+const { currentRoute } = await import("@/lib/learning/untangle");
+const { renderReport, searchCallTotals, teachingCallTotals } = await import("@/lib/harness/report");
 type SessionResult = import("@/lib/harness/report").SessionResult;
 type AiCallRecord = import("@/lib/learning/cost").AiCallRecord;
 
@@ -65,7 +66,7 @@ const pick = <T extends { id: string }>(all: T[], ids: string | undefined) => {
   return chosen;
 };
 const personas = pick(PERSONAS, args.personas);
-const outcomes = pick(OUTCOMES, args.outcomes);
+const outcomes = pick(OUTCOMES.filter((o) => args.outcomes || !o.apart), args.outcomes);
 const runs = Number(args.runs ?? DEFAULT_RUNS);
 const now = new Date();
 const callCost = (c: AiCallRecord) => estimatedCostUsd({ ...c, createdAt: now });
@@ -137,6 +138,7 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
     const checks = sessionChecks(played.state, reviews);
     mkdirSync(transcriptsDir, { recursive: true });
     writeFileSync(join(transcriptsDir, `${tag.replace(/[^a-z0-9#-]+/gi, "_")}.md`), `${played.transcript}\n\n---\n\n${JSON.stringify(grade, null, 2)}\n`);
+    const routeFacts = currentRoute(played.state).flatMap((s) => s.facts);
     console.log(`done ${tag}: ${played.endedBy}, ${played.learnerTurns} turns, ${tutorCalls.length} tutor calls`);
     return {
       ...base,
@@ -150,13 +152,15 @@ async function one({ outcome, persona, run }: (typeof jobs)[number]): Promise<Se
       detours: played.detours,
       interactives: played.interactives,
       teachingCalls: teachingCallTotals(tutorCalls, callCost),
+      search: searchCallTotals(tutorCalls, callCost),
+      routeFacts: { all: routeFacts.length, grounded: routeFacts.filter((f) => f.grounding).length },
       grade,
       checks,
     };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     console.error(`failed ${tag}: ${error}`);
-    return { ...base, endedBy: "error", learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, teachingCalls: teachingCallTotals(tutorCalls, callCost), grade: null, error };
+    return { ...base, endedBy: "error", learnerTurns: 0, tutorCalls: tutorCalls.length, tutorCostUsd: cost(tutorCalls), harnessCostUsd: cost(harnessCalls), factsTaught: 0, factsStruggled: 0, teachingCalls: teachingCallTotals(tutorCalls, callCost), search: searchCallTotals(tutorCalls, callCost), grade: null, error };
   }
 }
 
