@@ -1,6 +1,6 @@
 # Broadly through a fresh lens
 
-Review written 2026-11-12 from the repo at `1e649bd`, the open issues, the eval reports, and thefourthr.now. Citations marked † were re-checked on the web today; the rest are from memory of well-known papers and should be checked before they are quoted publicly.
+Review written 2026-11-12 from the repo at `1e649bd` (five commits behind origin at the time; corrected where that mattered), the open issues, the eval reports, and thefourthr.now. Citations marked † were re-checked on the web today; the rest are from memory of well-known papers and should be checked before they are quoted publicly.
 
 ## The short version
 
@@ -99,7 +99,7 @@ These do not blend. Foundational literacy also already has a proven, non-AI answ
 Consequences for the build:
 
 - **Video becomes one resource type, not the spine.** Untangle without a video is the lighter, cheaper, translatable core. Gemini watching YouTube is distinctive but is also a single-vendor capability on a streaming medium.
-- **Ground the tutor in open texts** (NCERT, OpenStax) where they exist. That answers #307 (unsourced claims) better than a fact-check call does.
+- **Keep grounding the tutor in sources.** #304 (merged on origin while this review was being written from a stale local master) already makes Untangle teach from searched sources and cite them. The next step is preferring open texts (NCERT, OpenStax) where they exist.
 
 ## 6. Architecture
 
