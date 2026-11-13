@@ -8,7 +8,7 @@ export type WaitContext = "start" | "edge" | "route" | "teaching" | "reteach" | 
 export const WAITING_LINES: Record<WaitContext, readonly string[]> = {
   start: ["Clearing a space to untangle this…", "Pulling the loose threads together…", "Finding the end of the string…"],
   edge: ["Working out where your edge might be…", "Picking questions that tell me the most…", "Lining up the parts of your goal…"],
-  route: ["Sketching the shortest way to your goal…", "Checking which stops you can skip…", "Putting the stops in a sensible order…"],
+  route: ["Reading what good sources say about it…", "Sketching the shortest way to your goal…", "Putting the stops in a sensible order…"],
   teaching: ["Working out how to teach this…", "Hunting for an example that clicks…", "Choosing the question to check it with…"],
   reteach: ["Finding another way in…", "Trying it from a different side…", "Starting from what you said…"],
   judging: ["Reading your answer…", "Following your reasoning…", "Looking for what you've got hold of…"],

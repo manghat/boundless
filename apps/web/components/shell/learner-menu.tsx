@@ -2,8 +2,17 @@
 import { LogOut } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import type { Learner } from "@/lib/learner";
+import { SignInLink } from "./sign-in-link";
 
 export function LearnerMenu({ learner }: { learner: Learner }) {
+  // A guest's only account action: keep what they made.
+  if (learner.isGuest)
+    return (
+      <div className="flex items-center gap-2">
+        <span className="hidden text-small text-ink-faint sm:inline">Trying Broadly as a guest.</span>
+        <SignInLink label="Sign in to keep this" variant="secondary" />
+      </div>
+    );
   return (
     <div className="flex items-center gap-2">
       {learner.image ? (

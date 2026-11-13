@@ -13,6 +13,6 @@ const { GOAL_FIRST_HREF } = await import("@/components/desk/goal-sentence-href")
 describe("the old Start from a goal page", () => {
   it("redirects to Learner Home with the Finish the sentence blank focused", () => {
     expect(() => StartPage()).toThrow(`redirect:${GOAL_FIRST_HREF}`);
-    expect(GOAL_FIRST_HREF).toBe("/?goal=1#finish-the-sentence");
+    expect(GOAL_FIRST_HREF).toBe("/#first-question");
   });
 });

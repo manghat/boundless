@@ -37,6 +37,9 @@ export function SignInScreen() {
         <Button size="lg" disabled={busy} onClick={signIn}>
           <GoogleG /> {busy ? "Opening Google…" : "Sign in with Google"}
         </Button>
+        <a href="/" className="text-small text-ink-soft underline decoration-rule underline-offset-2 hover:text-ink">
+          Or try it first, no account needed
+        </a>
         {error && (
           <p role="alert" className="text-small text-ink">
             {error}

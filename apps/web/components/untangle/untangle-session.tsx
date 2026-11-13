@@ -257,6 +257,15 @@ export function UntangleSession({
     return true;
   };
 
+  // A question asked on the Desk lands here before anything is planned: start it straight away, once.
+  const kicked = useRef(false);
+  useEffect(() => {
+    if (kicked.current || initial.status !== "planning" || initial.routes.length > 0 || initial.stoppedFor || initial.edge) return;
+    kicked.current = true;
+    void send({ type: "resume" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const map = useMemo(() => untangleMap(state, regionNow), [state, regionNow]);
   // While the pause holds, the stack shows the Untangle as it was; the map keeps pace with what joined.
   const shown = useMemo(() => (hold ? heldBack(state, hold.advance) : state), [state, hold]);

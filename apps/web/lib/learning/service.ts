@@ -1245,6 +1245,20 @@ export async function admitAiSession(
   if (!admission.ok) await refuse(learner, spend, now, { kind, reason: admission.reason, stepsLeft: opts.stepsLeft ?? null });
 }
 
+/**
+ * Before each step a guest takes: the all-guests ceiling, then their own pool.
+ * A signed-in learner is never stopped mid-session, but a guest could open
+ * several sessions while their spend is still low and run them all, so a guest
+ * past their pool is asked to sign in (everything comes with them).
+ */
+export async function guestMayContinue(learner: { id: string; isOwner: boolean; isGuest?: boolean }): Promise<void> {
+  if (!learner.isGuest || learner.isOwner) return;
+  const now = new Date();
+  await admitGuest(learner, now);
+  const spend = await learnerSpend(learner.id, now);
+  if (spend.spentUsd >= poolUsd(learner)) await refuse(learner, spend, now, { reason: "guest-step" });
+}
+
 /** Whether a Route's or Detour's grounded search may run: past the cap, it goes on without one. Never refuses anything. */
 export async function searchRoomFor(learner: { id: string; isOwner: boolean }): Promise<boolean> {
   if (learner.isOwner) return true;
