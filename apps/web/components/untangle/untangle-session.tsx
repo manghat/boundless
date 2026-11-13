@@ -42,6 +42,7 @@ import {
   type StopEnded,
 } from "./view-model";
 import { choiceSet } from "@/lib/learning/options";
+import { SignInLink } from "@/components/shell/sign-in-link";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
@@ -230,6 +231,8 @@ export function UntangleSession({
   const [busy, setBusy] = useState(false);
   const [waitingOn, setWaitingOn] = useState<WaitContext | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A guest at a limit: offer sign-in (their work comes along) rather than a dead end.
+  const [signIn, setSignIn] = useState(false);
   const { hold, start: startHold, next: goNow } = useHold();
   const newest = useRef<HTMLDivElement | null>(null);
   const dock = useRef<HTMLDivElement | null>(null);
@@ -240,11 +243,12 @@ export function UntangleSession({
     setWaitingOn(untangleWait(event, state));
     setError(null);
     const res = await fetch(`/api/untangles/${state.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) }).catch(() => null);
-    const body = (await res?.json().catch(() => null)) as { state?: UntangleState; error?: string } | null;
+    const body = (await res?.json().catch(() => null)) as { state?: UntangleState; error?: string; reason?: string } | null;
     setBusy(false);
     setWaitingOn(null);
     if (!res?.ok || !body?.state) {
       setError(body?.error ?? "Something went sideways on our side. Try again in a moment.");
+      setSignIn(body?.reason === "sign-in-to-continue");
       return false;
     }
     // Stops that joined the region (at confirm, or a detour's mid-session) now draw as part of the map.
@@ -327,9 +331,10 @@ export function UntangleSession({
       )}
       {waitingOn && state.status !== "lesson" && state.status !== "closed" && <Waiting context={waitingOn} className="mt-6" />}
       {error && (
-        <p role="alert" className="mt-4 text-small text-ink-soft">
-          {error}
-        </p>
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-small text-ink-soft">
+          <span>{error}</span>
+          {signIn && <SignInLink label="Sign in with Google" variant="secondary" />}
+        </div>
       )}
     </div>
   );
