@@ -27,7 +27,7 @@ async function send(path: string, init: RequestInit): Promise<{ ok: boolean; sta
  * autosave: a pasted brief is held in the box, stored by nothing but its Save
  * button, until the learner has read it.
  */
-export function ContextPage({ initial, onboarding, focus = false }: { initial: ContextView; onboarding?: React.ReactNode; focus?: boolean }) {
+export function ContextPage({ initial, onboarding, focus = false, children }: { initial: ContextView; onboarding?: React.ReactNode; focus?: boolean; children?: React.ReactNode }) {
   const [view, setView] = useState(initial);
   const [text, setText] = useState(initial.text);
   const [state, setState] = useState<SaveState>("idle");
@@ -326,6 +326,7 @@ export function ContextPage({ initial, onboarding, focus = false }: { initial: C
             </button>
           ))}
       </footer>
+      {children}
     </main>
   );
 }

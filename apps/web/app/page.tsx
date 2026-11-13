@@ -20,7 +20,7 @@ import { contextInvitation } from "@/lib/learning/learner-context-service";
 import { countHeldResources } from "@/lib/learning/held";
 import { recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
 import { getMapView, getWholeMap } from "@/lib/learning/map-service";
-import { getOpenPractice, listWorthRevisiting } from "@/lib/learning/practice-service";
+import { getOpenPractice, listWorthRevisiting, nextPracticeDue } from "@/lib/learning/practice-service";
 import { listOpenUntangles } from "@/lib/learning/untangle-service";
 import { WholeMapGlimpse } from "@/components/whole-map/whole-map-glimpse";
 import { RoomLeft } from "@/components/desk/room-left";
@@ -34,7 +34,7 @@ export default async function HomePage() {
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
 
-  const [{ outcomes, resources }, revisits, heldCount, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice, invitation] = await Promise.all([
+  const [{ outcomes, resources }, revisits, heldCount, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice, invitation, nextDue] = await Promise.all([
     loadLibrary(learner.id),
     listWorthRevisiting(learner.id),
     countHeldResources(learner.id),
@@ -45,6 +45,7 @@ export default async function HomePage() {
     listOpenUntangles(learner.id),
     getOpenPractice(learner.id, null),
     contextInvitation(learner.id),
+    nextPracticeDue(learner.id),
   ]);
   const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
   // One Continue per outcome with an Untangle still open.
@@ -109,7 +110,7 @@ export default async function HomePage() {
         {returning ? (
           <div className="mt-8 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="min-w-0 space-y-10">
-              <WorthRevisiting groups={revisits} openHref={deskPractice ? `/practice/${deskPractice.id}` : null} />
+              <WorthRevisiting groups={revisits} openHref={deskPractice ? `/practice/${deskPractice.id}` : null} nextDueAt={nextDue} />
               {outcomes.length > 0 ? (
                 <section aria-labelledby="maps-heading">
                   <h2 id="maps-heading" className="sr-only">

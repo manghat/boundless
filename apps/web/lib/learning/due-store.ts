@@ -6,7 +6,7 @@
  * soon. Takes the database handle (or a
  * transaction) so it lands with the step that caused it.
  */
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, gt, inArray, lte, min } from "drizzle-orm";
 import { factDueDates, factEvidence, learnerFacts, progressStates } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { dueDatesAfter, firstDueDates, heldUpFrom, shakyDueDates, type DueAnswer, type FactDue } from "./learner-map-due";
@@ -29,6 +29,15 @@ export async function loadDueDates(db: MapDb, learnerId: string, opts: { factIds
       ),
     );
   return rows.map((r) => ({ factId: r.factId, round: r.round, dueAt: r.dueAt.toISOString() }));
+}
+
+/** When the learner's next Fact comes due after `now`, or null when none is waiting. For Remind me. */
+export async function loadNextDueAt(db: MapDb, learnerId: string, now: Date): Promise<string | null> {
+  const [row] = await db
+    .select({ at: min(factDueDates.dueAt) })
+    .from(factDueDates)
+    .where(and(eq(factDueDates.learnerId, learnerId), gt(factDueDates.dueAt, now)));
+  return row?.at ? new Date(row.at).toISOString() : null;
 }
 
 async function upsertDueDates(db: MapDb, learnerId: string, due: FactDue[], source: MapRecordSource) {

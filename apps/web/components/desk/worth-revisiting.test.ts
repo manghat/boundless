@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 const { WorthRevisiting } = await import("./worth-revisiting");
+const { dueDay } = await import("@/components/ui/remind-me");
 
 const group = (outcomeId: string, concepts: string[], round = 1) => ({ outcomeId, outcomeLabel: "Read a neural net diagram", concepts, factIds: ["fct_1"], round });
 
@@ -27,5 +28,21 @@ describe("WorthRevisiting (server render)", () => {
 
   it("is absent when nothing is due", () => {
     expect(renderToString(createElement(WorthRevisiting, { groups: [] }))).toBe("");
+  });
+
+  it("stays, quietly, when practice is only coming later: room for Remind me", () => {
+    const html = renderToString(createElement(WorthRevisiting, { groups: [], nextDueAt: "2026-11-19T09:30:00.000Z" }));
+    expect(html).toContain("Worth revisiting");
+    expect(html).not.toContain("<button");
+  });
+});
+
+describe("dueDay", () => {
+  const now = new Date(2026, 10, 13, 10, 0);
+  it("says when, plainly", () => {
+    expect(dueDay(new Date(2026, 10, 13, 18, 0), now)).toBe("later today");
+    expect(dueDay(new Date(2026, 10, 14, 9, 0), now)).toBe("tomorrow");
+    expect(dueDay(new Date(2026, 10, 19, 9, 0), now)).toBe(new Date(2026, 10, 19).toLocaleDateString(undefined, { weekday: "long" }));
+    expect(dueDay(new Date(2026, 11, 3, 9, 0), now)).toMatch(/^on /);
   });
 });
