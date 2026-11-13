@@ -60,6 +60,8 @@ export const user = broadly.table("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** A guest learner: someone trying Broadly before signing in (Better Auth's anonymous plugin sets it). Their rows move to the account when they sign in. */
+  isAnonymous: boolean("is_anonymous").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

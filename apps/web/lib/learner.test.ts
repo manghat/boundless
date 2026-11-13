@@ -20,9 +20,9 @@ describe("getLearner", () => {
     expect(await getLearner()).toBeNull();
   });
 
-  it("is the signed-in learner, with no guest flag", async () => {
+  it("is the signed-in learner, not a guest", async () => {
     getSession.mockResolvedValue({ user: google });
-    expect(await getLearner()).toEqual({ id: "usr_1", name: "Ada Lovelace", image: null, email: "ada@example.com", isOwner: false });
+    expect(await getLearner()).toEqual({ id: "usr_1", name: "Ada Lovelace", image: null, email: "ada@example.com", isGuest: false, isOwner: false });
   });
 
   it("marks an owner by email", async () => {
@@ -31,9 +31,10 @@ describe("getLearner", () => {
     expect((await getLearner())?.isOwner).toBe(true);
   });
 
-  it("reads no guest flag: any session is the signed-in learner (#274)", async () => {
+  it("marks a guest, who is a learner but never an owner", async () => {
+    process.env.BROADLY_OWNER_EMAILS = "ada@example.com";
     getSession.mockResolvedValue({ user: { ...google, isAnonymous: true } });
-    expect(await getLearner()).toEqual({ id: "usr_1", name: "Ada Lovelace", image: null, email: "ada@example.com", isOwner: false });
+    expect(await getLearner()).toMatchObject({ id: "usr_1", isGuest: true, isOwner: false });
     await expect(requireLearner()).resolves.toMatchObject({ id: "usr_1" });
   });
 });

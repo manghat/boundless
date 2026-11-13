@@ -5,7 +5,11 @@
 
 export const IMPORT_CAP = 3;
 
-export type DenialReason = "limit-reached";
+/**
+ * Why something was refused. `sign-in-to-continue` is a guest at a limit:
+ * the UI offers sign-in (their work comes with them) rather than a dead end.
+ */
+export type DenialReason = "limit-reached" | "sign-in-to-continue";
 
 export type ImportDecision =
   | { kind: "existing" }
@@ -15,6 +19,8 @@ export type ImportDecision =
 
 export type ImportInputs = {
   isOwner: boolean;
+  /** A guest never starts a fresh watch (the expensive call); a video already understood is free to reuse. */
+  isGuest?: boolean;
   /** Resources the learner already holds. */
   heldCount: number;
   /** The learner already holds this exact video. */
@@ -25,8 +31,11 @@ export type ImportInputs = {
 
 export const LIMIT_REACHED_MESSAGE = `You've filled your ${IMPORT_CAP} videos for now. Everything you've started is still here to keep studying, and you're welcome to pick any of them back up.`;
 
-export function decideImport({ isOwner, heldCount, alreadyHeld, understoodElsewhere }: ImportInputs): ImportDecision {
+export const GUEST_WATCH_MESSAGE = "Broadly hasn't watched this one yet. Sign in with Google and it will watch it for you. Everything you've started comes with you.";
+
+export function decideImport({ isOwner, isGuest = false, heldCount, alreadyHeld, understoodElsewhere }: ImportInputs): ImportDecision {
   if (alreadyHeld) return { kind: "existing" };
+  if (isGuest && !understoodElsewhere) return { kind: "denied", reason: "sign-in-to-continue", message: GUEST_WATCH_MESSAGE };
   if (isOwner) return { kind: understoodElsewhere ? "reuse" : "watch" };
   if (heldCount >= IMPORT_CAP) return { kind: "denied", reason: "limit-reached", message: LIMIT_REACHED_MESSAGE };
   return { kind: understoodElsewhere ? "reuse" : "watch" };
