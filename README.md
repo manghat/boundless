@@ -68,7 +68,7 @@ apps/web (Next.js 16, React 19, Tailwind 4)
 - **Auth**: Better Auth. A visitor gets a guest session with a small AI allowance (about one Untangle); signing in with Google moves their work to the account.
 - **Evals**: a harness plays learner personas against the real tutor and grades every session (see [Evals](#evals)).
 
-[`docs/VISION.md`](docs/VISION.md) describes the product and [`GLOSSARY.md`](GLOSSARY.md) defines the domain words used in code and docs. Parts of `VISION.md` predate the question-first entry and guest sessions.
+[`docs/VISION.md`](docs/VISION.md) describes the product and [`GLOSSARY.md`](GLOSSARY.md) defines the domain words used in code and docs. 
 
 ## Running it locally
 
