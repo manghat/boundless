@@ -12,7 +12,7 @@ import { loadBarEvidence, loadPracticeCandidates, readPracticeRow, savePracticeS
 import { closeOffer, type CloseConcept, type CloseOffer } from "./demonstrated";
 import { worthRevisiting, type RevisitGroup } from "./learner-map-due";
 import { practiceEligible, practiceModes, type MetPracticeFact, type PracticeFactRecord } from "./learner-map-practice";
-import { loadDueDates, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
+import { loadDueDates, loadNextDueAt, storeDueAfterPractice, storeFirstDueDates } from "./due-store";
 import { loadFactModels, type MapFactModel } from "./learner-model-store";
 import { NUTSHELL_MAX_CHARS, pickNutshell } from "./nutshell";
 import { storeKeptNutshell } from "./nutshell-store";
@@ -387,4 +387,9 @@ export async function listWorthRevisiting(learnerId: string, now = new Date()): 
     db.select({ id: learnerFacts.id, conceptId: learnerFacts.conceptId }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.id, due.map((d) => d.factId)))),
   ]);
   return worthRevisiting(view, facts, due, now);
+}
+
+/** When practice next comes due (ISO), for the Desk's Remind me; null when nothing is waiting. */
+export function nextPracticeDue(learnerId: string, now = new Date()): Promise<string | null> {
+  return loadNextDueAt(db, learnerId, now);
 }

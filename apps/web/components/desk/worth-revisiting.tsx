@@ -8,6 +8,7 @@ import type { RevisitGroup } from "@/lib/learning/learner-map-due";
 import { SectionHead } from "@/components/ui/section-head";
 import { Button, buttonClass } from "@/components/ui/button";
 import { postForId } from "@/lib/post-for-id";
+import { RemindMe } from "@/components/ui/remind-me";
 
 const listed = (labels: string[]) => (labels.length <= 1 ? (labels[0] ?? "") : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`);
 
@@ -15,13 +16,14 @@ const listed = (labels: string[]) => (labels.length <= 1 ? (labels[0] ?? "") : `
  * "Worth revisiting": a quiet band of due Facts, the way into practising
  * them. The ideas, the outcome they belong to, and one warm line — no
  * counts, nothing overdue. Choosing one starts a Practice Session on that
- * outcome's due Facts. With nothing due it isn't there at all.
+ * outcome's due Facts. With nothing due now but some coming (`nextDueAt`),
+ * it is only Remind me; with nothing due at all it isn't there.
  */
-export function WorthRevisiting({ groups, openHref = null }: { groups: RevisitGroup[]; openHref?: string | null }) {
+export function WorthRevisiting({ groups, openHref = null, nextDueAt = null }: { groups: RevisitGroup[]; openHref?: string | null; nextDueAt?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (!groups.length && !openHref) return null;
+  if (!groups.length && !openHref && !nextDueAt) return null;
 
   /** One outcome's due Facts, or (with no outcome) one Desk session mixed across them all. */
   const start = async (outcomeId: string | null) => {
@@ -36,6 +38,17 @@ export function WorthRevisiting({ groups, openHref = null }: { groups: RevisitGr
     }
     router.push(outcomeId ? `/o/${outcomeId}/practice/${out.id}` : `/practice/${out.id}`);
   };
+
+  if (!groups.length && !openHref)
+    return (
+      <section aria-labelledby="revisit-heading">
+        <SectionHead label="Worth revisiting" className="mb-1" />
+        <h2 id="revisit-heading" className="sr-only">
+          Worth revisiting
+        </h2>
+        <RemindMe dueAt={nextDueAt!} />
+      </section>
+    );
 
   return (
     <section aria-labelledby="revisit-heading">
@@ -81,6 +94,11 @@ export function WorthRevisiting({ groups, openHref = null }: { groups: RevisitGr
           </>
         )}
       </div>
+      {nextDueAt && (
+        <div className="mt-3">
+          <RemindMe dueAt={nextDueAt} />
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-small text-ink-soft">
           {error}
