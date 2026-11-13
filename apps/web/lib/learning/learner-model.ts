@@ -148,6 +148,15 @@ export function untangleFactModels(state: UntangleState, prior: FactModels = new
   return factModels(untangleFactEvents(state), prior);
 }
 
+/**
+ * The Facts an Untangle has settled so far, by how they stand: shaky ones come
+ * back for practice soon, landed ones after the first spacing gap. Slugs.
+ */
+export function untangleFactsToDate(state: UntangleState): { shaky: string[]; landed: string[] } {
+  const models = [...untangleFactModels(state).values()];
+  return { shaky: models.filter((m) => m.grasp === "shaky").map((m) => m.fact), landed: models.filter((m) => m.grasp === "landed").map((m) => m.fact) };
+}
+
 /** One Fact's model; unseen when nothing has happened to it. */
 export function factModel(models: FactModels, fact: string): FactModel {
   return models.get(fact) ?? unseen(fact);
