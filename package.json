@@ -1,6 +1,7 @@
 {
   "name": "broadly",
   "private": true,
+  "license": "AGPL-3.0-only",
   "workspaces": ["apps/*"],
   "scripts": {
     "dev": "bun --filter @broadly/web dev",
