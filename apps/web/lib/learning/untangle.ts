@@ -47,6 +47,7 @@ import type {
   LearnerControl,
   NextPlan,
   PickRead,
+  AskedQuestion,
   ProblemAbout,
   ProblemReason,
   UntangleJudgement,
@@ -101,7 +102,7 @@ export type UntangleEvent =
   /** Skip the rest of Edge Finding and plan the Route from what's located so far. */
   | { type: "edge-skip" }
   /** `sources`: what the Route's search found, kept for its Detours. No stops: nothing stood on solid ground. */
-  | { type: "route-planned"; stops: RouteStop[]; sources?: RouteSources }
+  | { type: "route-planned"; stops: RouteStop[]; sources?: RouteSources; asked?: AskedQuestion[] }
   /** The foundation stop for the detour being planned; `landed`: concept keys the learner has already landed, in any outcome. */
   /** `sources`: the stored pages, with any a Detour's own search added. */
   | { type: "detour-planned"; stop: RouteStop; landed?: string[]; sources?: RouteSources }
@@ -324,7 +325,7 @@ function factGo(s: UntangleStep): FactGo {
 }
 
 /** A Route as planned, with what its search found. */
-export type GroundedRoute = { stops: RouteStop[]; sources: RouteSources };
+export type GroundedRoute = { stops: RouteStop[]; sources: RouteSources; asked?: AskedQuestion[] };
 /** A foundation stop as planned, with the stored pages and any its own search added. */
 export type GroundedFoundation = { stop: RouteStop; sources: RouteSources };
 
@@ -865,7 +866,22 @@ function finishStep(state: UntangleState, prior: FactModels, misconception: stri
  * what comes next); a wrong idea seen once before earns a Repair Activity.
  */
 function judgedStep(state: UntangleState, raw: UntangleJudgement, prior: FactModels): Reduced {
-  return settledStep(state, settle(raw, state.steps.at(-1)!.check), prior);
+  const settled = settle(raw, state.steps.at(-1)!.check);
+  return settledStep(state, settled.asked ? { ...settled, asked: placeAsked(settled.asked, state) } : settled, prior);
+}
+
+/**
+ * A question a later stop covers names that stop by its label. Judges sometimes
+ * give the key: it is turned into the label, and one naming no stop on the
+ * Route is kept as a direction of its own rather than pointing nowhere.
+ */
+export function placeAsked(asked: readonly AskedQuestion[], state: UntangleState): AskedQuestion[] {
+  const route = currentRoute(state);
+  return asked.slice(0, 3).map((a) => {
+    if (a.about !== "later") return a;
+    const stop = route.find((s) => s.label === a.stop || s.key === a.stop);
+    return stop ? { ...a, stop: stop.label } : { ...a, about: "elsewhere", stop: null };
+  });
 }
 
 /**
@@ -892,7 +908,7 @@ function pickedStep(state: UntangleState, read: PickRead | null, prior: FactMode
     ...(call.lost ? { lost: true } : {}),
     ...(call.needsFoundation ? { needsFoundation: call.needsFoundation } : {}),
     ...(read?.contextAddition ? { contextAddition: read.contextAddition } : {}),
-    ...(read?.asked?.length ? { asked: read.asked.slice(0, 3) } : {}),
+    ...(read?.asked?.length ? { asked: placeAsked(read.asked, state) } : {}),
   };
   if (call.verdict === "edge") return finishStep(withCurrent(state, { judgement }), prior, null);
   return settledStep(state, judgement, prior, call.comingBack);
@@ -1046,7 +1062,8 @@ export function reduce(state: UntangleState, event: UntangleEvent, prior: FactMo
       const found = state.status === "planning" && state.edge ? heldParts(state.edge).filter((s) => !planned.has(s.key)) : [];
       const stops = cleanRoute([...found, ...event.stops]);
       if (!stops.length) return unchanged(state);
-      if (state.status === "planning") return unchanged({ ...state, status: "context", routes: [...state.routes, { version: 1, stops }], ...sourcesFrom(event) });
+      if (state.status === "planning")
+        return unchanged({ ...state, status: "context", routes: [...state.routes, { version: 1, stops }], ...sourcesFrom(event), ...(event.asked?.length ? { edgeAsked: event.asked.slice(0, 3) } : {}) });
       return reroute(state, stops, prior);
     }
     case "detour-planned": {

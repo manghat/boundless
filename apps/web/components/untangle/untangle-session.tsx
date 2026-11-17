@@ -422,6 +422,12 @@ function ContextScreen({ state, map, busy, onConfirm }: { state: UntangleState; 
           const view = edgeView(state);
           return view ? <EdgeConfidence view={view} className="mb-4" /> : null;
         })()}
+        {state.edgeAsked?.length ? (
+          <div className="mb-4">
+            <p className="mb-1.5 text-small text-ink-faint">While finding your edge, you asked:</p>
+            <AskedLines asked={state.edgeAsked} />
+          </div>
+        ) : null}
         <p className="mt-1 text-ui leading-relaxed text-ink-soft">
           The dashed nodes on the map are only a preview. Change anything before we start; nothing joins your map until you confirm.
         </p>
@@ -1445,7 +1451,7 @@ function Close({ state, busy, send, outcomeHref }: { state: UntangleState; busy:
         </div>
       )}
       {state.offerSettled === "accepted" && <p className="mt-5 text-ui text-ink-soft">Counted as engaged on your map.</p>}
-      <Wonderings questions={wonderingsOf(state.steps)} />
+      <Wonderings questions={wonderingsOf([{ judgement: { asked: state.edgeAsked } }, ...state.steps])} />
       {state.steps.some((s) => s.judgement) && (
         <PractiseOffer
           className="mt-5"

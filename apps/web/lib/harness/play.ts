@@ -272,6 +272,9 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
       lines.push(`  Learner chose: ${chose}${a.choice === null ? "" : a.choice === q.answer ? " (right)" : " (wrong)"}${a.thinking ? ` Thinking: ${a.thinking}` : ""}`);
     }
   }
+  // Questions from the Edge Finding thinking, as the route screen shows them.
+  for (const a of state.edgeAsked ?? [])
+    lines.push(`Broadly (you asked: ${a.question}): ${a.about === "later" ? `it comes up later${a.stop ? `, at ${a.stop}` : ""}.` : "kept as a direction of its own, to untangle next."}`);
   const route = currentRoute(state);
   if (state.groundless) lines.push("", "Broadly: couldn't find solid ground for this one. Find something to watch.");
   if (route.length && state.confirmed) {
