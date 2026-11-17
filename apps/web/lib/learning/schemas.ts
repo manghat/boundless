@@ -731,6 +731,27 @@ export type TeachingCheckWithInteractive = z.infer<typeof teachingCheckWithInter
 /** A line for the Learner Context, from what the learner said of themselves. Optional, so judgements stored before it still parse. */
 const contextAddition = z.string().nullable().optional().describe("One sentence in the learner's own terms, only when they explicitly said something about themselves or how they want to be taught (\"I'm on my phone, keep it short\", \"can you use Python?\", \"I'm a nurse\"). Never inferred from how they did, and never about their ability. Else null.");
 
+/**
+ * A question or doubt the learner raised while thinking out loud ("wait, why
+ * does…?", "I don't get how…"). Broadly answers one about this step on the
+ * spot, says where one about a later stop comes up, and keeps one that points
+ * somewhere new as a wondering they can untangle next.
+ */
+export const askedQuestion = z.object({
+  question: z.string().describe("The question or doubt in the learner's own words, lightly tidied into one question. Never invented."),
+  about: z
+    .enum(["this-step", "later", "elsewhere"])
+    .describe("this-step: about the Fact being checked or the teaching just given. later: something a later stop on this Route covers. elsewhere: a real question this Route will not answer, a new direction."),
+  answer: z.string().nullable().describe("For this-step only: a direct answer in one or two plain sentences, true and consistent with the teaching. Never gives away the check's answer when the check is still open. Else null."),
+  stop: z.string().nullable().describe("For later only: the label of the stop on the Route where it comes up, exactly as listed. Else null."),
+});
+export type AskedQuestion = z.infer<typeof askedQuestion>;
+
+const asked = z
+  .array(askedQuestion)
+  .optional()
+  .describe("Every genuine question or doubt in the learner's thinking or answer, at most three, most important first. Not rhetorical asides or self-corrections ('wait, no, it's…'). Empty when there are none.");
+
 export const judgement = z.object({
   verdict: z.enum(["it", "partly", "notquite"]),
   held: z.array(z.string()).describe("What held in the answer, one sentence per part."),
@@ -766,6 +787,7 @@ export const untangleJudgement = judgement.extend({
     .nullable()
     .optional()
     .describe("When the answer shows a missing piece underneath this Fact, one the Fact rests on and the Route doesn't teach before it: name it in a few words. Else null."),
+  asked,
 });
 export type UntangleJudgement = z.infer<typeof untangleJudgement>;
 
@@ -795,6 +817,7 @@ export const pickRead = z.object({
     .optional()
     .describe("Only on a right pick: when the thinking repeats a wrong idea already listed as shown, that idea in exactly those words. Else null."),
   contextAddition,
+  asked,
 });
 export type PickRead = z.infer<typeof pickRead>;
 

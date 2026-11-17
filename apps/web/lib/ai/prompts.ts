@@ -692,7 +692,7 @@ function fmt(seconds: number) {
 // the stored state alone (see `untangleContext`).
 // ---------------------------------------------------------------------------
 
-export const UNTANGLE_PROMPT_VERSION = "1.22.1";
+export const UNTANGLE_PROMPT_VERSION = "1.24.0";
 
 /**
  * How a judge reads the Gut Check and a different path (#287): shared by the
@@ -1100,6 +1100,7 @@ Set \`lost\` when the answer or thinking shows they are lost on this Fact: they 
 Credit one specific move from their thinking, even on a miss: there is nearly always one worth keeping. Quote a few of their own words back, exactly, when that helps them see their reasoning taken seriously.
 Name a wrong idea only when the answer shows it. If it is one already listed as shown, use exactly those words and give a Repair Activity (a positive, concrete activity that would revise it) instead of a contrast question. If it is new, ask one contrast question that sets it against a case where it breaks.
 ${gutCheckReading("a wrong idea it shows is the one most worth a contrast question")}
+Their thinking may also hold questions or doubts ("wait, why does…?", "I don't get how…", "does this mean…?"). Never let one go unanswered: list each in \`asked\`. One about this Fact or the teaching just given is "this-step": answer it in \`answer\`, plainly and truly, in one or two sentences, consistent with the teaching and its sources. One a later stop on the Route covers is "later": name that stop. One this Route won't reach is "elsewhere": a new direction worth its own session, kept for the learner, not answered here. A self-correction or a rhetorical aside is not a question.
 ${FAIR_PATH}
 
 Their thinking out loud may be a verbatim transcript of speech: fillers, false starts and self-corrections are how they reasoned, not mistakes, and a marker like "…(6s)…" is a pause of that many seconds. Read a pause or a correction as a sign of where they worked something out, never against them. A transcript can mishear a word; judge the reasoning, not the spelling.
@@ -1121,6 +1122,7 @@ The learner picked an option on the check and thought out loud as they did. Whet
 - On a right pick, when the thinking repeats a wrong idea already listed as shown, set \`repeats\` to that idea in exactly those words. Else null.
 - A right pick reached by sound reasoning along another path than the one taught is not a wrong reason. Never fish for the teaching's wording.
 ${gutCheckReading("when the thinking leans on the tagged idea at all, set `wrongIdeaHeld`: the contrast question that follows is most worth it here")}
+Their thinking may also hold questions or doubts ("wait, why does…?", "I don't get how…", "does this mean…?"). Never let one go unanswered: list each in \`asked\`. One about this Fact or the teaching just given is "this-step": answer it in \`answer\`, plainly and truly, in one or two sentences, consistent with the teaching and its sources. One a later stop on the Route covers is "later": name that stop. One this Route won't reach is "elsewhere": a new direction worth its own session, kept for the learner, not answered here. A self-correction or a rhetorical aside is not a question.
 Set \`lost\` when they say they're lost or nothing in the thinking engages with the Fact. Set \`needsFoundation\` only when the thinking shows a missing piece underneath the Fact that the Route hasn't taught: name it in a few words. Else null.
 Credit one specific move from their thinking, even on a miss. Quote a few of their own words back, exactly, when that helps.
 

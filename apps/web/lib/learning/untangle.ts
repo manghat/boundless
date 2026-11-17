@@ -773,7 +773,7 @@ function settle(raw: UntangleJudgement, check: CheckAnswer | null): StepJudgemen
   }
   const said = looseText(`${check?.answer ?? ""} \n ${check?.thinking ?? ""}`);
   const quote = raw.quote?.trim() && said.includes(looseText(raw.quote)) ? raw.quote.trim() : null;
-  return { ...raw, verdict, missing, quote, misconception, ...(landsIfBroken ? { landsIfBroken: true } : {}) };
+  return { ...raw, verdict, missing, quote, misconception, ...(raw.asked ? { asked: raw.asked.slice(0, 3) } : {}), ...(landsIfBroken ? { landsIfBroken: true } : {}) };
 }
 
 function evidenceFor(state: UntangleState, step: UntangleStep, verdict: Verdict, misconception: string | null): UntangleStore {
@@ -892,6 +892,7 @@ function pickedStep(state: UntangleState, read: PickRead | null, prior: FactMode
     ...(call.lost ? { lost: true } : {}),
     ...(call.needsFoundation ? { needsFoundation: call.needsFoundation } : {}),
     ...(read?.contextAddition ? { contextAddition: read.contextAddition } : {}),
+    ...(read?.asked?.length ? { asked: read.asked.slice(0, 3) } : {}),
   };
   if (call.verdict === "edge") return finishStep(withCurrent(state, { judgement }), prior, null);
   return settledStep(state, judgement, prior, call.comingBack);
