@@ -65,7 +65,7 @@ const pick = <T extends { id: string }>(all: T[], ids: string | undefined) => {
   const chosen = ids.split(",").map((id) => all.find((x) => x.id === id) ?? (() => { throw new Error(`Unknown case: ${id}`); })());
   return chosen;
 };
-const personas = pick(PERSONAS, args.personas);
+const personas = pick(PERSONAS.filter((p) => args.personas || !p.apart), args.personas);
 const outcomes = pick(OUTCOMES.filter((o) => args.outcomes || !o.apart), args.outcomes);
 const runs = Number(args.runs ?? DEFAULT_RUNS);
 const now = new Date();

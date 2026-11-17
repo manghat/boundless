@@ -336,6 +336,15 @@ export function sessionTranscript(state: UntangleState, opts: { asLearner?: bool
     const j = s.judgement;
     if (j) {
       lines.push(`Broadly (verdict ${j.verdict}): ${j.reply}`);
+      // Questions from their thinking, as the learner sees them under the verdict.
+      for (const a of j.asked ?? [])
+        lines.push(
+          a.about === "this-step"
+            ? `Broadly (you asked: ${a.question}): ${a.answer ?? "(no answer)"}`
+            : a.about === "later"
+              ? `Broadly (you asked: ${a.question}): it comes up later${a.stop ? `, at ${a.stop}` : ""}.`
+              : `Broadly (you asked: ${a.question}): kept as a direction of its own, to untangle next.`,
+        );
       if (all) {
         if (j.held.length) lines.push(`  [held: ${j.held.join("; ")}]`);
         if (j.missing.length) lines.push(`  [missing: ${j.missing.join("; ")}]`);
