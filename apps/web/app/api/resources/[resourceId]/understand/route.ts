@@ -6,6 +6,7 @@ import { tutor } from "@/lib/ai/tutor";
 import { understandPrompt } from "@/lib/ai/prompts";
 import { clockToSecondsText, modelUnderstanding, toCanonicalUnderstanding } from "@/lib/ai/understanding";
 import { callRecordFromEnd } from "@/lib/learning/cost";
+import { GUEST_WATCH_MESSAGE } from "@/lib/learning/allowance";
 import {
   getResource,
   LearningError,
@@ -37,6 +38,8 @@ export const POST = route(async (_req: Request, ctx: { params: Promise<{ resourc
   // Rows from before reuse existed, and races: copy rather than watch again.
   const reused = await reuseUnderstanding(learner.id, resource);
   if (reused) return new Response(JSON.stringify(reused), { headers: TEXT });
+  // Watching a video is the expensive call: guests never start a fresh one.
+  if (learner.isGuest) throw new LearningError(GUEST_WATCH_MESSAGE, 403, "sign-in-to-continue");
 
   const stream = sharedTextStream(`understand:${resource.id}`, () => {
     void markUnderstanding(resource.id, "understanding");

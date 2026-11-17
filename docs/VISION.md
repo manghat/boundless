@@ -23,12 +23,12 @@ v1 was built architecture-first: 34 ADRs, 8 packages, an outbox, a worker fleet 
 - **Gemini watches the video itself** (native YouTube input). Broadly sees diagrams, code and demos on screen, so *Demonstration Segments* are real, and there is no transcript dependency.
 - **Streaming everywhere.** AI SDK 7 streams typed partial objects straight into the UI, validated by one shared contract (`apps/web/lib/learning/schemas.ts`).
 - **One app, honest tables.** Next.js 16 + Postgres (Neon, `broadly` schema) via Drizzle. AI snapshots are typed JSON documents; learner-owned state (labels, progress, coverage) is stored separately so regenerating never erases meaning. A plain `learning_events` log keeps durable history.
-- **Always a signed-in learner.** Every learner signs in with Google before anything is saved; there is no guest mode, so maps, progress and the AI allowance always belong to one account.
+- **Try first, sign in to keep it.** A visitor asks a question and is taught straight away as a guest, with a small AI allowance. Signing in with Google keeps everything they made. (Reverses #168, 2026-11-12: a curiosity-led product cannot open with a sign-in wall.)
 
 ## The journey
 
 ### 1. The Desk — `/`
-A warm paper desk. One generous input: *"Paste something you're learning from."* No video yet? The hero carries on: *"Finish the sentence: I want to be able to ___"*, and the Outcome Reflection opens underneath. A few beautiful sample videos to try. Below, your active outcomes as small living-map tiles, then recent resources. First-time learners see a short, confident promise of what will happen.
+A warm paper desk. It opens with one question: *"What are you wondering about?"* Asking it starts an Untangle on the question, in the learner's own words, with no statement to articulate first; sharpening it into an Outcome Statement can come later, once they know enough to say what they want. Pasting a video is the second way in. A visitor with no session sees the same box on a landing page and becomes a guest when they ask. A few beautiful sample videos to try. Below, your active outcomes as small living-map tiles, then recent resources. First-time learners see a short, confident promise of what will happen.
 
 ### 2. The Reading Room — `/read/[resourceId]`
 The signature moment. Broadly watches the video and you watch it think:

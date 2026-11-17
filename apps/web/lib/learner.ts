@@ -3,18 +3,20 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { isOwnerEmail } from "@/lib/learning/allowance";
 
-export type Learner = { id: string; name: string; image: string | null; email: string; isOwner: boolean };
+export type Learner = { id: string; name: string; image: string | null; email: string; isGuest: boolean; isOwner: boolean };
 
-/** The signed-in learner, or null. Every learner signs in with Google. */
+/** The learner (a guest trying Broadly, or signed in with Google), or null for a visitor with no session yet. */
 export async function getLearner(): Promise<Learner | null> {
   const s = await auth.api.getSession({ headers: await headers() });
   if (!s) return null;
+  const isGuest = Boolean((s.user as { isAnonymous?: boolean | null }).isAnonymous);
   return {
     id: s.user.id,
     name: s.user.name,
     image: s.user.image ?? null,
     email: s.user.email,
-    isOwner: isOwnerEmail(s.user.email, process.env.BROADLY_OWNER_EMAILS),
+    isGuest,
+    isOwner: !isGuest && isOwnerEmail(s.user.email, process.env.BROADLY_OWNER_EMAILS),
   };
 }
 

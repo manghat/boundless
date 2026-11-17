@@ -1,2 +1,2 @@
-/** Learner Home with the "Finish the sentence" blank focused: where the old goal-first page now lands. */
-export const GOAL_FIRST_HREF = "/?goal=1#finish-the-sentence";
+/** Starting from a goal now happens on the Desk: the First Question box. Old links land there. */
+export const GOAL_FIRST_HREF = "/#first-question";

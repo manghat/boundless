@@ -6,14 +6,14 @@
  * soon. Takes the database handle (or a
  * transaction) so it lands with the step that caused it.
  */
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, gt, inArray, lte, min } from "drizzle-orm";
 import { factDueDates, factEvidence, learnerFacts, progressStates } from "@/lib/db/schema";
 import { newId } from "@/lib/id";
 import { dueDatesAfter, firstDueDates, heldUpFrom, shakyDueDates, type DueAnswer, type FactDue } from "./learner-map-due";
 import { loadLearnerMapView, type MapDb } from "./learner-map-store";
 import { isAnswer } from "./practice-store";
 import { taughtFactKey, type MapRecordSource } from "./learner-map";
-import { untangleFactModels } from "./learner-model";
+import { untangleFactsToDate } from "./learner-model";
 import type { UntangleState } from "./untangle";
 
 export async function loadDueDates(db: MapDb, learnerId: string, opts: { factIds?: string[]; dueBy?: Date } = {}): Promise<FactDue[]> {
@@ -29,6 +29,15 @@ export async function loadDueDates(db: MapDb, learnerId: string, opts: { factIds
       ),
     );
   return rows.map((r) => ({ factId: r.factId, round: r.round, dueAt: r.dueAt.toISOString() }));
+}
+
+/** When the learner's next Fact comes due after `now`, or null when none is waiting. For Remind me. */
+export async function loadNextDueAt(db: MapDb, learnerId: string, now: Date): Promise<string | null> {
+  const [row] = await db
+    .select({ at: min(factDueDates.dueAt) })
+    .from(factDueDates)
+    .where(and(eq(factDueDates.learnerId, learnerId), gt(factDueDates.dueAt, now)));
+  return row?.at ? new Date(row.at).toISOString() : null;
 }
 
 async function upsertDueDates(db: MapDb, learnerId: string, due: FactDue[], source: MapRecordSource) {
@@ -94,15 +103,21 @@ export async function storeFirstDueDates(db: MapDb, learnerId: string, conceptId
 }
 
 /**
- * The Facts an Untangle's learner model holds shaky (a check that didn't
- * land, or Move on anyway) come back a day on, unless already due sooner.
- * Safe to run after every step: a Fact dated soon keeps its date.
+ * Due dates from an Untangle's learner model. Facts held shaky (a check that
+ * didn't land, or Move on anyway) come back a day on, unless already due
+ * sooner. Facts that landed come back after the first spacing gap (three
+ * days) if they have no date yet: without this, what an Untangle taught
+ * never came back for practice until its concept was Demonstrated, which
+ * itself needs practice. Safe to run after every step.
  */
 export async function storeUntangleShakyDue(db: MapDb, learnerId: string, state: UntangleState, at: Date) {
-  const shaky = [...untangleFactModels(state).values()].filter((m) => m.grasp === "shaky").map((m) => taughtFactKey(state.id, m.fact));
-  if (!shaky.length) return;
-  const facts = await db.select({ id: learnerFacts.id }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.key, shaky)));
-  const ids = facts.map((f) => f.id);
-  if (!ids.length) return;
-  await upsertDueDates(db, learnerId, shakyDueDates(ids, await loadDueDates(db, learnerId, { factIds: ids }), at), { kind: "untangle", untangleId: state.id });
+  const settled = untangleFactsToDate(state);
+  const keysWith = (grasp: "shaky" | "landed") => settled[grasp].map((slug) => taughtFactKey(state.id, slug));
+  const idsFor = async (keys: string[]) =>
+    keys.length ? (await db.select({ id: learnerFacts.id }).from(learnerFacts).where(and(eq(learnerFacts.learnerId, learnerId), inArray(learnerFacts.key, keys)))).map((f) => f.id) : [];
+  const source = { kind: "untangle" as const, untangleId: state.id };
+  const shaky = await idsFor(keysWith("shaky"));
+  if (shaky.length) await upsertDueDates(db, learnerId, shakyDueDates(shaky, await loadDueDates(db, learnerId, { factIds: shaky }), at), source);
+  const landed = await idsFor(keysWith("landed"));
+  if (landed.length) await upsertDueDates(db, learnerId, firstDueDates(landed, await loadDueDates(db, learnerId, { factIds: landed }), at), source);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { factModel, factModels, untangleFactModels, type FactEvent } from "./learner-model";
+import { factModel, factModels, untangleFactModels, untangleFactsToDate, type FactEvent } from "./learner-model";
 import type { EdgePart, Judgement, RouteStop, TeachingAngle } from "./schemas";
 import { reduce, startUntangle, type UntangleEvent, type UntangleState } from "./untangle";
 
@@ -137,6 +137,11 @@ describe("an Untangle's own picture", () => {
     expect(factModel(models, "what-a-limit-is").grasp).toBe("unseen");
     const missed = untangleFactModels(run(lesson(), [...step("it"), ...step("partly")]));
     expect(factModel(missed, "what-a-limit-is")).toMatchObject({ grasp: "shaky", missing: ["what was missing"] });
+  });
+
+  it("splits what an Untangle settled into landed and shaky, for their practice dates", () => {
+    expect(untangleFactsToDate(run(lesson(), step("it")))).toEqual({ shaky: [], landed: ["rise-over-run"] });
+    expect(untangleFactsToDate(run(lesson(), [...step("it"), ...step("partly")]))).toEqual({ shaky: ["what-a-limit-is"], landed: ["rise-over-run"] });
   });
 
   it("I don't know on a check leaves the Fact shaky", () => {

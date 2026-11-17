@@ -36,7 +36,7 @@ vi.mock("@/lib/learning/service", () => {
       super(message);
     }
   }
-  return { LearningError, ...svc };
+  return { LearningError, guestMayContinue: async () => {}, ...svc };
 });
 vi.mock("@/lib/learning/untangle-service", () => svc);
 

@@ -4,7 +4,7 @@ import { requireLearner } from "@/lib/learner";
 import { route } from "@/lib/http";
 import { gut } from "@/lib/learning/schemas";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
-import { admitAiSession, LearningError } from "@/lib/learning/service";
+import { admitAiSession, LearningError, guestMayContinue } from "@/lib/learning/service";
 import { getPractice } from "@/lib/learning/practice-service";
 import { needsReadmission } from "@/lib/learning/untangle";
 import { practiceView, stepsLeft, type PracticeEvent } from "@/lib/learning/practice";
@@ -28,6 +28,7 @@ const learnerEvent = z.discriminatedUnion("type", [
 /** Move a Practice Session on by one learner event; Broadly's steps follow until it's the learner's turn again. */
 export const POST = route(async (req: Request, ctx: { params: Promise<{ practiceId: string }> }) => {
   const learner = await requireLearner();
+  await guestMayContinue(learner);
   const { practiceId } = await ctx.params;
   const body = z.object({ event: learnerEvent }).safeParse(await req.json().catch(() => null));
   if (!body.success) throw new LearningError("That isn't something a practice session can take.", 400);

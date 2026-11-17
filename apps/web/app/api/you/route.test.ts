@@ -24,6 +24,9 @@ const svc = vi.hoisted(() => ({
   answerInvitation: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/learning/learner-context-service", () => svc);
+const record = vi.hoisted(() => ({ deleteLearnerRecord: vi.fn(async () => {}) }));
+vi.mock("@/lib/learning/record-export", () => record);
+vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/learning/service", () => {
   class LearningError extends Error {
     constructor(
@@ -79,6 +82,16 @@ describe("/api/you", () => {
     const responses = [await you.PUT(req("PUT", { text: "hi", version: null })), await you.PATCH(req("PATCH", { autoAdd: true })), await you.DELETE(), await additions.POST(req("POST", { answer: "decline", from })), await undo.POST(req("POST"), params), await invitation.POST(req("POST", { answer: "skip" }))];
     expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401, 401, 401]);
     expect(svc.saveLearnerContext).not.toHaveBeenCalled();
+  });
+
+  it("deletes the whole record only with the typed confirmation", async () => {
+    expect((await you.DELETE(req("DELETE", { confirm: "yes" }))).status).toBe(400);
+    expect((await you.DELETE(new Request("http://test/api/you", { method: "DELETE", body: "{not json" }))).status).toBe(400);
+    expect(record.deleteLearnerRecord).not.toHaveBeenCalled();
+    const res = await you.DELETE(req("DELETE", { confirm: "delete", learnerId: "someone-else" }));
+    expect(await res.json()).toEqual({ deleted: true });
+    expect(record.deleteLearnerRecord).toHaveBeenCalledWith({}, "learner-1");
+    expect(svc.clearLearnerContext).not.toHaveBeenCalled();
   });
 
   it("turns away a body that isn't what it takes", async () => {

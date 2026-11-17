@@ -1,8 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { oAuthProxy } from "better-auth/plugins";
+import { anonymous, oAuthProxy } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { db, user, session, account, verification } from "@/lib/db";
+import { reparentGuest } from "@/lib/learning/reparent";
 
 /**
  * Google only redirects to URIs registered up front, and every Vercel preview
@@ -28,6 +29,15 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    // A visitor can try Broadly as a guest before signing in (reversing #168,
+    // 2026-11-12). Signing in with Google links the guest, and everything they
+    // made moves to the account; the guest row is then deleted.
+    anonymous({
+      emailDomainName: "guest.broadly.local",
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        await reparentGuest(db, anonymousUser.user.id, newUser.user.id);
+      },
+    }),
     ...(productionURL ? [oAuthProxy({ productionURL })] : []),
     nextCookies(),
   ],

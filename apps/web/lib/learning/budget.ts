@@ -20,6 +20,23 @@ export const AI_WINDOW_MS = 24 * 60 * 60 * 1000;
  */
 export const DAILY_POOL_USD = 0.5;
 
+/**
+ * A guest's pool: about one full Untangle, so a visitor can be taught before
+ * deciding to sign in. Signing in moves their spend to the account's pool.
+ */
+export const GUEST_POOL_USD = 0.25;
+
+/** The pool a learner draws from. */
+export const poolUsd = (learner: { isGuest?: boolean }) => (learner.isGuest ? GUEST_POOL_USD : DAILY_POOL_USD);
+
+export const DEFAULT_GUEST_CEILING_USD = 15;
+
+/** All guests together, per UTC day (`BROADLY_GUEST_DAILY_USD`): past it, guests are asked to sign in. */
+export function guestCeilingUsd(env: string | undefined): number {
+  const n = Number(env);
+  return env && Number.isFinite(n) && n >= 0 ? n : DEFAULT_GUEST_CEILING_USD;
+}
+
 /** Google Search grounding queries per learner per window. */
 export const SEARCH_QUERY_DAILY_CAP = 40;
 
@@ -111,10 +128,12 @@ export function admitSession(input: {
   spentUsd: number;
   at: Date;
   stepsLeft?: number;
+  /** The learner's pool; a guest's is smaller. Defaults to a signed-in learner's. */
+  poolUsd?: number;
 }): Admission {
   if (input.isOwner) return { ok: true };
   const estimate = sessionEstimateUsd(input.kind, input.at, input.stepsLeft);
-  return input.spentUsd + estimate <= DAILY_POOL_USD ? { ok: true } : { ok: false, reason: "pool" };
+  return input.spentUsd + estimate <= (input.poolUsd ?? DAILY_POOL_USD) ? { ok: true } : { ok: false, reason: "pool" };
 }
 
 /** Checked between steps, never mid-step: whether an admitted session may take another step. */
@@ -136,18 +155,19 @@ export function admitCall(input: {
   /** Search queries the learner used in the window. */
   searchQueriesUsed: number;
   at: Date;
+  poolUsd?: number;
 }): Admission {
   if (input.isOwner) return { ok: true };
   if (input.kind === "find" && !searchRoom(input)) return { ok: false, reason: "search" };
-  return input.spentUsd + callEstimateUsd(input.kind, input.at) <= DAILY_POOL_USD ? { ok: true } : { ok: false, reason: "pool" };
+  return input.spentUsd + callEstimateUsd(input.kind, input.at) <= (input.poolUsd ?? DAILY_POOL_USD) ? { ok: true } : { ok: false, reason: "pool" };
 }
 
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 /** The room left, in words and in teaching sessions, for the Desk. Null for the owner, who isn't capped. */
-export function roomLeftWords(input: { isOwner: boolean; spentUsd: number; at: Date }): string | null {
+export function roomLeftWords(input: { isOwner: boolean; spentUsd: number; at: Date; poolUsd?: number }): string | null {
   if (input.isOwner) return null;
-  const left = DAILY_POOL_USD - input.spentUsd;
+  const left = (input.poolUsd ?? DAILY_POOL_USD) - input.spentUsd;
   const sessions = Math.floor(left / sessionEstimateUsd("untangle", input.at));
   if (sessions >= 2) return `Room for about ${NUMBER_WORDS[Math.min(sessions, 10)]} teaching sessions today`;
   if (sessions === 1) return "Room for one more teaching session today";

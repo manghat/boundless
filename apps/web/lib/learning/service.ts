@@ -30,7 +30,9 @@ import {
   admitSession,
   searchRoom,
   budgetMessage,
+  guestCeilingUsd,
   heldUsage,
+  poolUsd,
   mayTakeNextStep,
   METERED_KINDS,
   roomLeftWords,
@@ -134,11 +136,12 @@ export async function importResource(learnerId: string, input: string): Promise<
   });
   if (existing) return existing;
 
-  const [account] = await db.select({ email: user.email }).from(user).where(eq(user.id, learnerId));
+  const [account] = await db.select({ email: user.email, isAnonymous: user.isAnonymous }).from(user).where(eq(user.id, learnerId));
   const [counted] = await db.select({ held: sql<number>`count(*)::int` }).from(resources).where(eq(resources.learnerId, learnerId));
   const reusable = await findReusableUnderstanding(videoId);
   const decision = decideImport({
-    isOwner: isOwnerEmail(account?.email, process.env.BROADLY_OWNER_EMAILS),
+    isOwner: !account?.isAnonymous && isOwnerEmail(account?.email, process.env.BROADLY_OWNER_EMAILS),
+    isGuest: Boolean(account?.isAnonymous),
     heldCount: counted?.held ?? 0,
     alreadyHeld: false,
     understoodElsewhere: Boolean(reusable),
@@ -1092,16 +1095,39 @@ async function learnerSpend(learnerId: string, now: Date): Promise<LearnerSpend>
 }
 
 /** The Desk's room-left line, in words. Null for the owner, who isn't capped. */
-export async function roomLeftFor(learner: { id: string; isOwner: boolean }): Promise<string | null> {
+export async function roomLeftFor(learner: { id: string; isOwner: boolean; isGuest?: boolean }): Promise<string | null> {
   if (learner.isOwner) return null;
   const now = new Date();
   const { spentUsd } = await learnerSpend(learner.id, now);
-  return roomLeftWords({ isOwner: false, spentUsd, at: now });
+  return roomLeftWords({ isOwner: false, spentUsd, at: now, poolUsd: poolUsd(learner) });
 }
 
-async function refuse(learnerId: string, spend: LearnerSpend, now: Date, payload: Record<string, unknown>): Promise<never> {
-  await recordEvent(learnerId, "AiBudgetReached", { ...payload, spentUsd: spend.spentUsd, searchQueries: spend.searchQueries });
+export const GUEST_POOL_MESSAGE = "That's today's room for a guest. Sign in with Google to keep going: everything you've made comes with you.";
+export const GUESTS_BUSY_MESSAGE = "Lots of people are trying Broadly right now. Sign in with Google to keep going: everything you've made comes with you.";
+
+async function refuse(learner: { id: string; isGuest?: boolean }, spend: LearnerSpend, now: Date, payload: Record<string, unknown>): Promise<never> {
+  await recordEvent(learner.id, "AiBudgetReached", { ...payload, guest: Boolean(learner.isGuest), spentUsd: spend.spentUsd, searchQueries: spend.searchQueries });
+  if (learner.isGuest) throw new LearningError(GUEST_POOL_MESSAGE, 429, "sign-in-to-continue");
   throw new LearningError(budgetMessage({ oldest: spend.oldest ?? now, now }), 429);
+}
+
+/** Every guest's estimated spend so far this UTC day. */
+async function guestSpendToday(now: Date): Promise<number> {
+  const day = new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+  const guests = db.select({ id: user.id }).from(user).where(eq(user.isAnonymous, true));
+  return spendFromTotals(await usageTotals(and(gte(aiUsage.createdAt, day), inArray(aiUsage.learnerId, guests))));
+}
+
+/**
+ * Guests together have a daily ceiling (`BROADLY_GUEST_DAILY_USD`, default
+ * $15), so a busy day (a link going round) can't run up the bill. Past it, a
+ * guest is asked to sign in; signed-in learners are unaffected.
+ */
+async function admitGuest(learner: { id: string; isGuest?: boolean }, now: Date): Promise<void> {
+  if (!learner.isGuest) return;
+  if ((await guestSpendToday(now)) < guestCeilingUsd(process.env.BROADLY_GUEST_DAILY_USD)) return;
+  await recordEvent(learner.id, "AiBudgetReached", { guest: true, reason: "guest-ceiling" });
+  throw new LearningError(GUESTS_BUSY_MESSAGE, 429, "sign-in-to-continue");
 }
 
 /**
@@ -1113,15 +1139,16 @@ async function refuse(learnerId: string, spend: LearnerSpend, now: Date, payload
  * search queries are added to this request's usage row.
  */
 export async function spendAiBudget(
-  learner: { id: string; isOwner: boolean },
+  learner: { id: string; isOwner: boolean; isGuest?: boolean },
   kind: AiUsageKind,
   opts: { sessionId?: string | null } = {},
 ): Promise<AiMeter> {
   const now = new Date();
   if (!learner.isOwner) {
+    await admitGuest(learner, now);
     const spend = await learnerSpend(learner.id, now);
-    const admission = admitCall({ isOwner: false, kind, spentUsd: spend.spentUsd, searchQueriesUsed: spend.searchQueries, at: now });
-    if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason });
+    const admission = admitCall({ isOwner: false, kind, spentUsd: spend.spentUsd, searchQueriesUsed: spend.searchQueries, at: now, poolUsd: poolUsd(learner) });
+    if (!admission.ok) await refuse(learner, spend, now, { kind, reason: admission.reason });
   }
   return openMeter(learner.id, kind, opts.sessionId ?? null);
 }
@@ -1139,7 +1166,7 @@ export async function spendAiBudget(
  * the estimate, never half-metered.
  */
 export async function tryAiBudget(
-  learner: { id: string; isOwner: boolean },
+  learner: { id: string; isOwner: boolean; isGuest?: boolean },
   kind: AiUsageKind,
   opts: { sessionId?: string | null } = {},
 ): Promise<HeldMeter | null> {
@@ -1147,6 +1174,8 @@ export async function tryAiBudget(
     const now = new Date();
     if (!learner.isOwner) {
       const spend = await learnerSpend(learner.id, now);
+      // Background builds the learner never asked for are not for guests.
+      if (learner.isGuest) return null;
       if (!admitCall({ isOwner: false, kind, spentUsd: spend.spentUsd, searchQueriesUsed: spend.searchQueries, at: now }).ok) return null;
     }
     return await openHeldMeter(learner.id, kind, opts.sessionId ?? null);
@@ -1204,15 +1233,30 @@ async function openMeter(learnerId: string, kind: AiUsageKind, sessionId: string
  * recorded with `recordAiCall(learnerId, kind, call, { sessionId })`.
  */
 export async function admitAiSession(
-  learner: { id: string; isOwner: boolean },
+  learner: { id: string; isOwner: boolean; isGuest?: boolean },
   kind: SessionKind,
   opts: { stepsLeft?: number } = {},
 ): Promise<void> {
   if (learner.isOwner) return;
   const now = new Date();
+  await admitGuest(learner, now);
   const spend = await learnerSpend(learner.id, now);
-  const admission = admitSession({ isOwner: false, kind, spentUsd: spend.spentUsd, at: now, stepsLeft: opts.stepsLeft });
-  if (!admission.ok) await refuse(learner.id, spend, now, { kind, reason: admission.reason, stepsLeft: opts.stepsLeft ?? null });
+  const admission = admitSession({ isOwner: false, kind, spentUsd: spend.spentUsd, at: now, stepsLeft: opts.stepsLeft, poolUsd: poolUsd(learner) });
+  if (!admission.ok) await refuse(learner, spend, now, { kind, reason: admission.reason, stepsLeft: opts.stepsLeft ?? null });
+}
+
+/**
+ * Before each step a guest takes: the all-guests ceiling, then their own pool.
+ * A signed-in learner is never stopped mid-session, but a guest could open
+ * several sessions while their spend is still low and run them all, so a guest
+ * past their pool is asked to sign in (everything comes with them).
+ */
+export async function guestMayContinue(learner: { id: string; isOwner: boolean; isGuest?: boolean }): Promise<void> {
+  if (!learner.isGuest || learner.isOwner) return;
+  const now = new Date();
+  await admitGuest(learner, now);
+  const spend = await learnerSpend(learner.id, now);
+  if (spend.spentUsd >= poolUsd(learner)) await refuse(learner, spend, now, { reason: "guest-step" });
 }
 
 /** Whether a Route's or Detour's grounded search may run: past the cap, it goes on without one. Never refuses anything. */

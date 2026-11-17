@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { getLearner } from "@/lib/learner";
 import { scheduleCheckpoint } from "@/lib/learning/checkpoint-schedule";
-import { SignInScreen } from "@/components/shell/sign-in-screen";
+import { Landing } from "@/components/shell/landing";
+import { FirstQuestion } from "@/components/desk/first-question";
 import { AppShell } from "@/components/shell/app-shell";
 import { loadLibrary } from "@/components/shell/nav-data";
 import { DeskConstellation } from "@/components/desk/desk-constellation";
 import { HowItWorks } from "@/components/desk/how-it-works";
 import { ImportBar } from "@/components/desk/import-bar";
-import { GoalSentence } from "@/components/desk/goal-sentence";
 import { OutcomeTile } from "@/components/desk/outcome-tile";
 import { untangleContinue } from "@/components/untangle/view-model";
 import { ResourceRow } from "@/components/desk/resource-row";
@@ -20,7 +20,7 @@ import { contextInvitation } from "@/lib/learning/learner-context-service";
 import { countHeldResources } from "@/lib/learning/held";
 import { recentOwnerAlerts, roomLeftFor } from "@/lib/learning/service";
 import { getMapView, getWholeMap } from "@/lib/learning/map-service";
-import { getOpenPractice, listWorthRevisiting } from "@/lib/learning/practice-service";
+import { getOpenPractice, listWorthRevisiting, nextPracticeDue } from "@/lib/learning/practice-service";
 import { listOpenUntangles } from "@/lib/learning/untangle-service";
 import { WholeMapGlimpse } from "@/components/whole-map/whole-map-glimpse";
 import { RoomLeft } from "@/components/desk/room-left";
@@ -28,15 +28,13 @@ import { SectionHead } from "@/components/ui/section-head";
 
 export const metadata: Metadata = { title: { absolute: "Broadly — your desk" } };
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ goal?: string }> }) {
+export default async function HomePage() {
   const learner = await getLearner();
-  if (!learner) return <SignInScreen />;
-  // The old goal-first page sends learners here with the blank focused.
-  const focusGoal = (await searchParams).goal !== undefined;
+  if (!learner) return <Landing />;
   // Map housekeeping on the learner's visit, after the page is sent.
   scheduleCheckpoint(learner.id);
 
-  const [{ outcomes, resources }, revisits, heldCount, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice, invitation] = await Promise.all([
+  const [{ outcomes, resources }, revisits, heldCount, roomLeft, ownerAlerts, whole, mapView, openUntangles, deskPractice, invitation, nextDue] = await Promise.all([
     loadLibrary(learner.id),
     listWorthRevisiting(learner.id),
     countHeldResources(learner.id),
@@ -47,12 +45,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     listOpenUntangles(learner.id),
     getOpenPractice(learner.id, null),
     contextInvitation(learner.id),
+    nextPracticeDue(learner.id),
   ]);
   const allowance = remainingAllowance({ isOwner: learner.isOwner, heldCount });
   // One Continue per outcome with an Untangle still open.
   const continues = new Map(openUntangles.flatMap((u) => { const c = untangleContinue(u); return c ? [[u.outcomeId, c] as const] : []; }));
   const returning = outcomes.length > 0 || resources.length > 0;
-  const firstName = learner.name.split(" ")[0];
+  const firstName = learner.isGuest ? null : learner.name.split(" ")[0];
 
   // How many maps each resource sits on, so the list can say so quietly.
   const mapCounts = new Map<string, number>();
@@ -84,9 +83,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <DeskConstellation className="pointer-events-none absolute -top-4 right-0 hidden w-[12rem] opacity-40 xl:block" />
           <div className="relative max-w-2xl">
             <p className="eyebrow">{firstName ? `${firstName}’s desk` : "Your desk"}</p>
-            <h1 id="desk-heading" className="display mt-2 text-display-lg font-medium">
-              Paste something you’re <span className="display-italic text-living">learning from.</span>
+            <h1 id="desk-heading" className="sr-only">
+              Your desk
             </h1>
+            <div className="mt-2">
+              <FirstQuestion compact={returning} />
+            </div>
+            <p className="display mt-8 text-lead font-medium">
+              Or paste something you’re <span className="display-italic text-living">learning from.</span>
+            </p>
             {!returning && (
               <p className="mt-2 max-w-lg text-body leading-relaxed text-ink-soft">
                 Broadly watches it with you in mind, says honestly which parts are worth your time, and draws a living map of what you’ll be able
@@ -97,7 +102,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <ImportBar allowance={allowance} />
               <RoomLeft words={roomLeft} ownerAlerts={ownerAlerts} />
             </div>
-            <GoalSentence focus={focusGoal} />
           </div>
         </section>
 
@@ -106,7 +110,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         {returning ? (
           <div className="mt-8 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
             <div className="min-w-0 space-y-10">
-              <WorthRevisiting groups={revisits} openHref={deskPractice ? `/practice/${deskPractice.id}` : null} />
+              <WorthRevisiting groups={revisits} openHref={deskPractice ? `/practice/${deskPractice.id}` : null} nextDueAt={nextDue} />
               {outcomes.length > 0 ? (
                 <section aria-labelledby="maps-heading">
                   <h2 id="maps-heading" className="sr-only">
