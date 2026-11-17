@@ -223,8 +223,12 @@ export function untangleTutor(
     },
     planRoute: async (ctx) => {
       const sources = await search("routesearch", untangleSearchPrompt(ctx));
-      const { stops } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources, await context()));
-      return { stops: dropUngroundedExact(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources), sources };
+      const { stops, asked } = await call("route", plannedRoute, untanglePlanPrompt(ctx, sources, await context()));
+      const checked = dropUngroundedExact(await factCheckedStops(ctx.goal, groundedStops(stops, sources.pages), sources), sources);
+      // A "later" question names a stop by label; keep it only if that stop is still on the Route.
+      const labels = new Set(checked.map((s) => s.label));
+      const placed = (asked ?? []).filter((a) => a.about !== "this-step").map((a) => (a.about === "later" && !(a.stop && labels.has(a.stop)) ? { ...a, about: "elsewhere" as const, stop: null } : a));
+      return { stops: checked, sources, ...(placed.length ? { asked: placed } : {}) };
     },
     planFoundation: async (ctx) => {
       const { stop: planned } = await call("foundation", plannedFoundation, untangleFoundationPrompt(ctx, await context()));

@@ -6,7 +6,7 @@ const { planned, structuredTutor, useTestTutor } = await import("@/lib/ai/testin
 const { derivative, seasonsBeam } = await import("@/lib/interactives/fixtures/prototype");
 const { untangleTutor } = await import("@/lib/ai/untangle-tutor");
 const { routeFact, untangleState } = await import("./schemas");
-const { runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt, reportOpensRecheck } = await import("./untangle");
+const { placeAsked, runUntangle, startUntangle, currentStep, offerAtClose, stepsLeft, needsReadmission, reduce, stopStatus, currentRoute, untangleContext, whereWereWe, detourAt, reportOpensRecheck } = await import("./untangle");
 type Judgement = import("./schemas").UntangleJudgement;
 type RouteStop = import("./schemas").RouteStop;
 type UntangleState = import("./untangle").UntangleState;
@@ -1778,5 +1778,24 @@ describe("Grounding on the Untangle", () => {
   it("stored Facts keep null apart from missing", () => {
     const fact = { slug: "s", statement: "t", premises: [], hunch: "h", grounding: null, exact: true };
     expect(routeFact.parse(fact)).toEqual(fact);
+  });
+});
+
+describe("Questions in the learner's thinking", () => {
+  const q = (about: "this-step" | "later" | "elsewhere", stop: string | null = null) => ({ question: "Why?", about, answer: about === "this-step" ? "Because." : null, stop });
+
+  it("keeps Edge Finding questions the Route's plan placed, on the context screen", () => {
+    const { state } = reduce(fresh(), { type: "route-planned", stops: STOPS, asked: [q("later", "Softmax"), q("elsewhere")] });
+    expect(state.status).toBe("context");
+    expect(state.edgeAsked).toEqual([q("later", "Softmax"), q("elsewhere")]);
+  });
+
+  it("names a later stop by its label, even when the judge gave its key, and keeps one naming no stop as a direction of its own", () => {
+    const { state } = reduce(fresh(), { type: "route-planned", stops: STOPS });
+    expect(placeAsked([q("later", "queries-keys"), q("later", "Not on the route"), q("this-step"), q("elsewhere"), q("elsewhere")], state)).toEqual([
+      q("later", "Queries & keys"),
+      q("elsewhere"),
+      q("this-step"),
+    ]);
   });
 });

@@ -1,0 +1,1053 @@
+[
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch",
+    "field": "hunch",
+    "text": "At x = 0, the curve 2ˣ has a slope of about 0.69, and 3ˣ has a slope of about 1.10. What is the slope of eˣ at x = 0?",
+    "options": [
+      "It is equal to 1",
+      "It is about 2.718",
+      "It is equal to 0"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "slope of about 1.10",
+      "rewrite": "slope of around 1.10",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch-1",
+    "field": "hunch option",
+    "text": "It is equal to 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "equal to 1",
+      "rewrite": "is 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch-2",
+    "field": "hunch option",
+    "text": "It is about 2.718",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "about 2.718",
+      "rewrite": "around 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch-3",
+    "field": "hunch option",
+    "text": "It is equal to 0",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "equal to 0",
+      "rewrite": "is 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|check",
+    "field": "check",
+    "text": "Suppose we draw the tangent line touching the curve y = eˣ at the point (0, 1). What angle does this line make with the horizontal axis?",
+    "options": [
+      "It makes an angle of about 2.7 degrees.",
+      "It makes an angle of 0 degrees.",
+      "It makes an angle of 45 degrees."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "tangent line touching the curve",
+      "rewrite": "line touching the curve",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|option-1",
+    "field": "option",
+    "text": "It makes an angle of about 2.7 degrees.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "about 2.7 degrees",
+      "rewrite": "around 2.7 degrees",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|reply-1",
+    "field": "reply",
+    "text": "The number 2.718 is the base of the curve, not the angle or the slope. At (0, 1), the slope is 1, which corresponds to 45 degrees.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "corresponds to 45 degrees",
+      "rewrite": "means a 45-degree angle",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|option-2",
+    "field": "option",
+    "text": "It makes an angle of 0 degrees.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "angle of 0 degrees",
+      "rewrite": "0-degree angle",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|reply-2",
+    "field": "reply",
+    "text": "A 0-degree line is completely flat and has a slope of 0. Here the slope is 1, which rises as fast as it runs.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "rises as fast as it runs",
+      "rewrite": "rises just as fast as it goes forward",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|option-3",
+    "field": "option",
+    "text": "It makes an angle of 45 degrees.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "angle of 45 degrees",
+      "rewrite": "45-degree angle",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|reply-3",
+    "field": "reply",
+    "text": "A slope of 1 means a rise of 1 for every run of 1. That forms a perfect 45-degree line with the horizontal axis.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "rise of 1 for every run of 1",
+      "rewrite": "goes up 1 for every 1 across",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch",
+    "field": "hunch",
+    "text": "If you differentiate y = eˣ at any point x, what function do you get for the slope?",
+    "options": [
+      "eˣ",
+      "x · eˣ⁻¹",
+      "1"
+    ],
+    "flags": [
+      "option-ratio"
+    ],
+    "judgeFails": true,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": "differentiate",
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "differentiate y = eˣ at any point x",
+      "rewrite": "find the slope of y = eˣ at any point x",
+      "ease": 3
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch-1",
+    "field": "hunch option",
+    "text": "eˣ",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "eˣ",
+      "rewrite": "eˣ",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch-2",
+    "field": "hunch option",
+    "text": "x · eˣ⁻¹",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "x · eˣ⁻¹",
+      "rewrite": "x times e^(x-1)",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch-3",
+    "field": "hunch option",
+    "text": "1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "1",
+      "rewrite": "1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|check",
+    "field": "check",
+    "text": "At a certain point on the curve y = eˣ, the height of the curve is 14. What is the derivative of eˣ at that point?",
+    "options": [
+      "About 2.718",
+      "1",
+      "14"
+    ],
+    "flags": [
+      "option-ratio"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "What is the derivative of eˣ at that point?",
+      "rewrite": "What is its slope at that point?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|option-1",
+    "field": "option",
+    "text": "About 2.718",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "About 2.718",
+      "rewrite": "Around 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|reply-1",
+    "field": "reply",
+    "text": "The base e is a constant, but the steepness changes as the curve climbs. Since the slope equals the height everywhere, the slope here is 14.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The base e is a constant, but the steepness changes as the curve climbs.",
+      "rewrite": "The base e stays constant, but the curve gets steeper as it rises.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|option-2",
+    "field": "option",
+    "text": "1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "1",
+      "rewrite": "1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|reply-2",
+    "field": "reply",
+    "text": "The slope is 1 only when x is 0. Everywhere else, the slope equals the curve's height at that point, which is 14.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The slope is 1 only when x is 0.",
+      "rewrite": "The slope is 1 only at x = 0.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|option-3",
+    "field": "option",
+    "text": "14",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "14",
+      "rewrite": "14",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|reply-3",
+    "field": "reply",
+    "text": "That's it. Because the derivative of eˣ is eˣ, the slope at any point matches the curve's height there.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Because the derivative of eˣ is eˣ, the slope at any point matches the curve's height there.",
+      "rewrite": "Because the derivative of eˣ is eˣ, slope equals height everywhere.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch",
+    "field": "hunch",
+    "text": "How much does Earth's distance to the Sun change over the course of a year?",
+    "options": [
+      "It varies by only about three percent.",
+      "It varies by about thirty percent.",
+      "It varies by more than half the total distance."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "over the course of a year",
+      "rewrite": "across a full year",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch-1",
+    "field": "hunch option",
+    "text": "It varies by only about three percent.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "varies by only about three percent",
+      "rewrite": "changes by only about three percent",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch-2",
+    "field": "hunch option",
+    "text": "It varies by about thirty percent.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "varies by about thirty percent",
+      "rewrite": "changes by about thirty percent",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch-3",
+    "field": "hunch option",
+    "text": "It varies by more than half the total distance.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "more than half the total distance",
+      "rewrite": "over half the distance",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|check",
+    "field": "check",
+    "text": "If distance from the Sun drove our seasons, what would we observe across the globe?",
+    "options": [
+      "One hemisphere would warm up as distance shrank while the other hemisphere cooled down.",
+      "Both the northern and southern halves of the planet would have summer at the same time.",
+      "The side of the planet facing the Sun would experience summer while the opposite side experienced winter."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "If distance from the Sun drove our seasons",
+      "rewrite": "If distance caused our seasons",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|option-1",
+    "field": "option",
+    "text": "One hemisphere would warm up as distance shrank while the other hemisphere cooled down.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "as distance shrank",
+      "rewrite": "as Earth got closer",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|reply-1",
+    "field": "reply",
+    "text": "Not quite. When Earth moves closer to the Sun, the entire planet gets closer at once, not just one hemisphere.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "the entire planet gets closer at once",
+      "rewrite": "the whole planet moves closer together",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|option-2",
+    "field": "option",
+    "text": "Both the northern and southern halves of the planet would have summer at the same time.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Both the northern and southern halves of the planet",
+      "rewrite": "Both halves of the planet",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|reply-2",
+    "field": "reply",
+    "text": "Right. If distance controlled the seasons, the whole planet would warm up together whenever Earth came closer to the Sun.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "whenever Earth came closer to the Sun",
+      "rewrite": "whenever Earth got closer to the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|option-3",
+    "field": "option",
+    "text": "The side of the planet facing the Sun would experience summer while the opposite side experienced winter.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The side of the planet facing the Sun",
+      "rewrite": "The side facing the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|reply-3",
+    "field": "reply",
+    "text": "Not quite. That difference between facing the Sun and facing away creates day and night, not the yearly seasons.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "creates day and night, not the yearly seasons",
+      "rewrite": "causes day and night, not seasons",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch",
+    "field": "hunch",
+    "text": "In which month is Earth closest to the Sun?",
+    "options": [
+      "July",
+      "January",
+      "September"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "closest to the Sun",
+      "rewrite": "nearest to the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch-1",
+    "field": "hunch option",
+    "text": "July",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "July",
+      "rewrite": "July",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch-2",
+    "field": "hunch option",
+    "text": "January",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "January",
+      "rewrite": "January",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch-3",
+    "field": "hunch option",
+    "text": "September",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "September",
+      "rewrite": "September",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|check",
+    "field": "check",
+    "text": "Earth comes closest to the Sun in January. What does this reveal about what causes the seasons?",
+    "options": [
+      "Distance only warms the southern half, because it sits physically closer to the Sun in January.",
+      "Distance drives seasons, but the heating takes six months to reach the surface.",
+      "Distance cannot be the cause of seasons, because the northern half is coldest when nearest the Sun."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "What does this reveal about what causes the seasons?",
+      "rewrite": "What does this show about the seasons?",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|option-1",
+    "field": "option",
+    "text": "Distance only warms the southern half, because it sits physically closer to the Sun in January.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "sits physically closer to the Sun",
+      "rewrite": "is closer to the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|reply-1",
+    "field": "reply",
+    "text": "The whole planet moves closer as a single unit. A slight lean cannot offset an orbit-wide change.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "cannot offset an orbit-wide change",
+      "rewrite": "does not change our whole orbit",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|option-2",
+    "field": "option",
+    "text": "Distance drives seasons, but the heating takes six months to reach the surface.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "heating takes six months to reach the surface",
+      "rewrite": "heat takes six months to arrive",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|reply-2",
+    "field": "reply",
+    "text": "Earth would not take half a year to feel sunlight. Sunlight reaches the planet in minutes.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Earth would not take half a year to feel sunlight",
+      "rewrite": "Earth feels sunlight right away",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|option-3",
+    "field": "option",
+    "text": "Distance cannot be the cause of seasons, because the northern half is coldest when nearest the Sun.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Distance cannot be the cause of seasons",
+      "rewrite": "Distance does not cause seasons",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|reply-3",
+    "field": "reply",
+    "text": "Correct. If proximity warmed the planet into summer, the northern half would not freeze in January.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "If proximity warmed the planet into summer",
+      "rewrite": "If being closer brought summer",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch",
+    "field": "hunch",
+    "text": "When Earth moves from one side of the Sun to the opposite side, how does the lean toward the Sun change?",
+    "options": [
+      "The hemisphere leaning toward the Sun swaps.",
+      "Both hemispheres lean toward the Sun together.",
+      "Neither hemisphere leans toward the Sun anymore."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "how does the lean toward the Sun change",
+      "rewrite": "which way does Earth lean toward the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch-1",
+    "field": "hunch option",
+    "text": "The hemisphere leaning toward the Sun swaps.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The hemisphere leaning toward the Sun swaps.",
+      "rewrite": "The other half now leans toward the Sun.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch-2",
+    "field": "hunch option",
+    "text": "Both hemispheres lean toward the Sun together.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Both hemispheres lean toward the Sun together.",
+      "rewrite": "Both halves lean toward the Sun at once.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch-3",
+    "field": "hunch option",
+    "text": "Neither hemisphere leans toward the Sun anymore.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Neither hemisphere leans toward the Sun anymore.",
+      "rewrite": "Neither half leans toward the Sun.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|check",
+    "field": "check",
+    "text": "If Earth's axis always points toward the same distant star, why does the Southern Hemisphere lean toward the Sun in December?",
+    "options": [
+      "The axis rotates along with Earth's orbit so that it stays facing the Sun, turning the southern half toward it in December.",
+      "The axis turns around to point directly at the Sun during December.",
+      "Earth has moved to the side of its orbit where pointing at that star naturally angles the southern half toward the Sun."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "points toward the same distant star",
+      "rewrite": "aims at the exact same star",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|option-1",
+    "field": "option",
+    "text": "The axis rotates along with Earth's orbit so that it stays facing the Sun, turning the southern half toward it in December.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The axis rotates along with Earth's orbit so that it stays facing the Sun",
+      "rewrite": "The axis turns with the orbit to face the Sun",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|reply-1",
+    "field": "reply",
+    "text": "Earth's axis does not rotate to keep facing the Sun as it orbits. It maintains a fixed direction in space, so the southern half leans toward the Sun simply because Earth has reached the opposite side of its orbit.",
+    "flags": [
+      "long-sentence",
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It maintains a fixed direction in space",
+      "rewrite": "It always points the same way in space",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|option-2",
+    "field": "option",
+    "text": "The axis turns around to point directly at the Sun during December.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The axis turns around to point directly at the Sun",
+      "rewrite": "The axis turns to point at the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|reply-2",
+    "field": "reply",
+    "text": "Earth's axis never turns toward the Sun. It stays pointed at the same spot in space while Earth simply moves around to the other side.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "stays pointed at the same spot in space",
+      "rewrite": "points at the same spot in space",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|option-3",
+    "field": "option",
+    "text": "Earth has moved to the side of its orbit where pointing at that star naturally angles the southern half toward the Sun.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "naturally angles the southern half toward the Sun",
+      "rewrite": "naturally points the southern half toward the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|reply-3",
+    "field": "reply",
+    "text": "That's it. The axis never shifts its orientation in space; Earth simply reaches the opposite side of the Sun.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "never shifts its orientation in space",
+      "rewrite": "never changes its direction in space",
+      "ease": 5
+    }
+  }
+]

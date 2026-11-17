@@ -28,6 +28,8 @@ export type Persona = {
    * an option catches it (wrong idea caught).
    */
   holds: Record<string, number>;
+  /** Played only when named (`--personas`), so the default run stays comparable with earlier baselines. */
+  apart?: boolean;
 };
 
 /** The wrong idea `persona` holds about `outcome`, if it holds one there. */
@@ -76,6 +78,14 @@ export const PERSONAS: Persona[] = [
     goalTry:
       "Write a list of what you learned, one idea per line starting with \"-\", each correct and in your own words, in the order they come to mind rather than as a chain. Each line is a bare claim that stands alone: leave out any reason inside it (no because, so, therefore, which or that means), never refer back to another line, and never use one line to work out another.",
     holds: {},
+  },
+  {
+    id: "curious-asker",
+    label: "Curious asker",
+    brief:
+      "You follow the teaching reasonably well, but your thinking out loud is full of questions. On almost every check you think out loud and, along with your reasoning, ask one or two real questions: a doubt about the step itself (\"wait, does that mean…?\"), something you suspect comes later in the topic, or a tangent that pulls you somewhere new (\"is this why…?\"). You notice whether your questions get answered, and you say so when one is ignored.",
+    holds: { "derivative-ex": 1, seasons: 1, "rubiks-first-layer": 1 },
+    apart: true,
   },
 ];
 

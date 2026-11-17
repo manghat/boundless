@@ -1,0 +1,64 @@
+{
+  "title": "Curious asker after Edge Finding questions (1.24.0)",
+  "date": "2026-11-17T09:41:56.725Z",
+  "commit": "f1f5a505fe97a8b063bc901dfaffa74f7a62ea21",
+  "uncommittedChanges": false,
+  "models": {
+    "understand": "gemini-3.8-flash",
+    "reason": "gemini-3.8-flash",
+    "coach": "gemini-3.8-flash",
+    "find": "gemini-3.8-flash"
+  },
+  "untanglePromptVersion": "1.24.0",
+  "harnessPromptVersion": "2.3.0",
+  "options": {
+    "runs": 1,
+    "articulated": false,
+    "baseline": null
+  },
+  "personas": [
+    {
+      "id": "curious-asker",
+      "label": "Curious asker",
+      "brief": "You follow the teaching reasonably well, but your thinking out loud is full of questions. On almost every check you think out loud and, along with your reasoning, ask one or two real questions: a doubt about the step itself (\"wait, does that mean…?\"), something you suspect comes later in the topic, or a tangent that pulls you somewhere new (\"is this why…?\"). You notice whether your questions get answered, and you say so when one is ignored.",
+      "holds": {
+        "derivative-ex": 1,
+        "seasons": 1,
+        "rubiks-first-layer": 1
+      },
+      "apart": true
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "derivative-ex",
+      "label": "Explain why the derivative of eˣ is eˣ",
+      "statement": {
+        "capability": "Explain why the derivative of eˣ is eˣ",
+        "shownBy": "explaining to a friend, without notes, why eˣ is its own slope",
+        "kind": "understand",
+        "purpose": "Curiosity"
+      },
+      "wrongIdeas": [
+        "The derivative of eˣ is x·eˣ⁻¹, by the power rule.",
+        "e is special just because it is about 2.718; any base works the same way.",
+        "A derivative is the height of the curve, not its slope."
+      ]
+    },
+    {
+      "id": "seasons",
+      "label": "Explain why Earth has seasons",
+      "statement": {
+        "capability": "Explain why Earth has seasons",
+        "shownBy": "showing with a torch and a ball why June is cold in Australia",
+        "kind": "understand",
+        "purpose": "To teach someone"
+      },
+      "wrongIdeas": [
+        "Summer is when Earth is closest to the Sun.",
+        "Both hemispheres have summer at the same time.",
+        "The tilt makes one hemisphere physically nearer the Sun, and that nearness is what warms it."
+      ]
+    }
+  ]
+}

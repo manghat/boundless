@@ -43,6 +43,7 @@ import {
 } from "./view-model";
 import { choiceSet } from "@/lib/learning/options";
 import { SignInLink } from "@/components/shell/sign-in-link";
+import { AskedLines, Wonderings, wonderingsOf } from "./asked";
 import { Waiting } from "@/components/ui/waiting";
 import type { WaitContext } from "@/components/ui/waiting-lines";
 import { ListeningControl, useThinkingOutLoud } from "./thinking-out-loud";
@@ -421,6 +422,12 @@ function ContextScreen({ state, map, busy, onConfirm }: { state: UntangleState; 
           const view = edgeView(state);
           return view ? <EdgeConfidence view={view} className="mb-4" /> : null;
         })()}
+        {state.edgeAsked?.length ? (
+          <div className="mb-4">
+            <p className="mb-1.5 text-small text-ink-faint">While finding your edge, you asked:</p>
+            <AskedLines asked={state.edgeAsked} />
+          </div>
+        ) : null}
         <p className="mt-1 text-ui leading-relaxed text-ink-soft">
           The dashed nodes on the map are only a preview. Change anything before we start; nothing joins your map until you confirm.
         </p>
@@ -732,6 +739,7 @@ function CheckView({ state, step, index, live, busy, send }: StepProps) {
               <span className="text-ink-faint">You wrote: </span>“{j.quote}”
             </blockquote>
           )}
+          <AskedLines asked={j.asked} />
           {j.verdict === "partly" && (
             <dl className="grid gap-1 text-ui text-ink-soft sm:grid-cols-[auto_1fr] sm:gap-x-3">
               <dt className="eyebrow pt-0.5">What held</dt>
@@ -1443,6 +1451,7 @@ function Close({ state, busy, send, outcomeHref }: { state: UntangleState; busy:
         </div>
       )}
       {state.offerSettled === "accepted" && <p className="mt-5 text-ui text-ink-soft">Counted as engaged on your map.</p>}
+      <Wonderings questions={wonderingsOf([{ judgement: { asked: state.edgeAsked } }, ...state.steps])} />
       {state.steps.some((s) => s.judgement) && (
         <PractiseOffer
           className="mt-5"

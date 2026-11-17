@@ -88,6 +88,7 @@ export function EdgeFindingView({ view, busy, onAnswer, onSkip }: { view: EdgeVi
                 Thinking out loud <span className="normal-case tracking-normal text-ink-faint">· optional</span>
               </label>
               <textarea id="edge-thinking" value={thinking} onChange={(e) => setThinking(e.target.value)} rows={2} placeholder="Why that one, however rough." className={cn(field, "mt-1")} />
+              <p className="mt-1 text-caption text-ink-faint">Questions welcome. I&apos;ll take them up when I show you the route.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" disabled={busy || choice === null} onClick={() => choice !== null && send(choice)}>

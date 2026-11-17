@@ -526,8 +526,33 @@ const plannedStop = stopWords.extend({
 });
 export type PlannedStop = z.infer<typeof plannedStop>;
 
+/**
+ * A question or doubt the learner raised while thinking out loud ("wait, why
+ * does…?", "I don't get how…"). Broadly answers one about this step on the
+ * spot, says where one about a later stop comes up, and keeps one that points
+ * somewhere new as a wondering they can untangle next.
+ */
+export const askedQuestion = z.object({
+  question: z.string().describe("The question or doubt in the learner's own words, lightly tidied into one question. Never invented."),
+  about: z
+    .enum(["this-step", "later", "elsewhere"])
+    .describe("this-step: about the Fact being checked or the teaching just given. later: something a later stop on this Route covers. elsewhere: a real question this Route will not answer, a new direction."),
+  answer: z.string().nullable().describe("For this-step only: a direct answer in one or two plain sentences, true and consistent with the teaching. Never gives away the check's answer when the check is still open. Else null."),
+  stop: z.string().nullable().describe("For later only: the label of the stop on the Route where it comes up, exactly as listed. Else null."),
+});
+export type AskedQuestion = z.infer<typeof askedQuestion>;
+
+const asked = z
+  .array(askedQuestion)
+  .optional()
+  .describe("Every genuine question or doubt in the learner's thinking or answer, at most three, most important first. Not rhetorical asides or self-corrections ('wait, no, it's…'). Empty when there are none.");
+
 export const plannedRoute = z.object({
   stops: z.array(plannedStop).min(1).max(7).describe("The shortest path of concept stops from where this learner is to the goal, in teaching order."),
+  asked: z
+    .array(askedQuestion)
+    .optional()
+    .describe("Questions or doubts in the learner's Edge Finding thinking, at most three. about: \"later\" when a stop on this Route answers it (name the stop's label), \"elsewhere\" when this Route won't. Never \"this-step\" here. Empty when there are none."),
 });
 export type PlannedRoute = z.infer<typeof plannedRoute>;
 
@@ -766,6 +791,7 @@ export const untangleJudgement = judgement.extend({
     .nullable()
     .optional()
     .describe("When the answer shows a missing piece underneath this Fact, one the Fact rests on and the Route doesn't teach before it: name it in a few words. Else null."),
+  asked,
 });
 export type UntangleJudgement = z.infer<typeof untangleJudgement>;
 
@@ -795,6 +821,7 @@ export const pickRead = z.object({
     .optional()
     .describe("Only on a right pick: when the thinking repeats a wrong idea already listed as shown, that idea in exactly those words. Else null."),
   contextAddition,
+  asked,
 });
 export type PickRead = z.infer<typeof pickRead>;
 
@@ -1261,6 +1288,8 @@ export const untangleState = z.object({
   goal: z.array(goalExplain).optional(),
   /** What the Route's search found, and any Detour's after it. Detours plan from these first. Absent when nothing was found, and on Untangles from before Grounding. */
   sources: routeSources.optional(),
+  /** Questions from the learner's Edge Finding thinking, placed by the Route's plan. Absent on sessions from before them. */
+  edgeAsked: z.array(askedQuestion).optional(),
   /** The Route came out empty: no solid ground for this goal. The Untangle closed untaught, and the outcome may start another. */
   groundless: z.literal(true).optional(),
 });
