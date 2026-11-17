@@ -1,0 +1,1219 @@
+[
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch",
+    "field": "hunch",
+    "text": "At x = 0, is the slope of 2^x steeper or flatter than 1?",
+    "options": [
+      "Flatter than 1",
+      "Exactly 1",
+      "Steeper than 1"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "steeper or flatter than 1",
+      "rewrite": "more steep or less steep than 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch-1",
+    "field": "hunch option",
+    "text": "Flatter than 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Flatter than 1",
+      "rewrite": "Less steep than 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch-2",
+    "field": "hunch option",
+    "text": "Exactly 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Exactly 1",
+      "rewrite": "Equal to 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|hunch-3",
+    "field": "hunch option",
+    "text": "Steeper than 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Steeper than 1",
+      "rewrite": "More steep than 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|check",
+    "field": "check",
+    "text": "If you want a base whose curve has a slope of exactly 1 at x = 0, where must that base lie?",
+    "options": [
+      "Above 3, because higher bases need more room to bend downward toward slope 1.",
+      "Between 2 and 3, because the slope at zero grows continuously as the base increases.",
+      "Below 2, because whole-number bases always start with a slope less than 1."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "whose curve has a slope of exactly 1 at x = 0",
+      "rewrite": "whose slope at x = 0 is exactly 1",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|option-1",
+    "field": "option",
+    "text": "Above 3, because higher bases need more room to bend downward toward slope 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "higher bases need more room to bend downward toward slope 1",
+      "rewrite": "larger bases have flatter slopes near zero",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|reply-1",
+    "field": "reply",
+    "text": "Larger bases get steeper at x = 0, not flatter. Since base 3 is already steeper than 1, going above 3 only pushes the slope higher.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "only pushes the slope higher",
+      "rewrite": "only makes the slope steeper",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|option-2",
+    "field": "option",
+    "text": "Between 2 and 3, because the slope at zero grows continuously as the base increases.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "grows continuously as the base increases",
+      "rewrite": "gets larger as the base gets larger",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|reply-2",
+    "field": "reply",
+    "text": "Exactly. Base 2 has a slope below 1 and base 3 has a slope above 1, so the base giving exactly 1 sits between them.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "sits between them",
+      "rewrite": "lies between 2 and 3",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|option-3",
+    "field": "option",
+    "text": "Below 2, because whole-number bases always start with a slope less than 1.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "whole-number bases always start with a slope less than 1",
+      "rewrite": "whole-number bases always have slopes below 1 at zero",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|1|reply-3",
+    "field": "reply",
+    "text": "Base 2 already starts flatter than 1, with a slope around 0.693. Going below 2 would make the slope even smaller.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "starts flatter than 1",
+      "rewrite": "has a slope less than 1 at zero",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch",
+    "field": "hunch",
+    "text": "What slope at x = 0 makes the base e special compared to 2 and 3?",
+    "options": [
+      "A slope of 0",
+      "A slope of 1",
+      "A slope of 2.718"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "makes the base e special compared to 2 and 3",
+      "rewrite": "sets the base e apart from 2 and 3",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch-1",
+    "field": "hunch option",
+    "text": "A slope of 0",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A slope of 0",
+      "rewrite": "A slope of 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch-2",
+    "field": "hunch option",
+    "text": "A slope of 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A slope of 1",
+      "rewrite": "A slope of 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|hunch-3",
+    "field": "hunch option",
+    "text": "A slope of 2.718",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "A slope of 2.718",
+      "rewrite": "A slope of 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|check",
+    "field": "check",
+    "text": "Remember that the slope of bˣ at any point is its height bˣ times its slope at x = 0. For the curve eˣ, what is its slope when the height reaches 5?",
+    "options": [
+      "Exactly 1",
+      "Exactly 5",
+      "5 times 2.718"
+    ],
+    "flags": [
+      "rare-words"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "its height bˣ times its slope at x = 0",
+      "rewrite": "its height multiplied by its slope at x = 0",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|option-1",
+    "field": "option",
+    "text": "Exactly 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Exactly 1",
+      "rewrite": "Exactly 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|reply-1",
+    "field": "reply",
+    "text": "The slope is 1 only at x = 0, where the height is 1. As the curve rises, the slope scales directly with the height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scales directly with the height",
+      "rewrite": "grows in step with height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|option-2",
+    "field": "option",
+    "text": "Exactly 5",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Exactly 5",
+      "rewrite": "Exactly 5",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|reply-2",
+    "field": "reply",
+    "text": "Exactly. Because the slope at x = 0 is 1, the multiplier is 1, so the slope always matches the height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Because the slope at x = 0 is 1",
+      "rewrite": "Since the slope at x = 0 is 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|option-3",
+    "field": "option",
+    "text": "5 times 2.718",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "5 times 2.718",
+      "rewrite": "5 times 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|2|reply-3",
+    "field": "reply",
+    "text": "The multiplier is the tangent slope at zero, not the base number itself. Because that slope is 1, the slope equals the height.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "tangent slope at zero",
+      "rewrite": "slope at zero",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|hunch",
+    "field": "hunch",
+    "text": "If a curve's rate of change always matches its height, what is its slope when its height reaches 5?",
+    "options": [
+      "Around 1",
+      "Around 2.718",
+      "Exactly 5"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "rate of change always matches its height",
+      "rewrite": "slope always equals its height",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|hunch-1",
+    "field": "hunch option",
+    "text": "Around 1",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Around 1",
+      "rewrite": "About 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|hunch-2",
+    "field": "hunch option",
+    "text": "Around 2.718",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Around 2.718",
+      "rewrite": "About 2.718",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|hunch-3",
+    "field": "hunch option",
+    "text": "Exactly 5",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Exactly 5",
+      "rewrite": "5",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|check",
+    "field": "check",
+    "text": "At a point where the curve 2ˣ has a height of 10, how does its slope compare to the slope of eˣ at a height of 10?",
+    "options": [
+      "The curve 2ˣ is twice as steep as eˣ because its base is 2.",
+      "The curve 2ˣ is less steep than eˣ because its multiplier at x = 0 is less than 1.",
+      "Both curves have a slope of 10 because both are exponential functions."
+    ],
+    "flags": [
+      "long-sentence"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "how does its slope compare to the slope of eˣ at a height of 10",
+      "rewrite": "which curve has a steeper slope",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|option-1",
+    "field": "option",
+    "text": "The curve 2ˣ is twice as steep as eˣ because its base is 2.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "twice as steep as eˣ because its base is 2",
+      "rewrite": "twice as steep because the base is 2",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|reply-1",
+    "field": "reply",
+    "text": "The multiplier comes from the curve's slope at x = 0, not from the base number itself.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The multiplier comes from the curve's slope at x = 0",
+      "rewrite": "The multiplier is the slope at x = 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|option-2",
+    "field": "option",
+    "text": "The curve 2ˣ is less steep than eˣ because its multiplier at x = 0 is less than 1.",
+    "flags": [
+      "long-field"
+    ],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "because its multiplier at x = 0 is less than 1",
+      "rewrite": "because its slope at x = 0 is below 1",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|reply-2",
+    "field": "reply",
+    "text": "That's it. At height 10, eˣ has slope 10, while 2ˣ has slope 10 times about 0.693.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "10 times about 0.693",
+      "rewrite": "10 multiplied by about 0.693",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|option-3",
+    "field": "option",
+    "text": "Both curves have a slope of 10 because both are exponential functions.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "because both are exponential functions",
+      "rewrite": "because both are exponential curves",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why the derivative of eˣ is eˣ|3|reply-3",
+    "field": "reply",
+    "text": "Only base e has a multiplier of 1. Other bases scale their height by a different starting slope at x = 0.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "scale their height by a different starting slope",
+      "rewrite": "multiply their height by their slope at x = 0",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch",
+    "field": "hunch",
+    "text": "When one end of a straight stick tilts toward you, what is the other end doing?",
+    "options": [
+      "Tilting toward you as well",
+      "Tilting away from you",
+      "Staying directly upright"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "When one end of a straight stick tilts toward you",
+      "rewrite": "If you tilt a straight stick toward you",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch-1",
+    "field": "hunch option",
+    "text": "Tilting toward you as well",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Tilting toward you as well",
+      "rewrite": "Also leaning toward you",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch-2",
+    "field": "hunch option",
+    "text": "Tilting away from you",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Tilting away from you",
+      "rewrite": "Leaning away from you",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|hunch-3",
+    "field": "hunch option",
+    "text": "Staying directly upright",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Staying directly upright",
+      "rewrite": "Standing straight up",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|check",
+    "field": "check",
+    "text": "Earth reaches the other side of its orbit, and the Southern Hemisphere now tilts toward the Sun. What is the Northern Hemisphere doing?",
+    "options": [
+      "It also tilts toward the Sun.",
+      "It tilts away from the Sun."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "reaches the other side of its orbit",
+      "rewrite": "moves across to the other side",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|option-1",
+    "field": "option",
+    "text": "It also tilts toward the Sun.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It also tilts toward the Sun.",
+      "rewrite": "It leans toward the Sun too.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|reply-1",
+    "field": "reply",
+    "text": "Earth's axis is a straight line, not a bend. Tipping one pole toward the Sun always forces the other pole to tip away.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "forces the other pole to tip away",
+      "rewrite": "makes the other pole lean away",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|option-2",
+    "field": "option",
+    "text": "It tilts away from the Sun.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "It tilts away from the Sun.",
+      "rewrite": "It leans away from the Sun.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|1|reply-2",
+    "field": "reply",
+    "text": "Right. Because the axis is a single straight line, the two halves must always tilt in opposite directions relative to the Sun.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "tilt in opposite directions relative to the Sun",
+      "rewrite": "lean in opposite directions from the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch",
+    "field": "hunch",
+    "text": "When Canada leans toward the Sun and experiences summer, what season is Australia having?",
+    "options": [
+      "Summer",
+      "Winter",
+      "Spring"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "When Canada leans toward the Sun and experiences summer",
+      "rewrite": "When Canada leans toward the Sun in summer",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch-1",
+    "field": "hunch option",
+    "text": "Summer",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Summer",
+      "rewrite": "Summer",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch-2",
+    "field": "hunch option",
+    "text": "Winter",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Winter",
+      "rewrite": "Winter",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|hunch-3",
+    "field": "hunch option",
+    "text": "Spring",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Spring",
+      "rewrite": "Spring",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|check",
+    "field": "check",
+    "text": "Earth moves halfway around the Sun, so the Southern Hemisphere now leans toward the Sun. What happens to the seasons?",
+    "options": [
+      "Both hemispheres enter summer together because Earth gets warmer all over.",
+      "The Northern Hemisphere stays in summer because its tilt never changes.",
+      "The Southern Hemisphere gets summer while the Northern Hemisphere gets winter."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Earth moves halfway around the Sun",
+      "rewrite": "Earth orbits halfway around the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|option-1",
+    "field": "option",
+    "text": "Both hemispheres enter summer together because Earth gets warmer all over.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Both hemispheres enter summer together",
+      "rewrite": "Both hemispheres have summer together",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|reply-1",
+    "field": "reply",
+    "text": "Earth cannot warm everywhere at once from tilt. The two halves always tilt in opposite directions.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Earth cannot warm everywhere at once from tilt.",
+      "rewrite": "Tilt cannot warm the entire Earth at once.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|option-2",
+    "field": "option",
+    "text": "The Northern Hemisphere stays in summer because its tilt never changes.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The Northern Hemisphere stays in summer because its tilt never changes.",
+      "rewrite": "The Northern Hemisphere stays in summer because its tilt stays fixed.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|reply-2",
+    "field": "reply",
+    "text": "The axis points to the same spot in space, but orbiting the Sun turns which half faces inward.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "orbiting the Sun turns which half faces inward.",
+      "rewrite": "orbiting changes which hemisphere leans toward the Sun.",
+      "ease": 4
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|option-3",
+    "field": "option",
+    "text": "The Southern Hemisphere gets summer while the Northern Hemisphere gets winter.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "The Southern Hemisphere gets summer while the Northern Hemisphere gets winter.",
+      "rewrite": "The south gets summer while the north gets winter.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|2|reply-3",
+    "field": "reply",
+    "text": "Leaning toward the Sun brings summer to the south and winter to the north.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Leaning toward the Sun brings summer to the south and winter to the north.",
+      "rewrite": "Leaning toward the Sun brings summer south and winter north.",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch",
+    "field": "hunch",
+    "text": "In which month is Earth physically closest to the Sun in its orbit?",
+    "options": [
+      "July",
+      "January",
+      "March"
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "physically closest to the Sun in its orbit",
+      "rewrite": "closest to the Sun",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch-1",
+    "field": "hunch option",
+    "text": "July",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "July",
+      "rewrite": "July",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch-2",
+    "field": "hunch option",
+    "text": "January",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "January",
+      "rewrite": "January",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|hunch-3",
+    "field": "hunch option",
+    "text": "March",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "hunch-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "March",
+      "rewrite": "March",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|check",
+    "field": "check",
+    "text": "If Earth's changing distance from the Sun actually caused the seasons, what would people across both hemispheres experience in January?",
+    "options": [
+      "Both hemispheres would experience winter at the exact same time.",
+      "The Northern Hemisphere would still have winter while the Southern Hemisphere would have summer.",
+      "Both hemispheres would experience summer at the exact same time."
+    ],
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "check",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "changing distance from the Sun actually caused the seasons",
+      "rewrite": "distance from the Sun caused seasons",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|option-1",
+    "field": "option",
+    "text": "Both hemispheres would experience winter at the exact same time.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "experience winter at the exact same time",
+      "rewrite": "have winter together",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|reply-1",
+    "field": "reply",
+    "text": "Being closer to a heat source gives more heat, not less. Being closest would bring peak warmth everywhere.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-1",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Being closest would bring peak warmth everywhere",
+      "rewrite": "Being closest makes everywhere warmest",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|option-2",
+    "field": "option",
+    "text": "The Northern Hemisphere would still have winter while the Southern Hemisphere would have summer.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "Northern Hemisphere would still have winter",
+      "rewrite": "North would still have winter",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|reply-2",
+    "field": "reply",
+    "text": "If distance were the cause, both halves of the planet would warm and cool together. They would not experience opposite seasons.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-2",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "warm and cool together",
+      "rewrite": "change temperature together",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|option-3",
+    "field": "option",
+    "text": "Both hemispheres would experience summer at the exact same time.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "option-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "experience summer at the exact same time",
+      "rewrite": "have summer together",
+      "ease": 5
+    }
+  },
+  {
+    "id": "Curious asker|Explain why Earth has seasons|3|reply-3",
+    "field": "reply",
+    "text": "That's it. Being closest to the Sun would warm the entire planet at once.",
+    "flags": [],
+    "judgeFails": false,
+    "read": {
+      "id": "reply-3",
+      "readable": true,
+      "untaughtTerm": null,
+      "moreThanOne": false,
+      "renamed": false,
+      "implausibleOption": false,
+      "hardest": "warm the entire planet at once",
+      "rewrite": "warm the whole world at once",
+      "ease": 5
+    }
+  }
+]
